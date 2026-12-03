@@ -5,15 +5,17 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLibExamples.Econometrics.LATE
+public import MathEconLibExamples
 
 /-!
 # Compatibility pins for the local average treatment effect
 
-Compile-time checks of the public statements of `MathEconLibExamples.Econometrics.LATE`. Each pin
-fixes a declaration's type, so an accidental change to a hypothesis or conclusion fails the build.
-The final pins recompute the checked populations' Wald ratios. This module contains only
-`example`s and belongs to `MathEconLibTest`.
+Compile-time checks of the public statements of `MathEconLibExamples.Econometrics.LATE`, reached
+only through the documented examples umbrella `MathEconLibExamples`, so a missing export or public
+dependency fails the build. Each pin fixes a declaration's type, so an accidental change to a
+hypothesis or conclusion fails the build. The final pins recompute the checked populations' Wald
+ratios and the zero-complier regression. This module contains only `example`s and belongs to
+`MathEconLibTest`.
 -/
 
 -- This module only contains `example`s, which are never public.
@@ -36,6 +38,15 @@ example : M.toBinaryInstrumentData.regressor =
 example : M.toBinaryInstrumentData.outcome = M.observedOutcome :=
   rfl
 
+open scoped Classical in
+example : M.InstrumentIndependent ↔
+    ∀ A : Set ((Bool → Bool) × (Bool → ℝ)),
+      (M.law.conditionalOn {ω | M.instrument ω = true} (M.probEvent_pos true)).probEvent
+          {ω | M.profile ω ∈ A} =
+        (M.law.conditionalOn {ω | M.instrument ω = false} (M.probEvent_pos false)).probEvent
+          {ω | M.profile ω ∈ A} :=
+  M.instrumentIndependent_iff_probEvent_eq
+
 example (hind : M.InstrumentIndependent) (hmono : M.NoDefiers) :
     M.toBinaryInstrumentData.firstStage = M.law.probEvent M.compliers :=
   M.firstStage_eq_probEvent_compliers hind hmono
@@ -45,10 +56,9 @@ example (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
     M.toBinaryInstrumentData.waldRatio = M.late hC :=
   M.waldRatio_eq_late hind hmono hC
 
-example (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
-    (hC : 0 < M.law.probEvent M.compliers) :
-    M.toBinaryInstrumentData.firstStage ≠ 0 :=
-  M.firstStage_ne_zero hind hmono hC
+example (hind : M.InstrumentIndependent) (hmono : M.NoDefiers) :
+    M.toBinaryInstrumentData.firstStage ≠ 0 ↔ 0 < M.law.probEvent M.compliers :=
+  M.firstStage_ne_zero_iff hind hmono
 
 example (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
     (hC : 0 < M.law.probEvent M.compliers) {β : ℝ}
@@ -88,5 +98,13 @@ example : LATEExamples.defierPopulation.toBinaryInstrumentData.waldRatio = -1 :=
 
 example : ¬ LATEExamples.defierPopulation.NoDefiers :=
   LATEExamples.not_defierPopulation_noDefiers
+
+example : LATEExamples.noComplierPopulation.toBinaryInstrumentData.firstStage = 0 :=
+  LATEExamples.noComplierPopulation_firstStage
+
+example :
+    ¬ 0 < LATEExamples.noComplierPopulation.law.probEvent
+      LATEExamples.noComplierPopulation.compliers :=
+  LATEExamples.not_noComplierPopulation_probEvent_compliers_pos
 
 end EconometricsCompatibility

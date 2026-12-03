@@ -11,7 +11,6 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.LinearCombination
 
 /-!
@@ -32,7 +31,9 @@ The development reuses `BinaryInstrumentData` from the bounded-exclusion example
 its `groupMean`, `contrast`, `firstStage`, `reducedForm`, and `waldRatio`, and nothing else from
 that file. The observed data of a potential-outcomes model are a binary-instrument law whose
 regressor is the treatment indicator, so `waldRatio` is the same estimand in both developments.
-The total-expectation and conditioning lemmas used along the way are private to this file.
+The total-expectation and conditioning lemmas used along the way are general facts about `FinDist`,
+derived from the existing `FinDist.expect_mixture` and `FinDist.expect_eq_sum_support`, and are
+private to this file.
 
 ## Main definitions
 
@@ -52,22 +53,37 @@ The total-expectation and conditioning lemmas used along the way are private to 
   monotonicity, the first stage is the probability of a complier.
 * `BinaryIVPotentialOutcomes.waldRatio_eq_late`: **Imbens–Angrist.** The Wald ratio is the
   local average treatment effect.
+* `BinaryIVPotentialOutcomes.instrumentIndependent_iff_probEvent_eq`: The mean-based
+  independence assumption is equality of the conditional distributions of the potential-outcome
+  profile in the two instrument groups.
+* `BinaryIVPotentialOutcomes.firstStage_ne_zero_iff`: Under independence and monotonicity, the
+  first stage is nonzero exactly when compliers have positive probability.
 * `BinaryIVPotentialOutcomes.waldRatio_eq_of_constant_effect`: With a common complier effect `β`,
-  the Wald ratio is `β`, the slope of the bounded-exclusion example's linear model.
+  the Wald ratio is `β`. This identifies the complier effect only, not a linear structural
+  model for all units.
 * `BinaryIVPotentialOutcomes.randomized_instrumentIndependent`: A uniformly randomized instrument
   satisfies the independence assumption.
 
 The checked applications in `LATEExamples` show a population in which the Wald ratio recovers the
 complier effect `2` while the average treatment effect is `1`, and a population with defiers in
-which every unit has a positive treatment effect but the Wald ratio is `-1`.
+which every unit has a positive treatment effect but the Wald ratio is `-1`. A third population
+has no compliers: its first stage is zero, so relevance fails and `late` is undefined.
 
 ## References
 
 Guido W. Imbens and Joshua D. Angrist (1994), *Identification and Estimation of Local Average
 Treatment Effects*, *Econometrica* **62**(2), 467–475.
 [DOI: 10.2307/2951620](https://doi.org/10.2307/2951620).
-Theorem 1. The source assumes independence and monotonicity in the same form; this development
-restricts to finite laws and states monotonicity at states of positive probability.
+Theorem 1 (p. 470), under Condition 1 (existence of instruments, p. 468) and Condition 2
+(monotonicity, p. 469). The source allows a general instrument and identifies the effect for any
+two support points `z`, `w` with `P(z) ≠ P(w)`. This development specializes to a binary
+instrument (`z = 1`, `w = 0`) and to a finite law. Independence of the instrument from
+`(Y(0), Y(1), D(z))` is stated through instrument-group means, which
+`instrumentIndependent_iff_probEvent_eq` shows equivalent to independence. The source's
+monotonicity allows either direction for all units; here the direction is `D(0) ≤ D(1)` and it is
+required only at states of positive probability. The source's nonzero first stage, `P(1) ≠ P(0)`,
+is replaced by positive complier probability, equivalent under these assumptions by
+`firstStage_ne_zero_iff`.
 
 Joshua D. Angrist, Guido W. Imbens, and Donald B. Rubin (1996), *Identification of Causal Effects
 Using Instrumental Variables*, *Journal of the American Statistical Association* **91**(434),
@@ -81,30 +97,78 @@ open MathEconLib.Probability
 
 namespace MathEconLib.Examples.Econometrics
 
-/-! ### Finite-law helpers -/
+/-! ### Finite-law helpers
+
+These are general statements about `FinDist`, kept private here. The total-expectation identity
+is obtained from the existing `FinDist.expect_mixture`, by writing a law as the mixture of its two
+conditional laws, and the congruence lemmas from `FinDist.expect_eq_sum_support`. -/
 
 section FinDistHelpers
 
 variable {α : Type*} [Fintype α]
 
-/-- A conditional expectation given a positive-probability event depends only on the values of the
-function on that event. -/
-private theorem expect_conditionalOn_congr (d : FinDist α) (e : Set α) [DecidablePred (· ∈ e)]
-    (hpos : 0 < d.probEvent e) {f g : α → ℝ} (h : ∀ x ∈ e, f x = g x) :
-    (d.conditionalOn e hpos).expect f = (d.conditionalOn e hpos).expect g := by
-  rw [FinDist.expect_conditionalOn, FinDist.expect_conditionalOn]
-  congr 1
-  exact Finset.sum_congr rfl fun x hx ↦ by rw [h x (Finset.mem_filter.mp hx).2]
-
 /-- An expectation depends only on the values of the function at outcomes of positive
 probability. -/
 private theorem expect_congr_of_pmf_pos (d : FinDist α) {f g : α → ℝ}
     (h : ∀ x, 0 < d.pmf x → f x = g x) : d.expect f = d.expect g := by
-  rw [FinDist.expect_eq_sum, FinDist.expect_eq_sum]
+  rw [FinDist.expect_eq_sum_support, FinDist.expect_eq_sum_support]
+  exact Finset.sum_congr rfl fun x hx ↦ by rw [h x (Finset.mem_filter.mp hx).2]
+
+/-- A conditional expectation given a positive-probability event depends only on the values of the
+function on that event. -/
+private theorem expect_conditionalOn_congr (d : FinDist α) (e : Set α) [DecidablePred (· ∈ e)]
+    (hpos : 0 < d.probEvent e) {f g : α → ℝ} (h : ∀ x ∈ e, f x = g x) :
+    (d.conditionalOn e hpos).expect f = (d.conditionalOn e hpos).expect g :=
+  expect_congr_of_pmf_pos _ fun x hx ↦ h x <| by
+    by_contra hne
+    rw [FinDist.pmf_eq_coe, FinDist.conditionalOn_apply,
+      FinDist.condProb_eq_zero_of_notMem _ _ hne] at hx
+    exact lt_irrefl _ hx
+
+/-- An event and its complement have total probability one. -/
+private theorem probEvent_add_probEvent (d : FinDist α) (e e' : Set α) [DecidablePred (· ∈ e)]
+    [DecidablePred (· ∈ e')] (he' : ∀ x, x ∈ e' ↔ x ∉ e) :
+    d.probEvent e + d.probEvent e' = 1 := by
+  rw [FinDist.probEvent_eq_sum_ite, FinDist.probEvent_eq_sum_ite, ← Finset.sum_add_distrib,
+    ← d.sum_one]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rcases (d.nonneg x).eq_or_lt with h0 | hp
-  · rw [← h0, zero_smul, zero_smul]
-  · rw [h x hp]
+  by_cases hx : x ∈ e <;> simp [hx, he']
+
+/-- A law is the mixture of its conditional laws given an event and its complement, weighted by
+their probabilities. -/
+private theorem eq_mixture_conditionalOn (d : FinDist α) (e e' : Set α) [DecidablePred (· ∈ e)]
+    [DecidablePred (· ∈ e')] (he' : ∀ x, x ∈ e' ↔ x ∉ e) (hpos : 0 < d.probEvent e)
+    (hpos' : 0 < d.probEvent e') :
+    d = FinDist.mixture ⟨d.probEvent e, d.probEvent_nonneg e,
+      by linarith [probEvent_add_probEvent d e e' he']⟩
+      (d.conditionalOn e hpos) (d.conditionalOn e' hpos') := by
+  have hsum := probEvent_add_probEvent d e e' he'
+  refine FinDist.ext _ _ fun x ↦ ?_
+  rw [FinDist.mixture_pmf]
+  simp only [FinDist.pmf_eq_coe, FinDist.conditionalOn_apply]
+  by_cases hx : x ∈ e
+  · rw [FinDist.condProb_eq_of_pos _ _ hx hpos,
+      FinDist.condProb_eq_zero_of_notMem _ _ fun h ↦ (he' x).mp h hx]
+    field_simp
+    ring
+  · rw [FinDist.condProb_eq_zero_of_notMem _ _ hx,
+      FinDist.condProb_eq_of_pos _ _ ((he' x).mpr hx) hpos',
+      show 1 - d.probEvent e = d.probEvent e' by linarith]
+    field_simp
+    ring
+
+/-- **Total expectation.** An expectation is the probability-weighted average of the conditional
+expectations given an event and given its complement. -/
+private theorem expect_eq_probEvent_mul_add (d : FinDist α) (e e' : Set α)
+    [DecidablePred (· ∈ e)] [DecidablePred (· ∈ e')] (he' : ∀ x, x ∈ e' ↔ x ∉ e)
+    (hpos : 0 < d.probEvent e) (hpos' : 0 < d.probEvent e') (f : α → ℝ) :
+    d.expect f = d.probEvent e * (d.conditionalOn e hpos).expect f +
+      d.probEvent e' * (d.conditionalOn e' hpos').expect f := by
+  conv_lhs => rw [eq_mixture_conditionalOn d e e' he' hpos hpos']
+  rw [FinDist.expect_mixture]
+  change d.probEvent e • _ + (1 - d.probEvent e) • _ = _
+  rw [smul_eq_mul, smul_eq_mul]
+  linear_combination -(d.conditionalOn e' hpos').expect f * probEvent_add_probEvent d e e' he'
 
 /-- The expectation of a function truncated to a positive-probability event is the probability of
 the event times the conditional expectation given it. -/
@@ -117,6 +181,25 @@ private theorem expect_ite_eq_probEvent_mul (d : FinDist α) (e : Set α) [Decid
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   split_ifs <;> simp
 
+/-- An event probability is the expectation of the event indicator. -/
+private theorem probEvent_eq_expect_ite (d : FinDist α) (e : Set α) [DecidablePred (· ∈ e)] :
+    d.probEvent e = d.expect (fun x ↦ if x ∈ e then 1 else 0) := by
+  rw [FinDist.probEvent_eq_sum_ite, FinDist.expect_eq_sum]
+  exact Finset.sum_congr rfl fun x _ ↦ by split_ifs <;> simp
+
+/-- The expectation of a function of a variable `π` is the sum over the values of `π` of the
+function's value times the probability of that value. -/
+private theorem expect_comp_eq_sum_image {β : Type*} [DecidableEq β] (d : FinDist α) (π : α → β)
+    (g : β → ℝ) :
+    d.expect (fun x ↦ g (π x)) = ∑ v ∈ Finset.univ.image π, g v * d.probEvent {x | π x = v} := by
+  rw [FinDist.expect_eq_sum, ← Finset.sum_fiberwise_of_maps_to (t := Finset.univ.image π)
+    (g := π) fun x _ ↦ Finset.mem_image_of_mem π (Finset.mem_univ x)]
+  refine Finset.sum_congr rfl fun v _ ↦ ?_
+  rw [FinDist.probEvent_eq_sum_filter, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x hx ↦ ?_
+  rw [(Finset.mem_filter.mp hx).2, smul_eq_mul, mul_comm]
+  rfl
+
 end FinDistHelpers
 
 /-! ### Total expectation across instrument groups -/
@@ -125,40 +208,19 @@ namespace BinaryInstrumentData
 
 variable {Ω : Type*} [Fintype Ω] (D : BinaryInstrumentData Ω)
 
-/-- An instrument-group mean scaled by the group probability is the probability-weighted sum over
-the group. -/
-private theorem probEvent_mul_groupMean (z : Bool) (X : Ω → ℝ) :
-    D.law.probEvent {ω | D.instrument ω = z} * D.groupMean z X =
-      ∑ ω ∈ Finset.univ.filter (fun ω ↦ D.instrument ω = z), D.law ω * X ω := by
-  rw [groupMean, FinDist.expect_conditionalOn, smul_eq_mul, ← mul_assoc,
-    mul_inv_cancel₀ (D.probEvent_pos z).ne', one_mul]
-  rfl
-
-/-- **Total expectation.** The expectation of a variable is the probability-weighted average of
-its two instrument-group means. -/
-private theorem expect_eq_groupMean (X : Ω → ℝ) :
-    D.law.expect X =
-      D.law.probEvent {ω | D.instrument ω = true} * D.groupMean true X +
-        D.law.probEvent {ω | D.instrument ω = false} * D.groupMean false X := by
-  rw [probEvent_mul_groupMean, probEvent_mul_groupMean, FinDist.expect_eq_sum]
-  simp only [smul_eq_mul, FinDist.pmf_eq_coe]
-  rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun ω ↦ D.instrument ω = true)]
-  congr 1
-
-/-- The two instrument groups have total probability one. -/
-private theorem probEvent_true_add_false :
-    D.law.probEvent {ω | D.instrument ω = true} +
-      D.law.probEvent {ω | D.instrument ω = false} = 1 := by
-  have h := D.expect_eq_groupMean (fun _ ↦ 1)
-  have hmean (z : Bool) : D.groupMean z (fun _ ↦ 1) = 1 := FinDist.expect_const _ _
-  rwa [FinDist.expect_const, hmean, hmean, mul_one, mul_one, eq_comm] at h
+/-- The two instrument groups are complementary. -/
+private theorem mem_false_iff (ω : Ω) :
+    ω ∈ {ω | D.instrument ω = false} ↔ ω ∉ {ω | D.instrument ω = true} := by
+  simp
 
 /-- A variable with the same mean in both instrument groups has that mean unconditionally. -/
 private theorem groupMean_eq_expect_of_groupMean_eq {X : Ω → ℝ}
     (h : D.groupMean true X = D.groupMean false X) (z : Bool) :
     D.groupMean z X = D.law.expect X := by
-  have htotal := D.expect_eq_groupMean X
-  have hsum := D.probEvent_true_add_false
+  have htotal := expect_eq_probEvent_mul_add D.law _ _ D.mem_false_iff (D.probEvent_pos true)
+    (D.probEvent_pos false) X
+  have hsum := probEvent_add_probEvent D.law _ _ D.mem_false_iff
+  change D.law.expect X = _ * D.groupMean true X + _ * D.groupMean false X at htotal
   rw [← h] at htotal
   cases z
   · rw [← h]
@@ -209,16 +271,45 @@ noncomputable def toBinaryInstrumentData : BinaryInstrumentData Ω where
   outcome := M.observedOutcome
   probEvent_pos := M.probEvent_pos
 
+/-- A unit's potential-outcome profile: its potential treatments and its potential outcomes. -/
+def profile (ω : Ω) : (Bool → Bool) × (Bool → ℝ) :=
+  (fun z ↦ M.potentialTreatment z ω, fun d ↦ M.potentialOutcome d ω)
+
 /-- The instrument is independent of the potential treatments and outcomes: every real function
 of a unit's potential treatments and potential outcomes has the same conditional mean in both
-instrument groups. On a finite law this is equality of the conditional distributions of the
-potential-outcome profile. -/
+instrument groups. By `instrumentIndependent_iff_probEvent_eq`, this is equivalent to equality of
+the conditional distributions of the potential-outcome profile in the two instrument groups. -/
 def InstrumentIndependent : Prop :=
   ∀ g : (Bool → Bool) → (Bool → ℝ) → ℝ,
     M.toBinaryInstrumentData.groupMean true
         (fun ω ↦ g (M.potentialTreatment · ω) (M.potentialOutcome · ω)) =
       M.toBinaryInstrumentData.groupMean false
         (fun ω ↦ g (M.potentialTreatment · ω) (M.potentialOutcome · ω))
+
+open scoped Classical in
+/-- **Independence as equal conditional distributions.** The mean-based independence assumption
+holds exactly when every set of potential-outcome profiles has the same conditional probability
+in both instrument groups. Since both groups have positive probability, this is the statement that
+the instrument and the profile are independent. -/
+theorem instrumentIndependent_iff_probEvent_eq :
+    M.InstrumentIndependent ↔
+      ∀ A : Set ((Bool → Bool) × (Bool → ℝ)),
+        (M.law.conditionalOn {ω | M.instrument ω = true} (M.probEvent_pos true)).probEvent
+            {ω | M.profile ω ∈ A} =
+          (M.law.conditionalOn {ω | M.instrument ω = false} (M.probEvent_pos false)).probEvent
+            {ω | M.profile ω ∈ A} := by
+  constructor
+  · intro h A
+    rw [probEvent_eq_expect_ite, probEvent_eq_expect_ite]
+    exact h fun t y ↦ if (t, y) ∈ A then 1 else 0
+  · intro h g
+    have key := fun c : FinDist Ω ↦
+      expect_comp_eq_sum_image c M.profile (fun p ↦ g p.1 p.2)
+    refine (key (M.law.conditionalOn {ω | M.instrument ω = true} (M.probEvent_pos true))).trans
+      (Eq.trans ?_
+        (key (M.law.conditionalOn {ω | M.instrument ω = false} (M.probEvent_pos false))).symm)
+    refine Finset.sum_congr rfl fun v _ ↦ congrArg _ ?_
+    convert h {v} using 2 <;> simp
 
 /-- Monotonicity: no unit of positive probability is a defier, taking treatment when the
 instrument is off but not when it is on. -/
@@ -327,16 +418,18 @@ theorem waldRatio_eq_late (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
   rw [BinaryInstrumentData.waldRatio, hreduced, M.firstStage_eq_probEvent_compliers hind hmono,
     mul_div_cancel_left₀ _ hC.ne']
 
-/-- Under the hypotheses of `waldRatio_eq_late`, the first stage is nonzero, so the Wald ratio is
-a genuine ratio. -/
-theorem firstStage_ne_zero (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
-    (hC : 0 < M.law.probEvent M.compliers) :
-    M.toBinaryInstrumentData.firstStage ≠ 0 := by
+/-- **Relevance is the existence of compliers.** Under independence and monotonicity, the first
+stage is nonzero exactly when compliers have positive probability. Without compliers there is no
+relevant first stage and `late` is undefined. -/
+theorem firstStage_ne_zero_iff (hind : M.InstrumentIndependent) (hmono : M.NoDefiers) :
+    M.toBinaryInstrumentData.firstStage ≠ 0 ↔ 0 < M.law.probEvent M.compliers := by
   rw [M.firstStage_eq_probEvent_compliers hind hmono]
-  exact hC.ne'
+  exact ⟨fun h ↦ lt_of_le_of_ne (M.law.probEvent_nonneg _) (Ne.symm h), fun h ↦ h.ne'⟩
 
-/-- **Constant effects.** If every complier has the same treatment effect `β`, the Wald ratio is
-`β`, recovering the slope of the linear model. -/
+/-- **Constant complier effects.** If every complier has the same treatment effect `β`, the Wald
+ratio is `β`. Only the effect among compliers is pinned down: the hypothesis says nothing about
+always-takers or never-takers, so it does not recover the whole linear structural model of the
+bounded-exclusion example. -/
 theorem waldRatio_eq_of_constant_effect (hind : M.InstrumentIndependent) (hmono : M.NoDefiers)
     (hC : 0 < M.law.probEvent M.compliers) {β : ℝ}
     (hβ : ∀ ω ∈ M.compliers, M.potentialOutcome true ω - M.potentialOutcome false ω = β) :
@@ -360,10 +453,10 @@ noncomputable def randomized (treat : Bool → T → Bool) (out : Bool → T →
   potentialTreatment z ω := treat z ω.2
   potentialOutcome d ω := out d ω.2
   probEvent_pos z := by
-    rw [FinDist.probEvent_eq_sum_filter]
-    exact Finset.sum_pos (fun j _ ↦ by
-        rw [FinDist.uniform_apply]; exact inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos))
-      ⟨(z, Classical.arbitrary T), Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
+    rw [FinDist.probEvent_uniform]
+    exact div_pos (Nat.cast_pos.mpr (Finset.card_pos.mpr
+      ⟨(z, Classical.arbitrary T), Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩))
+      (Nat.cast_pos.mpr Fintype.card_pos)
 
 variable {T}
 
@@ -429,10 +522,10 @@ theorem mem_population_compliers_iff (ω : Bool × Fin 3) :
 
 /-- Compliers have positive probability. -/
 theorem population_probEvent_compliers_pos : 0 < population.law.probEvent population.compliers := by
-  rw [FinDist.probEvent_eq_sum_filter]
-  exact Finset.sum_pos (fun j _ ↦ by
-      simp only [population, randomized, FinDist.uniform_apply]; positivity)
-    ⟨(true, 0), Finset.mem_filter.mpr ⟨Finset.mem_univ _, (mem_population_compliers_iff _).mpr rfl⟩⟩
+  rw [show population.law = FinDist.uniform from rfl, FinDist.probEvent_uniform]
+  exact div_pos (Nat.cast_pos.mpr (Finset.card_pos.mpr ⟨(true, 0),
+    Finset.mem_filter.mpr ⟨Finset.mem_univ _, (mem_population_compliers_iff _).mpr rfl⟩⟩))
+    (Nat.cast_pos.mpr Fintype.card_pos)
 
 /-- The Wald ratio recovers the complier effect `2`. This applies `waldRatio_eq_late`. -/
 theorem population_waldRatio : population.toBinaryInstrumentData.waldRatio = 2 :=
@@ -485,6 +578,46 @@ theorem defierPopulation_waldRatio : defierPopulation.toBinaryInstrumentData.wal
 theorem not_defierPopulation_noDefiers : ¬ defierPopulation.NoDefiers := fun h ↦ by
   have := h (true, 2) (by simp [defierPopulation, randomized])
   simp [defierPopulation, randomized, defierTreatment] at this
+
+/-- Potential treatments with no compliers: an always-taker and a never-taker. -/
+def noComplierTreatment (_z : Bool) : Fin 2 → Bool :=
+  ![true, false]
+
+/-- Potential outcomes for the population without compliers: both types have effect `1`. -/
+def noComplierOutcome (d : Bool) : Fin 2 → ℝ :=
+  if d then ![1, 1] else ![0, 0]
+
+/-- A randomized experiment in which the instrument moves nobody's treatment. -/
+noncomputable def noComplierPopulation : BinaryIVPotentialOutcomes (Bool × Fin 2) :=
+  randomized (Fin 2) noComplierTreatment noComplierOutcome
+
+/-- The population without compliers has no defiers either. -/
+theorem noComplierPopulation_noDefiers : noComplierPopulation.NoDefiers := by
+  rintro ⟨b, t⟩ - h
+  fin_cases t <;> simp_all [noComplierPopulation, randomized, noComplierTreatment]
+
+/-- No unit is a complier, so compliers have probability zero. -/
+theorem noComplierPopulation_probEvent_compliers :
+    noComplierPopulation.law.probEvent noComplierPopulation.compliers = 0 := by
+  rw [FinDist.probEvent_eq_sum_filter]
+  refine Finset.sum_eq_zero fun ω hω ↦ absurd (Finset.mem_filter.mp hω).2 ?_
+  obtain ⟨b, t⟩ := ω
+  fin_cases t <;> simp [compliers, noComplierPopulation, randomized, noComplierTreatment]
+
+/-- **Zero compliers.** Applying `firstStage_eq_probEvent_compliers`, the first stage is zero, so
+the instrument is irrelevant. -/
+theorem noComplierPopulation_firstStage :
+    noComplierPopulation.toBinaryInstrumentData.firstStage = 0 := by
+  rw [noComplierPopulation.firstStage_eq_probEvent_compliers
+    (randomized_instrumentIndependent _ _) noComplierPopulation_noDefiers,
+    noComplierPopulation_probEvent_compliers]
+
+/-- Without compliers, the positivity hypothesis that `late` requires fails, so the local average
+treatment effect is undefined. -/
+theorem not_noComplierPopulation_probEvent_compliers_pos :
+    ¬ 0 < noComplierPopulation.law.probEvent noComplierPopulation.compliers := by
+  rw [noComplierPopulation_probEvent_compliers]
+  exact lt_irrefl 0
 
 end LATEExamples
 
