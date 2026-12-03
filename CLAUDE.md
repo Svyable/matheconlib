@@ -4,7 +4,7 @@ Last updated: 2026-12-02
 
 This is our working guidance for AI-assisted and human contributions to MathEconLib. It is not upstream policy or maintainer approval. Read the current upstream `CONTRIBUTING.md`, `DESIGN.md`, issue discussion, and relevant source before every contribution; those take precedence.
 
-**Keep this file off upstream PR branches.** The canonical copy lives on `Svyable/matheconlib:notes/contributor-playbook`. Read it explicitly at session start. Never merge or cherry-pick this notes branch into a contribution branch. This is a public fork: record technical guidance only, not private information, credentials, or unpublished personal correspondence.
+**Keep this file off upstream PR branches.** The canonical copy lives on `Svyable/matheconlib:context`. Read it explicitly at session start. This branch contains only the playbook and is maintained independently of code; never synchronize it with upstream or fork main. The previous notes branch is retained as an archive. The initial context snapshot retains historical Git ancestry because the available GitHub connector requires a parent commit; a future orphan migration is optional and must not discard the notes. Never merge or cherry-pick this notes branch into a contribution branch. This is a public fork: record technical guidance only, not private information, credentials, or unpublished personal correspondence.
 
 ## Research philosophy
 
@@ -81,7 +81,7 @@ Run relevant focused regression tests (including numerical tests if present). En
 From a contribution checkout, fetch and read the notes without switching or merging branches:
 
 ```sh
-git fetch origin notes/contributor-playbook
+git fetch origin context
 git show FETCH_HEAD:CLAUDE.md
 ```
 
