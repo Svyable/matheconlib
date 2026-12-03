@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLibExamples
+import MathEconLibExamples.Econometrics.BoundedExclusion
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -121,7 +121,7 @@ example {Ω' : Type*} [Fintype Ω'] (D' : BinaryInstrumentData Ω')
   rw [D'.mem_identifiedSlopesWith_iff, D.mem_identifiedSlopesWith_iff, hP, hQ]
   change -(-D.reducedForm - β * -D.firstStage) ∈ S ↔
     D.reducedForm - β * D.firstStage ∈ S
-  congr 1 <;> ring
+  rw [show -(-D.reducedForm - β * -D.firstStage) = D.reducedForm - β * D.firstStage by ring]
 
 end Identification
 
