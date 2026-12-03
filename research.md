@@ -15,19 +15,61 @@ Think broadly, formalize precisely, submit narrowly, and accumulate what we lear
 - Keep proposals, committed prototypes, compiled proofs, CI results, and merged contributions distinct. Do not flood upstream with issues or PRs.
 - Treat the reading list as leads to investigate, not a claim that any entire paper is or will be formalized. Verify citation details and exact theorem contracts against the source before submitting.
 
-## Track 1 — Robust econometrics
+## Milestone: a substantive econometrics collection
+
+Snapshot verified against upstream GitHub on 2026-12-03. Live PRs and their exact-head checks remain authoritative; do not infer maintainer acceptance or merge readiness from a green build alone.
+
+| Contribution | State at snapshot | Verification evidence |
+|---|---|---|
+| [#380 — Bounded exclusion](https://github.com/matheconlib/matheconlib/pull/380) | Merged | Reviewed foundation; reusable finite conditional-expectation lemmas and worked IV application |
+| [#418 — Local average treatment effects](https://github.com/matheconlib/matheconlib/pull/418) | Draft, open; CI passed | Head `c1f751e`; [CI #47114037821](https://github.com/matheconlib/matheconlib/actions/runs/47114037821) completed successfully, including all-project build, import/header checks and proof-integrity step |
+| [#419 — Arbitrary exclusion sets](https://github.com/matheconlib/matheconlib/pull/419) | Draft, open; CI in progress | Head `8e87a68`; [CI #47118181508](https://github.com/matheconlib/matheconlib/actions/runs/47118181508); no passing result asserted |
+| [#420 — Frisch–Waugh–Lovell without rank assumptions](https://github.com/matheconlib/matheconlib/pull/420) | Draft, open; CI in progress | Head `2661d57`; [CI #47118920163](https://github.com/matheconlib/matheconlib/actions/runs/47118920163); no passing result asserted |
+
+The three independent follow-ups were refreshed onto upstream main `d1703fbf7eac2995057e2b3a6f5de156849e5376`, after #380 merged. Each targets main and does not depend on either sibling PR. Keep them separate; refresh and revalidate affected imports after upstream changes, including sibling merges. #420 contains 371 additions across five files, with the mathematical implementation preserved from the earlier FWL branch. Consecutive PR numbers are a milestone, not a success metric: correctness, scope, reuse, review and integration matter.
+
+Immediate priority: verify the exact latest heads of #419 and #420, review #418's successful checks and remaining reviewer requirements, and respond to actual maintainer feedback. Draft status is not approval to merge. Avoid further speculative PRs until the current queue is under control.
+
+## Track 1 — Econometrics: identification and regression geometry
+
+### 1A. Robust identification
 
 | Stage | Candidate scope | Coordination |
 |---|---|---|
 | Bounded exclusion | Sharp slope set under symmetric mean-exclusion violations; exact exclusion with nonzero first stage | [PR #380](https://github.com/matheconlib/matheconlib/pull/380), [#311](https://github.com/matheconlib/matheconlib/issues/311) |
-| Arbitrary exclusion sets | Affine preimage, one-sided/disconnected restrictions and zero first stage | [#400](https://github.com/matheconlib/matheconlib/issues/400); [fork prototype](https://github.com/Svyable/matheconlib/tree/econometrics/exclusion-sets-400) |
-| Local average treatment effects | Finite potential outcomes, independence, monotonicity and positive complier mass; observed-data bridge to the same Wald estimand | [LATE branch](https://github.com/Svyable/matheconlib/tree/econometrics/late); coordinate separately from #400 |
+| Arbitrary exclusion sets | Affine preimage, one-sided/disconnected restrictions and zero first stage | [#400](https://github.com/matheconlib/matheconlib/issues/400); [PR #419](https://github.com/matheconlib/matheconlib/pull/419) |
+| Local average treatment effects | Finite potential outcomes, full-profile independence, support-wise monotonicity and positive complier mass; observed-data bridge to the same Wald estimand | [PR #418](https://github.com/matheconlib/matheconlib/pull/418); independent of #419 |
 | Falsification-adaptive identification | Start with a precisely scoped binary/finite-IV specialization; characterize minimum relaxations that admit a structural model | Future design candidate; distinguish scalar breakdown from multidimensional falsification frontiers |
 | Multiple instruments | Vector moment restrictions and joint admissibility sets; derive intersections only under a justified common structural model | Future design candidate |
 
 Reading sequence: Wald (1940), *The Fitting of Straight Lines if Both Variables Are Subject to Error*; Imbens & Angrist (1994), *Identification and Estimation of Local Average Treatment Effects* ([DOI](https://doi.org/10.2307/2951620)); Conley, Hansen & Rossi (2012), *Plausibly Exogenous* ([DOI](https://doi.org/10.1162/REST_a_00139)); Masten & Poirier (2021), *Salvaging Falsified Instrumental Variable Models* ([DOI](https://doi.org/10.3982/ECTA17969)). For terminology, Tamer (2010), *Partial Identification in Econometrics*, and Lewbel (2019), *The Identification Zoo* ([DOI](https://doi.org/10.1257/jel.20181361)). Keep population identification, estimation, causal interpretation, and statistical inference separate.
 
 Architecture: reuse FinDist and BinaryInstrumentData where relevant, with potential-outcomes models connected through explicit observed-data maps. Audit existing probability API before extracting total expectation or support-congruence helpers. Do not presume a shared IV layer is approved.
+
+### 1B. Regression geometry and partialling out
+
+[PR #420](https://github.com/matheconlib/matheconlib/pull/420) adds a second mathematical foundation alongside IV: finite-family least squares in real inner product spaces. The development uses Mathlib's spans and orthogonal projections, with no full-rank hypothesis and no new core layer. Its proposed contracts are:
+
+- `IsLeastSquaresCoeff` and `isLeastSquaresCoeff_iff_norm_le`: normal equations characterize global residual-norm minimization.
+- `residualMaker`: projection onto the orthogonal complement of the first regressor block's span.
+- `frisch_waugh_lovell`: the set of admissible second-block coefficients in long-regression minimizers equals the set of coefficients minimizing the residualized regression. Do not claim unique coefficients under rank deficiency.
+- `residual_eq_of_isLeastSquaresCoeff`: equality of long and residualized regression residuals.
+- `isLeastSquaresCoeff_residualized_iff`: residualizing the outcome is unnecessary for the coefficient solution set when the regressors have been residualized.
+- Single-regressor and intercept corollaries, including demeaning; the supplied three-observation witness gives slope 7/2 and intercept 1/2.
+
+Source sequence: Frisch & Waugh (1933), *Partial Time Regressions as Compared with Individual Trends* ([DOI](https://doi.org/10.2307/1907330)); Lovell (1963), *Seasonal Adjustment of Economic Time Series and Multiple Regression Analysis*, Section 4 ([DOI](https://doi.org/10.1080/01621459.1963.10480682)). These citations and theorem descriptions are taken from the draft module; audit the actual papers and all formal contracts before submission as verified research.
+
+Potential downstream research, in order of dependencies rather than promised delivery:
+
+| Candidate | Scope and guardrails |
+|---|---|
+| Rank-deficient and redundant controls | Add a concrete collinear-design witness if needed in review: nonunique coefficients with the same fitted values/residual, and equality of coefficient solution sets. Do not infer existence or uniqueness from an iff alone. |
+| Omitted-variable comparisons | Derive exact finite-sample coefficient identities with appropriate estimability/denominator conditions. Separate algebra from causal omitted-variable bias. |
+| Fixed effects and within transformations | Identify the subspace generated by group indicators, prove the projection equals within-group demeaning for the chosen model, and handle empty groups/redundant indicators explicitly. |
+| Partialling out in IV | Explore residualized instrument/regressor/outcome identities with controls as a bridge to #380/#418/#419. FWL for OLS does not itself prove an IV result or conditional identification; specify moment conditions and relevance separately. |
+| Modern orthogonal-score methods | Investigate double/debiased machine learning (Chernozhukov et al., 2018, *Double/debiased machine learning for treatment and structural parameters*) as a longer-term client. Start with a narrowly stated population orthogonality identity; cross-fitting, nuisance estimation, rates and asymptotic inference require separate probability/statistics developments. |
+
+These are research leads, not approved designs or implemented results. Keep regression geometry, causal identification, and sampling inference distinct. Audit the existing Mathlib projection and linear-algebra APIs before extracting shared regression abstractions.
 
 ## Track 2 — Macroeconomics and growth
 
@@ -81,6 +123,7 @@ Anchor: Hsieh & Klenow (2009), *Misallocation and Manufacturing TFP in China and
 | Comparative statics and order | Wages, saving, technology, efficiency |
 | Finite expectation and conditioning | Identification, treatment effects, uncertainty |
 | Fixed points | Growth, equilibrium |
+| Inner-product projections and orthogonal decompositions | Rank-free least squares, partial regression, fixed effects, possible future IV bridges |
 | Set-valued restrictions | Partial identification, revealed preference |
 | Explicit maps and preservation/reflection | Time budgets, observable-data maps, economic accounting |
 
@@ -96,7 +139,8 @@ A small, checked countermodel is often the best way to demonstrate the economic 
 | Positive treatment effects imply a positive Wald ratio | The LATE branch contains a two-complier/one-defier example with effects 1, 1, 3 and Wald ratio -1; mechanically verify and document the violated monotonicity assumption. |
 | Higher wages necessarily increase labor supply | Construct an explicit preference/income model with a dominating income effect, solve and verify both optima. |
 | More aggregate capital guarantees efficient allocation | Compare feasible allocations with the same total resources and different output; separately construct a larger-resource but inefficient allocation if asserting an output comparison. |
-| Relaxed exclusion restrictions always yield intervals | A disconnected violation set can yield a disconnected sharp identified set; use the #400 finite two-point example, not an unsupported claim about arbitrary relaxation. |
+| Relaxed exclusion restrictions always yield intervals | A disconnected violation set can yield a disconnected sharp identified set; use the #419 finite two-point example, not an unsupported claim about arbitrary relaxation. |
+| Least squares always determines a unique coefficient vector | Candidate FWL regression with redundant regressors: distinct coefficient vectors produce the same fitted value and residual. Prove the explicit example before calling it checked. |
 
 Do not turn counterexamples into blanket claims in the opposite direction. Name the precise proposition refuted, the assumptions satisfied or violated, and the domain of the conclusion.
 
@@ -104,6 +148,6 @@ Do not turn counterexamples into blanket claims in the opposite direction. Name 
 
 Before proposing the next contribution: check current upstream policies, open issues/PRs, actual reviewer decisions, dependencies, and available Lean execution. Prioritize completing already coordinated contributions over expanding the backlog. A candidate with an existing author or unresolved design question requires coordination rather than competition.
 
-For each selected task, record: source theorem and stable citation; intended specialization; existing APIs and imports; precise theorem statement and weakest assumptions; one meaningful application and relevant boundary case; placement and migration implications; proof and CI evidence on exact SHA; unresolved review questions. Keep status in the relevant GitHub issue or PR, not stale duplicated status in this file.
+For each selected task, record: source theorem and stable citation; intended specialization; existing APIs and imports; precise theorem statement and weakest assumptions; one meaningful application and relevant boundary case; placement and migration implications; proof and CI evidence on exact SHA; unresolved review questions. Keep live status in the relevant GitHub issue or PR; date any milestone snapshot here and link exact-head evidence. Recheck before acting.
 
 Update this roadmap when a research direction, useful dependency, or durable insight changes. Keep it separate from code and never merge the context branch into upstream contribution branches.
