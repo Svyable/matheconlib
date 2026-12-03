@@ -1,10 +1,10 @@
 # MathEconLib — contributor playbook (fork-only)
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 This is our working guidance for AI-assisted and human contributions to MathEconLib. It is not upstream policy or maintainer approval. Read the current upstream `CONTRIBUTING.md`, `DESIGN.md`, issue discussion, and relevant source before every contribution; those take precedence.
 
-**Keep this file off upstream PR branches.** The canonical copy lives on `Svyable/matheconlib:context`. Read it explicitly at session start. This branch contains only the playbook and is maintained independently of code; never synchronize it with upstream or fork main. The previous notes branch is retained as an archive. The initial context snapshot retains historical Git ancestry because the available GitHub connector requires a parent commit; a future orphan migration is optional and must not discard the notes. Never merge or cherry-pick this notes branch into a contribution branch. This is a public fork: record technical guidance only, not private information, credentials, or unpublished personal correspondence.
+**Keep this file off upstream PR branches.** The canonical copy lives on `Svyable/matheconlib:context`. Read it explicitly at session start. This branch contains only contributor knowledge files, including this playbook and [research.md](research.md), and is maintained independently of code; never synchronize it with upstream or fork main. The previous notes branch is retained as an archive. The initial context snapshot retains historical Git ancestry because the available GitHub connector requires a parent commit; a future orphan migration is optional and must not discard the notes. Never merge or cherry-pick this notes branch into a contribution branch. This is a public fork: record technical guidance only, not private information, credentials, or unpublished personal correspondence.
 
 ## Upstream policy: mandatory session preflight
 
@@ -62,6 +62,8 @@ Aim for work a practicing economist would find rigorous and a Lean maintainer wo
 - Choose issues that match the library's current needs; do not duplicate contributors' work or rush to submit many unverified PRs.
 
 ## Candidate research directions (not commitments)
+
+The detailed, evolving research pipeline lives in [research.md](research.md). Read it when selecting or scoping contributions; keep this file focused on durable operating principles.
 
 **Robust econometrics:** Wald (1940) → Conley, Hansen & Rossi (2012), *Plausibly Exogenous* (DOI 10.1162/REST_a_00139) → arbitrary admissible exclusion sets → a scoped specialization of Masten & Poirier (2021), *Salvaging Falsified Instrumental Variable Models* → vector moment restrictions and falsification/breakdown frontiers. Read Tamer (2010), *Partial Identification in Econometrics*, and Lewbel (2019), *The Identification Zoo* (DOI 10.1257/jel.20181361), for terminology; keep weak-IV inference separate from population identification.
 
@@ -129,6 +131,7 @@ From a contribution checkout, fetch and read the notes without switching or merg
 ```sh
 git fetch origin context
 git show FETCH_HEAD:CLAUDE.md
+git show FETCH_HEAD:research.md
 ```
 
 Here `origin` must refer to the Svyable fork. Alternatively, use the canonical GitHub file URL in an agent session. For Claude Code, a local ignored `CLAUDE.local.md` or personal project memory may reference these notes after checking local ignore rules; do not assume any particular agent automatically loads files from another branch. Never commit local instructions to a topic branch. Verify the PR file list before submission.
