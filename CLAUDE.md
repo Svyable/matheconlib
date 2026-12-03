@@ -6,6 +6,51 @@ This is our working guidance for AI-assisted and human contributions to MathEcon
 
 **Keep this file off upstream PR branches.** The canonical copy lives on `Svyable/matheconlib:context`. Read it explicitly at session start. This branch contains only the playbook and is maintained independently of code; never synchronize it with upstream or fork main. The previous notes branch is retained as an archive. The initial context snapshot retains historical Git ancestry because the available GitHub connector requires a parent commit; a future orphan migration is optional and must not discard the notes. Never merge or cherry-pick this notes branch into a contribution branch. This is a public fork: record technical guidance only, not private information, credentials, or unpublished personal correspondence.
 
+## Upstream policy: mandatory session preflight
+
+Read the current versions from upstream before planning or editing, not just these notes:
+
+- [DESIGN.md](https://github.com/matheconlib/matheconlib/blob/main/DESIGN.md): P1–P8 and M1–M5.
+- [CONTRIBUTING.md](https://github.com/matheconlib/matheconlib/blob/main/CONTRIBUTING.md): authoring, placement, names, pins, verification and review gates.
+- [REVIEWING.md](https://github.com/matheconlib/matheconlib/blob/main/docs/REVIEWING.md): semantic review criteria and house review order.
+- [TOOLING.md](https://github.com/matheconlib/matheconlib/blob/main/docs/TOOLING.md): search, reproduction and evidence procedures.
+
+Record the actual upstream base and reviewed revision in working notes. These are living policies; the following operational summary reflects the December 2, 2026 read, not a replacement for upstream. Illustrative Lean fragments and pending design proposals are not necessarily implemented API or authorized migrations.
+
+### P1–P8: design review before proof construction
+
+| Principle | Our preflight question |
+|---|---|
+| P1 — minimally constitutive definitions | Does the definition admit exactly the intended economic objects, in both directions? Put regularity assumptions at the first theorem needing them. Name and document variants explicitly. |
+| P2 — useful generalization | Does the abstraction support a second consumer, a genuinely shared theorem, simpler dependencies or a substantive intended application? Otherwise keep expressions local. Place theorems with their most useful existing definitions. |
+| P3 — compose library primitives | Reuse Mathlib and MathEconLib, keep one integrated library across fields, make carrier types explicit parameters rather than fields, and avoid competing ambient instances. A mathematical synonym should not create a parallel definition and theorem family. |
+| P4 — match representation to logical role | Separate selected data in `Type` from existence and properties in `Prop`. Use ordinary explicit economic predicates by default; typeclasses only for predictable automatic recovery. Do not migrate existing class APIs without design approval. |
+| P5 — explicit representation changes | Use reusable transformations with identity/composition and evaluation laws when warranted. State what is preserved and lost; reflection needs its own hypotheses (e.g. admissible lifts, surjectivity or domination). Avoid transport-instance cycles. |
+| P6 — total operations vs partial economic concepts | Guard division, nonintegrable Bochner integrals, conditioning on null events, density versions and pointwise vs a.e. beliefs. Prefer division-free or measure-level statements before quotient or density specializations. Never give a totalized junk value economic meaning. |
+| P7 — usable interface | Show a representative caller via the documented public umbrella. Expose semantic contracts, not arbitrary projections or implementation unfolding. Choose simp normal forms deliberately and account for elaboration, instance search and proof cost. |
+| P8 — validation | Apply the named theorem to concrete data with all hypotheses discharged; for major shared foundations, seek a standard and a materially different client. Include informative countermodels and cross-check an independent formula where available. |
+
+### M1–M5: economic-model review
+
+| Principle | Our preflight question |
+|---|---|
+| M1 — family vs instance | Which parameters, participants, institutions, beliefs, rules and candidates vary independently? Keep these distinct where useful; a small specialization need not anticipate every extension. |
+| M2 — explicit economic framework | State timing/information, true types vs observations/reports/actions, feasibility, deviations, transfers/sign, randomization, tie-breaking, participation and outside options when relevant. Document scope and departures from the cited model. |
+| M3 — solution vs existence vs selection vs algorithm | Define the solution independently of a selected witness or algorithm. Prove existence/uniqueness separately; disclose selection dependence. A universal conditional theorem is not an existence proof. |
+| M4 — implementation correctness | Give an interpretation of computational representations and prove their agreement with the mathematical specification. Distinguish exact, grid-restricted and approximate results; give an actual error bound when claimed. Classical choice is not executable computation. |
+| M5 — auditable instances | Separate inputs, assumptions and proved conclusions. State provenance of data/parameters and actual quantifier scope. A verified model does not establish that its assumptions fit real markets. |
+
+Apply these checks relative to the declared scope: not every leaf example requires a new shared carrier or two elaborate examples. In #416, for instance, the absorbing zero fixed point, selected positive steady-state branch, existence, and Golden Rule comparison must remain distinct; no convergence, lifetime welfare or general production-function result follows from the proposed fixed-point calculation.
+
+### Authoring and review contract
+
+- Follow Mathlib style/naming, upstream namespace conventions and copyright/Authors headers (preserve existing authors; credit ports). ForMathlib is for economics-independent mathematics missing in the pinned Mathlib; economic semantics belong in topic modules. Core never imports examples/tests; tests import the canonical worked development. Keep paper-specific work downstream if no shared library client warrants a port.
+- Names and binder names as well as statements are API. New layers pin public contracts through their documented umbrella alone; established contracts in `ApiStability.lean` are not to be edited around a failing proof. If a change is approved, declaration and pin move together and the PR describes the reason.
+- Review in upstream order: (1) compare statements and docstrings to the paper; (2) audit load-bearing assumptions and construct witnesses/countermodels; (3) justify abstractions; (4) sweep existing APIs and import direction; (5) check theorem applications; (6) inspect machine evidence and warnings; (7) verify docs and attribution. Incorrect docstrings about assumptions are blockers too.
+- Separate blockers, optional improvements and future redesigns. Give grounded file/line evidence and compile checkable claims at the exact reviewed SHA before asserting them. Do not treat a plausible proof, a proposed ruling, or an old CI result as a verified fact. Humans own maintainer decisions and verdicts. For stacks, record systemic feedback once and attribute blockers to the PR that owns them.
+- Use the documented lean-lsp-mcp/Loogle/LeanSearch and community prior-art searches where available. Search the pinned Mathlib and project APIs, not only latest online Mathlib. If CI did not run, reproduce the exact SHA locally when possible. Check diffs for escape hatches, broad imports, `nolint`, linter options and heartbeat overrides; narrow and justify any necessary suppression.
+- For toolchain upgrades only, keep `lean-toolchain`, `lakefile.toml` and `lake-manifest.json` aligned, restore matching cache, and keep unrelated features separate. Respect maintainer review and integration/merge-queue rules rather than treating fork CI as permission to merge.
+
 ## Research philosophy
 
 Aim for work a practicing economist would find rigorous and a Lean maintainer would find economical, readable, and useful. Build foundations, then connect them to modern research. Basic is good when it supplies a missing reusable dependency; basic is not the ceiling.
@@ -61,15 +106,16 @@ From a fresh, correctly pinned checkout, follow upstream instructions. At minimu
 
 ```sh
 lake exe cache get  # when needed
+git add path/to/NewFile.lean  # only if adding a Lean file; use actual paths
 bash scripts/update-imports.sh
 bash scripts/update-imports.sh --check
-bash scripts/check-headers.sh
+# Run the current header check specified by upstream CI
 lake build
 python3 scripts/check-proof-integrity.py
 git diff --check
 ```
 
-Run relevant focused regression tests (including numerical tests if present). Ensure no new compiler/linter warnings where practical, no `sorry`, `admit`, `native_decide`, forbidden axioms, or unjustified suppressions. Review the actual diff and tracked files; check both umbrella imports and public API pins. Inspect compiled-declaration and anonymous-example audit results per current upstream policy. Record exact commit, pinned toolchain, actual commands, exit/results, CI run/job URLs and limitations.
+Run relevant focused regression tests (including numerical tests if present). Ensure no new compiler/linter warnings where practical, no `sorry`, `admit`, `native_decide`, forbidden axioms, or unjustified suppressions. Review the actual diff and tracked files; check both umbrella imports and public API pins. Inspect compiled-declaration and anonymous-example audit results per current upstream policy. The permitted axiom set is exactly `propext`, `Classical.choice`, and `Quot.sound`; inspect `.lake/proof-integrity/report.json` and CI's proof-integrity artifact. Commit regenerated root imports where applicable. Warning-count comparisons are informational, but avoid new warnings or explain them. The standalone checker and merge-queue perform the full source audit. Record exact commit, pinned toolchain, actual commands, exit/results, CI run/job URLs and limitations.
 
 - CI `action_required`, skipped, pending, or a workflow with no jobs is not a pass. Distinguish source review, local compilation, upstream CI, integration/merge-queue verification, and maintainer acceptance.
 - If Lean is unavailable, explicitly say which checks were not run. Do not present a mathematical proof sketch or source scan as machine verification. Do not fabricate results.
