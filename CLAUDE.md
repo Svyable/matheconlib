@@ -51,6 +51,10 @@ Apply these checks relative to the declared scope: not every leaf example requir
 - Use the documented lean-lsp-mcp/Loogle/LeanSearch and community prior-art searches where available. Search the pinned Mathlib and project APIs, not only latest online Mathlib. If CI did not run, reproduce the exact SHA locally when possible. Check diffs for escape hatches, broad imports, `nolint`, linter options and heartbeat overrides; narrow and justify any necessary suppression.
 - For toolchain upgrades only, keep `lean-toolchain`, `lakefile.toml` and `lake-manifest.json` aligned, restore matching cache, and keep unrelated features separate. Respect maintainer review and integration/merge-queue rules rather than treating fork CI as permission to merge.
 
+## Econometrics coordination — maintainer direction (2026-12-04 Chicago time)
+
+[Bo's public request on #419](https://github.com/matheconlib/matheconlib/pull/419#issuecomment-7393910486) is to hold off on starting new econometrics PRs until the incoming econometrics lead has set priorities. Maintain and respond to review of existing PRs; do not initiate new econometrics implementation branches, PRs, or issues as a workaround. Keep prospective mathematical ideas in research.md, not upstream, until the lead agrees on scope and ownership. His [population-law observation](https://github.com/matheconlib/matheconlib/pull/419#pullrequestreview-6199621509) is explicitly non-blocking and leaves whether to pursue it and placement to that lead. Do not treat a reviewer suggestion as authorization or a green CI run as maintainer approval.
+
 ## Research philosophy
 
 Aim for work a practicing economist would find rigorous and a Lean maintainer would find economical, readable, and useful. Build foundations, then connect them to modern research. Basic is good when it supplies a missing reusable dependency; basic is not the ceiling.

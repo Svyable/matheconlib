@@ -30,6 +30,22 @@ The three independent follow-ups were refreshed onto upstream main `d1703fbf7eac
 
 Immediate priority: verify the exact latest heads of #419 and #420, review #418's successful checks and remaining reviewer requirements, and respond to actual maintainer feedback. Draft status is not approval to merge. Avoid further speculative PRs until the current queue is under control.
 
+### Coordination update — December 4, 2026 (Chicago time)
+
+**Pause new econometrics PRs and implementation initiatives** until the incoming econometrics lead establishes priorities, per [Bo's public request](https://github.com/matheconlib/matheconlib/pull/419#issuecomment-7393910486). Continue responding to existing review requests and maintaining existing PRs. This supersedes earlier prospective sequencing; it is not a ban on mathematical reading or internal planning.
+
+[#419's latest head b999918](https://github.com/matheconlib/matheconlib/pull/419) is open, not draft; [CI #47147575946](https://github.com/matheconlib/matheconlib/actions/runs/47147575946) passed all-project build, proof integrity, headers and imports; warnings unchanged (81 to 81). Approval and integration queue remain pending. This dated evidence does not replace checking live PR status.
+
+### Population identification — deferred research candidate
+
+[Bo's non-blocking observation on #419](https://github.com/matheconlib/matheconlib/pull/419#pullrequestreview-6199621509) identifies a measure-level generalization. Credit the observation to Bo Cowgill; the mathematical sketch below is prospective, not a compiled proof or accepted API. Do not open a new issue or PR or implement until coordinated with the incoming lead.
+
+- Arbitrary measurable state space with probability measure μ, measurable binary instrument Z, strictly positive probability of both events A_z = {Z = z}, integrable real P and Q, and arbitrary S : Set ℝ. The instrument remains binary; no topology or convexity of S is needed.
+- Define group means through normalized restricted integrals, or existing conditional-on-event APIs if appropriate. For integrable X, m_z(X) = (∫_{A_z} X dμ) / μ(A_z) in real-valued notation; ΔX = m_1(X) − m_0(X). Positive group probabilities justify normalization, and integrability passes to restricted measures.
+- A slope is structurally compatible if there exist a real intercept a and integrable U with Q = a + βP + U (state explicitly whether pointwise or μ-almost everywhere; prefer a.e. for measure-theoretic equivalence classes, subject to design agreement) and ΔU ∈ S. Linearity gives necessity, and a = 0, U = Q − βP gives sufficiency and integrability. Thus the sharp set is the same affine preimage, including the zero-stage universal/empty cases. No regression-rank, nonzero first-stage, or density assumption is necessary.
+- For an approved implementation, inspect current Mathlib and MathEconLib measure APIs first, then prove finite specialization via FinDist.toMeasure, expect_eq_integral, and the event-mass bridges to avoid parallel APIs. Check normalized conditional means agree on finite discrete spaces; exact sample arithmetic remains finite. The recent #423 changes include FinDist.toMeasure_apply and FinDist.toMeasure_real_apply; inspect exact upstream declarations and hypotheses before reuse.
+- Keep identification separate from inference and empirical validity; pointwise versus a.e. equality, nonintegrable variables, null groups, and zero first stage must be explicit. Placement, ownership, and whether to pursue this at all remain with the incoming lead.
+
 ## Track 1 — Econometrics: identification and regression geometry
 
 ### 1A. Robust identification
