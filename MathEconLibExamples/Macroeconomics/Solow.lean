@@ -26,6 +26,12 @@ grows by the gross factor `Γ` each period. Capital per effective worker therefo
 and consumption per effective worker is the unsaved output `(1 - s) * f k`. With population
 growth `n` and labor-augmenting technical progress `g`, the factor is `Γ = (1 + n) * (1 + g)`.
 
+The economic setting has `0 ≤ s ≤ 1`, `0 < δ ≤ 1`, `0 < Γ`, and nonnegative output on
+nonnegative capital. Each theorem assumes only the conditions it uses: the steady-state
+identities need `Γ ≠ 0`, and feasibility adds the remaining bounds. `capitalStep` divides by
+`Γ` with Lean's total division, so at `Γ = 0` it returns `0` and has no economic meaning; no
+result here concerns that case.
+
 A steady state is a fixed point of this update. The general results say that `k` is a steady
 state exactly when investment covers break-even investment, `s * f k = (Γ - 1 + δ) * k`, and that
 steady-state consumption is then output net of break-even investment, `f k - (Γ - 1 + δ) * k`,
@@ -69,6 +75,13 @@ household.
 
 ## References
 
+This is a textbook formalization, not a new result. Solow (1956) works in continuous time,
+without depreciation or technical progress, with capital per worker following
+`r' = s * F(r, 1) - n * r`. This module uses the discrete-time analogue with depreciation and
+labor-augmenting progress and covers only its steady-state relations. Phelps (1961)
+characterizes the Golden Rule by the condition that the marginal product of capital equal the
+growth rate; here the maximization is stated directly, so no differentiability is assumed.
+
 Robert M. Solow (1956), *A Contribution to the Theory of Economic Growth*,
 *Quarterly Journal of Economics* **70**(1), 65–94.
 [DOI: 10.2307/1884513](https://doi.org/10.2307/1884513).
@@ -82,7 +95,7 @@ Edmund S. Phelps (1961), *The Golden Rule of Accumulation: A Fable for Growthmen
 
 open Function
 
-namespace MathEconLib.Examples.Macroeconomics
+namespace MathEconLib.Examples.Macroeconomics.Solow
 
 /-! ### The general capital update -/
 
@@ -224,4 +237,4 @@ theorem consumption_sqrtSteadyState_eq_iff (hs : 0 ≤ s) (hδ : 0 < δ) :
 
 end Sqrt
 
-end MathEconLib.Examples.Macroeconomics
+end MathEconLib.Examples.Macroeconomics.Solow

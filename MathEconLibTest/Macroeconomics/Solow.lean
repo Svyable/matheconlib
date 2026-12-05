@@ -20,7 +20,7 @@ This module contains only `example`s and belongs to `MathEconLibTest`.
 -- This module only contains `example`s, which are never public.
 set_option linter.privateModule false
 
-open Function MathEconLib.Examples.Macroeconomics
+open Function MathEconLib.Examples.Macroeconomics.Solow
 
 namespace SolowCompatibility
 
