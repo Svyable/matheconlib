@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
 public import MathEconLib.GeneralEquilibrium.PureExchange.Existence
+public import MathEconLib.GeneralEquilibrium.PureExchange.Welfare
 
 /-!
 # Finite pure-exchange equilibrium
@@ -24,7 +25,12 @@ existence assumptions. Supply `PreferenceRegularity` and positive individual end
 price-response proof machinery. Worked examples and public-import tests exercise the public
 interface separately.
 
-The theorem follows Victor H. Aguiar's ECON 803 convex-preference appendix and the classical
-Arrow–Debreu/Debreu fixed-point method; full source references and the specialization's scope
-are documented in `PureExchange/Existence.lean`.
+`PureExchange/Welfare.lean` states the First Welfare Theorem with the ordinal Pareto predicates
+of `MathEconLib.Welfare`. Feasibility allows free disposal. Every equilibrium is weakly Pareto
+efficient when there is at least one household, and Pareto efficient when every household's
+preference is locally nonsatiated on the orthant.
+
+The existence theorem follows Victor H. Aguiar's ECON 803 convex-preference appendix and the
+classical Arrow–Debreu/Debreu fixed-point method; full source references and the
+specialization's scope are documented in `PureExchange/Existence.lean`.
 -/
