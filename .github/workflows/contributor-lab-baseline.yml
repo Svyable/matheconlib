@@ -1,0 +1,47 @@
+name: Contributor lab baseline
+on:
+  push:
+    branches: [contribution-readiness]
+    paths:
+      - '.github/workflows/contributor-lab-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: contributor-lab-baseline
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      BASE: 6795adb2db3a7ee7295d4c6481c13b06a95d4527
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact public upstream snapshot
+        run: |
+          git clone --no-checkout https://github.com/matheconlib/matheconlib.git upstream
+          git -C upstream checkout --detach "$BASE"
+          git -C upstream rev-parse HEAD
+          cat upstream/lean-toolchain
+      - name: Install Lean version manager
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cold baseline with Mathlib cache
+        run: |
+          python3 contributor-lab/preflight.py --repo upstream --sha "$BASE" --out "$RUNNER_TEMP/evidence/cold" --cache-get
+      - name: Warm baseline on same checkout
+        run: |
+          python3 contributor-lab/preflight.py --repo upstream --sha "$BASE" --out "$RUNNER_TEMP/evidence/warm"
+      - name: Upload evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contributor-baseline-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+          retention-days: 7
