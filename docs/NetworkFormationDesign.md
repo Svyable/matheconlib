@@ -1,7 +1,8 @@
 # Economic networks: formation foundation contract (proposal)
 
 Status: design only; no Lean declarations added or approved. Parent upstream
-[design index #234](https://github.com/matheconlib/matheconlib/issues/234).
+[design index #234](https://github.com/matheconlib/matheconlib/issues/234);
+scoped proposal [#475](https://github.com/matheconlib/matheconlib/issues/475).
 Base inspected: upstream 6795adb2db3a7ee7295d4c6481c13b06a95d4527.
 Mathlib pin: 56a005855ea17e0b0958f73ec801ae140b0a1679 (Lean 4.35.0).
 Original economic source: Jackson and Wolinsky (1996), *A Strategic Model of
@@ -50,6 +51,11 @@ Pinned mathematical APIs inspected:
 - [Finite.lean:168–244](https://github.com/leanprover-community/mathlib4/blob/56a005855ea17e0b0958f73ec801ae140b0a1679/Mathlib/Combinatorics/SimpleGraph/Finite.lean#L168-L244):
   neighborFinset, mem_neighborFinset, degree. Check local classical
   decidability and graph-specific Fintype instances when elaborating.
+- [Maps.lean:203–216](https://github.com/leanprover-community/mathlib4/blob/56a005855ea17e0b0958f73ec801ae140b0a1679/Mathlib/Combinatorics/SimpleGraph/Maps.lean#L203-L216):
+  `Equiv.simpleGraph`, its inverse and composition. For e : I ≃ J, use
+  u' j K = u (e.symm j) (e.simpleGraph.symm K); prove graph relabeling
+  commutes with single-edge sup/sdiff via adjacency before transporting
+  stability. No second graph isomorphism carrier.
 - [Metric.lean:55–264](https://github.com/leanprover-community/mathlib4/blob/56a005855ea17e0b0958f73ec801ae140b0a1679/Mathlib/Combinatorics/SimpleGraph/Metric.lean#L55-L264):
   edist_ne_top_iff_reachable, edist_eq_one_iff_adj, edist_eq_two_iff,
   dist_eq_zero_iff_eq_or_not_reachable. Never exponentiate an unguarded
@@ -119,6 +125,63 @@ adding any public welfare declaration.
   indifferent). Prove all eight graphs unstable, not by assuming a dynamic
   convergence process.
 
+### Constructive stability and exact selection (optional later package)
+
+For finite I and the same additive link payoffs, define a strict adjustment
+relation on graphs using the original payoff comparisons (not L/H membership):
+delete an existing edge if either endpoint strictly gains, or insert an
+absent edge if both weakly gain and at least one strictly gains.
+Prove that an adjustment is exactly a toggle of one edge in
+(E(L) minus E(G)) or (E(G) minus E(H)), using the marginal-value identities.
+No waiting, neutral moves, simultaneous moves or arbitrary unilateral
+formation. This is a relation, not a scheduling mechanism or a Nash game.
+
+Define D(G) = |E(L) minus E(G)| + |E(G) minus E(H)| and
+C(G) = (G ⊓ H) ⊔ L. Use Mathlib finite edge sets and graph lattice operations.
+The following are proposed theorem targets, not compiled declarations:
+
+1. D(G)=0 iff G is pairwise stable. The number of distinct admissible
+   successor graphs equals D(G), since each defective unordered edge
+   has exactly one corrective toggle.
+2. Every adjustment G→K decreases D by exactly one and leaves C invariant.
+   Each edge can be corrected at most once; other edge states are unaffected
+   by a toggle. Thus no infinite strict-adjustment path exists.
+3. A finite path ending at a graph with no successor has length D(G₀)
+   and terminal graph C(G₀). Every maximal strict-adjustment path terminates;
+   every finite prefix with positive D can be extended. Induction on D
+   suffices. No scheduler fairness assumption is needed for paths consisting
+   exclusively of admissible adjustments. A process allowing idle steps
+   need not terminate without additional assumptions.
+4. C is a monotone, idempotent retraction onto the graph interval [L,H].
+   It adds required edges, removes forbidden ones, and preserves every
+   optional mutually-zero edge. It is neither necessarily extensive nor
+   necessarily contractive on the graph order.
+5. With Hamming edge distance d(G,K)=|E(G) symmetric-difference E(K)|,
+   C(G) is the unique stable graph minimizing d(G,K), with minimum D(G).
+   Every stable K must differ from G on all defective edges, and differing
+   on any optional edge increases distance strictly. This is an exact
+   adjustment-cost statement for unit-cost edge edits, not a welfare claim.
+6. Stable graphs correspond bijectively to subsets of E(H) minus E(L),
+   via taking the union with E(L). Their number is 2^k, where k counts
+   optional unordered edges. Do not count ordered endpoints twice.
+
+Maximum path length is at most |E(complete)|=n choose 2, including n=0,1.
+A deterministic enumeration algorithm could be a later client, with
+computable weights and a finite enumeration; real-valued theorem data
+alone do not make a computable comparison oracle. No algorithm or new
+public path carrier is required for this contract.
+
+Welfare is not a Lyapunov function for these moves: a link with values
+(2,-1) is deleted at the negative endpoint's request, reducing total
+welfare by one. The integer defect count, not total utility, certifies
+termination. For nonadditive payoffs the earlier three-agent counterexample
+has a directed adjustment cycle and no stable network. Do not generalize
+this result to externalities, neutral toggles, capacity constraints or
+arbitrary pairwise formation dynamics.
+
+Keep this constructive result out of the first PR unless explicitly agreed;
+the local stability and additive characterization remain the first scope.
+
 ## Third package: symmetric connections model
 
 Finite I; δ,c real data, assumptions 0<δ<1 and c≥0 at theorem level.
@@ -163,9 +226,34 @@ proof integrity and no new warnings. Only standard permitted axioms.
 No Lean/Lake executable was available in the local environment for this
 design; no compilation or proof audit claimed.
 
-Independent arithmetic validation (not Lean proof): exhaustive finite test of
-all 729 directed off-diagonal weight profiles in {-1,0,1} on three vertices
-and all eight graphs (5,832 cases) confirmed the stability interval and
-the existence-of-stable-welfare-maximizer criterion. Exact rational
-enumeration confirmed the eight connections-model welfare values. These are
-bounded checks, not a proof of the general statements.
+## Reproducible bounded checks
+
+Run `node docs/network_formation_checks.js` from the repository root.
+The standalone regression oracle calculates payoffs and blocking toggles
+directly and compares them with the proposed graph formulas. It is design
+evidence only: not imported into Lean, not a CI gate, and not a proof.
+
+Executed the same JS check logic in a JavaScript runtime, with results:
+
+| Directed weight domain | Profiles | Graph/profile cases | Blocking transitions | Welfare-incompatible profiles |
+| --- | ---: | ---: | ---: | ---: |
+| {-1,0,1} | 729 | 5,832 | 7,776 | 0 |
+| {-2,-1,0,1,2} | 15,625 | 125,000 | 180,000 | 3,458 |
+
+All assertions passed: stability/welfare intervals, stable count,
+compatibility, exact welfare loss, defect count, every maximal adjustment
+path's length and endpoint, unique nearest stable graph, and the two
+nonadditive three-agent examples. The first domain cannot generate a
+positive-surplus link with a negative endpoint; the second explicitly
+exercises that failure mode. Connections arithmetic is exact in units of
+1/16; the check does not claim arbitrary-parameter validation. The
+externality example checks all eight graphs. No general proof is inferred
+from this finite enumeration.
+
+A targeted public literature/Lean search found economic treatments of
+pairwise stability and its distinction from Nash stability, but did not
+establish an existing reusable Lean implementation of this package.
+This is not an exhaustive audit. For the different solution concepts see
+Calvó-Armengol and İlkılıç (2009),
+[Pairwise-stability and Nash equilibria in network formation](https://doi.org/10.1007/s00182-008-0140-7).
+No results from that paper are claimed here.
