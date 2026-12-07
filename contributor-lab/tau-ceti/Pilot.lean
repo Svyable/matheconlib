@@ -69,7 +69,8 @@ theorem employment_stationary :
   intro j
   rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
   fin_cases j <;>
-    norm_num [employmentLaw, employmentRow, FinDist.mixture_pmf, FinDist.pure_pmf]
+    norm_num [employmentLaw, employmentRow, ← FinDist.pmf_eq_coe,
+      FinDist.mixture_pmf, FinDist.pure_pmf]
 
 -- The abstract theorem applies to the same concrete kernel.
 example : ∃ μ : FinDist (Fin 2), FinDist.finMixture μ employmentRow = μ :=
@@ -81,7 +82,7 @@ theorem identity_stationary (μ : FinDist (Fin 2)) :
   apply FinDist.ext
   intro j
   rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
-  fin_cases j <;> simp [FinDist.pure_pmf]
+  fin_cases j <;> simp
 
 example : (FinDist.pure (0 : Fin 2)) ≠ FinDist.pure 1 := by
   intro h
@@ -99,7 +100,8 @@ theorem flip_stationary : FinDist.finMixture halfLaw flipRow = halfLaw := by
   apply FinDist.ext
   intro j
   rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
-  fin_cases j <;> norm_num [halfLaw, flipRow, FinDist.mixture_pmf, FinDist.pure_pmf]
+  fin_cases j <;> norm_num [halfLaw, flipRow, ← FinDist.pmf_eq_coe,
+    FinDist.mixture_pmf, FinDist.pure_pmf]
 
 theorem flip_zero : FinDist.finMixture (FinDist.pure 0) flipRow = FinDist.pure 1 := by
   apply FinDist.ext
