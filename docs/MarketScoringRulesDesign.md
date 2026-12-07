@@ -4,14 +4,14 @@ Status: design companion to upstream [#483](https://github.com/matheconlib/mathe
 
 ## Minimal theorem set
 
-Use the proposed `ScoringRule D` on admissible probability laws and the integrability guard from #354. Denote expected score by E(p,q), regret by D(p,q)=E(p,p)-E(p,q), and incremental settlement by pay(r,q,y)=S(q,y)-S(r,y). Fix the trader's belief p and incumbent r independently of the submitted q.
+Use the proposed `ScoringRule D` on admissible probability laws and the integrability guard from #354. Denote expected score by E(p,q), regret by R(p,q)=E(p,p)-E(p,q), and incremental settlement by pay(r,q,y)=S(q,y)-S(r,y). Fix the trader's belief p and incumbent r independently of the submitted q.
 
 1. Integrability: pay(r,q,·) is integrable under p by subtraction of the two integrable scores.
 2. Expected settlement: integral_sub yields E(p,q)-E(p,r).
-3. **Exact incentive gap:** expected settlement = D(p,r)-D(p,q). This is an algebraic identity under the integrability assumption, not propriety. Subtracting the expected payment of q from that of p gives exactly D(p,q). Under propriety this is nonnegative; strict propriety gives strict inequality for q ≠ p. At q=r the expected and realized payment are zero.
+3. **Exact incentive gap:** expected settlement = R(p,r)-R(p,q). This is an algebraic identity under the integrability assumption, not propriety. Subtracting the expected payment of q from that of p gives exactly R(p,q). Under propriety this is nonnegative; strict propriety gives strict inequality for q ≠ p. At q=r the expected and realized payment are zero.
 4. Telescoping: for reports u : ℕ → D and n : ℕ, the sum over Finset.range n of pay(u t,u (t+1),y) equals S(u n,y)-S(u 0,y). Proof by induction on n, using Finset.sum_range_succ and additive cancellation. Only the first n+1 reports matter. n=0 is included.
 5. Outcome-wise net subsidy: if every S(q,y) ≤ B(y), the preceding total is ≤ B(y)-S(u 0,y). No expectation, propriety, or integrability is needed for the pointwise telescoping/bound. If a uniform scalar bound K holds for every y, it is also a bound on the realized net payout. Do not confuse gross payouts, margin, or individual trader exposure with net payout.
-6. Optional later sharpening: for a finite outcome space and an attainable maximizing report at each y, the least outcome-independent bound is max_y (B(y)-S(r,y)) when B(y)=max_q S(q,y). Attainability matters for sharpness; no need for an abstract supremum API in the initial PR.
+6. Optional later sharpening: for a nonempty finite outcome space and an attainable maximizing report at each y, the least outcome-independent bound is max_y (B(y)-S(r,y)) when B(y)=max_q S(q,y). Attainability matters for sharpness; no need for an abstract supremum API in the initial PR.
 
 ## Concrete Brier contracts
 
@@ -20,7 +20,7 @@ Binary event with q = probability of outcome true. Under the roadmap normalizati
 - S(q,true) = 1 - 2(1-q)^2
 - S(q,false) = 1 - 2q^2
 - E(p,q) = 1 - 2[p(1-p)+(p-q)^2]
-- D(p,q) = 2(p-q)^2
+- R(p,q) = 2(p-q)^2
 
 Hence expected incremental payment is 2[(p-r)^2-(p-q)^2]. For r=2/5, p=7/10:
 
@@ -67,7 +67,7 @@ The first term is zero only at u and the second is nonnegative since the minimum
 - **Gross versus net:** alternate the binary reports 0 and 1, starting and finishing at 0. Conditional on outcome true, each pair of trades pays +2 and −2. After m pairs net settlement is zero, but gross positive payments total 2m. A bounded net subsidy is not a gross payout or collateral guarantee, even for bounded Brier scores.
 - **Risk aversion:** for p=0.7 and r=0.4, use utility u(x)=x−x²/4, strictly increasing on the interior of [−2,2] and strictly concave. Truthful q=0.7 has expected monetary payment 0.18 but expected utility 0.0963. Reporting q=0.6 has expected monetary payment 0.16 but expected utility 0.12. Thus strict properness of a monetary score is not strict propriety of its utility-transformed payments.
 - **Fees:** a fixed fee of 0.20 assessed only when a trader updates makes the best gross expected gain 0.18 insufficient to justify trading. No fee is assessed for abstention. Truthful reporting is still the best submitted forecast conditional on incurring the same fee, but truthful participation need not be optimal.
-- **Constrained reports:** if admissible trades exclude the belief p, the exact identity instead selects a feasible regret minimizer, if one exists. Do not claim existence or uniqueness for arbitrary feasible sets; a discrete feasible set can contain equally distant reports.
+- **Constrained reports:** retain p in the scoring-rule domain D, but restrict feasible submissions to a subset A of D. If p is excluded from A, the exact identity selects a feasible regret minimizer, if one exists. With p=1/2, incumbent r=1/4 and A={1/4,3/4}, both reports tie. With A=(0,1/2), each q in A can be improved by reporting (q+1/2)/2, so no maximizer exists. These examples restrict trades, not the underlying domain on which propriety and regret are defined.
 - **Dynamic strategic dependence:** a trader with p=0.7 and initial r=0.4 trades twice, with an intervening agent deterministically reporting 1−q after the trader's first report q. The trader's last optimal report is p. Their combined expected payment is 2[(p−r)²−(p−q)²+(p−(1−q))²]. First reporting p yields 0.50, while first reporting 1 yields 0.98. This deliberately stylized response policy demonstrates why myopic truthfulness does not imply dynamic incentive compatibility.
 - **Weak propriety:** a constant score is proper but all reports tie. Strict propriety is necessary for the asserted unique optimum, not for the expected-payment identity or telescoping.
 - **Domain and integrability:** all reports compared must be admissible; all relevant score functions must be integrable under the fixed belief. A totalized integral of a nonintegrable function is not a substitute for an expected payoff. Extended-real log scores with boundary zeros need separate treatment; subtracting two negative infinities is undefined.
@@ -80,4 +80,10 @@ Run from the repository root:
 python3 -m unittest discover -s docs -p test_market_scoring_rules.py -v
 ```
 
-The independent standard-library reference model uses exact rational arithmetic. It exhaustively checks the denominator-four simplex grids of sizes one through four (46,376 belief/incumbent/report triples), 3,905 binary paths with zero through four updates at both outcomes, the sharp bound and uniform minimax cases, the documented rational payouts, and selected assumption failures. The grid is intentionally finite, so this is regression evidence rather than a general proof or validation of Lean declarations. The dynamic counterexample above is a separate algebraic derivation. The Python file is not a production trading implementation or a replacement for the library's normal CI. Once #354 is agreed, transfer these contracts to the checked Lean application without introducing a parallel scoring-rule abstraction.
+The separate Python standard-library reference model uses exact rational arithmetic. It exhaustively checks the denominator-four simplex grids of sizes one through four (46,376 belief/incumbent/report triples), 3,905 binary paths with zero through four updates at both outcomes, the sharp bound and uniform minimax cases, the documented rational payouts, and selected assumption failures. The grid is intentionally finite, so this is regression evidence rather than a general proof or validation of Lean declarations. The dynamic counterexample is also checked directly by summing the first and last payments at each outcome. Additional tests check the two exact risk-utility values, ties and an improving sequence in a restricted feasible set, and expected-payment linearity, offset cancellation and telescoping for an arbitrary nonproper score table. The improving sequence is illustrative; the preceding analytical argument establishes nonattainment. The Python file is not a production trading implementation or a replacement for the library's normal CI. Once #354 is agreed, transfer these contracts to the checked Lean application without introducing a parallel scoring-rule abstraction.
+
+## Self-referee disposition
+
+Review of the design and reference tests, not independent maintainer approval. The algebraic regret identity, telescoping, sharp finite-simplex bound and unique uniform minimax initialization are correct under their stated hypotheses. The finite-simplex sharpening should remain a separately scoped worked application of package 3 and package 38; do not broaden the general API solely to accommodate it.
+
+Reproduced the original five tests against Git blob 15769ff3616907d476bb83da1d0f3dec76d1ef28. The revised eight tests passed locally against blob 799c7605df713335c939634bdc326a7414e5168e (Python 3.10+ required for zip(strict=True)). The numerical assertions do not establish general theorems or cover the measurable-space integrability contract. No Lean build or proof-integrity result is claimed. Before upstream implementation, obtain design agreement on #354 and #483, then verify the actual API, prove the general lemmas, and add a named Lean application. Do not substitute this self-review for the required maintainer review.
