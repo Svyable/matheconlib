@@ -10,7 +10,7 @@ open scoped BigOperators
 
 namespace TauCetiPilot
 
-variable {S : Type*} [Fintype S] [Nonempty S]
+variable {S : Type*} [Fintype S]
 
 -- Extend the existing finite mixture coordinate formula to the ambient vector space.
 private def transitionLinear (P : S → FinDist S) (x : S → ℝ) : S → ℝ :=
@@ -21,7 +21,7 @@ private theorem transitionLinear_continuous (P : S → FinDist S) :
   apply continuous_pi
   intro j
   unfold transitionLinear
-  exact continuous_finset_sum _ (fun i _ => (continuous_apply i).mul continuous_const)
+  exact continuous_finsetSum Finset.univ (fun i _ => (continuous_apply i).mul continuous_const)
 
 private theorem transitionLinear_mapsTo (P : S → FinDist S) :
     MapsTo (transitionLinear P) (stdSimplex ℝ S) (stdSimplex ℝ S) := by
@@ -33,13 +33,15 @@ private theorem transitionLinear_mapsTo (P : S → FinDist S) :
   rw [h]
   exact (FinDist.finMixture μ P).property
 
+variable [Nonempty S]
+
 /-- Arbitrary finite stochastic rows have a stationary law; no positivity assumption. -/
 theorem exists_stationary (P : S → FinDist S) :
     ∃ μ : FinDist S, FinDist.finMixture μ P = μ := by
   classical
   let C := stdSimplex ℝ S
-  have hC : IsCompact C := isCompact_stdSimplex
-  have hconv : Convex ℝ C := convex_stdSimplex
+  have hC : IsCompact C := isCompact_stdSimplex ℝ S
+  have hconv : Convex ℝ C := convex_stdSimplex ℝ S
   have hne : C.Nonempty := ⟨(FinDist.uniform : FinDist S).pmf, (FinDist.uniform : FinDist S).property⟩
   let f : C(C, C) :=
     ⟨fun x => ⟨transitionLinear P x.val, transitionLinear_mapsTo P x.property⟩,
