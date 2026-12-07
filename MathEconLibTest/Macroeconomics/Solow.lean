@@ -126,3 +126,42 @@ example :
     kStar (1 / 2) (1 / 2) < kStar (3 / 4) (1 / 2) ∧
       cStar (3 / 4) (1 / 2) < cStar (1 / 2) (1 / 2) :=
   higherSaving_comparison
+
+-- Capital-space certificate, available through the examples umbrella.
+example (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
+    m * (cStar (1 / 2) m - (Real.sqrt k - m * k)) =
+      (m * Real.sqrt k - 1 / 2) ^ 2 :=
+  sqrt_goldenRule_gap m k hm hk
+
+example (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
+    Real.sqrt k - m * k = cStar (1 / 2) m ↔ k = kStar (1 / 2) m :=
+  sqrt_goldenRule_eq_iff m k hm hk
+
+-- At Γ = 3/2 and δ = 1/2, the net break-even coefficient is one.
+-- Half saving attains the Golden Rule capital 1/4.
+example : Function.IsFixedPt (step Real.sqrt (1 / 2) (1 / 2) (3 / 2)) (1 / 4) := by
+  have h := isFixedPt_goldenRule_of_growth (1 / 2) (3 / 2) (by norm_num) (by norm_num)
+  have he : kStar (1 / 2) (3 / 2 - 1 + 1 / 2) = 1 / 4 := by norm_num [kStar]
+  rw [he] at h
+  exact h
+
+-- Full saving has a distinct positive fixed point, but cannot beat half saving.
+example :
+    consumption Real.sqrt 1 1 ≤
+      consumption Real.sqrt (1 / 2) (kStar (1 / 2) (3 / 2 - 1 + 1 / 2)) := by
+  apply consumption_le_goldenRule_of_isFixedPt 1 (1 / 2) (3 / 2) 1
+    (by norm_num) (by norm_num) (by norm_num)
+  apply (isFixedPt_step_iff _ _ _ _ _ (by norm_num)).2
+  norm_num [Real.sqrt_one]
+
+-- The absorbing zero has the exact same consumption loss as full saving
+-- in this parameterization: both miss the attainable consumption of 1/4.
+example : cStar (1 / 2) 1 - (Real.sqrt 0 - 1 * 0) = 1 / 4 := by
+  have h := sqrt_goldenRule_gap 1 0 (by norm_num) (by norm_num)
+  norm_num [Real.sqrt_zero] at h ⊢
+  exact h
+
+example : cStar (1 / 2) 1 - (Real.sqrt 1 - 1 * 1) = 1 / 4 := by
+  have h := sqrt_goldenRule_gap 1 1 (by norm_num) (by norm_num)
+  norm_num [Real.sqrt_one] at h ⊢
+  exact h
