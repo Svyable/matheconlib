@@ -37,6 +37,8 @@ saving shares, in particular the economically admissible interval `[0, 1]`.
 A capital-space certificate also covers nonunit growth when net break-even
 investment is positive: the scaled consumption loss is an exact square, so
 the optimum dominates every nonnegative fixed point, including zero.
+Here `kStar s m` and `cStar s m` reuse the algebraic unit-growth formulas
+with `m = Γ - 1 + δ`, not a redefinition of the depreciation rate.
 
 This example does not claim general existence of a positive steady state,
 convergence, or optimality along transition paths.
@@ -214,10 +216,8 @@ theorem higherSaving_comparison :
       (fun h => (by norm_num : (3 / 4 : ℝ) ≠ 1 / 2)
         ((cStar_eq_goldenRule_iff _ _ (by norm_num) (by norm_num)).1 h))
 
-
-/-- Exact scaled consumption loss relative to the Golden Rule for square-root
-production, with positive net break-even investment coefficient `m`.
-The identity itself holds without a sign assumption on `m`. -/
+/-- Completing the square for scaled steady-state consumption under square-root
+production. The identity itself holds without a sign assumption on `m`. -/
 theorem sqrt_goldenRule_loss (m k : ℝ) (hk : 0 ≤ k) :
     m * (Real.sqrt k - m * k) =
       1 / 4 - (m * Real.sqrt k - 1 / 2) ^ 2 := by
@@ -296,5 +296,18 @@ theorem sqrt_goldenRule_eq_iff (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
     change cStar (1 / 2) m =
       Real.sqrt (kStar (1 / 2) m) - (1 - 1 + m) * kStar (1 / 2) m at hc
     simpa using hc.symm
+
+/-- At any nonnegative fixed point, Golden Rule consumption is attained
+exactly at Golden Rule capital, under the actual growth and depreciation
+parameters. In particular, the absorbing zero cannot tie this optimum. -/
+theorem consumption_eq_goldenRule_iff_of_isFixedPt (s δ Γ k : ℝ)
+    (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk : 0 ≤ k)
+    (hf : Function.IsFixedPt (step Real.sqrt s δ Γ) k) :
+    consumption Real.sqrt s k =
+      consumption Real.sqrt (1 / 2) (kStar (1 / 2) (Γ - 1 + δ)) ↔
+      k = kStar (1 / 2) (Γ - 1 + δ) := by
+  change consumption Real.sqrt s k = cStar (1 / 2) (Γ - 1 + δ) ↔ _
+  rw [consumption_eq_of_isFixedPt _ _ _ _ _ hΓ hf]
+  exact sqrt_goldenRule_eq_iff _ _ hm hk
 
 end MathEconLib.Examples.Macroeconomics.Solow
