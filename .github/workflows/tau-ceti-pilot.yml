@@ -18,6 +18,7 @@ jobs:
     env:
       ECON: 7da15469f06d4bfd847a1713cdab75c82b488118
       MATHLIB: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+      EXPECTED_TAU: d91980bdc255e6e50506be147ad9bcb88eb9fcc0
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +35,7 @@ jobs:
           cd "$RUNNER_TEMP/pilot"
           git clone --quiet --depth 1 --branch v4.36.0 https://github.com/TauCetiProject/TauCeti.git "$RUNNER_TEMP/tauceti"
           TAU=$(git -C "$RUNNER_TEMP/tauceti" rev-parse HEAD)
+          test "$TAU" = "$EXPECTED_TAU"
           printf '%s\n' "MathEconLib=$ECON" "TauCeti=$TAU" "Mathlib=$MATHLIB" | tee "$RUNNER_TEMP/evidence/pins.txt"
           git clone --quiet --no-checkout https://github.com/matheconlib/matheconlib.git "$RUNNER_TEMP/econ"
           git -C "$RUNNER_TEMP/econ" checkout --detach "$ECON"
@@ -97,11 +99,18 @@ jobs:
           import os, re
           from pathlib import Path
           log = (Path(os.environ["RUNNER_TEMP"])/"evidence/proof.log").read_text()
-          m = re.search(r"'TauCetiPilot\.exists_stationary' depends on axioms: \[([^\]]*)\]", log)
-          assert m, "Missing named theorem axiom report"
-          actual = {x.strip() for x in m.group(1).split(",") if x.strip()}
-          assert actual <= {"propext","Classical.choice","Quot.sound"}, actual
-          print("Named theorem axiom allowlist passed:", actual)
+          names = ["exists_stationary", "employment_stationary", "identity_stationary",
+                   "flip_stationary", "flip_zero", "flip_one"]
+          for name in names:
+              m = re.search(r"'TauCetiPilot\." + name + r"' depends on axioms: \[([^\]]*)\]", log)
+              if m:
+                  actual = {x.strip() for x in m.group(1).split(",") if x.strip()}
+              elif f"'TauCetiPilot.{name}' does not depend on any axioms" in log:
+                  actual = set()
+              else:
+                  raise AssertionError(f"Missing axiom report: {name}")
+              assert actual <= {"propext","Classical.choice","Quot.sound"}, (name, actual)
+              print("Named theorem axiom allowlist passed:", name, sorted(actual))
           PY
       - name: Warm repeat
         working-directory: ${{ runner.temp }}/pilot
