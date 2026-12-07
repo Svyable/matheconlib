@@ -49,3 +49,35 @@ Since S(q,y)≤1, from arbitrary initial r∈[0,1] the sharp net bound is max(2r
 Risk-neutral trader, isolated trade, fixed outcome law across reports, unrestricted admissible reports, and exact settlement. Budget-constrained or risk-averse traders, repeated strategic interactions, fees, endogenous outcomes, and LMSR/cost-function duality are excluded. The expected payment is not a guaranteed realized profit.
 
 Reference: Robin Hanson (2003), *Combinatorial Information Market Design*, Information Systems Frontiers 5, 107–119, [paper](https://mason.gmu.edu/~rhanson/combobet.pdf). This note follows the theorem scope of upstream package 38; it is not a formalization of the entire paper.
+
+## Robustness extension: finite-simplex sharpness
+
+This is a mathematical derivation for the full nonempty finite simplex, not a new API proposal. For n≥1 outcomes and simplex report q, the Brier reward at outcome y is S(q,y)=1−||q−e_y||², with e_y the point mass at y. Thus its maximum is exactly 1 and attained at e_y. For incumbent r, the sharp outcome-wise net settlement bound is ||r−e_y||². The uniform-over-outcomes sharp bound is
+
+K(r)=1+∑ᵢrᵢ²−2 minᵢ rᵢ.
+
+Choose an outcome minimizing rᵢ and finish at its point mass to attain the bound in one trade. Telescoping proves no path can exceed it. For n≥1, with u uniform,
+
+K(r)−(1−1/n) = ||r−u||² + 2(1/n−minᵢrᵢ) ≥ 0.
+
+The first term is zero only at u and the second is nonnegative since the minimum cannot exceed the mean. Uniform initialization therefore uniquely minimizes the worst-case subsidy, with value 1−1/n. The n=1 case gives zero, not an exception. This sharpness argument requires all point masses admissible and every outcome considered possible for liability purposes; otherwise the formula remains an upper bound, not necessarily attainable. This is an optional Brier application after package 3, not a prerequisite for the general package 38 identities.
+
+## Economic adversarial cases
+
+- **Gross versus net:** alternate the binary reports 0 and 1, starting and finishing at 0. Conditional on outcome true, each pair of trades pays +2 and −2. After m pairs net settlement is zero, but gross positive payments total 2m. A bounded net subsidy is not a gross payout or collateral guarantee, even for bounded Brier scores.
+- **Risk aversion:** for p=0.7 and r=0.4, use utility u(x)=x−x²/4, strictly increasing on the interior of [−2,2] and strictly concave. Truthful q=0.7 has expected monetary payment 0.18 but expected utility 0.0963. Reporting q=0.6 has expected monetary payment 0.16 but expected utility 0.12. Thus strict properness of a monetary score is not strict propriety of its utility-transformed payments.
+- **Fees:** a fixed fee of 0.20 assessed only when a trader updates makes the best gross expected gain 0.18 insufficient to justify trading. No fee is assessed for abstention. Truthful reporting is still the best submitted forecast conditional on incurring the same fee, but truthful participation need not be optimal.
+- **Constrained reports:** if admissible trades exclude the belief p, the exact identity instead selects a feasible regret minimizer, if one exists. Do not claim existence or uniqueness for arbitrary feasible sets; a discrete feasible set can contain equally distant reports.
+- **Dynamic strategic dependence:** a trader with p=0.7 and initial r=0.4 trades twice, with an intervening agent deterministically reporting 1−q after the trader's first report q. The trader's last optimal report is p. Their combined expected payment is 2[(p−r)²−(p−q)²+(p−(1−q))²]. First reporting p yields 0.50, while first reporting 1 yields 0.98. This deliberately stylized response policy demonstrates why myopic truthfulness does not imply dynamic incentive compatibility.
+- **Weak propriety:** a constant score is proper but all reports tie. Strict propriety is necessary for the asserted unique optimum, not for the expected-payment identity or telescoping.
+- **Domain and integrability:** all reports compared must be admissible; all relevant score functions must be integrable under the fixed belief. A totalized integral of a nonintegrable function is not a substitute for an expected payoff. Extended-real log scores with boundary zeros need separate treatment; subtracting two negative infinities is undefined.
+
+## Executable regression evidence
+
+Run from the repository root:
+
+```sh
+python3 -m unittest discover -s docs -p test_market_scoring_rules.py -v
+```
+
+The independent standard-library reference model uses exact rational arithmetic. It exhaustively checks the denominator-four simplex grids of sizes one through four (46,376 belief/incumbent/report triples), 3,905 binary paths with zero through four updates at both outcomes, the sharp bound and uniform minimax cases, the documented rational payouts, and selected assumption failures. The grid is intentionally finite, so this is regression evidence rather than a general proof or validation of Lean declarations. The dynamic counterexample above is a separate algebraic derivation. The Python file is not a production trading implementation or a replacement for the library's normal CI. Once #354 is agreed, transfer these contracts to the checked Lean application without introducing a parallel scoring-rule abstraction.
