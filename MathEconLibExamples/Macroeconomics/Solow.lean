@@ -34,6 +34,10 @@ increasing in nonnegative saving, while consumption is maximized uniquely at
 saving share one half. The Golden Rule inequalities hold for all nonnegative
 saving shares, in particular the economically admissible interval `[0, 1]`.
 
+A capital-space certificate also covers nonunit growth when net break-even
+investment is positive: the scaled consumption loss is an exact square, so
+the optimum dominates every nonnegative fixed point, including zero.
+
 This example does not claim general existence of a positive steady state,
 convergence, or optimality along transition paths.
 
@@ -209,5 +213,86 @@ theorem higherSaving_comparison :
       (cStar_le_goldenRule _ _ (by norm_num) (by norm_num))
       (fun h => (by norm_num : (3 / 4 : ℝ) ≠ 1 / 2)
         ((cStar_eq_goldenRule_iff _ _ (by norm_num) (by norm_num)).1 h))
+
+
+/-- Exact scaled consumption loss relative to the Golden Rule for square-root
+production, with positive net break-even investment coefficient `m`.
+The identity itself holds without a sign assumption on `m`. -/
+theorem sqrt_goldenRule_loss (m k : ℝ) (hk : 0 ≤ k) :
+    m * (Real.sqrt k - m * k) =
+      1 / 4 - (m * Real.sqrt k - 1 / 2) ^ 2 := by
+  calc
+    m * (Real.sqrt k - m * k) = m * Real.sqrt k - m ^ 2 * k := by ring
+    _ = m * Real.sqrt k - m ^ 2 * (Real.sqrt k) ^ 2 := by rw [Real.sq_sqrt hk]
+    _ = 1 / 4 - (m * Real.sqrt k - 1 / 2) ^ 2 := by ring
+
+/-- At positive net break-even cost, the Golden Rule capital is attainable at
+saving share one half, even when gross effective-labor growth is not one. -/
+theorem isFixedPt_goldenRule_of_growth (δ Γ : ℝ) (hΓ : 0 < Γ)
+    (hm : 0 < Γ - 1 + δ) :
+    Function.IsFixedPt (step Real.sqrt (1 / 2) δ Γ)
+      (kStar (1 / 2) (Γ - 1 + δ)) := by
+  apply (isFixedPt_step_iff _ _ _ _ _ hΓ).2
+  rw [sqrt_kStar _ _ (by norm_num) hm]
+  unfold kStar
+  have h : (1 / 2 : ℝ) / (Γ - 1 + δ) * (Γ - 1 + δ) = 1 / 2 :=
+    div_mul_cancel₀ _ (ne_of_gt hm)
+  calc
+    1 / 2 * (1 / 2 / (Γ - 1 + δ)) =
+        ((1 / 2 / (Γ - 1 + δ)) * (Γ - 1 + δ)) *
+          (1 / 2 / (Γ - 1 + δ)) := by rw [h]
+    _ = (Γ - 1 + δ) * (1 / 2 / (Γ - 1 + δ)) ^ 2 := by ring
+
+/-- Golden Rule consumption is attained at the selected capital, and its
+scaled loss at any nonnegative capital is an exact square. Here `m` is
+`Γ - 1 + δ` in the Solow economy. -/
+theorem sqrt_goldenRule_gap (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
+    m * (cStar (1 / 2) m - (Real.sqrt k - m * k)) =
+      (m * Real.sqrt k - 1 / 2) ^ 2 := by
+  have hc := (eq_div_iff (ne_of_gt hm)).mp
+    (cStar_eq (1 / 2) m (by norm_num) hm)
+  have hgap := sqrt_goldenRule_loss m k hk
+  nlinarith only [hc, hgap]
+
+/-- Every nonnegative fixed point, including the absorbing zero, has
+consumption at most that attained by Golden Rule saving under the same
+gross growth and depreciation. No positive-branch selection is assumed. -/
+theorem consumption_le_goldenRule_of_isFixedPt (s δ Γ k : ℝ)
+    (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk : 0 ≤ k)
+    (hf : Function.IsFixedPt (step Real.sqrt s δ Γ) k) :
+    consumption Real.sqrt s k ≤
+      consumption Real.sqrt (1 / 2) (kStar (1 / 2) (Γ - 1 + δ)) := by
+  change consumption Real.sqrt s k ≤ cStar (1 / 2) (Γ - 1 + δ)
+  rw [consumption_eq_of_isFixedPt _ _ _ _ _ hΓ hf]
+  have hgap := sqrt_goldenRule_gap (Γ - 1 + δ) k hm hk
+  apply sub_nonneg.mp
+  exact nonneg_of_mul_nonneg_left (hgap.symm ▸ sq_nonneg _) hm
+
+/-- Equality in the capital-space Golden Rule certificate uniquely identifies
+the optimal stock, not merely its saving-share parameter. -/
+theorem sqrt_goldenRule_eq_iff (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
+    Real.sqrt k - m * k = cStar (1 / 2) m ↔ k = kStar (1 / 2) m := by
+  have hgap := sqrt_goldenRule_gap m k hm hk
+  constructor
+  · intro h
+    rw [h, sub_self, mul_zero] at hgap
+    have hz : (m * Real.sqrt k - 1 / 2) * (m * Real.sqrt k - 1 / 2) = 0 := by
+      simpa [pow_two] using hgap.symm
+    have hr : m * Real.sqrt k - 1 / 2 = 0 := by
+      rcases mul_eq_zero.mp hz with hzero | hzero
+      · exact hzero
+      · exact hzero
+    have hroot : Real.sqrt k = (1 / 2) / m := by
+      apply (eq_div_iff (ne_of_gt hm)).2
+      linarith only [hr]
+    calc
+      k = (Real.sqrt k) ^ 2 := (Real.sq_sqrt hk).symm
+      _ = kStar (1 / 2) m := by rw [hroot]; rfl
+  · rintro rfl
+    have hf := isFixedPt_kStar (1 / 2) m (by norm_num) hm
+    have hc := consumption_eq_of_isFixedPt _ _ _ _ _ (by norm_num) hf
+    change cStar (1 / 2) m =
+      Real.sqrt (kStar (1 / 2) m) - (1 - 1 + m) * kStar (1 / 2) m at hc
+    simpa using hc.symm
 
 end MathEconLib.Examples.Macroeconomics.Solow
