@@ -28,7 +28,7 @@ example :
     |sSup ((fun a : ℝ ↦ a) '' Set.Iio (1 : ℝ)) -
       sSup ((fun a : ℝ ↦ a + 1) '' Set.Iio (1 : ℝ))| ≤ 1 := by
   apply abs_sSup_image_sub_sSup_image_le _ _ _ _
-  · exact ⟨0, by norm_num⟩
+  · exact ⟨0, by change (0 : ℝ) < 1; norm_num⟩
   · refine ⟨1, ?_⟩
     rintro _ ⟨a, ha, rfl⟩
     exact le_of_lt ha
@@ -37,7 +37,17 @@ example :
     change a < 1 at ha
     linarith
   · intro a _
-    simp
+    rw [abs_le]
+    constructor <;> linarith
+
+/-- Every feasible action in the open menu has a strictly better feasible action. -/
+example (a : ℝ) (ha : a ∈ Set.Iio (1 : ℝ)) :
+    ∃ b ∈ Set.Iio (1 : ℝ), a < b := by
+  change a < 1 at ha
+  refine ⟨(a + 1) / 2, ?_, ?_⟩
+  · change (a + 1) / 2 < 1
+    linarith
+  · linarith
 
 /-- Stochastic continuation specialization, factored through a row-wise bound.
 The row hypothesis is precisely the bound provided by the pending PR #472;
