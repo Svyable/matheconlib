@@ -49,18 +49,39 @@ example (a : ℝ) (ha : a ∈ Set.Iio (1 : ℝ)) :
     linarith
   · linarith
 
-/-- Stochastic continuation specialization, factored through a row-wise bound.
-The row hypothesis is precisely the bound provided by the pending PR #472;
-this test deliberately does not copy that PR's expectation proof. -/
-example {S A : Type*} [Fintype S] (menu : Finset A) (hne : menu.Nonempty)
-    (r : A → ℝ) (P : A → FinDist S) (β : ℝ≥0) (v w : S → ℝ)
-    (hrow : ∀ a ∈ menu, |(P a).expect v - (P a).expect w| ≤ ‖v - w‖) :
+/-- Stochastic continuation specialization with the actual row-wise bound
+from #472. No additional MDP carrier or hypothesis on the transition rows. -/
+private theorem stochastic_sup_sub_le {S A : Type*} [Fintype S]
+    (menu : Finset A) (hne : menu.Nonempty)
+    (r : A → ℝ) (P : A → FinDist S) (β : ℝ≥0) (v w : S → ℝ) :
     |sSup ((fun a ↦ r a + (β : ℝ) * (P a).expect v) '' (↑menu : Set A)) -
       sSup ((fun a ↦ r a + (β : ℝ) * (P a).expect w) '' (↑menu : Set A))| ≤
       (β : ℝ) * ‖v - w‖ := by
   apply abs_sSup_image_sub_sSup_image_le _ _ _ _
     (show (↑menu : Set A).Nonempty from hne)
     ((menu.finite_toSet.image _).bddAbove) ((menu.finite_toSet.image _).bddAbove)
-  intro a ha
+  intro a _
+  have hrow := (P a).abs_expect_sub_le_of_forall v w (C := ‖v - w‖) (fun s ↦ by
+    have h := norm_le_pi_norm (v - w) s
+    change ‖v s - w s‖ ≤ ‖v - w‖ at h
+    simpa only [Real.norm_eq_abs] using h)
   simp only [add_sub_add_left_eq_sub, ← mul_sub, abs_mul, abs_of_nonneg β.coe_nonneg]
-  exact mul_le_mul_of_nonneg_left (hrow a ha) β.coe_nonneg
+  exact mul_le_mul_of_nonneg_left hrow β.coe_nonneg
+
+/-- The same shared comparison gives contraction for the stochastic continuation
+operator on finite real state values. The operator is a test-local expression,
+not a new public stochastic model. -/
+example {S A : Type*} [Fintype S] (menu : S → Finset A)
+    (hne : ∀ s, (menu s).Nonempty) (r : S → A → ℝ)
+    (P : S → A → FinDist S) (β : ℝ≥0) (hβ : β < 1) :
+    ContractingWith β (fun (v : S → ℝ) s ↦
+      sSup ((fun a ↦ r s a + (β : ℝ) * (P s a).expect v) '' (↑(menu s) : Set A))) := by
+  refine ⟨hβ, LipschitzWith.of_dist_le_mul fun v w ↦ ?_⟩
+  simp only [dist_eq_norm]
+  rw [pi_norm_le_iff_of_nonneg (mul_nonneg β.coe_nonneg (norm_nonneg _))]
+  intro s
+  change ‖sSup ((fun a ↦ r s a + (β : ℝ) * (P s a).expect v) '' (↑(menu s) : Set A)) -
+    sSup ((fun a ↦ r s a + (β : ℝ) * (P s a).expect w) '' (↑(menu s) : Set A))‖ ≤
+    (β : ℝ) * ‖v - w‖
+  rw [Real.norm_eq_abs]
+  exact stochastic_sup_sub_le (menu s) (hne s) (r s) (P s) β v w
