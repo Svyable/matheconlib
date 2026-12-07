@@ -171,3 +171,37 @@ local filesystem search did not find them; git ls-remote to GitHub
 failed with DNS resolution error. Node is available. No toolchain
 installation, Lean elaboration, proof-integrity audit or CI claimed.
 This design-only commit does not bypass the upstream review gate.
+
+## 6. Extended boundary and relabeling regression
+
+Run `node docs/network_formation_boundary_checks.js`. The same check function
+was executed in a JavaScript runtime on 2026-12-07. This is a bounded
+arithmetic oracle, not a Lean proof, and requires no added dependencies.
+For each unordered pair independently choose one of six directed value
+patterns: (2,0), (0,2), (0,0), (2,-1), (-1,2), (-1,-1).
+Enumerate every resulting weight profile and every simple graph for n=0..4.
+Nonzero diagonals and nonconstant baselines are included. Calculate payoff
+vectors from realized edges, then compare the directly computed set of
+blocking toggles to (L minus G) union (G minus H). Check both endpoint
+marginal identities for each potential edge, and verify the canonical
+projection is stable.
+
+| Agents | Weight profiles | Graph/profile cases | Endpoint marginal checks | Stable graph/profile cases |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 1 | 0 | 1 |
+| 1 | 1 | 1 | 0 | 1 |
+| 2 | 6 | 12 | 24 | 7 |
+| 3 | 216 | 1,728 | 10,368 | 343 |
+| 4 | 46,656 | 2,985,984 | 35,831,808 | 117,649 |
+
+Additionally check all 24 permutations of a separate four-agent example
+on all 64 graphs (1,536 relabeling cases): the relabeled payoff vector
+and blocking-edge set must exactly equal their transported originals.
+Explicitly test that (2,0) blocks an absent edge while (0,0) does not.
+All assertions passed. The enumerated six patterns are representative
+of the relevant consent boundaries, not an exhaustive real-weight domain;
+positive-positive and other weight magnitudes are included in the earlier
+three-agent oracle and the separate relabeling example.
+
+The first package remains frozen. No additional upstream comment or
+implementation PR is warranted until feedback arrives.
