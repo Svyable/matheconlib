@@ -53,6 +53,73 @@ theorem exists_stationary (P : S → FinDist S) :
   rw [FinDist.finMixture_pmf]
   exact congrArg (fun y : FinDist S => y.pmf j) hx
 
+section Examples
+
+-- Employment: E = 0, U = 1; P(E,E)=9/10, P(U,E)=2/5.
+noncomputable def employmentRow (i : Fin 2) : FinDist (Fin 2) :=
+  FinDist.mixture (if i = 0 then ⟨9 / 10, by constructor <;> norm_num⟩
+    else ⟨2 / 5, by constructor <;> norm_num⟩) (FinDist.pure 0) (FinDist.pure 1)
+
+noncomputable def employmentLaw : FinDist (Fin 2) :=
+  FinDist.mixture ⟨4 / 5, by constructor <;> norm_num⟩ (FinDist.pure 0) (FinDist.pure 1)
+
+theorem employment_stationary :
+    FinDist.finMixture employmentLaw employmentRow = employmentLaw := by
+  apply FinDist.ext
+  intro j
+  rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
+  fin_cases j <;>
+    norm_num [employmentLaw, employmentRow, FinDist.mixture_pmf, FinDist.pure_pmf]
+
+-- The abstract theorem applies to the same concrete kernel.
+example : ∃ μ : FinDist (Fin 2), FinDist.finMixture μ employmentRow = μ :=
+  exists_stationary employmentRow
+
+-- Identity: every law is stationary, so existence cannot entail uniqueness.
+theorem identity_stationary (μ : FinDist (Fin 2)) :
+    FinDist.finMixture μ FinDist.pure = μ := by
+  apply FinDist.ext
+  intro j
+  rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
+  fin_cases j <;> simp [FinDist.pure_pmf]
+
+example : (FinDist.pure (0 : Fin 2)) ≠ FinDist.pure 1 := by
+  intro h
+  have h0 := congrArg (fun μ : FinDist (Fin 2) => μ.pmf 0) h
+  norm_num [FinDist.pure_pmf] at h0
+
+-- Deterministic flip: uniform law stationary, but point masses alternate.
+noncomputable def flipRow (i : Fin 2) : FinDist (Fin 2) :=
+  FinDist.pure (if i = 0 then 1 else 0)
+
+noncomputable def halfLaw : FinDist (Fin 2) :=
+  FinDist.mixture ⟨1 / 2, by constructor <;> norm_num⟩ (FinDist.pure 0) (FinDist.pure 1)
+
+theorem flip_stationary : FinDist.finMixture halfLaw flipRow = halfLaw := by
+  apply FinDist.ext
+  intro j
+  rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
+  fin_cases j <;> norm_num [halfLaw, flipRow, FinDist.mixture_pmf, FinDist.pure_pmf]
+
+theorem flip_zero : FinDist.finMixture (FinDist.pure 0) flipRow = FinDist.pure 1 := by
+  apply FinDist.ext
+  intro j
+  rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
+  fin_cases j <;> norm_num [flipRow, FinDist.pure_pmf]
+
+theorem flip_one : FinDist.finMixture (FinDist.pure 1) flipRow = FinDist.pure 0 := by
+  apply FinDist.ext
+  intro j
+  rw [FinDist.finMixture_pmf, Fin.sum_univ_two]
+  fin_cases j <;> norm_num [flipRow, FinDist.pure_pmf]
+
+end Examples
+
 #print axioms exists_stationary
+#print axioms employment_stationary
+#print axioms identity_stationary
+#print axioms flip_stationary
+#print axioms flip_zero
+#print axioms flip_one
 
 end TauCetiPilot
