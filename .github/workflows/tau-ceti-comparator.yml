@@ -1,0 +1,102 @@
+name: Mathlib-only stationarity comparator
+on:
+  push:
+    branches: [tau-ceti-pilot-490]
+    paths:
+      - '.github/workflows/tau-ceti-comparator.yml'
+      - 'contributor-lab/tau-ceti-comparator/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tau-ceti-comparator-490
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ECON: 7da15469f06d4bfd847a1713cdab75c82b488118
+      MATHLIB: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Resolve independent package
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cesaro" "$RUNNER_TEMP/evidence"
+          cd "$RUNNER_TEMP/cesaro"
+          git clone --quiet --no-checkout https://github.com/matheconlib/matheconlib.git "$RUNNER_TEMP/econ"
+          git -C "$RUNNER_TEMP/econ" checkout --detach "$ECON"
+          cp "$RUNNER_TEMP/econ/lean-toolchain" .
+          cp "$RUNNER_TEMP/econ/lake-manifest.json" "$RUNNER_TEMP/evidence/econ-manifest.json"
+          cat > lakefile.toml <<EOF
+          name = "CesaroPilot"
+          [[require]]
+          name = "mathlib"
+          git = "https://github.com/leanprover-community/mathlib4"
+          rev = "$MATHLIB"
+          [[require]]
+          name = "matheconlib"
+          git = "https://github.com/matheconlib/matheconlib.git"
+          rev = "$ECON"
+          EOF
+          cp "$GITHUB_WORKSPACE/contributor-lab/tau-ceti-comparator/Cesaro.lean" .
+          cp lakefile.toml lean-toolchain Cesaro.lean "$RUNNER_TEMP/evidence/"
+          { time lake update; } 2>&1 | tee "$RUNNER_TEMP/evidence/lake-update.log"
+          cp lake-manifest.json "$RUNNER_TEMP/evidence/resolved-manifest.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          d = Path(os.environ["RUNNER_TEMP"]) / "evidence"
+          def pins(name):
+              return {p["name"]: p.get("rev") for p in json.loads((d/name).read_text())["packages"]}
+          expected = pins("econ-manifest.json")
+          expected["matheconlib"] = os.environ["ECON"]
+          assert expected["mathlib"] == os.environ["MATHLIB"]
+          assert pins("resolved-manifest.json") == expected
+          assert all("tauceti" not in n.lower() for n in expected)
+          print("Exact baseline pins verified; no Tau Ceti dependency")
+          PY
+      - name: Cache and baseline leaf build
+        working-directory: ${{ runner.temp }}/cesaro
+        run: |
+          set -euo pipefail
+          { time lake exe cache get; } 2>&1 | tee "$RUNNER_TEMP/evidence/mathlib-cache.log"
+          { time lake build +MathEconLib.Probability.FinDist.Basic; } 2>&1 | tee "$RUNNER_TEMP/evidence/baseline.log"
+          du -sh .lake > "$RUNNER_TEMP/evidence/baseline-disk.txt"
+      - name: Elaborate comparator and audit theorem
+        working-directory: ${{ runner.temp }}/cesaro
+        run: |
+          set -euo pipefail
+          { time lake env lean Cesaro.lean; } 2>&1 | tee "$RUNNER_TEMP/evidence/proof.log"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          log = (Path(os.environ["RUNNER_TEMP"])/"evidence/proof.log").read_text()
+          m = re.search(r"'CesaroPilot\.exists_stationary' depends on axioms: \[([^\]]*)\]", log)
+          assert m, "Missing theorem axiom report"
+          actual = {x.strip() for x in m.group(1).split(",") if x.strip()}
+          assert actual <= {"propext","Classical.choice","Quot.sound"}, actual
+          print("Named theorem axiom allowlist passed:", sorted(actual))
+          PY
+      - name: Warm repeat
+        working-directory: ${{ runner.temp }}/cesaro
+        run: |
+          set -euo pipefail
+          { time lake build +MathEconLib.Probability.FinDist.Basic; } 2>&1 | tee "$RUNNER_TEMP/evidence/warm.log"
+          { time lake env lean Cesaro.lean; } 2>&1 | tee "$RUNNER_TEMP/evidence/warm-proof.log"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cesaro-pilot-evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14
+          if-no-files-found: warn
