@@ -34,6 +34,12 @@ increasing in nonnegative saving, while consumption is maximized uniquely at
 saving share one half. The Golden Rule inequalities hold for all nonnegative
 saving shares, in particular the economically admissible interval `[0, 1]`.
 
+The resource-constraint extension constructs consumption-improving paths from
+an assumed lower stock supporting higher steady consumption. It permits
+negative gross investment (conversion of installed capital into consumption)
+unless a separate nonnegative-investment condition is imposed. It does not
+assert that every such path is implementable by a saving share in `[0, 1]`.
+
 This example does not claim general existence of a positive steady state,
 convergence, or optimality along transition paths.
 
@@ -95,8 +101,9 @@ theorem consumption_eq_of_isFixedPt (f : ℝ → ℝ) (s δ Γ k : ℝ) (hΓ : 0
 
 /-- Consumption consistent with the resource constraint when moving from
 capital `k` to next-period capital `k'`. Production is gross of depreciation,
-as in `step`. Unlike the constant-saving update, this permits a one-time
-capital release. -/
+as in `step`. Unlike the constant-saving update, this resource constraint
+alone permits negative gross investment, i.e. conversion of installed capital
+into consumption. -/
 noncomputable def transitionConsumption (f : ℝ → ℝ) (δ Γ k k' : ℝ) : ℝ :=
   (1 - δ) * k + f k - Γ * k'
 
@@ -106,6 +113,14 @@ theorem transitionConsumption_self (f : ℝ → ℝ) (δ Γ k : ℝ) :
     transitionConsumption f δ Γ k k = f k - (Γ - 1 + δ) * k := by
   unfold transitionConsumption
   ring
+
+/-- Consumption does not exceed current gross output exactly when gross
+investment is nonnegative. Combined with nonnegative consumption, this
+rules out capital conversion and bounds investment by output. -/
+theorem transitionConsumption_le_output_iff (f : ℝ → ℝ) (δ Γ k k' : ℝ) :
+    transitionConsumption f δ Γ k k' ≤ f k ↔ (1 - δ) * k ≤ Γ * k' := by
+  unfold transitionConsumption
+  constructor <;> intro h <;> linarith only [h]
 
 /-- At a constant-saving fixed point, both consumption formulas agree. -/
 theorem transitionConsumption_eq_consumption_of_isFixedPt
@@ -127,7 +142,9 @@ theorem transitionConsumption_eq_steady_add_release
 consumption, there exists a feasible consumption-improving path from the
 original stock. At date zero it releases capital; thereafter it holds the
 smaller stock constant. The conclusion concerns consumption per unit of
-effective labor, not welfare comparisons across overlapping generations. -/
+effective labor, not welfare comparisons across overlapping generations.
+Feasibility here means the resource equality and nonnegative capital and
+consumption. Nonnegative gross investment is an additional restriction. -/
 theorem exists_consumption_improving_path
     (f : ℝ → ℝ) (δ Γ k₀ k₁ : ℝ) (hΓ : 0 < Γ)
     (hk₁ : 0 ≤ k₁) (hk : k₁ < k₀)
