@@ -88,17 +88,61 @@ class MarketScoringContracts(unittest.TestCase):
         p, r, q = map(binary, (F(7, 10), F(2, 5), F(3, 5)))
         # Concave increasing utility on the relevant payoff range [-2, 2].
         utility = lambda x: x - x * x / 4
-        self.assertGreater(expected(p, lambda y: utility(payment(r, q, y))),
-                           expected(p, lambda y: utility(payment(r, p, y))))
+        honest_utility = expected(p, lambda y: utility(payment(r, p, y)))
+        alternative_utility = expected(p, lambda y: utility(payment(r, q, y)))
+        self.assertEqual(honest_utility, F(963, 10000))
+        self.assertEqual(alternative_utility, F(3, 25))
+        self.assertGreater(alternative_utility, honest_utility)
         # A trade-only fixed fee can make abstention better than truth.
         self.assertLess(expected(p, lambda y: payment(r, p, y)) - F(1, 5), 0)
         # A constant weakly proper score does not uniquely elicit beliefs.
         self.assertNotEqual(p, q)
-        self.assertEqual(expected(p, lambda y: 0), 0)
+        constant_score = lambda report, y: F(3, 2)
+        self.assertEqual(expected(p, lambda y: constant_score(p, y)),
+                         expected(p, lambda y: constant_score(q, y)))
         # Excluding the true belief leaves the closest admissible report optimal.
         admissible = [binary(F(1, 2)), q, binary(F(1))]
         self.assertNotIn(p, admissible)
         self.assertEqual(max(admissible, key=lambda z: expected(p, lambda y: payment(r, z, y))), q)
+
+    def test_dynamic_response_counterexample(self):
+        p, r = binary(F(7, 10)), binary(F(2, 5))
+
+        def total(q):
+            response = (q[1], q[0])
+            return expected(p, lambda y: payment(r, q, y) + payment(response, p, y))
+
+        self.assertEqual(total(p), F(1, 2))
+        self.assertEqual(total(binary(F(1))), F(49, 50))
+        self.assertGreater(total(binary(F(1))), total(p))
+
+    def test_restricted_reports_can_tie_or_lack_optimum(self):
+        p, r = binary(F(1, 2)), binary(F(1, 4))
+        a, b = binary(F(1, 4)), binary(F(3, 4))
+        value = lambda q: expected(p, lambda y: payment(r, q, y))
+        self.assertEqual(value(a), value(b))
+        # Sequence in the open feasible interval (0, 1/2) approaches the
+        # excluded truth; every term improves on its predecessor.
+        sequence = [binary(F(1, 2) - F(1, k)) for k in range(3, 12)]
+        for a, b in zip(sequence, sequence[1:]):
+            self.assertLess(value(a), value(b))
+        self.assertTrue(all(value(q) < value(p) for q in sequence))
+
+    def test_general_score_telescoping_and_offset_cancellation(self):
+        # Arbitrary score table, deliberately not proper.
+        table = ((F(3), F(-2)), (F(4), F(-5)), (F(-1), F(6)))
+        p = binary(F(1, 3))
+        for r, q in product(range(3), repeat=2):
+            actual = expected(p, lambda y: table[q][y] - table[r][y])
+            self.assertEqual(actual, expected(p, lambda y: table[q][y])
+                             - expected(p, lambda y: table[r][y]))
+            for y in range(2):
+                offset = (F(-7), F(11))[y]
+                self.assertEqual((3 * table[q][y] + offset) - (3 * table[r][y] + offset),
+                                 3 * (table[q][y] - table[r][y]))
+                for t in range(3):
+                    self.assertEqual((table[q][y] - table[r][y]) + (table[t][y] - table[q][y]),
+                                     table[t][y] - table[r][y])
 
 
 if __name__ == '__main__':
