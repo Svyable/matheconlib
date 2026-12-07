@@ -56,13 +56,15 @@ of the finite mixture. -/
 theorem toMeasure_finMixture (d : FinDist α) (P : α → FinDist β) :
     (finMixture d P).toMeasure = toKernel P ∘ₘ d.toMeasure := by
   ext s hs
-  rw [toMeasure, toPMF_finMixture, PMF.toMeasure_bind_apply _ _ s hs,
+  change (finMixture d P).toPMF.toMeasure s = (toKernel P ∘ₘ d.toMeasure) s
+  rw [toPMF_finMixture, PMF.toMeasure_bind_apply _ _ s hs,
     Measure.comp_eq_sum_of_countable, Measure.sum_apply _ hs]
   apply tsum_congr
   intro a
-  rw [Measure.smul_apply, toKernel_apply, toMeasure,
-    PMF.toMeasure_apply_singleton _ a (measurableSet_singleton a)]
-  rfl
+  change d.toPMF a * (P a).toMeasure s =
+    (d.toPMF.toMeasure {a} • (P a).toMeasure) s
+  rw [Measure.smul_apply, PMF.toMeasure_apply_singleton _ a (measurableSet_singleton a)]
+  <;> rfl
 
 /-- Composing two finite row families and converting gives the composition of their
 Mathlib kernels. The order of the two kernels is the order of Mathlib composition. -/
@@ -70,7 +72,6 @@ theorem toKernel_finMixture {γ : Type*} [Fintype γ] [MeasurableSpace γ]
     [MeasurableSingletonClass β] (P : α → FinDist β) (Q : β → FinDist γ) :
     toKernel (fun a ↦ finMixture (P a) Q) = toKernel Q ∘ₖ toKernel P := by
   ext a s hs
-  rw [toKernel_apply, toMeasure_finMixture, Kernel.comp_apply, toKernel_apply]
-  rfl
+  rw [toKernel_apply, toMeasure_finMixture, Kernel.comp_apply, toKernel_apply] <;> rfl
 
 end MathEconLib.Probability.FinDist
