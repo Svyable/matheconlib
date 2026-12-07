@@ -165,3 +165,31 @@ example : cStar (1 / 2) 1 - (Real.sqrt 1 - 1 * 1) = 1 / 4 := by
   have h := sqrt_goldenRule_gap 1 1 (by norm_num) (by norm_num)
   norm_num [Real.sqrt_one] at h ⊢
   exact h
+
+-- Both competing fixed points are strictly worse, not just weakly worse.
+example :
+    consumption Real.sqrt 1 1 <
+      consumption Real.sqrt (1 / 2) (kStar (1 / 2) (3 / 2 - 1 + 1 / 2)) := by
+  have hf : Function.IsFixedPt (step Real.sqrt 1 (1 / 2) (3 / 2)) 1 := by
+    apply (isFixedPt_step_iff _ _ _ _ _ (by norm_num)).2
+    norm_num [Real.sqrt_one]
+  apply lt_of_le_of_ne
+    (consumption_le_goldenRule_of_isFixedPt _ _ _ _ (by norm_num)
+      (by norm_num) (by norm_num) hf)
+  intro h
+  have hk := (consumption_eq_goldenRule_iff_of_isFixedPt _ _ _ _
+    (by norm_num) (by norm_num) (by norm_num) hf).1 h
+  norm_num [kStar] at hk
+
+example :
+    consumption Real.sqrt (1 / 2) 0 <
+      consumption Real.sqrt (1 / 2) (kStar (1 / 2) (3 / 2 - 1 + 1 / 2)) := by
+  have hf : Function.IsFixedPt (step Real.sqrt (1 / 2) (1 / 2) (3 / 2)) 0 :=
+    isFixedPt_zero _ _ _ _ Real.sqrt_zero
+  apply lt_of_le_of_ne
+    (consumption_le_goldenRule_of_isFixedPt _ _ _ _ (by norm_num)
+      (by norm_num) (by norm_num) hf)
+  intro h
+  have hk := (consumption_eq_goldenRule_iff_of_isFixedPt _ _ _ _
+    (by norm_num) (by norm_num) (by norm_num) hf).1 h
+  norm_num [kStar] at hk
