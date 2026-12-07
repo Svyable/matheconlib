@@ -12,7 +12,7 @@ namespace CesaroPilot
 
 variable {S : Type*} [Fintype S]
 
-private def trajectory (P : S → FinDist S) (μ : FinDist S) : ℕ → FinDist S
+private noncomputable def trajectory (P : S → FinDist S) (μ : FinDist S) : ℕ → FinDist S
   | 0 => μ
   | n + 1 => FinDist.finMixture (trajectory P μ n) P
 
@@ -33,8 +33,7 @@ private theorem average_step (P : S → FinDist S) (μ : FinDist S) (n : ℕ) (j
   change (∑ i, ((∑ k ∈ Finset.range (n + 1), (trajectory P μ k).pmf i) /
     (n + 1 : ℝ)) * (P i).pmf j) = _
   simp_rw [div_mul_eq_mul_div, Finset.sum_mul]
-  rw [← Finset.sum_div, Finset.sum_comm]
-  rfl
+  rw [← Finset.sum_div, Finset.sum_comm] <;> rfl
 
 private theorem telescope (f : ℕ → ℝ) (n : ℕ) :
     (∑ k ∈ Finset.range n, f (k + 1)) - (∑ k ∈ Finset.range n, f k) = f n - f 0 := by
