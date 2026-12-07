@@ -266,7 +266,9 @@ theorem consumption_le_goldenRule_of_isFixedPt (s δ Γ k : ℝ)
   rw [consumption_eq_of_isFixedPt _ _ _ _ _ hΓ hf]
   have hgap := sqrt_goldenRule_gap (Γ - 1 + δ) k hm hk
   apply sub_nonneg.mp
-  exact nonneg_of_mul_nonneg_left (hgap.symm ▸ sq_nonneg _) hm
+  by_contra! hn
+  have hneg := mul_neg_of_pos_of_neg hm hn
+  linarith only [hneg, hgap, sq_nonneg ((Γ - 1 + δ) * Real.sqrt k - 1 / 2)]
 
 /-- Equality in the capital-space Golden Rule certificate uniquely identifies
 the optimal stock, not merely its saving-share parameter. -/
@@ -287,7 +289,7 @@ theorem sqrt_goldenRule_eq_iff (m k : ℝ) (hm : 0 < m) (hk : 0 ≤ k) :
       linarith only [hr]
     calc
       k = (Real.sqrt k) ^ 2 := (Real.sq_sqrt hk).symm
-      _ = kStar (1 / 2) m := by rw [hroot]; rfl
+      _ = kStar (1 / 2) m := by simp only [kStar, hroot]
   · rintro rfl
     have hf := isFixedPt_kStar (1 / 2) m (by norm_num) hm
     have hc := consumption_eq_of_isFixedPt _ _ _ _ _ (by norm_num) hf
