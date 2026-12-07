@@ -1,6 +1,6 @@
 // Standalone bounded regression oracle for issue #475; not a Lean proof.
 // Run: node docs/network_formation_checks.js
-function runChecks() {
+function runChecks(values) {
   "use strict";
   const assert=(ok,label)=>{if(!ok)throw new Error(label)};
   const edges=[[0,1],[0,2],[1,2]], graphs=[0,1,2,3,4,5,6,7];
@@ -14,11 +14,11 @@ function runChecks() {
       return (has(g,k)?a>0||b>0:a>=0&&b>=0&&(a>0||b>0))?[h]:[];
     });
   }
-  let profiles=0,cases=0,transitions=0,terminalChecks=0,welfareChecks=0;
-  for(let p=0;p<729;p++){
+  let profiles=0,cases=0,transitions=0,terminalChecks=0,welfareChecks=0,incompatibleProfiles=0;
+  for(let p=0;p<values.length**6;p++){
     let q=p;
     const w=Array.from({length:3},(_,i)=>Array.from({length:3},(_,j)=>i===j?11:0));
-    for(const [i,j] of edges)for(const [a,b] of [[i,j],[j,i]]){w[a][b]=q%3-1;q=Math.floor(q/3);}
+    for(const [i,j] of edges)for(const [a,b] of [[i,j],[j,i]]){w[a][b]=values[q%values.length];q=Math.floor(q/values.length);}
     const pay=g=>{
       const u=[-7,2,19];
       edges.forEach(([i,j],k)=>{if(has(g,k)){u[i]+=w[i][j];u[j]+=w[j][i];}});
@@ -36,7 +36,9 @@ function runChecks() {
     const W=graphs.map(g=>total(pay(g))),opt=Math.max(...W);
     const stable=graphs.filter(g=>moves(pay,g).length===0);
     assert(stable.length>0,"existence");
-    assert(stable.some(g=>W[g]===opt)===((P&~H)===0),"compatibility");
+    const compatible=(P&~H)===0;
+    if(!compatible)incompatibleProfiles++;
+    assert(stable.some(g=>W[g]===opt)===compatible,"compatibility");
     assert(stable.length===2**pop(H&~L),"stable count");
     assert((stable.length===1)===(L===H),"uniqueness");
     for(const g of graphs){
@@ -54,6 +56,7 @@ function runChecks() {
       }
       visit(g,0);
       assert(reached.size===1&&reached.has(terminal(g)),"confluence");
+      assert(stable.every(h=>h===terminal(g)?pop(g^h)===D(g):pop(g^h)>D(g)),"unique nearest stable graph");
       terminalChecks++;
       for(const h of next){assert(terminal(g)===terminal(h),"terminal invariant");transitions++;}
       cases++;
@@ -77,6 +80,6 @@ function runChecks() {
     return [0,Number(x!==y)-2*Number(z),Number(x===y)-2*Number(z)];
   };
   assert(graphs.every(g=>moves(externality,g).length>0),"no general existence");
-  return {profiles,cases,welfareChecks,transitions,terminalChecks,connectionWelfareUnitsOfOneSixteenth:connectionW,externalityGraphsChecked:graphs.length};
+  return {values,profiles,cases,welfareChecks,incompatibleProfiles,transitions,terminalChecks,connectionWelfareUnitsOfOneSixteenth:connectionW,externalityGraphsChecked:graphs.length};
 }
-console.log(JSON.stringify(runChecks(), null, 2));
+console.log(JSON.stringify([runChecks([-1,0,1]), runChecks([-2,-1,0,1,2])], null, 2));
