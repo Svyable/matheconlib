@@ -67,3 +67,31 @@ assert count == 2187
 ```
 
 Source: Tilmann Gneiting and Adrian E. Raftery (2007), *Strictly Proper Scoring Rules, Prediction, and Estimation*, [DOI](https://doi.org/10.1198/016214506000001437), cited by roadmap #397. The proof and concrete counterexample here are direct algebraic derivations; no claim of novel research or ported Lean proof.
+
+## Second-pass verification and acceptance criteria (2026-12-07)
+
+The executable companion [test_scoring_rule_affine.py](test_scoring_rule_affine.py) strengthens the original arithmetic smoke check. From the repository root, run:
+
+```sh
+python3 -m unittest discover -s docs -p test_scoring_rule_affine.py -v
+```
+
+All five tests passed locally under Python 3.13.5 (0.230 s for this run). Git blob `ac639078ae254140b73676caf9a7f0a435fc3b42` matches the committed file exactly. Coverage:
+
+- 3,645 binary affine expectation/regret identities, including zero and negative scales, nine offset pairs, and both endpoint beliefs.
+- 648 positive affine transformations of arbitrary two-report/two-outcome score tables (81 tables × 2 scales × 4 offsets), with both weak and strict comparisons checked in both directions, including proper, improper and tied rules. This avoids testing only a known proper Brier score.
+- 125 belief/incumbent/report combinations checking the market-offset specialization, including no-change settlements and exact misreport regret.
+- The exact nonlinear counterexample, including the transformed expected-score difference 4667/32768 and both original truthfulness comparisons on the two-law domain.
+- Explicit zero and negative scale boundaries, and an offset depending on the report that destroys propriety.
+
+These are finite arithmetic regression tests, not evidence of Lean elaboration, general measurable-space integrability, or proof integrity.
+
+### Refined theorem boundaries
+
+If the offset b is integrable under each admissible belief and a ≠ 0, all-pairs integrability is actually equivalent for S and T: the forward direction uses closure under addition and multiplication by a; the reverse uses S(q,y)=a⁻¹(T(q,y)−b(y)). Thus, if the merged propriety predicates include integrability, a positive-affine iff can be stated with only the offset guard by deriving the missing score guard in each direction. This is an optional strengthening; the requested preservation theorems take priority and must follow the merged #354 signatures. At a=0 reflection fails in general, including on a domain with two reports and an improper original score.
+
+A first checked Lean application should prove the hypotheses for two distinct admissible binary laws, use the named affine theorem with a positive scale and a nonconstant outcome offset, and derive strict propriety and a concrete nonzero regret scaling. Then separately prove the cubed-score violation for the same private example. The market specialization can consume the same theorem without importing the example. Do not make package 1 depend on package 3.
+
+### Status
+
+Upstream #354 remains open and the inspected upstream tree has no ScoringRule directory; #495 has no new maintainer comments at the time of this check. Lean, Lake and Elan are not installed in the local environment. No competing foundation or unverified public Lean implementation is introduced. The remaining gates are actual #354 API agreement, Lean elaboration against the merged interface, repository import/proof-integrity checks and upstream review. The next code contribution should use that agreed foundation rather than another reference-model abstraction.
