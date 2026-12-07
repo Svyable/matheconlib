@@ -93,6 +93,79 @@ theorem consumption_eq_of_isFixedPt (f : ℝ → ℝ) (s δ Γ k : ℝ) (hΓ : 0
   unfold consumption
   linarith only [hb]
 
+/-- Consumption consistent with the resource constraint when moving from
+capital `k` to next-period capital `k'`. Production is gross of depreciation,
+as in `step`. Unlike the constant-saving update, this permits a one-time
+capital release. -/
+noncomputable def transitionConsumption (f : ℝ → ℝ) (δ Γ k k' : ℝ) : ℝ :=
+  (1 - δ) * k + f k - Γ * k'
+
+/-- The resource constraint gives output less break-even investment when
+capital is held constant. -/
+theorem transitionConsumption_self (f : ℝ → ℝ) (δ Γ k : ℝ) :
+    transitionConsumption f δ Γ k k = f k - (Γ - 1 + δ) * k := by
+  unfold transitionConsumption
+  ring
+
+/-- At a constant-saving fixed point, both consumption formulas agree. -/
+theorem transitionConsumption_eq_consumption_of_isFixedPt
+    (f : ℝ → ℝ) (s δ Γ k : ℝ) (hΓ : 0 < Γ)
+    (hf : Function.IsFixedPt (step f s δ Γ) k) :
+    transitionConsumption f δ Γ k k = consumption f s k := by
+  rw [transitionConsumption_self, consumption_eq_of_isFixedPt f s δ Γ k hΓ hf]
+
+/-- Relative to holding current capital constant, a one-time reduction
+releases exactly gross effective-labor growth times the capital reduction. -/
+theorem transitionConsumption_eq_steady_add_release
+    (f : ℝ → ℝ) (δ Γ k k' : ℝ) :
+    transitionConsumption f δ Γ k k' =
+      transitionConsumption f δ Γ k k + Γ * (k - k') := by
+  unfold transitionConsumption
+  ring
+
+/-- If a smaller nonnegative capital stock supports strictly higher constant
+consumption, there exists a feasible consumption-improving path from the
+original stock. At date zero it releases capital; thereafter it holds the
+smaller stock constant. The conclusion concerns consumption per unit of
+effective labor, not welfare comparisons across overlapping generations. -/
+theorem exists_consumption_improving_path
+    (f : ℝ → ℝ) (δ Γ k₀ k₁ : ℝ) (hΓ : 0 < Γ)
+    (hk₁ : 0 ≤ k₁) (hk : k₁ < k₀)
+    (hc₀ : 0 ≤ transitionConsumption f δ Γ k₀ k₀)
+    (hc : transitionConsumption f δ Γ k₀ k₀ <
+      transitionConsumption f δ Γ k₁ k₁) :
+    ∃ K C : ℕ → ℝ,
+      K 0 = k₀ ∧
+      C 0 = transitionConsumption f δ Γ k₀ k₀ + Γ * (k₀ - k₁) ∧
+      (∀ t : ℕ, K (t + 1) = k₁ ∧ C (t + 1) = transitionConsumption f δ Γ k₁ k₁) ∧
+      ∀ t : ℕ, 0 ≤ K t ∧ 0 ≤ C t ∧
+        transitionConsumption f δ Γ k₀ k₀ < C t ∧
+        Γ * K (t + 1) = (1 - δ) * K t + f (K t) - C t := by
+  let K : ℕ → ℝ := fun
+    | 0 => k₀
+    | _ + 1 => k₁
+  let C : ℕ → ℝ := fun t => transitionConsumption f δ Γ (K t) (K (t + 1))
+  have hrelease := transitionConsumption_eq_steady_add_release f δ Γ k₀ k₁
+  have hfirst : transitionConsumption f δ Γ k₀ k₀ <
+      transitionConsumption f δ Γ k₀ k₁ := by
+    have hp := mul_pos hΓ (sub_pos.mpr hk)
+    linarith only [hrelease, hp]
+  have hbudget (t : ℕ) :
+      Γ * K (t + 1) = (1 - δ) * K t + f (K t) - C t := by
+    change Γ * K (t + 1) = (1 - δ) * K t + f (K t) -
+      transitionConsumption f δ Γ (K t) (K (t + 1))
+    unfold transitionConsumption
+    ring
+  refine ⟨K, C, rfl, hrelease, ?_, ?_⟩
+  · intro t
+    exact ⟨rfl, rfl⟩
+  · intro t
+    cases t with
+    | zero =>
+      exact ⟨le_trans hk₁ hk.le, le_trans hc₀ hfirst.le, hfirst, hbudget 0⟩
+    | succ t =>
+      exact ⟨hk₁, le_trans hc₀ hc.le, hc, hbudget (t + 1)⟩
+
 /-- The selected square-root steady-state branch at unit gross growth. -/
 noncomputable def kStar (s δ : ℝ) : ℝ := (s / δ) ^ 2
 
