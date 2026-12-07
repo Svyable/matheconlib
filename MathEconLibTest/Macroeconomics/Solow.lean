@@ -62,6 +62,50 @@ example (s δ : ℝ) (hs : 0 ≤ s) (hδ : 0 < δ) :
     cStar s δ = cStar (1 / 2) δ ↔ s = 1 / 2 :=
   cStar_eq_goldenRule_iff s δ hs hδ
 
+-- The transition resource constraint agrees with the constant-saving model.
+example (f : ℝ → ℝ) (s δ Γ k : ℝ) (hΓ : 0 < Γ)
+    (hf : Function.IsFixedPt (step f s δ Γ) k) :
+    transitionConsumption f δ Γ k k = consumption f s k :=
+  transitionConsumption_eq_consumption_of_isFixedPt f s δ Γ k hΓ hf
+
+-- A nonunit-growth capital release: gross output is twice the square root,
+-- depreciation is zero, and capital falls from nine to four. Consumption
+-- rises from 3/2 to nine initially, then to two in every later period.
+example :
+    ∃ K C : ℕ → ℝ,
+      K 0 = 9 ∧ C 0 = 9 ∧
+      (∀ t : ℕ, K (t + 1) = 4 ∧ C (t + 1) = 2) ∧
+      ∀ t : ℕ, 0 ≤ K t ∧ 0 ≤ C t ∧ (3 / 2 : ℝ) < C t ∧
+        (3 / 2 : ℝ) * K (t + 1) = K t + 2 * Real.sqrt (K t) - C t := by
+  have h9 : Real.sqrt 9 = 3 := by
+    rw [show (9 : ℝ) = (3 : ℝ) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+  have h4 : Real.sqrt 4 = 2 := by
+    rw [show (4 : ℝ) = (2 : ℝ) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+  let f : ℝ → ℝ := fun k => 2 * Real.sqrt k
+  have hbase : transitionConsumption f 0 (3 / 2) 9 9 = 3 / 2 := by
+    norm_num [transitionConsumption, f, h9]
+  have hnew : transitionConsumption f 0 (3 / 2) 4 4 = 2 := by
+    norm_num [transitionConsumption, f, h4]
+  have hc₀ : 0 ≤ transitionConsumption f 0 (3 / 2) 9 9 := by
+    rw [hbase]
+    norm_num
+  have hc : transitionConsumption f 0 (3 / 2) 9 9 <
+      transitionConsumption f 0 (3 / 2) 4 4 := by
+    rw [hbase, hnew]
+    norm_num
+  obtain ⟨K, C, hK, hC, htail, hfeas⟩ :=
+    exists_consumption_improving_path f 0 (3 / 2) 9 4
+      (by norm_num) (by norm_num) (by norm_num) hc₀ hc
+  refine ⟨K, C, hK, ?_, ?_, ?_⟩
+  · rw [hC, hbase]
+    norm_num
+  · intro t
+    simpa only [hnew] using htail t
+  · intro t
+    have ht := hfeas t
+    rw [hbase] at ht
+    simpa [f] using ht
+
 -- Nonunit growth and a production function other than the square root.
 example : Function.IsFixedPt (step (fun _ => 4) (1 / 2) (1 / 2) (3 / 2)) 2 := by
   apply (isFixedPt_step_iff _ _ _ _ _ (by norm_num)).2
