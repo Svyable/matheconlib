@@ -451,4 +451,59 @@ theorem sqrtCapitalPath_factor_tendsto (s δ Γ k₀ : ℝ) (hs : 0 < s)
   rw [sqrtAdjustmentFactor_at_kStar s δ Γ hs hΓ hm] at hlim
   exact hlim
 
+/-- A nonstationary positive trajectory never reaches the positive fixed point
+in finitely many periods. In particular, the level-error ratio is defined. -/
+theorem sqrtCapitalPath_ne_kStar (s δ Γ k₀ : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk₀ : 0 < k₀)
+    (hne : k₀ ≠ kStar s (Γ - 1 + δ)) (t : ℕ) :
+    sqrtCapitalPath s δ Γ k₀ t ≠ kStar s (Γ - 1 + δ) := by
+  let kOpt := kStar s (Γ - 1 + δ)
+  let K := sqrtCapitalPath s δ Γ k₀
+  have hk : 0 < kOpt := pow_pos (div_pos hs hm) _
+  have hmin : 0 < min k₀ kOpt := lt_min hk₀ hk
+  have hb := (sqrtCapitalPath_geometric_bound s δ Γ k₀ hs hδ hΓ hm hk₀).2.2
+  have hf : Function.IsFixedPt (step Real.sqrt s δ Γ) kOpt :=
+    isFixedPt_kStar_of_growth s δ Γ hs.le hΓ hm
+  change K t ≠ kOpt
+  induction t with
+  | zero => exact hne
+  | succ n ih =>
+    have hkn : 0 < K n := hmin.trans_le (hb n).1
+    have hp := (sqrtAdjustmentFactor_pos_lt_one s δ Γ (K n) hs hδ hΓ hm hkn).1
+    have he := sqrt_step_error s δ Γ (K n) kOpt hkn.le hk hf
+    change K (n + 1) - kOpt = _ at he
+    intro heq
+    rw [heq, sub_self] at he
+    exact ih (sub_eq_zero.mp ((mul_eq_zero.mp he.symm).resolve_left hp.ne'))
+
+/-- For a nonstationary positive trajectory, the ratio of successive level
+errors converges to the exact local adjustment rate. -/
+theorem sqrtCapitalPath_error_ratio_tendsto (s δ Γ k₀ : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk₀ : 0 < k₀)
+    (hne : k₀ ≠ kStar s (Γ - 1 + δ)) :
+    let kOpt := kStar s (Γ - 1 + δ)
+    Filter.Tendsto (fun t : ℕ =>
+      (sqrtCapitalPath s δ Γ k₀ (t + 1) - kOpt) /
+        (sqrtCapitalPath s δ Γ k₀ t - kOpt)) Filter.atTop
+      (𝓝 (1 - (Γ - 1 + δ) / (2 * Γ))) := by
+  dsimp only
+  let kOpt := kStar s (Γ - 1 + δ)
+  let K := sqrtCapitalPath s δ Γ k₀
+  have hk : 0 < kOpt := pow_pos (div_pos hs hm) _
+  have hmin : 0 < min k₀ kOpt := lt_min hk₀ hk
+  have hb := (sqrtCapitalPath_geometric_bound s δ Γ k₀ hs hδ hΓ hm hk₀).2.2
+  have hf : Function.IsFixedPt (step Real.sqrt s δ Γ) kOpt :=
+    isFixedPt_kStar_of_growth s δ Γ hs.le hΓ hm
+  have heq : (fun t : ℕ => (K (t + 1) - kOpt) / (K t - kOpt)) =
+      (fun t : ℕ => sqrtAdjustmentFactor s δ Γ (K t) kOpt) := by
+    funext t
+    have hkt : 0 < K t := hmin.trans_le (hb t).1
+    have hnt := sqrtCapitalPath_ne_kStar s δ Γ k₀ hs hδ hΓ hm hk₀ hne t
+    apply (div_eq_iff (sub_ne_zero.mpr hnt)).2
+    exact sqrt_step_error s δ Γ (K t) kOpt hkt.le hk hf
+  change Filter.Tendsto (fun t : ℕ => (K (t + 1) - kOpt) / (K t - kOpt))
+    Filter.atTop (𝓝 (1 - (Γ - 1 + δ) / (2 * Γ)))
+  rw [heq]
+  exact sqrtCapitalPath_factor_tendsto s δ Γ k₀ hs hδ hΓ hm hk₀
+
 end MathEconLib.Examples.Macroeconomics.Solow
