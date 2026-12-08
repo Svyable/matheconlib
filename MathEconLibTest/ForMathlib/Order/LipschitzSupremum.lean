@@ -112,3 +112,31 @@ example {S A : Type*} [Fintype S] (menu : S → Finset A)
     (β : ℝ) * ‖v - w‖
   rw [Real.norm_eq_abs]
   exact stochastic_sup_sub_le (menu s) (hne s) (r s) (P s) β v w
+
+/-- The direct stop/continue client of #474 uses Mathlib's constant-max rule.
+The contraction argument follows Robert Kirkby's LeanEconomics MDP.isContractionOn_T
+at 0d9ef27d23dede6661b9ffeb71d653cf37a426cc, specialized to a terminal stop
+branch and FinDist continuation; unlike that source, zero discount is allowed.
+No public stopping model or lifetime-policy result is introduced here. -/
+example {S : Type*} [Fintype S] (P : S → FinDist S) (c e : S → ℝ)
+    (β : ℝ≥0) (hβ : β < 1) :
+    ContractingWith β (fun (v : S → ℝ) s ↦
+      max (e s) (c s + (β : ℝ) * (P s).expect v)) := by
+  have hcont (s : S) : LipschitzWith β
+      (fun (v : S → ℝ) ↦ c s + (β : ℝ) * (P s).expect v) := by
+    apply LipschitzWith.of_dist_le_mul
+    intro v w
+    have hrow := (P s).abs_expect_sub_le_of_forall v w (C := ‖v - w‖) (fun t ↦ by
+      have h := norm_le_pi_norm (v - w) t
+      change ‖v t - w t‖ ≤ ‖v - w‖ at h
+      simpa only [Real.norm_eq_abs] using h)
+    simp only [Real.dist_eq, dist_eq_norm, add_sub_add_left_eq_sub, ← mul_sub,
+      abs_mul, abs_of_nonneg β.coe_nonneg]
+    exact mul_le_mul_of_nonneg_left hrow β.coe_nonneg
+  refine ⟨hβ, LipschitzWith.of_dist_le_mul fun v w ↦ ?_⟩
+  simp only [dist_eq_norm]
+  rw [pi_norm_le_iff_of_nonneg (mul_nonneg β.coe_nonneg (norm_nonneg _))]
+  intro s
+  change ‖max (e s) (c s + (β : ℝ) * (P s).expect v) -
+    max (e s) (c s + (β : ℝ) * (P s).expect w)‖ ≤ (β : ℝ) * ‖v - w‖
+  simpa only [dist_eq_norm] using ((hcont s).const_max (e s)).dist_le_mul v w
