@@ -52,3 +52,39 @@ example (μ : FinDist A) (P : A → FinDist B) (Q : B → FinDist C) :
       FinDist.finMixture μ (fun a ↦ FinDist.finMixture (P a) Q) := by
   apply FinDist.toPMF_injective
   simp only [FinDist.toPMF_finMixture, PMF.bind_bind]
+
+/-- Positive real mass is exactly membership in Mathlib's PMF support. -/
+private theorem pmf_support_iff_pos {X : Type*} [Fintype X] (d : FinDist X) (x : X) :
+    x ∈ d.toPMF.support ↔ 0 < d.pmf x := by
+  rw [PMF.mem_support_iff]
+  change ENNReal.ofReal (d.pmf x) ≠ 0 ↔ 0 < d.pmf x
+  rw [ne_eq, ENNReal.ofReal_eq_zero, not_le]
+
+/-- Bo's second client: a signal is reachable precisely from a positive-prior state
+with positive conditional signal probability. No full-support assumption. -/
+private theorem signal_reachable (μ : FinDist A) (P : A → FinDist B) (b : B) :
+    0 < (FinDist.finMixture μ P).pmf b ↔
+      ∃ a, 0 < μ.pmf a ∧ 0 < (P a).pmf b := by
+  rw [← pmf_support_iff_pos, FinDist.toPMF_finMixture, PMF.mem_support_bind_iff]
+  simp only [pmf_support_iff_pos]
+
+/-- The zero-signal-mass implication needed by the finite persuasion proof (#450). -/
+example (μ : FinDist A) (P : A → FinDist B) (a : A) (b : B)
+    (hzero : (FinDist.finMixture μ P).pmf b = 0) :
+    μ.pmf a * (P a).pmf b = 0 := by
+  by_cases hμ : μ.pmf a = 0
+  · simp [hμ]
+  have hμpos : 0 < μ.pmf a := lt_of_le_of_ne (μ.nonneg a) (Ne.symm hμ)
+  have hrow : (P a).pmf b = 0 := by
+    by_contra h
+    have hpos : 0 < (P a).pmf b := lt_of_le_of_ne ((P a).nonneg b) (Ne.symm h)
+    have hreach := (signal_reachable μ P b).2 ⟨a, hμpos, hpos⟩
+    rw [hzero] at hreach
+    exact (lt_irrefl 0) hreach
+  rw [hrow, mul_zero]
+
+-- The reverse direction gives a reusable positive-probability witness for Bayes' rule.
+example (μ : FinDist A) (P : A → FinDist B) (a : A) (b : B)
+    (hμ : 0 < μ.pmf a) (hP : 0 < (P a).pmf b) :
+    0 < (FinDist.finMixture μ P).pmf b :=
+  (signal_reachable μ P b).2 ⟨a, hμ, hP⟩
