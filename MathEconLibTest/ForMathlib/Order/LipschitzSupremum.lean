@@ -8,6 +8,7 @@ module
 import MathEconLib
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-! Public signatures and an infinite, nonattaining menu for #488. -/
 
@@ -160,3 +161,97 @@ example (x : ℝ) (hx : 0 ≤ x) :
     (fun _ ↦ x)
   funext s
   simp only [FinDist.expect_pure, max_eq_right hx]
+
+
+/-! ## Economic client: stationary stop/continue and IID job search (#474)
+
+The following test-local results isolate the economic choice layer from the
+contraction proof above. They use capitalized exit values, not flow wages.
+The job-search setting is motivated by Robert Kirkby's LeanEconomics
+DynamicProgramming, revision 0d9ef27d23dede6661b9ffeb71d653cf37a426cc,
+FiniteStates/OptimalStopping/OptimalStopping/Monotonicity.lean.
+No source proof is copied. No claim about arbitrary stopping times is made.
+-/
+
+/-- At a Bellman candidate, a supplied stationary choice attains the
+candidate exactly when it chooses a maximizing branch, including ties. -/
+private theorem stopping_choice_eq_iff {S : Type*} [Fintype S]
+    (P : S → FinDist S) (c e V : S → ℝ) (β : ℝ≥0)
+    (stop : S → Prop) [DecidablePred stop]
+    (hV : ∀ s, V s = max (e s) (c s + (β : ℝ) * (P s).expect V)) :
+    (∀ s, (if stop s then e s else c s + (β : ℝ) * (P s).expect V) = V s) ↔
+      (∀ s, (stop s → c s + (β : ℝ) * (P s).expect V ≤ e s) ∧
+        (¬ stop s → e s ≤ c s + (β : ℝ) * (P s).expect V)) := by
+  constructor
+  · intro h s
+    constructor
+    · intro hs
+      have he := h s
+      rw [if_pos hs, hV s] at he
+      rw [he]
+      exact le_max_right _ _
+    · intro hs
+      have hc := h s
+      rw [if_neg hs, hV s] at hc
+      rw [hc]
+      exact le_max_left _ _
+  · intro h s
+    by_cases hs : stop s
+    · rw [if_pos hs, hV s, max_eq_left ((h s).1 hs)]
+    · rw [if_neg hs, hV s, max_eq_right ((h s).2 hs)]
+
+/-- With IID rows and constant continuation reward, stopping on ties gives
+an upper stopping region. Finiteness is only needed for least-element
+existence, not for this order implication. -/
+private theorem iid_stop_upper {S : Type*} [Fintype S] [Preorder S]
+    (d : FinDist S) (c : ℝ) (e V : S → ℝ) (β : ℝ≥0) (he : Monotone e)
+    {s t : S} (hst : s ≤ t) (hs : c + (β : ℝ) * d.expect V ≤ e s) :
+    c + (β : ℝ) * d.expect V ≤ e t :=
+  hs.trans (he hst)
+
+private noncomputable def jobOffers : FinDist Bool :=
+  FinDist.mixture ⟨(1 : ℝ) / 2, by constructor <;> norm_num⟩
+    (FinDist.pure false) (FinDist.pure true)
+
+private def jobValue (s : Bool) : ℝ := if s then 4 else 4 / 3
+
+private theorem job_expect : jobOffers.expect jobValue = (8 : ℝ) / 3 := by
+  rw [jobOffers, FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
+  norm_num [jobValue, smul_eq_mul]
+
+/-- Flow offers 0 and 2, discount 1/2. Exit values are 0 and 4.
+The Bellman candidate is 4/3 and 4; it is checked at both states. -/
+example (s : Bool) :
+    jobValue s = max (if s then (4 : ℝ) else 0)
+      ((1 : ℝ) / 2 * jobOffers.expect jobValue) := by
+  rw [job_expect]
+  cases s <;> norm_num [jobValue, max_def]
+
+/-- The reservation wage is in flow units, not capitalized units.
+It lies strictly between the two offered wages. -/
+example : (1 - (1 : ℝ) / 2) * ((1 : ℝ) / 2 * jobOffers.expect jobValue) = 2 / 3 ∧
+    (0 : ℝ) < 2 / 3 ∧ (2 : ℝ) / 3 < 2 := by
+  rw [job_expect]
+  norm_num
+
+/-- At the low offer's tie value 2/3 in flow units (4/3 capitalized),
+both stationary choices reproduce the same candidate. The high offer
+is accepted in both policies. -/
+example (s : Bool) (stopOnTie : Bool) :
+    (if (s || stopOnTie) then jobValue s
+      else (1 : ℝ) / 2 * jobOffers.expect jobValue) = jobValue s := by
+  rw [job_expect]
+  cases s <;> cases stopOnTie <;> norm_num [jobValue]
+
+/-- An IID stopping problem can have an empty stopping region:
+continuation value zero beats the negative terminal payoff everywhere. -/
+example (s : Bool) :
+    max (-1 : ℝ) ((1 : ℝ) / 2 * jobOffers.expect (fun _ ↦ (0 : ℝ))) = 0 ∧
+      (-1 : ℝ) < (1 : ℝ) / 2 * jobOffers.expect (fun _ ↦ (0 : ℝ)) := by
+  rw [FinDist.expect_const]
+  norm_num
+
+/-- Zero discount ignores continuation values, including negative values. -/
+example {S : Type*} [Fintype S] (P : S → FinDist S) (c e V : S → ℝ) (s : S) :
+    max (e s) (c s + (0 : ℝ) * (P s).expect V) = max (e s) (c s) := by
+  simp
