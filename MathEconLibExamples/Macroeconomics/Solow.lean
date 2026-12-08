@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import Mathlib.Analysis.Real.Sqrt
+public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Dynamics.FixedPoints.Defs
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
@@ -36,7 +37,9 @@ saving shares, in particular the economically admissible interval `[0, 1]`.
 
 The square-root trajectory from strictly positive initial capital admits a
 uniform geometric level-error bound, with an exact state-dependent adjustment
-factor. The absorbing zero is excluded from the contraction claim.
+factor. This gives convergence and a limiting adjustment factor of
+`1 - (Γ - 1 + δ) / (2 * Γ)`. The absorbing zero is excluded from the
+contraction claim.
 
 This example does not claim general existence of a positive steady state,
 convergence for arbitrary production, or optimality along transition paths.
@@ -57,6 +60,9 @@ The Golden Rule here is restricted to the square-root specialization.
 @[expose] public section
 
 namespace MathEconLib.Examples.Macroeconomics.Solow
+
+open Filter
+open scoped Topology
 
 /-- Capital per unit of effective labor in the next period. -/
 noncomputable def step (f : ℝ → ℝ) (s δ Γ k : ℝ) : ℝ :=
@@ -374,5 +380,75 @@ theorem sqrtCapitalPath_geometric_bound (s δ Γ k₀ : ℝ) (hs : 0 < s)
       _ ≤ q * |K t - kOpt| := mul_le_mul_of_nonneg_right hq (abs_nonneg _)
       _ ≤ q * (q ^ t * |k₀ - kOpt|) := mul_le_mul_of_nonneg_left herr hq0.le
       _ = q ^ (t + 1) * |k₀ - kOpt| := by rw [pow_succ]; ring
+
+/-- Every strictly positive initial square-root capital stock converges to the
+selected positive steady state. The geometric bound supplies a direct proof. -/
+theorem sqrtCapitalPath_tendsto (s δ Γ k₀ : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk₀ : 0 < k₀) :
+    Filter.Tendsto (sqrtCapitalPath s δ Γ k₀) Filter.atTop
+      (𝓝 (kStar s (Γ - 1 + δ))) := by
+  let kOpt := kStar s (Γ - 1 + δ)
+  let q := sqrtAdjustmentFactor s δ Γ (min k₀ kOpt) kOpt
+  have h := sqrtCapitalPath_geometric_bound s δ Γ k₀ hs hδ hΓ hm hk₀
+  change 0 < q ∧ q < 1 ∧ ∀ t : ℕ,
+    min k₀ kOpt ≤ sqrtCapitalPath s δ Γ k₀ t ∧
+    sqrtCapitalPath s δ Γ k₀ t ≤ max k₀ kOpt ∧
+    |sqrtCapitalPath s δ Γ k₀ t - kOpt| ≤ q ^ t * |k₀ - kOpt| at h
+  obtain ⟨hq0, hq1, hb⟩ := h
+  have hlim : Filter.Tendsto (fun t : ℕ => q ^ t * |k₀ - kOpt|)
+      Filter.atTop (𝓝 0) := by
+    simpa only [zero_mul] using
+      (tendsto_pow_atTop_nhds_zero_of_lt_one hq0.le hq1).mul_const |k₀ - kOpt|
+  apply Metric.tendsto_atTop.2
+  intro ε hε
+  obtain ⟨N, hN⟩ := Metric.tendsto_atTop.1 hlim ε hε
+  refine ⟨N, fun t ht => ?_⟩
+  have hsmall := hN t ht
+  rw [Real.dist_eq, sub_zero, abs_of_nonneg
+    (mul_nonneg (pow_nonneg hq0.le _) (abs_nonneg _))] at hsmall
+  rw [Real.dist_eq]
+  exact (hb t).2.2.trans_lt hsmall
+
+/-- At the steady state the exact error multiplier has the familiar local
+adjustment rate, expressed in terms of gross growth and break-even cost. -/
+theorem sqrtAdjustmentFactor_at_kStar (s δ Γ : ℝ) (hs : 0 < s)
+    (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) :
+    sqrtAdjustmentFactor s δ Γ (kStar s (Γ - 1 + δ))
+      (kStar s (Γ - 1 + δ)) = 1 - (Γ - 1 + δ) / (2 * Γ) := by
+  unfold sqrtAdjustmentFactor
+  rw [sqrt_kStar _ _ hs.le hm]
+  have hden : 0 < s / (Γ - 1 + δ) + s / (Γ - 1 + δ) :=
+    add_pos (div_pos hs hm) (div_pos hs hm)
+  have hhalf : s / (s / (Γ - 1 + δ) + s / (Γ - 1 + δ)) =
+      (Γ - 1 + δ) / 2 := by
+    apply (div_eq_iff (ne_of_gt hden)).2
+    have hmul : s / (Γ - 1 + δ) * (Γ - 1 + δ) = s :=
+      div_mul_cancel₀ _ (ne_of_gt hm)
+    linarith only [hmul]
+  rw [hhalf]
+  field_simp [ne_of_gt hΓ] <;> ring
+
+/-- The error multiplier converges to the exact local adjustment rate along
+every strictly positive trajectory, including a stationary trajectory. -/
+theorem sqrtCapitalPath_factor_tendsto (s δ Γ k₀ : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk₀ : 0 < k₀) :
+    Filter.Tendsto (fun t : ℕ => sqrtAdjustmentFactor s δ Γ
+      (sqrtCapitalPath s δ Γ k₀ t) (kStar s (Γ - 1 + δ))) Filter.atTop
+      (𝓝 (1 - (Γ - 1 + δ) / (2 * Γ))) := by
+  let kOpt := kStar s (Γ - 1 + δ)
+  have hk : 0 < kOpt := pow_pos (div_pos hs hm) _
+  have hK := sqrtCapitalPath_tendsto s δ Γ k₀ hs hδ hΓ hm hk₀
+  have hroot : Filter.Tendsto (fun t : ℕ => Real.sqrt (sqrtCapitalPath s δ Γ k₀ t))
+      Filter.atTop (𝓝 (Real.sqrt kOpt)) :=
+    Real.continuous_sqrt.continuousAt.tendsto.comp hK
+  have hden : Real.sqrt kOpt + Real.sqrt kOpt ≠ 0 :=
+    ne_of_gt (add_pos (Real.sqrt_pos.2 hk) (Real.sqrt_pos.2 hk))
+  have hlim := ((tendsto_const_nhds (x := 1 - δ)).add
+    ((tendsto_const_nhds (x := s)).div (hroot.add tendsto_const_nhds) hden)).div_const Γ
+  change Filter.Tendsto (fun t : ℕ => sqrtAdjustmentFactor s δ Γ
+      (sqrtCapitalPath s δ Γ k₀ t) kOpt) Filter.atTop
+      (𝓝 (sqrtAdjustmentFactor s δ Γ kOpt kOpt)) at hlim
+  rw [sqrtAdjustmentFactor_at_kStar s δ Γ hs hΓ hm] at hlim
+  exact hlim
 
 end MathEconLib.Examples.Macroeconomics.Solow
