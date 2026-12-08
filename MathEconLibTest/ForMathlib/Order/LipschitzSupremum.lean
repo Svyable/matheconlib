@@ -278,3 +278,84 @@ example :
 example {S : Type*} [Fintype S] (P : S → FinDist S) (c e V : S → ℝ) (s : S) :
     max (e s) (c s + (0 : ℝ) * (P s).expect V) = max (e s) (c s) := by
   simp
+
+/-! ### Scalar reservation-value comparison
+
+For IID offers, a Bellman fixed point is represented by its constant continuation
+value. Ordered continuation rewards and exit values imply ordered reservation
+values. This comparison does not require a new policy carrier or differentiability.
+-/
+
+/-- Scalar sub- and supersolutions are ordered even when the continuation reward
+and exit values differ. Strict discounting is essential for the comparison. -/
+private theorem reservation_le_of_sub_super {S : Type*} [Fintype S]
+    (d : FinDist S) (e₁ e₂ : S → ℝ) (c₁ c₂ β x y : ℝ)
+    (hβ₀ : 0 ≤ β) (hβ₁ : β < 1) (hc : c₁ ≤ c₂)
+    (he : ∀ s, e₁ s ≤ e₂ s)
+    (hx : x ≤ c₁ + β * d.expect (fun s ↦ max (e₁ s) x))
+    (hy : c₂ + β * d.expect (fun s ↦ max (e₂ s) y) ≤ y) :
+    x ≤ y := by
+  by_contra! h
+  have hd : 0 < x - y := sub_pos.mpr h
+  have hpoint (s : S) : max (e₁ s) x ≤ (x - y) + max (e₂ s) y := by
+    apply max_le
+    · have hleft := (he s).trans (le_max_left (e₂ s) y)
+      linarith
+    · have hright := le_max_right (e₂ s) y
+      linarith
+  have hmean := d.expect_mono (fun s ↦ max (e₁ s) x)
+    (fun s ↦ (x - y) + max (e₂ s) y) hpoint
+  rw [d.expect_const_add] at hmean
+  have hmul := mul_le_mul_of_nonneg_left hmean hβ₀
+  have hstrict := mul_pos (sub_pos.mpr hβ₁) hd
+  nlinarith
+
+/-- The scalar IID reservation equation has at most one solution. -/
+example {S : Type*} [Fintype S] (d : FinDist S) (e : S → ℝ)
+    (c β x y : ℝ) (hβ₀ : 0 ≤ β) (hβ₁ : β < 1)
+    (hx : x = c + β * d.expect (fun s ↦ max (e s) x))
+    (hy : y = c + β * d.expect (fun s ↦ max (e s) y)) :
+    x = y := by
+  apply le_antisymm
+  · exact reservation_le_of_sub_super d e e c c β x y hβ₀ hβ₁ le_rfl
+      (fun _ ↦ le_rfl) hx.le hy.ge
+  · exact reservation_le_of_sub_super d e e c c β y x hβ₀ hβ₁ le_rfl
+      (fun _ ↦ le_rfl) hy.le hx.ge
+
+/-- With fixed exit values and discount, raising the continuation reward
+weakly raises the reservation value and weakly shrinks the stop-on-ties region.
+Only supplied scalar solutions are used; existence is a separate result. -/
+example {S : Type*} [Fintype S] (d : FinDist S) (e : S → ℝ)
+    (c₁ c₂ β x y : ℝ) (hβ₀ : 0 ≤ β) (hβ₁ : β < 1) (hc : c₁ ≤ c₂)
+    (hx : x = c₁ + β * d.expect (fun s ↦ max (e s) x))
+    (hy : y = c₂ + β * d.expect (fun s ↦ max (e s) y)) :
+    x ≤ y ∧ {s | y ≤ e s} ⊆ {s | x ≤ e s} := by
+  have hxy := reservation_le_of_sub_super d e e c₁ c₂ β x y hβ₀ hβ₁ hc
+    (fun _ ↦ le_rfl) hx.le hy.ge
+  exact ⟨hxy, fun ⦃_⦄ hs ↦ hxy.trans hs⟩
+
+/-- Exact example: the old continuation value is 4/3. Raising the flow
+continuation reward from 0 to 1 gives continuation value 8/3, while the
+high offer is still worth 4. -/
+example :
+    (4 : ℝ) / 3 ≤ 8 / 3 := by
+  have hmean (x : ℝ) (hx₀ : 0 ≤ x) (hx₄ : x ≤ 4) :
+      jobOffers.expect (fun s ↦ max (if s then (4 : ℝ) else 0) x) =
+        (x + 4) / 2 := by
+    rw [jobOffers, FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
+    change (1 / 2 : ℝ) * max 0 x + (1 - 1 / 2) * max 4 x = (x + 4) / 2
+    rw [max_eq_right hx₀, max_eq_left hx₄]
+    ring
+  apply reservation_le_of_sub_super jobOffers
+    (fun s ↦ if s then 4 else 0) (fun s ↦ if s then 4 else 0)
+    0 1 (1 / 2) _ _ (by norm_num) (by norm_num) (by norm_num) (fun _ ↦ le_rfl)
+  · rw [hmean _ (by norm_num) (by norm_num)]
+    norm_num
+  · rw [hmean _ (by norm_num) (by norm_num)]
+    norm_num
+
+/-- At discount one, even a single zero-payoff offer admits every nonnegative
+scalar reservation value: the strict-discount comparison cannot extend there. -/
+example (x : ℝ) (hx : 0 ≤ x) :
+    x = (1 : ℝ) * (FinDist.pure ()).expect (fun _ ↦ max (0 : ℝ) x) := by
+  simp only [FinDist.expect_pure, max_eq_right hx, one_mul]
