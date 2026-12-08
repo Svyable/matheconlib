@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 import MathEconLibExamples
+import Mathlib.Analysis.SpecialFunctions.Sqrt
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -223,3 +224,32 @@ example :
     kStar (1 / 2) (1 / 2) < kStar (3 / 4) (1 / 2) ∧
       cStar (3 / 4) (1 / 2) < cStar (1 / 2) (1 / 2) :=
   higherSaving_comparison
+
+-- The marginal-productivity condition itself is checked, not a supplied
+-- consumption-improving stock. The theorem constructs the entire path.
+example :
+    ∃ K C : ℕ → ℝ, K 0 = 9 ∧
+      ∀ t : ℕ, 0 ≤ K t ∧ 0 ≤ C t ∧ (3 / 2 : ℝ) < C t ∧
+        C t ≤ 2 * Real.sqrt (K t) ∧
+        (5 / 4 : ℝ) * K (t + 1) =
+          (1 - 1 / 4) * K t + 2 * Real.sqrt (K t) - C t := by
+  let f : ℝ → ℝ := fun k => 2 * Real.sqrt k
+  have h9 : Real.sqrt 9 = 3 := by
+    rw [show (9 : ℝ) = (3 : ℝ) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+  have hd : HasDerivAt f (1 / 3) 9 := by
+    have hs := (Real.hasDerivAt_sqrt (x := (9 : ℝ)) (by norm_num)).const_mul (2 : ℝ)
+    norm_num [h9] at hs
+    exact hs
+  have hbase : transitionConsumption f (1 / 4) (5 / 4) 9 9 = 3 / 2 := by
+    norm_num [transitionConsumption, f, h9]
+  have hc : 0 ≤ transitionConsumption f (1 / 4) (5 / 4) 9 9 := by
+    rw [hbase]
+    norm_num
+  obtain ⟨k', _, _, K, C, hK, _, hfeas⟩ :=
+    exists_consumption_improving_path_of_hasDerivAt_lt f (1 / 4) (5 / 4) 9 (1 / 3)
+      (by norm_num) (by norm_num) (by norm_num) hd (by norm_num) hc
+  refine ⟨K, C, hK, ?_⟩
+  intro t
+  have ht := hfeas t
+  rw [hbase] at ht
+  exact ht
