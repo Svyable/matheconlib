@@ -69,7 +69,7 @@ private theorem signal_reachable (μ : FinDist A) (P : A → FinDist B) (b : B) 
   simp only [pmf_support_iff_pos]
 
 /-- The zero-signal-mass implication needed by the finite persuasion proof (#450). -/
-example (μ : FinDist A) (P : A → FinDist B) (a : A) (b : B)
+private theorem zero_signal_mul_eq_zero (μ : FinDist A) (P : A → FinDist B) (a : A) (b : B)
     (hzero : (FinDist.finMixture μ P).pmf b = 0) :
     μ.pmf a * (P a).pmf b = 0 := by
   by_cases hμ : μ.pmf a = 0
@@ -88,3 +88,41 @@ example (μ : FinDist A) (P : A → FinDist B) (a : A) (b : B)
     (hμ : 0 < μ.pmf a) (hP : 0 < (P a).pmf b) :
     0 < (FinDist.finMixture μ P).pmf b :=
   (signal_reachable μ P b).2 ⟨a, hμ, hP⟩
+
+/-- The converse also holds: zero signal mass is equivalent to all weighted rows
+having zero mass at that signal, without any full-support hypothesis. -/
+private theorem zero_signal_iff (μ : FinDist A) (P : A → FinDist B) (b : B) :
+    (FinDist.finMixture μ P).pmf b = 0 ↔ ∀ a, μ.pmf a * (P a).pmf b = 0 := by
+  constructor
+  · intro h a
+    exact zero_signal_mul_eq_zero μ P a b h
+  · intro h
+    rw [FinDist.finMixture_pmf]
+    simp only [h, Finset.sum_const_zero]
+
+/-- Zero-prior states may send a signal with probability one without making it
+reachable. A positive conditional probability alone is insufficient. -/
+example :
+    (FinDist.finMixture (FinDist.pure (0 : Fin 2)) FinDist.pure).pmf 1 = 0 ∧
+      0 < (FinDist.pure (1 : Fin 2)).pmf 1 := by
+  constructor
+  · have hstep : FinDist.finMixture (FinDist.pure (0 : Fin 2)) FinDist.pure =
+        FinDist.pure (0 : Fin 2) := by
+      apply FinDist.toPMF_injective
+      simp only [FinDist.toPMF_finMixture, FinDist.toPMF_pure, PMF.bind_pure]
+    rw [hstep, FinDist.pure_pmf_of_ne (by decide : (0 : Fin 2) ≠ 1)]
+  · rw [FinDist.pure_pmf_self]
+    exact zero_lt_one
+
+/-- Positive prior alone also does not imply reachability if its row sends
+the other signal. This exercises the other factor in the zero-mass iff. -/
+example :
+    0 < (FinDist.pure (0 : Fin 2)).pmf 0 ∧
+      (FinDist.finMixture (FinDist.pure (0 : Fin 2))
+        (fun _ ↦ FinDist.pure (0 : Fin 2))).pmf 1 = 0 := by
+  constructor
+  · rw [FinDist.pure_pmf_self]
+    exact zero_lt_one
+  · apply (zero_signal_iff _ _ _).2
+    intro a
+    rw [FinDist.pure_pmf_of_ne (by decide : (0 : Fin 2) ≠ 1), mul_zero]
