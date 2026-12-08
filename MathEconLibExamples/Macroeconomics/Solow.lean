@@ -34,8 +34,12 @@ increasing in nonnegative saving, while consumption is maximized uniquely at
 saving share one half. The Golden Rule inequalities hold for all nonnegative
 saving shares, in particular the economically admissible interval `[0, 1]`.
 
+The square-root trajectory from strictly positive initial capital admits a
+uniform geometric level-error bound, with an exact state-dependent adjustment
+factor. The absorbing zero is excluded from the contraction claim.
+
 This example does not claim general existence of a positive steady state,
-convergence, or optimality along transition paths.
+convergence for arbitrary production, or optimality along transition paths.
 
 ## References
 
@@ -209,5 +213,166 @@ theorem higherSaving_comparison :
       (cStar_le_goldenRule _ _ (by norm_num) (by norm_num))
       (fun h => (by norm_num : (3 / 4 : ℝ) ≠ 1 / 2)
         ((cStar_eq_goldenRule_iff _ _ (by norm_num) (by norm_num)).1 h))
+
+/-- The positive square-root fixed point for arbitrary positive effective-labor
+growth and positive net break-even investment. -/
+theorem isFixedPt_kStar_of_growth (s δ Γ : ℝ) (hs : 0 ≤ s)
+    (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) :
+    Function.IsFixedPt (step Real.sqrt s δ Γ) (kStar s (Γ - 1 + δ)) := by
+  apply (isFixedPt_step_iff _ _ _ _ _ hΓ).2
+  rw [sqrt_kStar _ _ hs hm]
+  unfold kStar
+  field_simp [ne_of_gt hm] <;> ring
+
+/-- The exact one-period level-error multiplier for square-root production.
+It is defined even at the fixed point, unlike the quotient of two errors. -/
+noncomputable def sqrtAdjustmentFactor (s δ Γ k kOpt : ℝ) : ℝ :=
+  ((1 - δ) + s / (Real.sqrt k + Real.sqrt kOpt)) / Γ
+
+/-- Rationalizing the difference of square roots gives an exact error
+recursion, including at the fixed point. -/
+theorem sqrt_step_error (s δ Γ k kOpt : ℝ) (hk : 0 ≤ k) (hOpt : 0 < kOpt)
+    (hf : Function.IsFixedPt (step Real.sqrt s δ Γ) kOpt) :
+    step Real.sqrt s δ Γ k - kOpt =
+      sqrtAdjustmentFactor s δ Γ k kOpt * (k - kOpt) := by
+  have hd : 0 < Real.sqrt k + Real.sqrt kOpt :=
+    add_pos_of_nonneg_of_pos (Real.sqrt_nonneg _) (Real.sqrt_pos.2 hOpt)
+  have hroot : Real.sqrt k - Real.sqrt kOpt =
+      (k - kOpt) / (Real.sqrt k + Real.sqrt kOpt) := by
+    apply (eq_div_iff (ne_of_gt hd)).2
+    nlinarith only [Real.sq_sqrt hk, Real.sq_sqrt hOpt.le]
+  have hfix : step Real.sqrt s δ Γ kOpt = kOpt := hf
+  calc
+    step Real.sqrt s δ Γ k - kOpt =
+        step Real.sqrt s δ Γ k - step Real.sqrt s δ Γ kOpt := by rw [hfix]
+    _ = ((1 - δ) * (k - kOpt) + s * (Real.sqrt k - Real.sqrt kOpt)) / Γ := by
+      unfold step
+      ring
+    _ = sqrtAdjustmentFactor s δ Γ k kOpt * (k - kOpt) := by
+      rw [hroot]
+      unfold sqrtAdjustmentFactor
+      ring
+
+/-- Every positive capital stock has a strictly positive error multiplier
+strictly below one under positive saving, depreciation at most one and
+positive net break-even investment. -/
+theorem sqrtAdjustmentFactor_pos_lt_one (s δ Γ k : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk : 0 < k) :
+    0 < sqrtAdjustmentFactor s δ Γ k (kStar s (Γ - 1 + δ)) ∧
+      sqrtAdjustmentFactor s δ Γ k (kStar s (Γ - 1 + δ)) < 1 := by
+  unfold sqrtAdjustmentFactor
+  rw [sqrt_kStar _ _ hs.le hm]
+  have hd : 0 < Real.sqrt k + s / (Γ - 1 + δ) :=
+    add_pos (Real.sqrt_pos.2 hk) (div_pos hs hm)
+  refine ⟨div_pos (add_pos_of_nonneg_of_pos (sub_nonneg.mpr hδ) (div_pos hs hd)) hΓ, ?_⟩
+  have hbound : s / (Real.sqrt k + s / (Γ - 1 + δ)) < Γ - 1 + δ := by
+    apply (div_lt_iff₀ hd).2
+    have hmul : s / (Γ - 1 + δ) * (Γ - 1 + δ) = s :=
+      div_mul_cancel₀ _ (ne_of_gt hm)
+    have hp := mul_pos hm (Real.sqrt_pos.2 hk)
+    linarith only [hmul, hp]
+  apply (div_lt_iff₀ hΓ).2
+  linarith only [hbound]
+
+/-- At fixed target capital, the error multiplier weakly decreases as current
+capital rises. -/
+theorem sqrtAdjustmentFactor_anti (s δ Γ x y kOpt : ℝ)
+    (hs : 0 ≤ s) (hΓ : 0 < Γ) (hOpt : 0 < kOpt) (hxy : x ≤ y) :
+    sqrtAdjustmentFactor s δ Γ y kOpt ≤ sqrtAdjustmentFactor s δ Γ x kOpt := by
+  have hden : 0 < Real.sqrt x + Real.sqrt kOpt :=
+    add_pos_of_nonneg_of_pos (Real.sqrt_nonneg _) (Real.sqrt_pos.2 hOpt)
+  have hle : Real.sqrt x + Real.sqrt kOpt ≤ Real.sqrt y + Real.sqrt kOpt :=
+    add_le_add_right (Real.sqrt_le_sqrt hxy) _
+  unfold sqrtAdjustmentFactor
+  exact div_le_div_of_nonneg_right
+    (add_le_add_left (div_le_div_of_nonneg_left hs hden hle) _) hΓ.le
+
+/-- The square-root update stays between current capital and the selected
+positive steady state; the error factor is strictly between zero and one. -/
+theorem sqrt_step_between (s δ Γ k : ℝ) (hs : 0 < s) (hδ : δ ≤ 1)
+    (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk : 0 < k) :
+    let kOpt := kStar s (Γ - 1 + δ)
+    min k kOpt ≤ step Real.sqrt s δ Γ k ∧
+      step Real.sqrt s δ Γ k ≤ max k kOpt := by
+  dsimp only
+  let kOpt := kStar s (Γ - 1 + δ)
+  have hOpt : 0 < kOpt := pow_pos (div_pos hs hm) _
+  have hf : Function.IsFixedPt (step Real.sqrt s δ Γ) kOpt :=
+    isFixedPt_kStar_of_growth s δ Γ hs.le hΓ hm
+  have he := sqrt_step_error s δ Γ k kOpt hk.le hOpt hf
+  obtain ⟨hq0, hq1⟩ := sqrtAdjustmentFactor_pos_lt_one s δ Γ k hs hδ hΓ hm hk
+  change 0 < sqrtAdjustmentFactor s δ Γ k kOpt at hq0
+  change sqrtAdjustmentFactor s δ Γ k kOpt < 1 at hq1
+  change min k kOpt ≤ step Real.sqrt s δ Γ k ∧
+    step Real.sqrt s δ Γ k ≤ max k kOpt
+  rcases le_total k kOpt with h | h
+  · rw [min_eq_left h, max_eq_right h]
+    have h₁ := mul_nonneg hq0.le (sub_nonneg.mpr h)
+    have h₂ := mul_le_mul_of_nonneg_right hq1.le (sub_nonneg.mpr h)
+    constructor <;> linarith only [he, h₁, h₂]
+  · rw [min_eq_right h, max_eq_left h]
+    have h₁ := mul_nonneg hq0.le (sub_nonneg.mpr h)
+    have h₂ := mul_le_mul_of_nonneg_right hq1.le (sub_nonneg.mpr h)
+    constructor <;> linarith only [he, h₁, h₂]
+
+/-- Capital along the discrete square-root Solow trajectory. -/
+noncomputable def sqrtCapitalPath (s δ Γ k₀ : ℝ) : ℕ → ℝ
+  | 0 => k₀
+  | t + 1 => step Real.sqrt s δ Γ (sqrtCapitalPath s δ Γ k₀ t)
+
+/-- Uniform geometric error bound from any strictly positive initial stock.
+The contraction factor depends on the smaller of initial and steady capital;
+there is no claim of uniform contraction all the way down to absorbing zero. -/
+theorem sqrtCapitalPath_geometric_bound (s δ Γ k₀ : ℝ) (hs : 0 < s)
+    (hδ : δ ≤ 1) (hΓ : 0 < Γ) (hm : 0 < Γ - 1 + δ) (hk₀ : 0 < k₀) :
+    let kOpt := kStar s (Γ - 1 + δ)
+    let q := sqrtAdjustmentFactor s δ Γ (min k₀ kOpt) kOpt
+    0 < q ∧ q < 1 ∧ ∀ t : ℕ,
+      min k₀ kOpt ≤ sqrtCapitalPath s δ Γ k₀ t ∧
+      sqrtCapitalPath s δ Γ k₀ t ≤ max k₀ kOpt ∧
+      |sqrtCapitalPath s δ Γ k₀ t - kOpt| ≤ q ^ t * |k₀ - kOpt| := by
+  dsimp only
+  let kOpt := kStar s (Γ - 1 + δ)
+  let q := sqrtAdjustmentFactor s δ Γ (min k₀ kOpt) kOpt
+  let K := sqrtCapitalPath s δ Γ k₀
+  have hOpt : 0 < kOpt := pow_pos (div_pos hs hm) _
+  have hmin : 0 < min k₀ kOpt := lt_min hk₀ hOpt
+  have hf : Function.IsFixedPt (step Real.sqrt s δ Γ) kOpt :=
+    isFixedPt_kStar_of_growth s δ Γ hs.le hΓ hm
+  obtain ⟨hq0, hq1⟩ :=
+    sqrtAdjustmentFactor_pos_lt_one s δ Γ (min k₀ kOpt) hs hδ hΓ hm hmin
+  change 0 < q at hq0
+  change q < 1 at hq1
+  change 0 < q ∧ q < 1 ∧ ∀ t : ℕ,
+    min k₀ kOpt ≤ K t ∧ K t ≤ max k₀ kOpt ∧
+      |K t - kOpt| ≤ q ^ t * |k₀ - kOpt|
+  refine ⟨hq0, hq1, ?_⟩
+  intro t
+  induction t with
+  | zero =>
+    change min k₀ kOpt ≤ k₀ ∧ k₀ ≤ max k₀ kOpt ∧
+      |k₀ - kOpt| ≤ q ^ 0 * |k₀ - kOpt|
+    exact ⟨min_le_left _ _, le_max_left _ _, by simp⟩
+  | succ t ih =>
+    obtain ⟨hl, hu, herr⟩ := ih
+    have hkt : 0 < K t := lt_of_lt_of_le hmin hl
+    have hb := sqrt_step_between s δ Γ (K t) hs hδ hΓ hm hkt
+    change min (K t) kOpt ≤ K (t + 1) ∧ K (t + 1) ≤ max (K t) kOpt at hb
+    refine ⟨(le_min hl (min_le_right _ _)).trans hb.1,
+      hb.2.trans (max_le hu (le_max_right _ _)), ?_⟩
+    have he := sqrt_step_error s δ Γ (K t) kOpt hkt.le hOpt hf
+    change K (t + 1) - kOpt = _ at he
+    have hq := sqrtAdjustmentFactor_anti s δ Γ (min k₀ kOpt) (K t) kOpt
+      hs.le hΓ hOpt hl
+    change sqrtAdjustmentFactor s δ Γ (K t) kOpt ≤ q at hq
+    have hp := (sqrtAdjustmentFactor_pos_lt_one s δ Γ (K t) hs hδ hΓ hm hkt).1
+    change 0 < sqrtAdjustmentFactor s δ Γ (K t) kOpt at hp
+    calc
+      |K (t + 1) - kOpt| =
+          sqrtAdjustmentFactor s δ Γ (K t) kOpt * |K t - kOpt| := by
+            rw [he, abs_mul, abs_of_pos hp]
+      _ ≤ q * |K t - kOpt| := mul_le_mul_of_nonneg_right hq (abs_nonneg _)
+      _ ≤ q * (q ^ t * |k₀ - kOpt|) := mul_le_mul_of_nonneg_left herr hq0.le
+      _ = q ^ (t + 1) * |k₀ - kOpt| := by rw [pow_succ]; ring
 
 end MathEconLib.Examples.Macroeconomics.Solow
