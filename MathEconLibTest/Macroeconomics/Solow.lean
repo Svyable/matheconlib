@@ -155,7 +155,6 @@ example :
         rw [hK, (htail 0).1]
         norm_num
       | succ n =>
-        change (1 - 1 / 4 : ℝ) * K (n + 1) ≤ (5 / 4 : ℝ) * K ((n + 1) + 1)
         rw [(htail n).1, (htail (n + 1)).1]
         norm_num
     linarith only [hbudget, hinv]
