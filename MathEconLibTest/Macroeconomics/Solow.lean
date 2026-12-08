@@ -165,3 +165,19 @@ example : Filter.Tendsto (fun t : ℕ => sqrtAdjustmentFactor (1 / 2) (1 / 2) (3
   rw [hk] at h
   norm_num at h ⊢
   exact h
+
+-- The actual ratio of errors (not merely its continuous extension) converges.
+example : Filter.Tendsto (fun t : ℕ =>
+    (sqrtCapitalPath (1 / 2) (1 / 2) (3 / 2) 1 (t + 1) - 1 / 4) /
+      (sqrtCapitalPath (1 / 2) (1 / 2) (3 / 2) 1 t - 1 / 4))
+    Filter.atTop (𝓝 (2 / 3 : ℝ)) := by
+  have hk : kStar (1 / 2) (3 / 2 - 1 + 1 / 2) = 1 / 4 := by norm_num [kStar]
+  have hne : (1 : ℝ) ≠ kStar (1 / 2) (3 / 2 - 1 + 1 / 2) := by
+    rw [hk]
+    norm_num
+  have h := sqrtCapitalPath_error_ratio_tendsto (1 / 2) (1 / 2) (3 / 2) 1
+    (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) hne
+  dsimp only at h
+  rw [hk] at h
+  norm_num at h ⊢
+  exact h
