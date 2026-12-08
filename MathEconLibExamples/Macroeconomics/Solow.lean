@@ -224,7 +224,7 @@ theorem exists_lower_capital_of_hasDerivAt_lt
     have := (div_lt_iff₀ hΓ).1 hi'
     linarith only [this]
   rw [slope_def_field] at hslope
-  have hdiff := (div_lt_iff_of_neg_right (sub_neg.mpr hk'k)).1 hslope
+  have hdiff := (div_lt_iff_of_neg (sub_neg.mpr hk'k)).1 hslope
   refine ⟨k', hk', hk'k, hi, ?_⟩
   rw [transitionConsumption_self, transitionConsumption_self]
   linarith only [hdiff]
@@ -258,7 +258,6 @@ theorem exists_consumption_improving_path_of_hasDerivAt_lt
       rw [hK, (htail 0).1]
       exact hi.le
     | succ n =>
-      change (1 - δ) * K (n + 1) ≤ Γ * K ((n + 1) + 1)
       rw [(htail n).1, (htail (n + 1)).1]
       have hp := mul_pos hm hk'
       linarith only [hp]
