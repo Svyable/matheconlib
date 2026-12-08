@@ -33,7 +33,8 @@ private theorem average_step (P : S → FinDist S) (μ : FinDist S) (n : ℕ) (j
   change (∑ i, ((∑ k ∈ Finset.range (n + 1), (trajectory P μ k).pmf i) /
     (n + 1 : ℝ)) * (P i).pmf j) = _
   simp_rw [div_mul_eq_mul_div, Finset.sum_mul]
-  rw [← Finset.sum_div, Finset.sum_comm] <;> rfl
+  rw [← Finset.sum_div, Finset.sum_comm]
+  try rfl
 
 private theorem telescope (f : ℕ → ℝ) (n : ℕ) :
     (∑ k ∈ Finset.range n, f (k + 1)) - (∑ k ∈ Finset.range n, f k) = f n - f 0 := by
@@ -50,7 +51,8 @@ private theorem average_residual (P : S → FinDist S) (μ : FinDist S) (n : ℕ
   change |(∑ k ∈ Finset.range (n + 1), (trajectory P μ (k + 1)).pmf j) /
     (n + 1 : ℝ) - (∑ k ∈ Finset.range (n + 1), (trajectory P μ k).pmf j) /
     (n + 1 : ℝ)| ≤ _
-  rw [← sub_div, telescope, abs_div, abs_of_nonneg (by positivity : 0 ≤ (n + 1 : ℝ))]
+  rw [← sub_div, telescope (fun k => (trajectory P μ k).pmf j) (n + 1),
+    abs_div, abs_of_nonneg (by positivity : 0 ≤ (n + 1 : ℝ))]
   apply div_le_div_of_nonneg_right _ (by positivity)
   apply abs_le.mpr
   constructor
