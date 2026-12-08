@@ -203,7 +203,7 @@ private theorem stopping_choice_eq_iff {S : Type*} [Fintype S]
 /-- With IID rows and constant continuation reward, stopping on ties gives
 an upper stopping region. Finiteness is only needed for least-element
 existence, not for this order implication. -/
-private theorem iid_stop_upper {S : Type*} [Fintype S] [Preorder S]
+example {S : Type*} [Fintype S] [Preorder S]
     (d : FinDist S) (c : ℝ) (e V : S → ℝ) (β : ℝ≥0) (he : Monotone e)
     {s t : S} (hst : s ≤ t) (hs : c + (β : ℝ) * d.expect V ≤ e s) :
     c + (β : ℝ) * d.expect V ≤ e t :=
@@ -213,7 +213,7 @@ private noncomputable def jobOffers : FinDist Bool :=
   FinDist.mixture ⟨(1 : ℝ) / 2, by constructor <;> norm_num⟩
     (FinDist.pure false) (FinDist.pure true)
 
-private def jobValue (s : Bool) : ℝ := if s then 4 else 4 / 3
+private noncomputable def jobValue (s : Bool) : ℝ := if s then 4 else 4 / 3
 
 private theorem job_expect : jobOffers.expect jobValue = (8 : ℝ) / 3 := by
   rw [jobOffers, FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
@@ -226,6 +226,29 @@ example (s : Bool) :
       ((1 : ℝ) / 2 * jobOffers.expect jobValue) := by
   rw [job_expect]
   cases s <;> norm_num [jobValue, max_def]
+
+/-- Apply the generic choice theorem to the original job-search policy:
+accept the high offer only. -/
+example :
+    ∀ s : Bool, (if s = true then (if s then (4 : ℝ) else 0)
+      else (1 : ℝ) / 2 * jobOffers.expect jobValue) = jobValue s := by
+  have hV : ∀ s : Bool, jobValue s = max (if s then (4 : ℝ) else 0)
+      ((0 : ℝ) + ((1 / 2 : ℝ≥0) : ℝ) * jobOffers.expect jobValue) := by
+    intro s
+    rw [job_expect]
+    cases s <;> norm_num [jobValue, max_def]
+  have hgreedy := (stopping_choice_eq_iff (fun _ : Bool ↦ jobOffers)
+    (fun _ ↦ 0) (fun s ↦ if s then 4 else 0) jobValue
+    (1 / 2 : ℝ≥0) (fun s ↦ s = true) hV).2
+  have hchoice : ∀ s : Bool,
+      (if s = true then (if s then (4 : ℝ) else 0)
+        else 0 + ((1 / 2 : ℝ≥0) : ℝ) * jobOffers.expect jobValue) = jobValue s := by
+    apply hgreedy
+    intro s
+    rw [job_expect]
+    cases s <;> norm_num
+  intro s
+  simpa using hchoice s
 
 /-- The reservation wage is in flow units, not capitalized units.
 It lies strictly between the two offered wages. -/
@@ -245,7 +268,7 @@ example (s : Bool) (stopOnTie : Bool) :
 
 /-- An IID stopping problem can have an empty stopping region:
 continuation value zero beats the negative terminal payoff everywhere. -/
-example (s : Bool) :
+example :
     max (-1 : ℝ) ((1 : ℝ) / 2 * jobOffers.expect (fun _ ↦ (0 : ℝ))) = 0 ∧
       (-1 : ℝ) < (1 : ℝ) / 2 * jobOffers.expect (fun _ ↦ (0 : ℝ)) := by
   rw [FinDist.expect_const]
