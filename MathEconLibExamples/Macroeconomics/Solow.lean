@@ -202,7 +202,7 @@ theorem exists_lower_capital_of_hasDerivAt_lt
       transitionConsumption f δ Γ k k < transitionConsumption f δ Γ k' k' := by
   let b : ℝ := max 0 ((1 - δ) * k / Γ)
   have hb : b < k := by
-    apply max_lt hk
+    refine max_lt_iff.mpr ⟨hk, ?_⟩
     apply (div_lt_iff₀ hΓ).2
     have hp := mul_pos hm hk
     linarith only [hp]
