@@ -140,3 +140,23 @@ example {S : Type*} [Fintype S] (P : S → FinDist S) (c e : S → ℝ)
   change ‖max (e s) (c s + (β : ℝ) * (P s).expect v) -
     max (e s) (c s + (β : ℝ) * (P s).expect w)‖ ≤ (β : ℝ) * ‖v - w‖
   simpa only [dist_eq_norm] using ((hcont s).const_max (e s)).dist_le_mul v w
+
+/-- Sharpness: with one state, zero rewards and deterministic continuation,
+the stop/continue value difference at inputs 1 and 0 attains the factor β.
+Thus the uniform pointwise bound cannot be improved for all such problems. -/
+example (β : ℝ≥0) :
+    |max (0 : ℝ) ((β : ℝ) * (FinDist.pure ()).expect (fun _ ↦ (1 : ℝ))) -
+      max 0 ((β : ℝ) * (FinDist.pure ()).expect (fun _ ↦ (0 : ℝ)))| = (β : ℝ) := by
+  simp only [FinDist.expect_pure, mul_one, mul_zero, max_self, sub_zero,
+    max_eq_right β.coe_nonneg, abs_of_nonneg β.coe_nonneg]
+
+/-- At discount one, the same stopping operator fixes every nonnegative
+constant. Strict discounting matters for a universal uniqueness theorem. -/
+example (x : ℝ) (hx : 0 ≤ x) :
+    Function.IsFixedPt
+      (fun (v : Unit → ℝ) (_ : Unit) ↦ max (0 : ℝ) ((FinDist.pure ()).expect v))
+      (fun _ ↦ x) := by
+  change (fun _ : Unit ↦ max (0 : ℝ) ((FinDist.pure ()).expect (fun _ ↦ x))) =
+    (fun _ ↦ x)
+  funext s
+  simp only [FinDist.expect_pure, max_eq_right hx]
