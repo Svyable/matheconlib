@@ -5,6 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
+public import Mathlib.Analysis.Calculus.Deriv.Slope
 public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Dynamics.FixedPoints.Defs
 import Mathlib.Tactic.FieldSimp
@@ -39,6 +40,9 @@ an assumed lower stock supporting higher steady consumption. It permits
 negative gross investment (conversion of installed capital into consumption)
 unless a separate nonnegative-investment condition is imposed. It does not
 assert that every such path is implementable by a saving share in `[0, 1]`.
+With strictly positive break-even investment and a derivative below that
+coefficient, a sufficiently small reduction instead gives an improving
+path with nonnegative gross investment at every date.
 
 This example does not claim general existence of a positive steady state,
 convergence, or optimality along transition paths.
@@ -59,6 +63,9 @@ The Golden Rule here is restricted to the square-root specialization.
 @[expose] public section
 
 namespace MathEconLib.Examples.Macroeconomics.Solow
+
+open Filter Set
+open scoped Topology
 
 /-- Capital per unit of effective labor in the next period. -/
 noncomputable def step (f : ℝ → ℝ) (s δ Γ k : ℝ) : ℝ :=
@@ -182,6 +189,79 @@ theorem exists_consumption_improving_path
       exact ⟨le_trans hk₁ hk.le, le_trans hc₀ hfirst.le, hfirst, hbudget 0⟩
     | succ t =>
       exact ⟨hk₁, le_trans hc₀ hc.le, hc, hbudget (t + 1)⟩
+
+/-- If marginal gross production is below break-even investment at a positive
+capital stock, a sufficiently small reduction raises constant consumption
+while retaining strictly positive first-period gross investment. No global
+concavity or continuity of the derivative is required. -/
+theorem exists_lower_capital_of_hasDerivAt_lt
+    (f : ℝ → ℝ) (δ Γ k d : ℝ) (hΓ : 0 < Γ)
+    (hk : 0 < k) (hm : 0 < Γ - 1 + δ)
+    (hd : HasDerivAt f d k) (hbelow : d < Γ - 1 + δ) :
+    ∃ k' : ℝ, 0 < k' ∧ k' < k ∧ (1 - δ) * k < Γ * k' ∧
+      transitionConsumption f δ Γ k k < transitionConsumption f δ Γ k' k' := by
+  let b : ℝ := max 0 ((1 - δ) * k / Γ)
+  have hb : b < k := by
+    refine max_lt_iff.mpr ⟨hk, ?_⟩
+    apply (div_lt_iff₀ hΓ).2
+    have hp := mul_pos hm hk
+    linarith only [hp]
+  have hleft : ∀ᶠ x in 𝓝[Set.Iio k] k,
+      slope f k x < Γ - 1 + δ :=
+    (hd.hasDerivWithinAt (s := Set.Iio k)).limsup_slope_le'
+      (lt_irrefl k) hbelow
+  have habove : ∀ᶠ x in 𝓝[Set.Iio k] k, b < x :=
+    (eventually_gt_nhds hb).filter_mono nhdsWithin_le_nhds
+  have hnear : ∀ᶠ x in 𝓝[Set.Iio k] k,
+      b < x ∧ x < k ∧ slope f k x < Γ - 1 + δ := by
+    filter_upwards [habove, self_mem_nhdsWithin, hleft] with x hx hlt hs
+    exact ⟨hx, hlt, hs⟩
+  obtain ⟨k', hbk, hk'k, hslope⟩ := hnear.exists
+  have hk' : 0 < k' := lt_of_le_of_lt (le_max_left _ _) hbk
+  have hi : (1 - δ) * k < Γ * k' := by
+    have hi' : (1 - δ) * k / Γ < k' :=
+      lt_of_le_of_lt (le_max_right _ _) hbk
+    have := (div_lt_iff₀ hΓ).1 hi'
+    linarith only [this]
+  rw [slope_def_field] at hslope
+  have hdiff := (div_lt_iff_of_neg (sub_neg.mpr hk'k)).1 hslope
+  refine ⟨k', hk', hk'k, hi, ?_⟩
+  rw [transitionConsumption_self, transitionConsumption_self]
+  linarith only [hdiff]
+
+/-- A local marginal-productivity test for dynamic inefficiency with irreversible
+installed capital: an explicit feasible improvement exists with nonnegative
+gross investment at every date. Consumption is strictly greater than baseline
+in every period, but no overlapping-generations welfare comparison is asserted. -/
+theorem exists_consumption_improving_path_of_hasDerivAt_lt
+    (f : ℝ → ℝ) (δ Γ k d : ℝ) (hΓ : 0 < Γ)
+    (hk : 0 < k) (hm : 0 < Γ - 1 + δ)
+    (hd : HasDerivAt f d k) (hbelow : d < Γ - 1 + δ)
+    (hc : 0 ≤ transitionConsumption f δ Γ k k) :
+    ∃ k' : ℝ, 0 < k' ∧ k' < k ∧
+      ∃ K C : ℕ → ℝ,
+        K 0 = k ∧ (∀ t : ℕ, K (t + 1) = k') ∧
+        ∀ t : ℕ, 0 ≤ K t ∧ 0 ≤ C t ∧
+          transitionConsumption f δ Γ k k < C t ∧ C t ≤ f (K t) ∧
+          Γ * K (t + 1) = (1 - δ) * K t + f (K t) - C t := by
+  obtain ⟨k', hk', hk'k, hi, hbetter⟩ :=
+    exists_lower_capital_of_hasDerivAt_lt f δ Γ k d hΓ hk hm hd hbelow
+  obtain ⟨K, C, hK, _, htail, hfeas⟩ :=
+    exists_consumption_improving_path f δ Γ k k' hΓ hk'.le hk'k hc hbetter
+  refine ⟨k', hk', hk'k, K, C, hK, fun t => (htail t).1, ?_⟩
+  intro t
+  obtain ⟨hkn, hcn, hstrict, hbudget⟩ := hfeas t
+  refine ⟨hkn, hcn, hstrict, ?_, hbudget⟩
+  have hinv : (1 - δ) * K t ≤ Γ * K (t + 1) := by
+    cases t with
+    | zero =>
+      rw [hK, (htail 0).1]
+      exact hi.le
+    | succ n =>
+      rw [(htail n).1, (htail (n + 1)).1]
+      have hp := mul_pos hm hk'
+      linarith only [hp]
+  linarith only [hbudget, hinv]
 
 /-- The selected square-root steady-state branch at unit gross growth. -/
 noncomputable def kStar (s δ : ℝ) : ℝ := (s / δ) ^ 2
