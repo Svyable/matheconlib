@@ -15,9 +15,19 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: lean-4.35.0-baseline
+            econ: 6795adb2db3a7ee7295d4c6481c13b06a95d4527
+            mathlib: 56a005855ea17e0b0958f73ec801ae140b0a1679
+          - target: lean-4.36.0-upgrade
+            econ: 7da15469f06d4bfd847a1713cdab75c82b488118
+            mathlib: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
     env:
-      ECON: 7da15469f06d4bfd847a1713cdab75c82b488118
-      MATHLIB: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+      ECON: ${{ matrix.econ }}
+      MATHLIB: ${{ matrix.mathlib }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,7 +106,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cesaro-pilot-evidence
+          name: cesaro-pilot-evidence-${{ matrix.target }}
           path: ${{ runner.temp }}/evidence
           retention-days: 14
           if-no-files-found: warn
