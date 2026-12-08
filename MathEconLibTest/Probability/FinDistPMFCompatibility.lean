@@ -73,7 +73,7 @@ private theorem zero_signal_mul_eq_zero (μ : FinDist A) (P : A → FinDist B) (
     (hzero : (FinDist.finMixture μ P).pmf b = 0) :
     μ.pmf a * (P a).pmf b = 0 := by
   by_cases hμ : μ.pmf a = 0
-  · simp [hμ]
+  · rw [hμ, zero_mul]
   have hμpos : 0 < μ.pmf a := lt_of_le_of_ne (μ.nonneg a) (Ne.symm hμ)
   have hrow : (P a).pmf b = 0 := by
     by_contra h
