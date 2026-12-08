@@ -130,8 +130,8 @@ example {S : Type*} [Fintype S] (P : S → FinDist S) (c e : S → ℝ)
       have h := norm_le_pi_norm (v - w) t
       change ‖v t - w t‖ ≤ ‖v - w‖ at h
       simpa only [Real.norm_eq_abs] using h)
-    simp only [Real.dist_eq, dist_eq_norm, add_sub_add_left_eq_sub, ← mul_sub,
-      abs_mul, abs_of_nonneg β.coe_nonneg]
+    simp only [dist_eq_norm, add_sub_add_left_eq_sub, ← mul_sub,
+      Real.norm_eq_abs, abs_mul, abs_of_nonneg β.coe_nonneg]
     exact mul_le_mul_of_nonneg_left hrow β.coe_nonneg
   refine ⟨hβ, LipschitzWith.of_dist_le_mul fun v w ↦ ?_⟩
   simp only [dist_eq_norm]
