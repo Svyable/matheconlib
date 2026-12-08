@@ -60,3 +60,7 @@ Measure preparation time, time to first compiling probe, cold/warm runtime, fail
 ## Actual status (2026-12-06)
 
 The session environment had no Lean/Lake/elan or github.com DNS access; the connected computer was offline. The wrapper passed Python syntax and synthetic Git/command fixtures (success, failed build, SHA mismatch, dirty checkout). No real Lean build, benchmark, economic proof, external registration or upstream PR performed. First unblock: authorized Lean execution environment with network access.
+
+## 2026-12-07 update
+
+GitHub Actions now provides actual Lean execution for isolated proof probes and project builds. See [Lean proof patterns](LEAN-PROOF-PATTERNS.md) for revision-grounded diagnostics, checked proof strategies and outstanding CI gates; [Tau Ceti evidence and decision record](https://github.com/Svyable/matheconlib/blob/1d8cd4620ff7897091996013e428ff561faaef97/contributor-lab/TAU-CETI-490.md) records the verified comparative stationarity experiments. The earlier local execution limitation remains; remote CI results are not local runs.
