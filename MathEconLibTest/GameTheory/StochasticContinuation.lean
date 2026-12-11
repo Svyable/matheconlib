@@ -120,4 +120,30 @@ example (s : Fin 2) (a : Fin 2 → Fin 2) :
 #print axioms StrategicGame.expect_discountedContinuation
 #print axioms StrategicGame.finiteExpectedPayoff_eq_discountedContinuation
 
+/-- Uniform continuation error two becomes at most one at discount one half. -/
+example :
+    |(FinDist.productD (profile 0)).expect
+        (fun a ↦ reward 0 a + (1 / 2 : ℝ) * (rows 0 a).expect value) -
+      (FinDist.productD (profile 0)).expect
+        (fun a ↦ reward 0 a + (1 / 2 : ℝ) * (rows 0 a).expect (fun _ ↦ 0))| ≤
+      |(1 / 2 : ℝ)| * 2 := by
+  apply StrategicGame.abs_expect_discountedContinuation_sub_le
+    (A := fun _ _ ↦ Fin 2) rows profile reward 0
+  intro t
+  by_cases ht : t = 0 <;> norm_num [value, ht]
+
+/-- A constant shift attains the bound, even at a negative discount. -/
+example :
+    |(FinDist.productD (profile 0)).expect
+        (fun a ↦ reward 0 a + (-1 / 2 : ℝ) * (rows 0 a).expect (fun _ ↦ 2)) -
+      (FinDist.productD (profile 0)).expect
+        (fun a ↦ reward 0 a + (-1 / 2 : ℝ) * (rows 0 a).expect (fun _ ↦ 0))| = 1 := by
+  rw [StrategicGame.expect_discountedContinuation (A := fun _ _ ↦ Fin 2)
+      rows profile reward 0 (-1 / 2) (fun _ ↦ 2),
+    StrategicGame.expect_discountedContinuation (A := fun _ _ ↦ Fin 2)
+      rows profile reward 0 (-1 / 2) (fun _ ↦ 0)]
+  norm_num [FinDist.expect_const, immediate]
+
+#print axioms StrategicGame.abs_expect_discountedContinuation_sub_le
+
 end MathEconLibTest.GameTheory.StochasticContinuation
