@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Probability.FinDist.Measure
 public import Mathlib.Probability.Kernel.Composition.MeasureComp
+public import Mathlib.Probability.Kernel.Invariance
 
 /-!
 # Finite transition rows as measurable kernels
@@ -23,6 +24,7 @@ of its finite mixture. Composing two such kernels agrees with mixing their rows.
 
 * `FinDist.toMeasure_finMixture`: Agreement with application of a kernel to a measure.
 * `FinDist.toKernel_finMixture`: Agreement with composition of kernels.
+* `FinDist.stationary_iff_invariant`: Finite stationarity is measurable kernel invariance.
 
 ## Tags
 
@@ -64,11 +66,26 @@ theorem toMeasure_finMixture (μ : FinDist α) (P : α → FinDist β) :
   rw [FinDist.toMeasure, PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton a)]
   rfl
 
-/-- Mixing successive finite rows agrees with Mathlib kernel composition. -/
+/-- Mixing successive finite rows agrees with Mathlib kernel composition.
+The intermediate type needs measurable singletons as the source of the second kernel;
+the final target may carry any measurable space. -/
 theorem toKernel_finMixture [MeasurableSingletonClass β] [Fintype γ] [MeasurableSpace γ]
     (P : α → FinDist β) (Q : β → FinDist γ) :
     toKernel (fun a ↦ FinDist.finMixture (P a) Q) = toKernel Q ∘ₖ toKernel P := by
   ext a s hs
   rw [toKernel_apply, toMeasure_finMixture, Kernel.comp_apply, toKernel_apply]
+
+/-- Finite stationarity is equivalent to invariance of the converted measure under
+the converted kernel. Measurable singletons ensure that equality of the resulting
+measures detects equality of finite laws. No positivity or irreducibility is needed. -/
+theorem stationary_iff_invariant (μ : FinDist α) (P : α → FinDist α) :
+    FinDist.finMixture μ P = μ ↔ (FinDist.toKernel P).Invariant μ.toMeasure := by
+  change FinDist.finMixture μ P = μ ↔ FinDist.toKernel P ∘ₘ μ.toMeasure = μ.toMeasure
+  rw [← FinDist.toMeasure_finMixture]
+  constructor
+  · exact congrArg FinDist.toMeasure
+  · intro h
+    apply FinDist.toPMF_injective
+    exact PMF.toMeasure_injective h
 
 end MathEconLib.Probability.FinDist
