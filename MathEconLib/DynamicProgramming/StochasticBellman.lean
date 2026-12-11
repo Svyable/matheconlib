@@ -28,6 +28,7 @@ the operator is the deterministic `FiniteDecisionProblem.bellman`.
 
 * `stochasticBellman`: the supremum over the menu of reward plus discounted expected
   continuation value.
+* `stochasticValueFunction`: its unique fixed point for `β < 1`.
 
 ## Main statements
 
@@ -35,6 +36,11 @@ the operator is the deterministic `FiniteDecisionProblem.bellman`.
 * `stochasticBellman_contractingWith`: it is a contraction for `β < 1`.
 * `FiniteDecisionProblem.bellman_eq_stochasticBellman_pure`: point-mass transitions recover
   the deterministic finite Bellman operator.
+* `norm_sub_stochasticValueFunction_le`, `norm_iterate_sub_stochasticValueFunction_le`,
+  `tendsto_iterate_stochasticValueFunction`: residual and a priori error certificates and
+  convergence of value iteration.
+* `FiniteDecisionProblem.valueFunction_eq_stochasticValueFunction_pure`: point-mass
+  transitions recover the deterministic value function.
 
 ## Scope
 
@@ -59,7 +65,7 @@ dynamic programming, Bellman operator, contraction, Markov decision process
 
 namespace MathEconLib.DynamicProgramming
 
-open MathEconLib.Probability NNReal
+open MathEconLib.Probability NNReal Function
 
 variable {S A : Type*} [Fintype S]
 
@@ -108,6 +114,65 @@ theorem bellman_eq_stochasticBellman_pure [DecidableEq S] (D : FiniteDecisionPro
   rw [D.bellman_eq_sSup_image β v s, stochasticBellman]
   simp only [FinDist.expect_pure]
   rfl
+
+end FiniteDecisionProblem
+
+section ValueFunction
+
+variable (M : S → Set A) (hM : ∀ s, (M s).Nonempty) (r : S → A → ℝ) (P : S → A → FinDist S)
+
+/-- The unique fixed point of the discounted stochastic Bellman operator on nonempty menus. -/
+noncomputable def stochasticValueFunction (β : ℝ≥0) (hβ : β < 1) : S → ℝ :=
+  ContractingWith.fixedPoint (stochasticBellman M r P β)
+    (stochasticBellman_contractingWith M hM r P β hβ)
+
+/-- The stochastic value function solves the Bellman equation. -/
+theorem stochasticBellman_stochasticValueFunction (β : ℝ≥0) (hβ : β < 1) :
+    stochasticBellman M r P β (stochasticValueFunction M hM r P β hβ) =
+      stochasticValueFunction M hM r P β hβ :=
+  (stochasticBellman_contractingWith M hM r P β hβ).fixedPoint_isFixedPt
+
+/-- Every solution of the stochastic Bellman equation is the stochastic value function. -/
+theorem eq_stochasticValueFunction (β : ℝ≥0) (hβ : β < 1) {v : S → ℝ}
+    (hv : stochasticBellman M r P β v = v) : v = stochasticValueFunction M hM r P β hβ :=
+  (stochasticBellman_contractingWith M hM r P β hβ).fixedPoint_unique hv
+
+/-- A Bellman residual certifies the sup-norm distance to the stochastic value function. -/
+theorem norm_sub_stochasticValueFunction_le (β : ℝ≥0) (hβ : β < 1) (v : S → ℝ) :
+    ‖v - stochasticValueFunction M hM r P β hβ‖ ≤
+      ‖v - stochasticBellman M r P β v‖ / (1 - (β : ℝ)) := by
+  simpa only [dist_eq_norm, stochasticValueFunction] using
+    (stochasticBellman_contractingWith M hM r P β hβ).dist_fixedPoint_le v
+
+/-- A priori geometric error bound for stochastic value iteration in the sup norm. -/
+theorem norm_iterate_sub_stochasticValueFunction_le (β : ℝ≥0) (hβ : β < 1)
+    (v : S → ℝ) (n : ℕ) :
+    ‖(stochasticBellman M r P β)^[n] v - stochasticValueFunction M hM r P β hβ‖ ≤
+      ‖v - stochasticBellman M r P β v‖ * (β : ℝ) ^ n / (1 - (β : ℝ)) := by
+  simpa only [dist_eq_norm, stochasticValueFunction] using
+    (stochasticBellman_contractingWith M hM r P β hβ).apriori_dist_iterate_fixedPoint_le v n
+
+/-- Stochastic value iteration converges from every initial value function. -/
+theorem tendsto_iterate_stochasticValueFunction (β : ℝ≥0) (hβ : β < 1) (v : S → ℝ) :
+    Filter.Tendsto (fun n : ℕ => (stochasticBellman M r P β)^[n] v) Filter.atTop
+      (nhds (stochasticValueFunction M hM r P β hβ)) :=
+  (stochasticBellman_contractingWith M hM r P β hβ).tendsto_iterate_fixedPoint v
+
+end ValueFunction
+
+namespace FiniteDecisionProblem
+
+/-- With point-mass transitions on the finite feasible menus, the stochastic value function is
+the deterministic finite value function. -/
+theorem valueFunction_eq_stochasticValueFunction_pure [DecidableEq S]
+    (D : FiniteDecisionProblem S A) (β : ℝ≥0) (hβ : β < 1) :
+    D.valueFunction β hβ =
+      stochasticValueFunction (fun s => (↑(D.feasible s) : Set A))
+        (fun s => Finset.coe_nonempty.2 (D.feasible_nonempty s)) D.reward
+        (fun s a => FinDist.pure (D.transition s a)) β hβ :=
+  eq_stochasticValueFunction _ _ _ _ β hβ
+    ((D.bellman_eq_stochasticBellman_pure β (D.valueFunction β hβ)).symm.trans
+      (D.bellman_valueFunction β hβ))
 
 end FiniteDecisionProblem
 
