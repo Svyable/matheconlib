@@ -9,6 +9,7 @@ public import MathEconLib.Choice.Maximizers
 public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Topology.MetricSpace.Contracting
+import MathEconLib.ForMathlib.Order.LipschitzSupremum
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -24,6 +25,9 @@ We use the shared finite choice API and Mathlib's sup norm and contraction theor
 rather than porting the continuous-state/hemicontinuity infrastructure.
 The fixed point is a Bellman solution; full infinite-horizon policy verification
 is intentionally outside this first contribution (MathEconLib issue #459).
+The Bellman value equals the supremum of the objective over the feasible menu
+(`bellman_eq_sSup_image`), and the sup-norm comparison is the shared menu
+supremum bound `MathEconLib.abs_sSup_image_sub_le` (MathEconLib issue #488).
 
 ## References
 
@@ -101,33 +105,47 @@ theorem bellman_eq_of_isMax (β : ℝ≥0) (v : S → ℝ) (s : S) {a : A}
   rw [heq]
   exact hmax b hb
 
+private theorem bddAbove_objective_image (β : ℝ≥0) (v : S → ℝ) (s : S) :
+    BddAbove (D.objective β v s '' (↑(D.feasible s) : Set A)) :=
+  ⟨D.bellman β v s, by
+    rintro _ ⟨a, ha, rfl⟩
+    exact D.objective_le_bellman β v s ha⟩
+
+/-- The Bellman value is the supremum of the one-period objective over the feasible
+menu. This links the finite operator to the menu supremum bounds of
+`MathEconLib.abs_sSup_image_sub_le` (MathEconLib issue #488). -/
+theorem bellman_eq_sSup_image (β : ℝ≥0) (v : S → ℝ) (s : S) :
+    D.bellman β v s = sSup (D.objective β v s '' (↑(D.feasible s) : Set A)) := by
+  obtain ⟨a, ha, heq⟩ := D.exists_bellman_eq β v s
+  refine le_antisymm ?_ ?_
+  · rw [heq]
+    exact le_csSup (D.bddAbove_objective_image β v s) ⟨a, ha, rfl⟩
+  · refine csSup_le ((show (↑(D.feasible s) : Set A).Nonempty from
+      D.feasible_nonempty s).image _) ?_
+    rintro _ ⟨b, hb, rfl⟩
+    exact D.objective_le_bellman β v s hb
+
 section FiniteState
 
 variable [Fintype S]
 
-private theorem bellman_sub_le (β : ℝ≥0) (v w : S → ℝ) (s : S) :
-    D.bellman β v s - D.bellman β w s ≤ (β : ℝ) * ‖v - w‖ := by
-  obtain ⟨a, ha, heq⟩ := D.exists_bellman_eq β v s
-  have hw := D.objective_le_bellman β w s ha
-  have h := norm_le_pi_norm (v - w) (D.transition s a)
-  change ‖v (D.transition s a) - w (D.transition s a)‖ ≤ ‖v - w‖ at h
-  rw [Real.norm_eq_abs] at h
-  have hmul := mul_le_mul_of_nonneg_left ((le_abs_self _).trans h) β.coe_nonneg
-  rw [mul_sub] at hmul
-  rw [heq]
-  dsimp [objective] at hw ⊢
-  linarith
-
-/-- Finite-state Bellman comparison in the existing sup norm. -/
+/-- Finite-state Bellman comparison in the existing sup norm. The proof passes the
+common continuation error `β * ‖v - w‖` through `MathEconLib.abs_sSup_image_sub_le`. -/
 theorem norm_bellman_sub_le (β : ℝ≥0) (v w : S → ℝ) :
     ‖D.bellman β v - D.bellman β w‖ ≤ (β : ℝ) * ‖v - w‖ := by
   rw [pi_norm_le_iff_of_nonneg (mul_nonneg β.coe_nonneg (norm_nonneg _))]
   intro s
   change ‖D.bellman β v s - D.bellman β w s‖ ≤ _
-  rw [Real.norm_eq_abs, abs_le]
-  have hrev := D.bellman_sub_le β w v s
-  rw [norm_sub_rev w v] at hrev
-  exact ⟨by linarith, D.bellman_sub_le β v w s⟩
+  rw [Real.norm_eq_abs, D.bellman_eq_sSup_image β v s, D.bellman_eq_sSup_image β w s]
+  refine MathEconLib.abs_sSup_image_sub_le _
+    (show (↑(D.feasible s) : Set A).Nonempty from D.feasible_nonempty s) _ _ _ ?_
+  intro a _
+  have h := norm_le_pi_norm (v - w) (D.transition s a)
+  change ‖v (D.transition s a) - w (D.transition s a)‖ ≤ ‖v - w‖ at h
+  rw [Real.norm_eq_abs] at h
+  simp only [objective, add_sub_add_left_eq_sub, ← mul_sub, abs_mul,
+    abs_of_nonneg β.coe_nonneg]
+  exact mul_le_mul_of_nonneg_left h β.coe_nonneg
 
 /-- The Bellman operator contracts for a nonnegative discount strictly below one. -/
 theorem bellman_contractingWith (β : ℝ≥0) (hβ : β < 1) :

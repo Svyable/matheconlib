@@ -30,6 +30,10 @@ example (β : ℝ≥0) (v : S → ℝ) (s : S) {a : A}
     D.bellman β v s = D.objective β v s a :=
   D.bellman_eq_of_isMax β v s ha hmax
 
+example (β : ℝ≥0) (v : S → ℝ) (s : S) :
+    D.bellman β v s = sSup (D.objective β v s '' (↑(D.feasible s) : Set A)) :=
+  D.bellman_eq_sSup_image β v s
+
 variable [Fintype S]
 
 example (β : ℝ≥0) (v w : S → ℝ) :
