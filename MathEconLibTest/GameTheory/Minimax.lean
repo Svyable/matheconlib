@@ -38,6 +38,26 @@ example :
         ⨆ τ : FinDist (Fin 2), twoByThree.finiteExpectedPayoff 0 (Function.update σ 0 τ) :=
   twoByThree.iSup_iInf_finiteExpectedPayoff_eq_iInf_iSup
 
+/-- Shift a game with heterogeneous action sets by a uniform unit of payoff. -/
+private def shiftedTwoByThree : StrategicGame (Fin 2) (fun i ↦ Fin (i + 2)) ℝ where
+  payoff i a := twoByThree.payoff i a + 1
+
+/-- Uniform payoff perturbations survive optimization over different action spaces. -/
+example :
+    |(⨆ σ : StrategicGame.FiniteMixedStrategy (fun i : Fin 2 ↦ Fin (i + 2)),
+        ⨅ τ : FinDist (Fin 3), twoByThree.finiteExpectedPayoff 0 (Function.update σ 1 τ)) -
+      (⨆ σ : StrategicGame.FiniteMixedStrategy (fun i : Fin 2 ↦ Fin (i + 2)),
+        ⨅ τ : FinDist (Fin 3),
+          shiftedTwoByThree.finiteExpectedPayoff 0 (Function.update σ 1 τ))| ≤ 1 := by
+  apply twoByThree.abs_iSup_iInf_finiteExpectedPayoff_sub_le_of_forall shiftedTwoByThree
+  intro a
+  change |twoByThree.payoff 0 a - (twoByThree.payoff 0 a + 1)| ≤ 1
+  rw [show twoByThree.payoff 0 a - (twoByThree.payoff 0 a + 1) = -1 by ring]
+  norm_num
+
+#print axioms StrategicGame.abs_iSup_iInf_finiteExpectedPayoff_sub_le
+#print axioms StrategicGame.abs_iSup_iInf_finiteExpectedPayoff_sub_le_of_forall
+
 section MatchingPennies
 
 open MathEconLibExamples.GameTheory.MatchingPennies
