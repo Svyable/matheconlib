@@ -62,6 +62,8 @@ and saving-share branch analysis are not reproduced here.
 
 namespace MathEconLib.Macroeconomics.GoldenRule
 
+open scoped Topology
+
 /-- Steady (constant-capital) consumption per worker: output less the
 break-even investment `(n + δ) * k` needed to offset growth `n` and
 depreciation `δ`. -/
