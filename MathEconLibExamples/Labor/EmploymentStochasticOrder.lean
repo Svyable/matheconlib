@@ -120,7 +120,7 @@ theorem iterate_advance_stochasticLE_of_stochasticLE {kernel : α → FinDist α
   induction n generalizing p q with
   | zero => simpa using hpq
   | succ n ih =>
-      rw [Function.iterate_succ_apply, Function.iterate_succ_apply]
+      rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
       exact advance_stochasticLE_of_stochasticLE hkernel (ih hpq)
 
 /-- Starting in a better job dominates starting in a worse job at every horizon. -/
@@ -181,7 +181,7 @@ theorem acceptProb_mono_of_stochasticLE [DecidableLE α] {p q : FinDist α}
     (hpq : StochasticLE p.toMeasure q.toMeasure) (cutoff : α) :
     acceptProb p cutoff ≤ acceptProb q cutoff :=
   FinDist.stochasticLE_toMeasure_iff_probEvent_le.1 hpq (Set.Ici cutoff)
-    (isUpperSet_Ici cutoff)
+    (IsUpperSet.Ici cutoff)
 
 end General
 
@@ -214,21 +214,21 @@ noncomputable def nextJob (s : Fin 4) : FinDist (Fin 4) :=
 theorem nextJob_zero :
     nextJob 0 = FinDist.mixture half (FinDist.pure 0) (FinDist.pure 1) := by
   unfold nextJob
-  rw [if_pos rfl]
+  rw [ite_eq_left rfl]
 
 theorem nextJob_one :
     nextJob 1 = FinDist.mixture half (FinDist.pure 1) (FinDist.pure 2) := by
   unfold nextJob
-  rw [if_neg (by decide), if_pos rfl]
+  rw [ite_eq_right (by decide), ite_eq_left rfl]
 
 theorem nextJob_two :
     nextJob 2 = FinDist.mixture half (FinDist.pure 2) (FinDist.pure 3) := by
   unfold nextJob
-  rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
 
 theorem nextJob_three : nextJob 3 = FinDist.pure 3 := by
   unfold nextJob
-  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide)]
+  rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide)]
 
 /-- Moving from unemployment is stochastically below moving from a low-wage job. -/
 theorem nextJob_zero_stochasticLE_one :
