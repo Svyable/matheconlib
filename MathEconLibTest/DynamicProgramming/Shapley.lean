@@ -13,7 +13,9 @@ set_option linter.privateModule false
 
 open MathEconLib.DynamicProgramming MathEconLib.Probability NNReal
 
-variable {S X Y : Type*} (G : FiniteShapleyGame S X Y)
+universe u v
+
+variable {S : Type v} {X Y : Type u} (G : FiniteShapleyGame S X Y)
 variable [Fintype X] [Fintype Y] [Nonempty X] [Nonempty Y]
 
 example (β : ℝ≥0) (v : S → ℝ) (s : S) (p : FinDist X) :
@@ -54,3 +56,16 @@ example (β : ℝ≥0) (hβ : β < 1) (v : S → ℝ) :
     Filter.Tendsto (fun n : ℕ ↦ (G.shapley β)^[n] v) Filter.atTop
       (nhds (G.gameValue β hβ)) :=
   G.tendsto_iterate_gameValue β hβ v
+
+example (β : ℝ≥0) (v : S → ℝ) (s : S) (p : FinDist X) (q : FinDist Y) :
+    G.expectedStagePayoff β v s p (G.stageSaddle β v s 1) ≤ G.shapley β v s ∧
+      G.shapley β v s ≤ G.expectedStagePayoff β v s (G.stageSaddle β v s 0) q :=
+  G.shapley_two_sided_bounds β v s p q
+
+example (β : ℝ≥0) (hβ : β < 1) :
+    ∃! v : S → ℝ, G.shapley β v = v ∧
+      (∀ u : S → ℝ, ‖u - v‖ ≤ ‖u - G.shapley β u‖ / (1 - (β : ℝ))) ∧
+      ∀ (u : S → ℝ) (n : ℕ),
+        ‖(G.shapley β)^[n] u - v‖ ≤
+          ‖u - G.shapley β u‖ * (β : ℝ) ^ n / (1 - (β : ℝ)) :=
+  G.existsUnique_fixedPoint_and_bounds β hβ

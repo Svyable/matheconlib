@@ -54,6 +54,10 @@ approximation bounds.
   is the unique fixed point.
 * `FiniteShapleyGame.norm_sub_gameValue_le`: a residual certifies the distance to the value.
 * `FiniteShapleyGame.norm_iterate_sub_gameValue_le`: geometric value-iteration error bound.
+* `FiniteShapleyGame.shapley_two_sided_bounds` and
+  `FiniteShapleyGame.security_le_shapley_le_ceiling`: two-sided payoff bounds.
+* `FiniteShapleyGame.existsUnique_fixedPoint_and_bounds`: the final packaging — a unique
+  fixed point carrying the residual and iterate certificates.
 
 ## References
 
@@ -70,24 +74,30 @@ namespace MathEconLib.DynamicProgramming
 open MathEconLib.GameTheory MathEconLib.Probability NNReal
 open scoped Topology
 
+universe u v
+
 /-- A finite two-player zero-sum stochastic game with deterministic transitions. Player 0
 maximizes and player 1 minimizes player 0's discounted total reward. Discount restrictions
 are theorem hypotheses, not part of the raw game data. -/
-structure FiniteShapleyGame (S X Y : Type*) where
+structure FiniteShapleyGame (S : Type v) (X Y : Type u) where
   /-- Player 0's stage reward at a state under an action pair. -/
   reward : S → X → Y → ℝ
   /-- The next state after an action pair at the current state. -/
   transition : S → X → Y → S
 
-/-- The stage action family `![X, Y]` is pointwise finite when both action sets are. -/
-instance {X Y : Type*} [Fintype X] [Fintype Y] : ∀ i, Fintype (![X, Y] i) := by
-  intro i
-  fin_cases i
-  · exact inferInstanceAs (Fintype X)
-  · exact inferInstanceAs (Fintype Y)
+/-- The stage action family `![X, Y]` is pointwise finite when both action sets are.
+Defined by `Fin.cases` so that at `0` and `1` it reduces to the given instances on `X`
+and `Y`: mixed actions `FinDist X` and `FinDist (![X, Y] 0)` are then the same type. -/
+instance (priority := high) {X Y : Type u} [Fintype X] [Fintype Y] :
+    ∀ i, Fintype (![X, Y] i) :=
+  fun i ↦ Fin.cases (motive := fun i ↦ Fintype (![X, Y] i))
+    (inferInstanceAs (Fintype X))
+    (fun j ↦ Fin.cases (motive := fun j ↦ Fintype (![X, Y] j.succ))
+      (inferInstanceAs (Fintype Y))
+      (fun k ↦ Fin.elim0 k) j) i
 
 /-- The stage action family `![X, Y]` is pointwise nonempty when both action sets are. -/
-instance {X Y : Type*} [Nonempty X] [Nonempty Y] : ∀ i, Nonempty (![X, Y] i) := by
+instance {X Y : Type u} [Nonempty X] [Nonempty Y] : ∀ i, Nonempty (![X, Y] i) := by
   intro i
   fin_cases i
   · exact inferInstanceAs (Nonempty X)
@@ -95,7 +105,7 @@ instance {X Y : Type*} [Nonempty X] [Nonempty Y] : ∀ i, Nonempty (![X, Y] i) :
 
 namespace FiniteShapleyGame
 
-variable {S X Y : Type*} (G : FiniteShapleyGame S X Y)
+variable {S : Type v} {X Y : Type u} (G : FiniteShapleyGame S X Y)
 
 /-- Stage reward plus discounted continuation value, player 0's stage payoff. -/
 def stagePayoff (β : ℝ≥0) (v : S → ℝ) (s : S) (x : X) (y : Y) : ℝ :=
@@ -117,18 +127,24 @@ def expectedStagePayoff (β : ℝ≥0) (v : S → ℝ) (s : S)
     (p : FinDist X) (q : FinDist Y) : ℝ :=
   ∑ x, ∑ y, p x * q y * G.stagePayoff β v s x y
 
+omit [Nonempty X] [Nonempty Y] in
 /-- The stage game's expected payoff for player 0 is the mixed-action expectation of the
 stage payoff matrix. -/
 theorem finiteExpectedPayoff_stageGame (β : ℝ≥0) (v : S → ℝ) (s : S)
     (σ : StrategicGame.FiniteMixedStrategy ![X, Y]) :
     (G.stageGame β v s).finiteExpectedPayoff 0 σ =
       G.expectedStagePayoff β v s (σ 0) (σ 1) := by
-  rw [StrategicGame.finiteExpectedPayoff_eq_sum, expectedStagePayoff]
+  rw [StrategicGame.finiteExpectedPayoff_eq_sum]
+  unfold expectedStagePayoff
   rw [← Equiv.sum_comp (piFinTwoEquiv ![X, Y]).symm
     (fun a : ∀ i, ![X, Y] i ↦ (∏ j, σ j (a j)) • (G.stageGame β v s).payoff 0 a),
     Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun y _ ↦ ?_
-  simp [stageGame, Fin.prod_univ_two, smul_eq_mul, mul_assoc]
+  have h0 : (piFinTwoEquiv ![X, Y]).symm (x, y) 0 = x := rfl
+  have h1 : (piFinTwoEquiv ![X, Y]).symm (x, y) 1 = y := rfl
+  simp only [stageGame, Fin.prod_univ_two, smul_eq_mul, mul_assoc, ite_true]
+  rw [h0, h1]
+  rfl
 
 /-- A mixed saddle point of the stage game, supplied by von Neumann's minimax theorem.
 Only its payoff enters the Shapley operator; no tie-breaking policy is selected. -/
@@ -163,8 +179,7 @@ theorem expectedStagePayoff_le_shapley (β : ℝ≥0) (v : S → ℝ) (s : S) (p
     G.expectedStagePayoff β v s p (G.stageSaddle β v s 1) ≤ G.shapley β v s := by
   have h := (G.stageSaddle_spec β v s).1 p
   rw [G.finiteExpectedPayoff_stageGame, G.finiteExpectedPayoff_stageGame] at h
-  simpa [shapley, Function.update_self,
-    Function.update_noteq (show (0 : Fin 2) ≠ 1 by decide)] using h
+  exact h.trans_eq (G.shapley_eq_expectedStagePayoff β v s).symm
 
 /-- Player 1 cannot push player 0 below the Shapley value against the saddle action of
 player 0: every mixed action of player 1 leaves player 0 at least the Shapley value. -/
@@ -172,8 +187,7 @@ theorem shapley_le_expectedStagePayoff (β : ℝ≥0) (v : S → ℝ) (s : S) (q
     G.shapley β v s ≤ G.expectedStagePayoff β v s (G.stageSaddle β v s 0) q := by
   have h := (G.stageSaddle_spec β v s).2 q
   rw [G.finiteExpectedPayoff_stageGame, G.finiteExpectedPayoff_stageGame] at h
-  simpa [shapley, Function.update_self,
-    Function.update_noteq (show (1 : Fin 2) ≠ 0 by decide)] using h
+  exact (G.shapley_eq_expectedStagePayoff β v s).le.trans h
 
 /-- The Shapley value at a state is player 0's security level and player 1's ceiling for
 the stage game: finite minimax, read state by state. -/
@@ -187,6 +201,29 @@ theorem shapley_eq_security (β : ℝ≥0) (v : S → ℝ) (s : S) :
   obtain ⟨h₀, h₁⟩ := G.stageSaddle_spec β v s
   exact ⟨((G.stageGame β v s).iSup_iInf_finiteExpectedPayoff_eq_of_saddlePoint h₀ h₁).symm,
     ((G.stageGame β v s).iInf_iSup_finiteExpectedPayoff_eq_of_saddlePoint h₀ h₁).symm⟩
+
+/-- **Two-sided payoff bounds**: against player 1's saddle action no mixed action of
+player 0 earns more than the Shapley value, and against player 0's saddle action no mixed
+action of player 1 holds player 0 below it. -/
+theorem shapley_two_sided_bounds (β : ℝ≥0) (v : S → ℝ) (s : S)
+    (p : FinDist X) (q : FinDist Y) :
+    G.expectedStagePayoff β v s p (G.stageSaddle β v s 1) ≤ G.shapley β v s ∧
+      G.shapley β v s ≤ G.expectedStagePayoff β v s (G.stageSaddle β v s 0) q :=
+  ⟨G.expectedStagePayoff_le_shapley β v s p,
+    G.shapley_le_expectedStagePayoff β v s q⟩
+
+/-- **Security ≤ value ≤ ceiling**: player 0's security level and player 1's ceiling for
+the stage game bound the Shapley value from both sides (in fact both equal it, by
+`shapley_eq_security`). -/
+theorem security_le_shapley_le_ceiling (β : ℝ≥0) (v : S → ℝ) (s : S) :
+    (⨆ σ : StrategicGame.FiniteMixedStrategy ![X, Y], ⨅ τ : FinDist Y,
+        (G.stageGame β v s).finiteExpectedPayoff 0 (Function.update σ 1 τ)) ≤
+      G.shapley β v s ∧
+    G.shapley β v s ≤
+      ⨅ σ : StrategicGame.FiniteMixedStrategy ![X, Y], ⨆ τ : FinDist X,
+        (G.stageGame β v s).finiteExpectedPayoff 0 (Function.update σ 0 τ) := by
+  obtain ⟨h₁, h₂⟩ := G.shapley_eq_security β v s
+  exact ⟨h₁.ge, h₂.le⟩
 
 section FiniteState
 
@@ -227,20 +264,32 @@ private theorem shapley_sub_le (β : ℝ≥0) (v w : S → ℝ) (s : S) :
           p x * q y * G.stagePayoff β w s x y) ≤
         ∑ x, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖) :=
       Finset.sum_le_sum fun x _ ↦ Finset.sum_le_sum fun y _ ↦ hterm x y
-    have hrhs : ∑ x, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖) = (β : ℝ) * ‖v - w‖ := by
-      have hprod : (∑ x, p x) * (∑ y, q y) * ((β : ℝ) * ‖v - w‖) =
-          ∑ x, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖) := by
-        rw [Finset.sum_mul_sum]
-        exact Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun y _ ↦ by ring
+    have hrhs : ∑ x, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖) =
+        (β : ℝ) * ‖v - w‖ := by
       have hp1 : ∑ x, p x = 1 := p.sum_one
       have hq1 : ∑ y, q y = 1 := q.sum_one
-      rw [← hprod, hp1, hq1]
-      ring
+      have hinner : ∀ x : X, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖) =
+          p x * ((β : ℝ) * ‖v - w‖) := by
+        intro x
+        calc ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖)
+            = p x * ((β : ℝ) * ‖v - w‖) * ∑ y, q y := by
+              rw [Finset.mul_sum]
+              exact Finset.sum_congr rfl fun y _ ↦ by ring
+          _ = p x * ((β : ℝ) * ‖v - w‖) := by rw [hq1, mul_one]
+      calc ∑ x, ∑ y, p x * q y * ((β : ℝ) * ‖v - w‖)
+          = ∑ x, p x * ((β : ℝ) * ‖v - w‖) :=
+            Finset.sum_congr rfl fun x _ ↦ hinner x
+        _ = (∑ x, p x) * ((β : ℝ) * ‖v - w‖) := (Finset.sum_mul _ _ _).symm
+        _ = (β : ℝ) * ‖v - w‖ := by rw [hp1, one_mul]
     rw [hrhs] at hle
     have hlhs : ∑ x, ∑ y, (p x * q y * G.stagePayoff β v s x y -
           p x * q y * G.stagePayoff β w s x y) =
         G.expectedStagePayoff β v s p q - G.expectedStagePayoff β w s p q := by
-      simp only [expectedStagePayoff, ← Finset.sum_sub_distrib]
+      unfold expectedStagePayoff
+      rw [← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun x _ ↦ ?_
+      rw [← Finset.sum_sub_distrib]
+      rfl
     rwa [hlhs] at hle
   linarith
 
@@ -295,6 +344,21 @@ theorem tendsto_iterate_gameValue (β : ℝ≥0) (hβ : β < 1) (v : S → ℝ) 
     Filter.Tendsto (fun n : ℕ ↦ (G.shapley β)^[n] v) Filter.atTop
       (nhds (G.gameValue β hβ)) :=
   (G.shapley_contractingWith β hβ).tendsto_iterate_fixedPoint v
+
+/-- **Final packaging**: for `β < 1` there is a unique solution of Shapley's equation, and
+it carries both checkable certificates — every approximate value's residual bounds its
+distance to the value, and value iteration converges geometrically from every start. The
+unique fixed point is `gameValue`. -/
+theorem existsUnique_fixedPoint_and_bounds (β : ℝ≥0) (hβ : β < 1) :
+    ∃! v : S → ℝ, G.shapley β v = v ∧
+      (∀ u : S → ℝ, ‖u - v‖ ≤ ‖u - G.shapley β u‖ / (1 - (β : ℝ))) ∧
+      ∀ (u : S → ℝ) (n : ℕ),
+        ‖(G.shapley β)^[n] u - v‖ ≤
+          ‖u - G.shapley β u‖ * (β : ℝ) ^ n / (1 - (β : ℝ)) :=
+  ⟨G.gameValue β hβ,
+    ⟨G.shapley_gameValue β hβ, G.norm_sub_gameValue_le β hβ,
+      G.norm_iterate_sub_gameValue_le β hβ⟩,
+    fun _ hv ↦ G.eq_gameValue β hβ hv.1⟩
 
 end FiniteState
 end FiniteActions
