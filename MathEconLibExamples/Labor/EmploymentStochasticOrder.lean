@@ -6,6 +6,8 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Probability.FinDist.StochasticDominance
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -118,7 +120,7 @@ theorem iterate_advance_stochasticLE_of_stochasticLE {kernel : α → FinDist α
   induction n generalizing p q with
   | zero => simpa using hpq
   | succ n ih =>
-      rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+      rw [Function.iterate_succ_apply, Function.iterate_succ_apply]
       exact advance_stochasticLE_of_stochasticLE hkernel (ih hpq)
 
 /-- Starting in a better job dominates starting in a worse job at every horizon. -/
@@ -211,18 +213,22 @@ noncomputable def nextJob (s : Fin 4) : FinDist (Fin 4) :=
 
 theorem nextJob_zero :
     nextJob 0 = FinDist.mixture half (FinDist.pure 0) (FinDist.pure 1) := by
-  simp [nextJob]
+  unfold nextJob
+  rw [if_pos rfl]
 
 theorem nextJob_one :
     nextJob 1 = FinDist.mixture half (FinDist.pure 1) (FinDist.pure 2) := by
-  simp [nextJob]
+  unfold nextJob
+  rw [if_neg (by decide), if_pos rfl]
 
 theorem nextJob_two :
     nextJob 2 = FinDist.mixture half (FinDist.pure 2) (FinDist.pure 3) := by
-  simp [nextJob]
+  unfold nextJob
+  rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 theorem nextJob_three : nextJob 3 = FinDist.pure 3 := by
-  simp [nextJob]
+  unfold nextJob
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide)]
 
 /-- Moving from unemployment is stochastically below moving from a low-wage job. -/
 theorem nextJob_zero_stochasticLE_one :
@@ -248,7 +254,7 @@ theorem nextJob_two_stochasticLE_three :
   rw [nextJob_two, nextJob_three]
   rw [FinDist.stochasticLE_toMeasure_iff_expect_le]
   intro u hu
-  have hhalf : ((half : unitInterval) : ℝ) = 1 / 2 := rfl
+  have hhalf : ((half : unitInterval) : ℝ) = 1 / 2 := by simp [half]
   simp only [FinDist.expect_mixture, FinDist.expect_pure, smul_eq_mul, hhalf]
   have h23 : u 2 ≤ u 3 := hu (by decide)
   linarith
@@ -278,22 +284,19 @@ theorem isMonotoneTransition_nextJob : IsMonotoneTransition nextJob := by
 
 /-- Expected earnings next period from unemployment are `1 / 2`. -/
 theorem expect_nextJob_zero_earnings : (nextJob 0).expect earnings = 1 / 2 := by
-  simp [nextJob_zero, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
-  norm_num
+  norm_num [nextJob_zero, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
 
 /-- Expected earnings next period from a low-wage job are `3 / 2`. -/
 theorem expect_nextJob_one_earnings : (nextJob 1).expect earnings = 3 / 2 := by
-  simp [nextJob_one, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
-  norm_num
+  norm_num [nextJob_one, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
 
 /-- Expected earnings next period from a middle-wage job are `5 / 2`. -/
 theorem expect_nextJob_two_earnings : (nextJob 2).expect earnings = 5 / 2 := by
-  simp [nextJob_two, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
-  norm_num
+  norm_num [nextJob_two, half, FinDist.expect_mixture, FinDist.expect_pure, earnings]
 
 /-- Expected earnings next period from the absorbing high-wage job are `3`. -/
 theorem expect_nextJob_three_earnings : (nextJob 3).expect earnings = 3 := by
-  simp [nextJob_three, FinDist.expect_pure, earnings]
+  norm_num [nextJob_three, FinDist.expect_pure, earnings]
 
 /-- **Better initial job, higher expected earnings at every horizon** on the ladder. -/
 theorem expect_iterate_advance_nextJob_pure_earnings_le_of_le (n : ℕ)
