@@ -129,3 +129,4 @@ import MathEconLibTest.ValueDistribution.Compatibility
 import MathEconLibTest.ValueDistribution.Examples
 import MathEconLibTest.ValueDistribution.UniformPricing
 import MathEconLibTest.ValueDistribution.UniformPricingGrid
+import MathEconLibTest.WelfareScoring
