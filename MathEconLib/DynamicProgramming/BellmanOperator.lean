@@ -52,7 +52,7 @@ are characterized as the unique fixed points of their policy operators.
 
 namespace MathEconLib.DynamicProgramming
 
-open Filter NNReal
+open Preferences Function Filter NNReal
 open scoped Topology
 
 /-- A finite-state Markov decision problem with a finite nonempty feasible
@@ -194,8 +194,8 @@ theorem objective_mono {v w : S → ℝ} (h : ∀ s, v s ≤ w s)
     (β : ℝ≥0) (s : S) (a : A) :
     D.objective β v s a ≤ D.objective β w s a := by
   unfold objective
-  exact add_le_add_left
-    (mul_le_mul_of_nonneg_left (D.expectedContinuation_mono h s a) β.coe_nonneg) _
+  exact add_le_add le_rfl
+    (mul_le_mul_of_nonneg_left (D.expectedContinuation_mono h s a) β.coe_nonneg)
 
 theorem objective_add_const (β : ℝ≥0) (v : S → ℝ) (c : ℝ) (s : S) (a : A) :
     D.objective β (fun t => v t + c) s a = D.objective β v s a + (β : ℝ) * c := by
@@ -219,7 +219,7 @@ theorem bellman_add_const (β : ℝ≥0) (v : S → ℝ) (c : ℝ) (s : S) :
     D.objective_add_const, ← heq]
   intro b hb
   rw [D.objective_add_const, D.objective_add_const]
-  exact add_le_add_right ((D.objective_le_bellman β v s hb).trans_eq heq) _
+  exact add_le_add ((D.objective_le_bellman β v s hb).trans_eq heq) le_rfl
 
 theorem policyOperator_mono {π : S → A} {v w : S → ℝ} (h : ∀ s, v s ≤ w s)
     (β : ℝ≥0) (s : S) :
@@ -329,10 +329,10 @@ theorem norm_iterate_sub_optimalValue_le_pow (β : ℝ≥0) (hβ : β < 1)
     (v : S → ℝ) (n : ℕ) :
     ‖(D.bellman β)^[n] v - D.optimalValue β hβ‖ ≤
       (β : ℝ) ^ n * ‖v - D.optimalValue β hβ‖ := by
-  have hLip := ((D.bellman_contractingWith β hβ).lipschitz.iterate n).dist_le_mul
+  have hLip := ((D.bellman_contractingWith β hβ).2.iterate n).dist_le_mul
     v (D.optimalValue β hβ)
   have hfix : (D.bellman β)^[n] (D.optimalValue β hβ) = D.optimalValue β hβ :=
-    Function.IsFixedPt.iterate (D.bellman_optimalValue β hβ) n
+    Function.iterate_fixed (D.bellman_optimalValue β hβ) n
   rw [hfix] at hLip
   simpa only [dist_eq_norm, NNReal.coe_pow] using hLip
 

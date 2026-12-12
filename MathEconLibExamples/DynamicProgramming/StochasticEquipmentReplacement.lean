@@ -27,7 +27,7 @@ The greedy policy operates a good machine and replaces a bad one, and by
 namespace MathEconLib.DynamicProgramming.StochasticEquipmentReplacement
 
 /-- State `true` is good; action `true` replaces the machine. -/
-def stochasticEquipment : FiniteMarkovDecisionProblem Bool Bool where
+noncomputable def stochasticEquipment : FiniteMarkovDecisionProblem Bool Bool where
   feasible := fun _ => Finset.univ
   feasible_nonempty := fun _ => ⟨false, Finset.mem_univ _⟩
   reward := fun s a => match s, a with
@@ -47,7 +47,7 @@ def stochasticEquipment : FiniteMarkovDecisionProblem Bool Bool where
     cases s <;> cases a <;> norm_num [Fintype.sum_bool]
 
 /-- The candidate optimal value: `14 / 5` when good, `2 / 5` when bad. -/
-def candidate : Bool → ℝ := fun s => if s then 14 / 5 else 2 / 5
+noncomputable def candidate : Bool → ℝ := fun s => if s then 14 / 5 else 2 / 5
 
 theorem candidate_fixed :
     stochasticEquipment.bellman (1 / 2) candidate = candidate := by
@@ -93,6 +93,7 @@ theorem greedyPolicy_bad :
     stochasticEquipment.greedyPolicy (1 / 2) candidate false = true := by
   rcases Bool.eq_false_or_eq_true
       (stochasticEquipment.greedyPolicy (1 / 2) candidate false) with h | h
+  · exact h
   · exfalso
     have hval := congrFun
         (stochasticEquipment.policyOperator_greedyPolicy (1 / 2) candidate) false
@@ -101,14 +102,12 @@ theorem greedyPolicy_bad :
     norm_num [FiniteMarkovDecisionProblem.objective,
       FiniteMarkovDecisionProblem.expectedContinuation,
       stochasticEquipment, candidate, Fintype.sum_bool] at hval
-  · exact h
 
 /-- The greedy policy at the candidate value operates a good machine. -/
 theorem greedyPolicy_good :
     stochasticEquipment.greedyPolicy (1 / 2) candidate true = false := by
   rcases Bool.eq_false_or_eq_true
       (stochasticEquipment.greedyPolicy (1 / 2) candidate true) with h | h
-  · exact h
   · exfalso
     have hval := congrFun
         (stochasticEquipment.policyOperator_greedyPolicy (1 / 2) candidate) true
@@ -117,6 +116,7 @@ theorem greedyPolicy_good :
     norm_num [FiniteMarkovDecisionProblem.objective,
       FiniteMarkovDecisionProblem.expectedContinuation,
       stochasticEquipment, candidate, Fintype.sum_bool] at hval
+  · exact h
 
 /-- Value iteration from zero converges to the candidate at the geometric rate
 `(1 / 2) ^ n` times the initial sup-norm error. -/
