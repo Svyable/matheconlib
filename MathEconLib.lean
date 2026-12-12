@@ -195,6 +195,7 @@ public import MathEconLib.Probability.FinDist.BrierSharp
 public import MathEconLib.Probability.FinDist.ConditionalExpect
 public import MathEconLib.Probability.FinDist.ConditionalOn
 public import MathEconLib.Probability.FinDist.Convex
+public import MathEconLib.Probability.FinDist.Dobrushin
 public import MathEconLib.Probability.FinDist.Expect
 public import MathEconLib.Probability.FinDist.GarblingKernel
 public import MathEconLib.Probability.FinDist.Kernel
