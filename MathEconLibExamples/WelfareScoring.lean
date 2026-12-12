@@ -46,13 +46,15 @@ utilities. -/
 theorem pooled_isParetoOptimal :
     IsParetoOptimal Set.univ (fun i q ↦ expectedBrier (beliefs i) q)
       (pooledBelief (fun _ ↦ 1 / 2) beliefs (fun _ ↦ by norm_num) weights_sum) :=
-  pooledBelief_isParetoOptimal (fun _ ↦ by norm_num) weights_sum
+  pooledBelief_isParetoOptimal (w := fun _ ↦ (1 / 2 : ℝ)) (p := beliefs)
+    (fun _ ↦ by norm_num) weights_sum
 
 /-- No report earns more equal-weighted expected Brier reward than the pooled report. -/
 theorem weighted_expectedBrier_le_pooled_example (q : FinDist (Fin 2)) :
     ∑ i, (1 / 2 : ℝ) * expectedBrier (beliefs i) q ≤
       ∑ i, (1 / 2 : ℝ) * expectedBrier (beliefs i)
         (pooledBelief (fun _ ↦ 1 / 2) beliefs (fun _ ↦ by norm_num) weights_sum) :=
-  weighted_expectedBrier_le_pooled (fun _ ↦ by norm_num) weights_sum q
+  weighted_expectedBrier_le_pooled (w := fun _ ↦ (1 / 2 : ℝ)) (p := beliefs)
+    (fun _ ↦ by norm_num) weights_sum q
 
 end MathEconLibExamples.WelfareScoring
