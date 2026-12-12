@@ -36,3 +36,30 @@ example (d : FinDist Bool) :
   have z := history_discounted_lower (1 / 2 : ℝ) (by norm_num) (by norm_num)
     (law d) state row reward (fun _ ↦ 2) hflow hr hs
   simpa only [law, FinDist.expect_const] using z
+
+open MathEconLib.GameTheory.StrategicGame
+
+/-- Public history retains the realized action, even if both successors coincide. -/
+example (h : PlayHistory Unit (fun _ _ ↦ Bool) 0) :
+    extendPlayHistory 0 h (fun _ ↦ false) () ≠
+      extendPlayHistory 0 h (fun _ ↦ true) () := by
+  intro he
+  have hx := congrArg (fun k : PlayHistory Unit (fun _ _ ↦ Bool) 1 ↦ k.2.2.1 0) he
+  change false = true at hx
+  contradiction
+
+/-- The history-dependent game value is unique without assuming a Bellman equation. -/
+example {S : Type*} [Fintype S] {A : S → Fin 2 → Type*}
+    [∀ s i, Fintype (A s i)] [∀ s i, Nonempty (A s i)]
+    (P : ∀ s, (∀ i, A s i) → FinDist S) (r : ∀ s, (∀ i, A s i) → ℝ)
+    (β : NNReal) (hβ : β < 1) :
+    ∃! w : S → ℝ, HasPublicHistoryValue P r β w :=
+  existsUnique_publicHistoryGameValue P r β hβ
+
+/-- The constructed history process satisfies its marginal consistency, for every strategy. -/
+example {S : Type*} [Fintype S] {A : S → Fin 2 → Type*}
+    [∀ s i, Fintype (A s i)] (P : ∀ s, (∀ i, A s i) → FinDist S)
+    (σ : HistoryProfile A) (μ : FinDist S) (n : ℕ) :
+    historyStateMarginal (publicPlayLaw P σ μ) playHistoryState (n + 1) =
+      FinDist.finMixture (publicPlayLaw P σ μ n) (historyTransition P σ n) :=
+  publicPlayLaw_flow P σ μ n
