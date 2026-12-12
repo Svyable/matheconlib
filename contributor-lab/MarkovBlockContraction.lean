@@ -26,7 +26,6 @@ theorem block_fixed_unique {X : Type*} (f : X → X)
   have h := hc x y
   rw [fixed_iterate f x hx k, fixed_iterate f y hy k] at h
   apply hz
-  have hp := mul_nonneg (sub_nonneg.mpr hq.le) (hn x y)
   have hle : (1 - q) * d x y ≤ 0 := by nlinarith
   by_contra hne
   have hd : 0 < d x y := lt_of_le_of_ne (hn x y) (Ne.symm hne)
@@ -60,5 +59,42 @@ theorem geometric_recurrence (a : ℕ → ℝ) (q : ℝ)
 #print axioms block_fixed_unique
 #print axioms block_fixed_descends
 #print axioms geometric_recurrence
+
+/-- Nonexpansiveness fills the remainder after any number of contracting blocks. -/
+theorem block_geometric_recurrence (a : ℕ → ℝ) (q : ℝ) (k : ℕ)
+    (hq : 0 ≤ q) (hk : 0 < k)
+    (hstep : ∀ n, a (n + 1) ≤ a n)
+    (hblock : ∀ n, a (n + k) ≤ q * a n) :
+    ∀ n, a n ≤ q ^ (n / k) * a 0 := by
+  have hmono : Antitone a := antitone_nat_of_succ_le hstep
+  have hmul : ∀ m, a (m * k) ≤ q ^ m * a 0 := by
+    apply geometric_recurrence (fun m => a (m * k)) q hq
+    intro m
+    simpa only [Nat.succ_mul] using hblock (m * k)
+  intro n
+  have hle : n / k * k ≤ n := by
+    exact Nat.div_mul_le_self n k
+  exact (hmono hle).trans (hmul (n / k))
+
+/-- The same estimate applies to distances between arbitrary trajectories. -/
+theorem block_trajectory_bound {X : Type*} (f : X → X)
+    (d : X → X → ℝ) (q : ℝ) (k : ℕ)
+    (hq : 0 ≤ q) (hk : 0 < k)
+    (hs : ∀ x y, d (f x) (f y) ≤ d x y)
+    (hb : ∀ x y, d ((f^[k]) x) ((f^[k]) y) ≤ q * d x y)
+    (x y : X) (n : ℕ) :
+    d ((f^[n]) x) ((f^[n]) y) ≤ q ^ (n / k) * d x y := by
+  let a : ℕ → ℝ := fun m => d ((f^[m]) x) ((f^[m]) y)
+  have hs' : ∀ m, a (m + 1) ≤ a m := by
+    intro m
+    simpa only [a, Function.iterate_succ_apply'] using hs ((f^[m]) x) ((f^[m]) y)
+  have hb' : ∀ m, a (m + k) ≤ q * a m := by
+    intro m
+    simpa only [a, Nat.add_comm m k, Function.iterate_add_apply] using
+      hb ((f^[m]) x) ((f^[m]) y)
+  exact block_geometric_recurrence a q k hq hk hs' hb' n
+
+#print axioms block_geometric_recurrence
+#print axioms block_trajectory_bound
 
 end MarkovBlockResearch
