@@ -24,8 +24,12 @@ and a quantity `Q`. The economist posits a linear structural demand equation
 This example relaxes exclusion to the bound `|Δ U| ≤ δ`. The resulting identified set of slopes
 is the closed interval centred on the Wald ratio with half-width `δ / |Δ P|`. The set is sharp:
 every slope in the interval is attained by an intercept and a residual that reproduce the
-observed quantities and satisfy the bound. Since the residual is determined pointwise by the data
-once `α` and `β` are fixed, sharpness does not depend on the choice of state space.
+observed quantities and satisfy the bound. The set depends on the data only through the first
+stage `Δ P` and the reduced form `Δ Q`, so two data sets with the same contrasts, on any state
+spaces, have the same identified set. In particular, re-representing the states in a way that
+preserves the observable law of the instrument, price, and quantity leaves the set unchanged.
+Enlarging the state space can change the set only if it changes the observable law enough to move
+those contrasts.
 
 ## Main definitions
 
@@ -44,7 +48,10 @@ once `α` and `β` are fixed, sharpness does not depend on the choice of state s
   `|Δ Q - β * Δ P| ≤ δ`.
 * `BinaryInstrumentData.identifiedSlopes_eq_Icc`: With a nonzero first stage, the sharp identified
   set is `[Δ Q / Δ P - δ / |Δ P|, Δ Q / Δ P + δ / |Δ P|]`.
-* `BinaryInstrumentData.identifiedSlopes_zero`: Exact exclusion point-identifies the Wald ratio.
+* `BinaryInstrumentData.identifiedSlopes_zero`: With a nonzero first stage, exact exclusion
+  point-identifies the Wald ratio.
+* `BinaryInstrumentData.identifiedSlopes_eq_of_firstStage_eq_of_reducedForm_eq`: The identified
+  set depends on the data only through `Δ P` and `Δ Q`.
 * `BinaryInstrumentData.isLeast_zero_mem_identifiedSlopes`: The smallest bound admitting a zero
   slope is `|Δ Q|`, whatever the first stage.
 * `BinaryInstrumentData.identifiedSlopes_eq_univ_of_firstStage_eq_zero` and
@@ -58,7 +65,9 @@ once `α` and `β` are fixed, sharpness does not depend on the choice of state s
 
 The checked application in `BoundedExclusionExamples` uses a four-observation sample with
 `Δ P = 1` and `Δ Q = -2`. Exact exclusion gives `β = -2`, a bound of `1` gives `[-3, -1]`, and a
-bound of `2` gives `[-4, 0]`, which admits a zero slope.
+bound of `2` gives `[-4, 0]`, which admits a zero slope. Equalizing the two groups' mean prices
+gives a sample with no first stage, where exact exclusion rules out every slope and a bound of `2`
+admits every slope.
 
 ## Scope
 
@@ -137,14 +146,11 @@ noncomputable def waldRatio : ℝ :=
 theorem groupMean_affine (z : Bool) (a b : ℝ) (X Y : Ω → ℝ) :
     D.groupMean z (fun ω ↦ a + b * X ω + Y ω) =
       a + b * D.groupMean z X + D.groupMean z Y := by
-  unfold groupMean
-  set d := D.law.conditionalOn {ω | D.instrument ω = z} (D.probEvent_pos z)
-  simp only [FinDist.expect_eq_sum, smul_eq_mul]
-  have hsplit : ∑ ω, d.pmf ω * (a + b * X ω + Y ω) =
-      (∑ ω, d.pmf ω) * a + b * ∑ ω, d.pmf ω * X ω + ∑ ω, d.pmf ω * Y ω := by
-    rw [Finset.sum_mul, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl fun ω _ ↦ by ring
-  rw [hsplit, d.sum_one, one_mul]
+  have hfun : (fun ω ↦ a + b * X ω + Y ω) = (fun _ ↦ a) + b • X + Y := by
+    funext ω
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+  rw [groupMean, hfun, FinDist.expect_add, FinDist.expect_add, FinDist.expect_const,
+    FinDist.expect_smul, smul_eq_mul, groupMean, groupMean]
 
 /-- The contrast of an affine combination is the corresponding combination of contrasts; the
 constant drops out. -/
@@ -217,6 +223,17 @@ theorem mem_identifiedSlopes_iff {δ β : ℝ} :
     have hlin : D.IsLinearModel 0 β (fun ω ↦ D.outcome ω - β * D.regressor ω) := fun ω ↦ by ring
     exact ⟨0, _, hlin, by rwa [MeanExclusionWithin, D.contrast_residual hlin]⟩
 
+/-- **The identified set depends only on the contrasts.** Two data sets, on possibly different
+state spaces, with the same first stage and reduced form have the same identified set at every
+bound. Changing the representation of the states while preserving the observable law of the
+instrument, price, and quantity therefore preserves the set. -/
+theorem identifiedSlopes_eq_of_firstStage_eq_of_reducedForm_eq {Ω' : Type*} [Fintype Ω']
+    (D' : BinaryInstrumentData Ω') (hP : D.firstStage = D'.firstStage)
+    (hQ : D.reducedForm = D'.reducedForm) (δ : ℝ) :
+    D.identifiedSlopes δ = D'.identifiedSlopes δ := by
+  ext β
+  rw [mem_identifiedSlopes_iff, mem_identifiedSlopes_iff, hP, hQ]
+
 /-- **Sharp identified set under bounded exclusion.** With a nonzero first stage, the slopes
 compatible with the data and the bound `δ` form the closed interval centred on the Wald ratio
 with half-width `δ / |Δ P|`. A weaker first stage gives a wider interval. The interval is empty
@@ -266,31 +283,15 @@ A nonnegative bound and a nonzero first stage rule out a vacuous conclusion from
 theorem identifiedSlopes_subset_Iio_iff {δ c : ℝ} (hfirst : D.firstStage ≠ 0)
     (hδ : 0 ≤ δ) :
     D.identifiedSlopes δ ⊆ Set.Iio c ↔ D.waldRatio + δ / |D.firstStage| < c := by
-  rw [D.identifiedSlopes_eq_Icc hfirst]
-  constructor
-  · intro h
-    have hm : D.waldRatio + δ / |D.firstStage| ∈
-        Set.Icc (D.waldRatio - δ / |D.firstStage|)
-          (D.waldRatio + δ / |D.firstStage|) :=
-      ⟨by linarith [div_nonneg hδ (abs_nonneg D.firstStage)], le_rfl⟩
-    exact h hm
-  · intro h β hβ
-    exact lt_of_le_of_lt hβ.2 h
+  rw [D.identifiedSlopes_eq_Icc hfirst, Set.Icc_subset_Iio_iff]
+  linarith [div_nonneg hδ (abs_nonneg D.firstStage)]
 
 /-- Every compatible slope lies strictly above a cutoff exactly when the lower endpoint does. -/
 theorem identifiedSlopes_subset_Ioi_iff {δ c : ℝ} (hfirst : D.firstStage ≠ 0)
     (hδ : 0 ≤ δ) :
     D.identifiedSlopes δ ⊆ Set.Ioi c ↔ c < D.waldRatio - δ / |D.firstStage| := by
-  rw [D.identifiedSlopes_eq_Icc hfirst]
-  constructor
-  · intro h
-    have hm : D.waldRatio - δ / |D.firstStage| ∈
-        Set.Icc (D.waldRatio - δ / |D.firstStage|)
-          (D.waldRatio + δ / |D.firstStage|) :=
-      ⟨le_rfl, by linarith [div_nonneg hδ (abs_nonneg D.firstStage)]⟩
-    exact h hm
-  · intro h β hβ
-    exact lt_of_lt_of_le h hβ.1
+  rw [D.identifiedSlopes_eq_Icc hfirst, Set.Icc_subset_Ioi_iff]
+  linarith [div_nonneg hδ (abs_nonneg D.firstStage)]
 
 /-- A zero slope is compatible with the data exactly when the bound covers the reduced form. -/
 theorem zero_mem_identifiedSlopes_iff {δ : ℝ} :
@@ -301,8 +302,8 @@ theorem zero_mem_identifiedSlopes_iff {δ : ℝ} :
 slope is compatible with the data is `|Δ Q|`. It depends on the reduced form but not on the first
 stage. -/
 theorem isLeast_zero_mem_identifiedSlopes :
-    IsLeast {δ | (0 : ℝ) ∈ D.identifiedSlopes δ} |D.reducedForm| :=
-  ⟨D.zero_mem_identifiedSlopes_iff.mpr le_rfl, fun _ hδ ↦ D.zero_mem_identifiedSlopes_iff.mp hδ⟩
+    IsLeast {δ | (0 : ℝ) ∈ D.identifiedSlopes δ} |D.reducedForm| := by
+  simpa using D.isLeast_mem_identifiedSlopes 0
 
 /-- **Boundary case without a first stage.** If the instrument does not move prices and the bound
 covers the reduced form, every slope is compatible with the data. -/
@@ -365,9 +366,9 @@ section Empirical
 variable {ι : Type*} [Fintype ι] [Nonempty ι]
 
 /-- The empirical law of a sample indexed by `ι`, recording each observation's instrument value,
-regressor, and outcome. Both instrument values must occur in the sample; a bootstrap resample that
-misses one has no plug-in estimate and is excluded. -/
-noncomputable def empirical (z : ι → Bool) (p q : ι → ℝ) (hz : ∀ b, ∃ i, z i = b) :
+regressor, and outcome. Both instrument values must occur in the sample, that is, `z` is
+surjective; a bootstrap resample that misses one has no plug-in estimate and is excluded. -/
+noncomputable def empirical (z : ι → Bool) (p q : ι → ℝ) (hz : Function.Surjective z) :
     BinaryInstrumentData ι where
   law := FinDist.uniform
   instrument := z
@@ -375,13 +376,12 @@ noncomputable def empirical (z : ι → Bool) (p q : ι → ℝ) (hz : ∀ b, �
   outcome := q
   probEvent_pos b := by
     obtain ⟨i, hi⟩ := hz b
-    rw [FinDist.probEvent_eq_sum_filter]
-    exact Finset.sum_pos (fun j _ ↦ by
-        rw [FinDist.uniform_apply]; exact inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos))
-      ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ i, hi⟩⟩
+    rw [FinDist.probEvent_uniform]
+    exact div_pos (Nat.cast_pos.mpr (Finset.card_pos.mpr ⟨i, by simpa using hi⟩))
+      (Nat.cast_pos.mpr Fintype.card_pos)
 
 /-- Under the empirical law, an instrument-group mean is the sample average over that group. -/
-theorem empirical_groupMean (z : ι → Bool) (p q : ι → ℝ) (hz : ∀ b, ∃ i, z i = b) (b : Bool)
+theorem empirical_groupMean (z : ι → Bool) (p q : ι → ℝ) (hz : Function.Surjective z) (b : Bool)
     (X : ι → ℝ) :
     (empirical z p q hz).groupMean b X =
       ((Finset.univ.filter fun i ↦ z i = b).card : ℝ)⁻¹ *
@@ -391,127 +391,6 @@ theorem empirical_groupMean (z : ι → Bool) (p q : ι → ℝ) (hz : ∀ b, �
 end Empirical
 
 end BinaryInstrumentData
-
-/-! ### Joint uncertainty in the first stage and reduced form
-
-A rectangular uncertainty region for the two population contrasts can be supplied externally.
-The following set projects that region and the bounded exclusion restriction onto the slope.
-It is a deterministic sensitivity result, not a claim about the statistical coverage of the
-rectangle. In particular, it does not require the rectangle to exclude a zero first stage.
--/
-
-namespace ContrastBox
-
-/-- Slopes compatible with some pair of population contrasts in the supplied rectangle and
-the bounded residual contrast. The radii `εP`, `εQ` and exclusion bound `δ` are separate
-inputs; the set is defined by existence, without dividing by a first stage. -/
-def compatibleSlopes (pHat qHat εP εQ δ : ℝ) : Set ℝ :=
-  {β | ∃ p q : ℝ, |p - pHat| ≤ εP ∧ |q - qHat| ≤ εQ ∧ |q - β * p| ≤ δ}
-
-/-- **Sharp division-free inversion of a contrast rectangle.** A slope is compatible precisely
-when its residual at the centre of the rectangle can be absorbed by the exclusion bound and
-the two contrast uncertainties. No relevance or first-stage sign assumption is required. -/
-theorem mem_compatibleSlopes_iff {pHat qHat εP εQ δ β : ℝ}
-    (hP : 0 ≤ εP) (hQ : 0 ≤ εQ) (hδ : 0 ≤ δ) :
-    β ∈ compatibleSlopes pHat qHat εP εQ δ ↔
-      |qHat - β * pHat| ≤ δ + εQ + |β| * εP := by
-  change (∃ p q : ℝ, |p - pHat| ≤ εP ∧ |q - qHat| ≤ εQ ∧ |q - β * p| ≤ δ) ↔ _
-  constructor
-  · rintro ⟨p, q, hp, hq, he⟩
-    have h₁ := abs_add_le (q - β * p) (-(q - qHat))
-    rw [abs_neg] at h₁
-    have h₂ := abs_add_le ((q - β * p) + -(q - qHat)) (β * (p - pHat))
-    rw [abs_mul] at h₂
-    rw [show qHat - β * pHat =
-      (q - β * p) + -(q - qHat) + β * (p - pHat) by ring]
-    linarith [mul_le_mul_of_nonneg_left hp (abs_nonneg β)]
-  · intro h
-    let r := δ + εQ + |β| * εP
-    have hr : 0 ≤ r := add_nonneg (add_nonneg hδ hQ) (mul_nonneg (abs_nonneg β) hP)
-    change |qHat - β * pHat| ≤ r at h
-    rcases eq_or_lt_of_le hr with hzero | hpos
-    · refine ⟨pHat, qHat, by simpa using hP, by simpa using hQ, ?_⟩
-      linarith
-    · let t := (qHat - β * pHat) / r
-      let s : ℝ := if 0 ≤ β then 1 else -1
-      have ht : |t| ≤ 1 := by
-        change |(qHat - β * pHat) / r| ≤ 1
-        rw [abs_div, abs_of_pos hpos, div_le_iff₀ hpos, one_mul]
-        exact h
-      have hs : |s| = 1 := by
-        by_cases hb : 0 ≤ β <;> simp [s, hb]
-      have hβs : β * s = |β| := by
-        by_cases hb : 0 ≤ β
-        · simp [s, hb, abs_of_nonneg hb]
-        · simp [s, hb, abs_of_neg (lt_of_not_ge hb)]
-      have hrt : r * t = qHat - β * pHat := by
-        change r * ((qHat - β * pHat) / r) = _
-        rw [mul_comm r, div_mul_cancel₀ _ hpos.ne']
-      refine ⟨pHat + s * (εP * t), qHat - εQ * t, ?_, ?_, ?_⟩
-      · rw [show pHat + s * (εP * t) - pHat = s * (εP * t) by ring,
-          abs_mul, hs, one_mul, abs_mul, abs_of_nonneg hP]
-        simpa using mul_le_mul_of_nonneg_left ht hP
-      · rw [show qHat - εQ * t - qHat = -(εQ * t) by ring,
-          abs_neg, abs_mul, abs_of_nonneg hQ]
-        simpa using mul_le_mul_of_nonneg_left ht hQ
-      · have he : qHat - εQ * t - β * (pHat + s * (εP * t)) = δ * t := by
-          calc
-            _ = (qHat - β * pHat) - εQ * t - (β * s) * (εP * t) := by ring
-            _ = δ * t := by
-              rw [← hrt, hβs]
-              dsimp [r]
-              ring
-        rw [he, abs_mul, abs_of_nonneg hδ]
-        simpa using mul_le_mul_of_nonneg_left ht hδ
-
-/-- Zero contrast uncertainty recovers the original identified set, including a zero first
-stage. This is a compatibility theorem between the two specifications. -/
-theorem compatibleSlopes_zero_radii {Ω : Type*} [Fintype Ω]
-    (D : BinaryInstrumentData Ω) {δ : ℝ} (hδ : 0 ≤ δ) :
-    compatibleSlopes D.firstStage D.reducedForm 0 0 δ = D.identifiedSlopes δ := by
-  ext β
-  rw [mem_compatibleSlopes_iff le_rfl le_rfl hδ, D.mem_identifiedSlopes_iff]
-  simp
-
-/-- If the population contrasts lie in the supplied rectangle, every population-compatible
-slope lies in its projection. A statistical interpretation would additionally require a
-coverage result for the rectangle, which is not assumed or proved here. -/
-theorem identifiedSlopes_subset_compatibleSlopes {Ω : Type*} [Fintype Ω]
-    (D : BinaryInstrumentData Ω) {pHat qHat εP εQ δ : ℝ}
-    (hp : |D.firstStage - pHat| ≤ εP) (hq : |D.reducedForm - qHat| ≤ εQ) :
-    D.identifiedSlopes δ ⊆ compatibleSlopes pHat qHat εP εQ δ := by
-  intro β hβ
-  exact ⟨D.firstStage, D.reducedForm, hp, hq, D.mem_identifiedSlopes_iff.mp hβ⟩
-
-/-- With a first-stage rectangle crossing zero, the projection need not be an interval:
-a reduced form of -2 and a first stage in [-1, 1] admit exactly the two closed rays
-`β ≤ -2` or `2 ≤ β` under exact exclusion. -/
-theorem weakFirstStage_example (β : ℝ) :
-    β ∈ compatibleSlopes 0 (-2) 1 0 0 ↔ β ≤ -2 ∨ 2 ≤ β := by
-  rw [mem_compatibleSlopes_iff (by norm_num) le_rfl le_rfl]
-  have h : |(-2 : ℝ) - β * 0| = 2 := by norm_num
-  rw [h]
-  simp only [zero_add, mul_one]
-  by_cases hb : 0 ≤ β
-  · rw [abs_of_nonneg hb]
-    constructor
-    · exact Or.inr
-    · rintro (h' | h') <;> linarith
-  · rw [abs_of_neg (lt_of_not_ge hb)]
-    constructor
-    · intro h'
-      exact Or.inl (by linarith)
-    · rintro (h' | h') <;> linarith
-
-/-- Admission of a zero slope depends only on the reduced-form uncertainty and exclusion
-bound, regardless of the first-stage centre or radius. -/
-theorem zero_mem_compatibleSlopes_iff {pHat qHat εP εQ δ : ℝ}
-    (hP : 0 ≤ εP) (hQ : 0 ≤ εQ) (hδ : 0 ≤ δ) :
-    (0 : ℝ) ∈ compatibleSlopes pHat qHat εP εQ δ ↔ |qHat| ≤ δ + εQ := by
-  rw [mem_compatibleSlopes_iff hP hQ hδ]
-  simp
-
-end ContrastBox
 
 /-! ### The checked application -/
 
@@ -524,10 +403,10 @@ open BinaryInstrumentData
 of quantity are `3` and `1`. -/
 noncomputable def sample : BinaryInstrumentData (Fin 4) :=
   empirical ![false, false, true, true] ![1, 3, 2, 4] ![5, 1, 2, 0]
-    (fun b ↦ by cases b; exacts [⟨0, rfl⟩, ⟨2, rfl⟩])
+    (show Function.Surjective _ from fun b ↦ by cases b; exacts [⟨0, rfl⟩, ⟨2, rfl⟩])
 
 /-- Each instrument group in the sample has two observations. -/
-theorem card_group (b : Bool) :
+private theorem card_group (b : Bool) :
     (Finset.univ.filter fun i : Fin 4 ↦ ![false, false, true, true] i = b).card = 2 := by
   cases b <;> decide
 
@@ -588,6 +467,34 @@ theorem sample_all_slopes_negative_iff {δ : ℝ} (hδ : 0 ≤ δ) :
 theorem sample_breakdown : IsLeast {δ | (0 : ℝ) ∈ sample.identifiedSlopes δ} 2 := by
   have h := sample.isLeast_zero_mem_identifiedSlopes
   rwa [sample_reducedForm, abs_neg, abs_two] at h
+
+/-- A sample with no first stage: both instrument groups have prices `1, 3`, so both mean prices
+are `2`, and the quantities are those of `sample`. -/
+noncomputable def flatSample : BinaryInstrumentData (Fin 4) :=
+  empirical ![false, false, true, true] ![1, 3, 1, 3] ![5, 1, 2, 0]
+    (show Function.Surjective _ from fun b ↦ by cases b; exacts [⟨0, rfl⟩, ⟨2, rfl⟩])
+
+/-- The flat sample has no first stage: `Δ P = 0`. -/
+theorem flatSample_firstStage : flatSample.firstStage = 0 := by
+  simp only [firstStage, contrast, flatSample, empirical_groupMean, card_group, Finset.sum_filter,
+    Fin.sum_univ_four]
+  norm_num [empirical]
+
+/-- The flat sample keeps the reduced form `Δ Q = -2`. -/
+theorem flatSample_reducedForm : flatSample.reducedForm = -2 := by
+  simp only [reducedForm, contrast, flatSample, empirical_groupMean, card_group, Finset.sum_filter,
+    Fin.sum_univ_four]
+  norm_num [empirical]
+
+/-- Without a first stage, exact exclusion rules out every slope. -/
+theorem flatSample_identifiedSlopes_zero : flatSample.identifiedSlopes 0 = ∅ :=
+  flatSample.identifiedSlopes_eq_empty_of_firstStage_eq_zero flatSample_firstStage
+    (by rw [flatSample_reducedForm]; norm_num)
+
+/-- Without a first stage, a bound of `2` covers the reduced form and admits every slope. -/
+theorem flatSample_identifiedSlopes_two : flatSample.identifiedSlopes 2 = Set.univ :=
+  flatSample.identifiedSlopes_eq_univ_of_firstStage_eq_zero flatSample_firstStage
+    (by rw [flatSample_reducedForm]; norm_num)
 
 end BoundedExclusionExamples
 
