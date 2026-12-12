@@ -38,8 +38,8 @@ theorem weights_sum : ∑ _i : Fin 2, (1 / 2 : ℝ) = 1 := by
 theorem pooled_pmf (a : Fin 2) :
     (pooledBelief (fun _ ↦ 1 / 2) beliefs (fun _ ↦ by norm_num) weights_sum).pmf a =
       1 / 2 := by
-  fin_cases a <;>
-    simp [pooledBelief_pmf, beliefs, Fin.sum_univ_two, FinDist.pure_pmf]
+  rw [pooledBelief_pmf]
+  fin_cases a <;> simp [beliefs, Fin.sum_univ_two, FinDist.pure_pmf]
 
 /-- The fair-coin pooled report is Pareto optimal for the two agents' expected Brier
 utilities. -/

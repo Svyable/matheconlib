@@ -3,7 +3,11 @@ Copyright (c) 2026 Sven Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Benson
 -/
+module
+
 import MathEconLib
+
+set_option linter.privateModule false
 
 /-! Pins of the welfare–scoring bridge statements through the umbrella import. -/
 

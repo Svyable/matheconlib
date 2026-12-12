@@ -186,7 +186,7 @@ theorem expectedBrier_eq_self_iff (p q : FinDist α) :
       (fun a _ ↦ sq_nonneg (p.pmf a - q.pmf a))).mp hzero
     apply FinDist.ext
     intro a
-    have ha := pow_eq_zero (heach a (Finset.mem_univ a))
+    have ha := sq_eq_zero_iff.mp (heach a (Finset.mem_univ a))
     linarith
   · intro h
     rw [h]
@@ -293,7 +293,7 @@ theorem weighted_expectedBrier_eq_pooled_iff {w : I → ℝ} {p : I → FinDist 
       (fun a _ ↦ sq_nonneg ((pooledBelief w p hw0 hw1).pmf a - q.pmf a))).mp hzero
     apply FinDist.ext
     intro a
-    have ha := pow_eq_zero (heach a (Finset.mem_univ a))
+    have ha := sq_eq_zero_iff.mp (heach a (Finset.mem_univ a))
     linarith
   · intro h
     rw [h]
