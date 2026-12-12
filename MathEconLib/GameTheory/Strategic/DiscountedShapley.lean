@@ -141,11 +141,6 @@ theorem discounted_error_sharp (β : ℝ) (hβ : 0 ≤ β) (hβ₁ : β < 1) (ε
   simpa only [div_eq_mul_inv, mul_comm ε] using
     ((hasSum_geometric_of_lt_one hβ hβ₁).mul_right ε).tsum_eq
 
-#print axioms discounted_error_sharp
-#print axioms discounted_error_lower
-#print axioms discounted_error_upper
-#print axioms infinite_horizon_certificate
-#print axioms infinite_horizon_upper
 end MathEconLib.GameTheory.ShapleyTrace
 
 
@@ -225,10 +220,6 @@ theorem exists_stationary_shapley_saddle (β : NNReal)
   rw [hval]
   exact ⟨h0 s, h1 s⟩
 
-#print axioms norm_shapley_sub_le
-#print axioms existsUnique_shapley_fixed
-#print axioms norm_sub_shapleyFixedPoint_le
-#print axioms exists_stationary_shapley_saddle
 
 end MathEconLib.GameTheory.StrategicGame
 
@@ -377,8 +368,4 @@ theorem existsUnique_discountedGameValue (β : NNReal) (hβ : β < 1) :
   simpa only [μ, FinDist.expect_pure] using
     le_antisymm (hwLo.trans hvUp) (hvLo.trans hwUp)
 
-#print axioms existsUnique_discountedGameValue
-#print axioms discountedPayoff_lower
-#print axioms discountedPayoff_upper
-#print axioms existsUnique_shapley_certified_value
 end MathEconLib.GameTheory.StrategicGame

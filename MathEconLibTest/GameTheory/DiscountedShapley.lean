@@ -11,6 +11,8 @@ import Mathlib.Tactic.Ring
 
 /-! # Action-dependent matching pennies -/
 
+set_option linter.privateModule false
+
 noncomputable section
 
 namespace MathEconLib.GameTheory.StrategicGame
@@ -137,6 +139,4 @@ theorem stochastic_matching_pennies_payoff_value (v : Bool → ℝ) :
       · exact h.2
     rwa [e]
 
-#print axioms stochastic_matching_pennies_payoff_value
-#print axioms stochastic_matching_pennies_value
 end MathEconLib.GameTheory.StrategicGame
