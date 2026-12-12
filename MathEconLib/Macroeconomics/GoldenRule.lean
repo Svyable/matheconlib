@@ -157,6 +157,8 @@ theorem hasDerivAt_eq_of_isGoldenRule
     (hmax : IsGoldenRule f n δ kStar) (hd : HasDerivAt f d kStar) :
     d = n + δ := by
   have hlocal : IsLocalMax (steadyConsumption f n δ) kStar := by
+    show ∀ᶠ x in 𝓝 kStar,
+      steadyConsumption f n δ x ≤ steadyConsumption f n δ kStar
     filter_upwards [eventually_gt_nhds hkStar] with x hx
     exact hmax x hx.le
   have hdsteady : HasDerivAt (steadyConsumption f n δ) (d - (n + δ)) kStar := by
