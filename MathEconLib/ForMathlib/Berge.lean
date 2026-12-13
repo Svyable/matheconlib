@@ -50,7 +50,7 @@ open scoped Topology
 
 namespace MathEconLib.Berge
 
-variable {Θ X : Type*} [TopologicalSpace Θ] [TopologicalSpace X]
+variable {Θ X : Type*}
 variable {C : Θ → Set X} {f : Θ → X → ℝ}
 
 /-- The value function: supremum of the objective over the feasible set.
@@ -69,6 +69,14 @@ theorem mem_argmaxSet {θ : Θ} {x : X} :
 
 theorem argmaxSet_subset (θ : Θ) : argmaxSet C f θ ⊆ C θ :=
   fun _ hx ↦ hx.1
+
+/-- Any bound on a nonempty feasible set also bounds the supremum. -/
+theorem maxValue_le {θ : Θ} (hCne : (C θ).Nonempty) {a : ℝ} (h : ∀ x ∈ C θ, f θ x ≤ a) :
+    maxValue C f θ ≤ a := by
+  unfold maxValue
+  exact csSup_le (hCne.image _) (by rintro _ ⟨y, hy, rfl⟩; exact h y hy)
+
+variable [TopologicalSpace Θ] [TopologicalSpace X]
 
 section Pointwise
 
@@ -101,15 +109,8 @@ theorem maxValue_eq_of_mem_argmaxSet {x : X} (hx : x ∈ argmaxSet C f θ) :
     (le_maxValue hC hCne hf hx.1)
 
 include hC hf in
-theorem maxValue_le {a : ℝ} (h : ∀ x ∈ C θ, f θ x ≤ a) (hCne' : (C θ).Nonempty := hCne) :
-    maxValue C f θ ≤ a := by
-  unfold maxValue
-  exact csSup_le (hCne'.image _) (by rintro _ ⟨y, hy, rfl⟩; exact h y hy)
-
-include hC hf in
-/-- Maximizers form a compact set (closed subset of a compact set; `X`
-Hausdorff so compact values are closed). -/
-theorem isCompact_argmaxSet [T2Space X] : IsCompact (argmaxSet C f θ) := by
+/-- Maximizers form the intersection of a compact set and a closed level set. -/
+theorem isCompact_argmaxSet : IsCompact (argmaxSet C f θ) := by
   by_cases hne : (C θ).Nonempty
   · have hcont : Continuous (f θ) :=
       hf.comp (continuous_const.prodMk continuous_id)
@@ -118,7 +119,7 @@ theorem isCompact_argmaxSet [T2Space X] : IsCompact (argmaxSet C f θ) := by
       constructor
       · intro hx
         refine ⟨hx.1, ?_⟩
-        show f θ x ∈ ({maxValue C f θ} : Set ℝ)
+        change f θ x ∈ ({maxValue C f θ} : Set ℝ)
         rw [maxValue_eq_of_mem_argmaxSet hC hne hf hx]
         exact rfl
       · rintro ⟨hx, hfx⟩
@@ -219,7 +220,7 @@ correspondence is upper hemicontinuous. Proof: outside any open neighborhood
 `U` of the maximizers at `θ₀`, the objective on the compact set
 `C θ₀ ∩ Uᶜ` is bounded away from the value; the tube step and value
 continuity keep nearby maximizers inside `U`. -/
-theorem upperHemicontinuous_argmaxSet [T2Space X]
+theorem upperHemicontinuous_argmaxSet
     (hU : UpperHemicontinuous C) (hL : LowerHemicontinuous C) :
     UpperHemicontinuous (argmaxSet C f) := by
   rw [upperHemicontinuous_iff_forall_isOpen]
