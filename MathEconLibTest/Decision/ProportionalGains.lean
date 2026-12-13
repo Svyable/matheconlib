@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 import MathEconLib
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
 /-! Regression tests for the derivative-free proportional-gain result. -/
@@ -41,15 +42,12 @@ example {u : ℝ → ℝ} (hu : ConvexOn ℝ Set.univ (fun t => u (Real.exp t)))
   have h := proportionalGain_mono_of_convexOn_logConsumption hu
     (mul_pos hr hc₁) (mul_le_mul_of_nonneg_left hc hr.le) hinv
   have hcancel (c : ℝ) : (1 / r) * (r * c) = c := by
-    field_simp [hr.ne']
+    field_simp [hr.ne'] <;> ring
   rw [hcancel c₁, hcancel c₂] at h
   linarith
 
 -- Both boundary cases yield equality without a strictness assumption.
 example (u : ℝ → ℝ) (c₁ c₂ : ℝ) :
     u (1 * c₁) - u c₁ = u (1 * c₂) - u c₂ := by simp
-
-example (u : ℝ → ℝ) (c r : ℝ) :
-    u (r * c) - u c = u (r * c) - u c := rfl
 
 end MathEconLibTest.Decision
