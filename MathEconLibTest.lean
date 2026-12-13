@@ -116,6 +116,7 @@ import MathEconLibTest.Probability.ConditionalExpectPublicImport
 import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistLorenz
 import MathEconLibTest.Probability.LorenzCutoffResearch
+import MathEconLibTest.Probability.LorenzConvexOrderResearch
 import MathEconLibTest.Probability.FinDistMixtureComposition
 import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistStochasticDominance
