@@ -4,7 +4,7 @@ result="$(mktemp)"
 trap 'rm -f "$result"' EXIT
 lean --version | grep -F 'version 4.36.0'
 lean -DwarningAsError=true --stdin <<'LEAN' | tee "$result"
-import MathEconLib.Matching.Contracts.ObservedContractRejections
+import MathEconLib.Matching.Contracts.LaminarBlockers
 #print axioms MathEconLib.Matching.ObservedContractRejections.accepted_core
 #print axioms MathEconLib.Matching.ObservedContractRejections.observed_capacity
 #print axioms MathEconLib.Matching.ObservedContractRejections.rank_lt_rank
@@ -29,6 +29,14 @@ import MathEconLib.Matching.Contracts.ObservedContractRejections
 #print axioms MathEconLib.Matching.ObservedContractRejections.menuChoice_aggregateDemand
 #print axioms MathEconLib.Matching.ObservedContractRejections.observed_capacity_of_choiceFunction
 #print axioms MathEconLib.Matching.ObservedContractRejections.hypergraph_blockers_realization
+#print axioms MathEconLib.Matching.ObservedContractRejections.exchange_refusal
+#print axioms MathEconLib.Matching.ObservedContractRejections.refusalScan_spec
+#print axioms MathEconLib.Matching.ObservedContractRejections.byCost_pairwise
+#print axioms MathEconLib.Matching.ObservedContractRejections.byCost_toFinset
+#print axioms MathEconLib.Matching.ObservedContractRejections.refusalScan_optimal
+#print axioms MathEconLib.Matching.ObservedContractRejections.feasibleBlockers_iff
+#print axioms MathEconLib.Matching.ObservedContractRejections.greedyBlockers_feasible
+#print axioms MathEconLib.Matching.ObservedContractRejections.greedyBlockers_min_cost
 LEAN
 python3 - "$result" <<'PY'
 import pathlib
@@ -60,6 +68,14 @@ MathEconLib.Matching.ObservedContractRejections.menuChoice_substitutes
 MathEconLib.Matching.ObservedContractRejections.menuChoice_aggregateDemand
 MathEconLib.Matching.ObservedContractRejections.observed_capacity_of_choiceFunction
 MathEconLib.Matching.ObservedContractRejections.hypergraph_blockers_realization
+MathEconLib.Matching.ObservedContractRejections.exchange_refusal
+MathEconLib.Matching.ObservedContractRejections.refusalScan_spec
+MathEconLib.Matching.ObservedContractRejections.byCost_pairwise
+MathEconLib.Matching.ObservedContractRejections.byCost_toFinset
+MathEconLib.Matching.ObservedContractRejections.refusalScan_optimal
+MathEconLib.Matching.ObservedContractRejections.feasibleBlockers_iff
+MathEconLib.Matching.ObservedContractRejections.greedyBlockers_feasible
+MathEconLib.Matching.ObservedContractRejections.greedyBlockers_min_cost
 """.split())
 rows = re.findall(
     r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",

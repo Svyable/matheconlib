@@ -90,6 +90,7 @@ import MathEconLibTest.Matching.CumulativeOffer
 import MathEconLibTest.Matching.CumulativeOfferAttainment
 import MathEconLibTest.Matching.DistributiveMarriage
 import MathEconLibTest.Matching.Improvements
+import MathEconLibTest.Matching.LaminarBlockers
 import MathEconLibTest.Matching.PublicImport
 import MathEconLibTest.Matching.Roommates
 import MathEconLibTest.Matching.SellerParticipation

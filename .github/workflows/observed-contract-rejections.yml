@@ -3,10 +3,12 @@ on:
   pull_request:
     paths:
       - 'MathEconLib/Matching/Contracts/ObservedContractRejections.lean'
+      - 'MathEconLib/Matching/Contracts/LaminarBlockers.lean'
+      - 'MathEconLibTest/Matching/LaminarBlockers.lean'
       - 'research/observed-contract-rejections/**'
       - '.github/workflows/observed-contract-rejections.yml'
   push:
-    branches: ['research/observed-contract-rejections']
+    branches: ['research/observed-contract-rejections', 'research/refusal-budget-inference']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +33,13 @@ jobs:
       - name: Build Mathlib and named module
         run: |
           lake exe cache get
-          lake build MathEconLib.Matching.Contracts.ObservedContractRejections
+          lake build MathEconLibTest.Matching.LaminarBlockers
       - name: Audit transitive axioms
         run: lake env bash research/observed-contract-rejections/check.sh
+
+      - name: Check imports, build all targets and lint the fork
+        if: github.event_name == 'push' && github.ref_name == 'research/refusal-budget-inference'
+        run: |
+          bash scripts/update-imports.sh --check
+          lake build
+          lake lint
