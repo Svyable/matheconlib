@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Logic.Function.Iterate
+import Mathlib.Tactic
 
 /-!
 Independent research scratchpad, not a production API or Econlib adaptation.
@@ -26,11 +27,11 @@ theorem block_fixed_unique {X : Type*} (f : X → X)
   have h := hc x y
   rw [fixed_iterate f x hx k, fixed_iterate f y hy k] at h
   apply hz
-  have hle : (1 - q) * d x y ≤ 0 := by nlinarith
   by_contra hne
   have hd : 0 < d x y := lt_of_le_of_ne (hn x y) (Ne.symm hne)
-  have hh := mul_pos (sub_pos.mpr hq) hd
-  linarith
+  have hlt : q * d x y < 1 * d x y := mul_lt_mul_of_pos_right hq hd
+  rw [one_mul] at hlt
+  exact (not_lt_of_ge h) hlt
 
 /-- A unique fixed point of a block is automatically fixed by one step. -/
 theorem block_fixed_descends {X : Type*} (f : X → X) (k : ℕ)
@@ -62,15 +63,17 @@ theorem geometric_recurrence (a : ℕ → ℝ) (q : ℝ)
 
 /-- Nonexpansiveness fills the remainder after any number of contracting blocks. -/
 theorem block_geometric_recurrence (a : ℕ → ℝ) (q : ℝ) (k : ℕ)
-    (hq : 0 ≤ q) (hk : 0 < k)
+    (hq : 0 ≤ q)
     (hstep : ∀ n, a (n + 1) ≤ a n)
     (hblock : ∀ n, a (n + k) ≤ q * a n) :
     ∀ n, a n ≤ q ^ (n / k) * a 0 := by
   have hmono : Antitone a := antitone_nat_of_succ_le hstep
-  have hmul : ∀ m, a (m * k) ≤ q ^ m * a 0 := by
-    apply geometric_recurrence (fun m => a (m * k)) q hq
+  have hrec : ∀ m, a ((m + 1) * k) ≤ q * a (m * k) := by
     intro m
-    simpa only [Nat.succ_mul] using hblock (m * k)
+    simpa only [Nat.add_mul, Nat.one_mul] using hblock (m * k)
+  have hmul : ∀ m, a (m * k) ≤ q ^ m * a 0 := by
+    intro m
+    simpa only [Nat.zero_mul] using geometric_recurrence (fun j => a (j * k)) q hq hrec m
   intro n
   have hle : n / k * k ≤ n := by
     exact Nat.div_mul_le_self n k
@@ -79,7 +82,7 @@ theorem block_geometric_recurrence (a : ℕ → ℝ) (q : ℝ) (k : ℕ)
 /-- The same estimate applies to distances between arbitrary trajectories. -/
 theorem block_trajectory_bound {X : Type*} (f : X → X)
     (d : X → X → ℝ) (q : ℝ) (k : ℕ)
-    (hq : 0 ≤ q) (hk : 0 < k)
+    (hq : 0 ≤ q)
     (hs : ∀ x y, d (f x) (f y) ≤ d x y)
     (hb : ∀ x y, d ((f^[k]) x) ((f^[k]) y) ≤ q * d x y)
     (x y : X) (n : ℕ) :
@@ -92,7 +95,7 @@ theorem block_trajectory_bound {X : Type*} (f : X → X)
     intro m
     simpa only [a, Nat.add_comm m k, Function.iterate_add_apply] using
       hb ((f^[m]) x) ((f^[m]) y)
-  exact block_geometric_recurrence a q k hq hk hs' hb' n
+  exact block_geometric_recurrence a q k hq hs' hb' n
 
 #print axioms block_geometric_recurrence
 #print axioms block_trajectory_bound
