@@ -46,6 +46,7 @@ import MathEconLibTest.DynamicProgramming.Shapley
 import MathEconLibTest.DynamicProgramming.ShapleyMatchingPennies
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.Econometrics.JointIV
+import MathEconLibTest.ForMathlib.Berge
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
 import MathEconLibTest.ForMathlib.MeasureTheory.StochasticDominance
@@ -136,4 +137,3 @@ import MathEconLibTest.ValueDistribution.Examples
 import MathEconLibTest.ValueDistribution.UniformPricing
 import MathEconLibTest.ValueDistribution.UniformPricingGrid
 import MathEconLibTest.WelfareScoring
-import MathEconLibTest.ForMathlib.Berge
