@@ -24,6 +24,7 @@ public import MathEconLibExamples.Decision.BundleRiskAversion
 public import MathEconLibExamples.Decision.CertaintyEquivalent
 public import MathEconLibExamples.Decision.RiskAversion
 public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
+public import MathEconLibExamples.DynamicProgramming.OfflineSupport
 public import MathEconLibExamples.DynamicProgramming.OneBudget
 public import MathEconLibExamples.DynamicProgramming.ShapleyMatchingPennies
 public import MathEconLibExamples.DynamicProgramming.StochasticEquipmentReplacement
