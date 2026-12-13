@@ -121,7 +121,8 @@ example (r : S → (∀ i, A i) → ℝ) (P : S → (∀ i, A i) → FinDist S)
     (β : ℝ≥0) (hβ : β < 1) :
     ∃! v : S → ℝ, shapleyStep r P β v = v := by
   have hT := shapley_contractingWith r P β hβ
-  exact ⟨hT.fixedPoint, hT.fixedPoint_isFixedPt, fun _ hv ↦ hT.fixedPoint_unique hv⟩
+  exact ⟨ContractingWith.fixedPoint (shapleyStep r P β) hT,
+    hT.fixedPoint_isFixedPt, fun _ hv ↦ hT.fixedPoint_unique hv⟩
 
 end Discounted
 
