@@ -52,6 +52,10 @@ example (hsub : mkt.Substitutable) (hcons : mkt.Consistent) :
     mkt.Stable (mkt.buyerOptimal hsub hcons) :=
   mkt.stable_buyerOptimal hsub hcons
 
+example [Finite X] (hsub : mkt.Substitutable) (hload : mkt.SizeMonotone) {A Y : Set X}
+    (hA : mkt.Stable A) (hY : mkt.IndRational Y) : Y.ncard ≤ 2 * A.ncard :=
+  Market.Stable.ncard_le_two_mul mkt hsub hload hA hY
+
 end Contracts
 
 section Marriage
