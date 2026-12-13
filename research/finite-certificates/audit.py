@@ -15,7 +15,7 @@ for m in modules:
     commands.append("import MathEconLibExamples." + m)
     path = pathlib.Path("MathEconLibExamples", *m.split(".")).with_suffix(".lean")
     source = path.read_text()
-    namespace = "MathEconLib.Examples." + m.split(".")[-1]
+    namespace, = re.findall(r"^namespace (MathEconLib\.Examples\.\w+)$", source, re.M)
     declarations = re.findall(r"^theorem (\w+)", source, re.M)
     if not declarations or re.search(r"\b(sorry|admit|native_decide|axiom)\b", source):
         raise SystemExit(f"Check declarations in {path}")
