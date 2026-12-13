@@ -34,8 +34,11 @@ theorem iterStep_eq_finMixture_rowPower (P : S → FinDist S)
   classical
   induction n with
   | zero =>
-    simpa only [rowPower, iterStep_zero] using
-      (FinDist.finMixture_pure_right μ).symm
+    have hrow : rowPower P 0 = (fun s => FinDist.pure s) := by
+      funext s
+      change iterStep P 0 (FinDist.pure s) = FinDist.pure s
+      exact iterStep_zero P _
+    rw [iterStep_zero, hrow, FinDist.finMixture_pure_right]
   | succ n ih =>
     calc
       iterStep P (n + 1) μ = FinDist.finMixture (iterStep P n μ) P :=
