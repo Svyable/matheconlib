@@ -1,7 +1,7 @@
-name: Markov finite block bridge
+name: Markov sharp pairwise bridge
 on:
   push:
-    branches: [research/markov-block-contraction-20261212]
+    branches: [research/markov-pairwise-dobrushin-20261213]
     paths:
       - 'contributor-lab/Markov*.lean'
       - '.github/workflows/markov-block-bridge.yml'
@@ -36,8 +36,9 @@ jobs:
           git show "$CESARO:contributor-lab/tau-ceti-comparator/Cesaro.lean" > Cesaro.lean
           cp contributor-lab/MarkovBlockContraction.lean .
           cp contributor-lab/MarkovFiniteBridge.lean .
-          cp "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean lean-toolchain lake-manifest.json "$RUNNER_TEMP/evidence/"
-          sha256sum "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean | tee "$RUNNER_TEMP/evidence/source-hashes.txt"
+          cp contributor-lab/MarkovPairwiseDobrushin.lean .
+          cp "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean lean-toolchain lake-manifest.json "$RUNNER_TEMP/evidence/"
+          sha256sum "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean | tee "$RUNNER_TEMP/evidence/source-hashes.txt"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -64,15 +65,16 @@ jobs:
           mkdir -p .lake/build/lib/lean
           lake env lean -o .lake/build/lib/lean/Cesaro.olean Cesaro.lean 2>&1 | tee "$RUNNER_TEMP/evidence/cesaro.log"
           lake env lean -o .lake/build/lib/lean/MarkovBlockContraction.olean MarkovBlockContraction.lean 2>&1 | tee "$RUNNER_TEMP/evidence/abstract.log"
-          lake env lean MarkovFiniteBridge.lean 2>&1 | tee "$RUNNER_TEMP/evidence/bridge.log"
+          lake env lean -o .lake/build/lib/lean/MarkovFiniteBridge.olean MarkovFiniteBridge.lean 2>&1 | tee "$RUNNER_TEMP/evidence/bridge.log"
+          lake env lean MarkovPairwiseDobrushin.lean 2>&1 | tee "$RUNNER_TEMP/evidence/pairwise.log"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           d = Path(os.environ["RUNNER_TEMP"]) / "evidence"
-          sources = ["MixtureStability.lean", "Cesaro.lean", "MarkovBlockContraction.lean", "MarkovFiniteBridge.lean"]
+          sources = ["MixtureStability.lean", "Cesaro.lean", "MarkovBlockContraction.lean", "MarkovFiniteBridge.lean", "MarkovPairwiseDobrushin.lean"]
           for name in sources:
               assert not re.search(r"\b(?:sorry|admit|sorryAx)\b|^\s*axiom\s", (d/name).read_text(), re.M), name
-          logs = "\n".join((d/name).read_text() for name in ["cesaro.log", "abstract.log", "bridge.log"])
+          logs = "\n".join((d/name).read_text() for name in ["cesaro.log", "abstract.log", "bridge.log", "pairwise.log"])
           assert not re.search(r"declaration uses .sorry.|sorryAx", logs), logs
           expected = ["CesaroPilot.exists_stationary",
                       "MarkovBlockResearch.block_fixed_unique",
@@ -83,7 +85,10 @@ jobs:
                       "MarkovFiniteResearch.iterStep_eq_finMixture_rowPower",
                       "MarkovFiniteResearch.exists_unique_stationary_of_block_floor",
                       "MarkovFiniteResearch.exists_unique_stationary_of_common_atom",
-                      "MarkovFiniteResearch.stationary_error_le_block_residual"]
+                      "MarkovFiniteResearch.stationary_error_le_block_residual",
+                      "MarkovPairwiseResearch.signed_pairwise_bound",
+                      "MarkovPairwiseResearch.row_distance_iff_contraction",
+                      "MarkovPairwiseResearch.exists_unique_stationary_of_pairwise"]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
