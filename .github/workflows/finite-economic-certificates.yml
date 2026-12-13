@@ -1,0 +1,42 @@
+name: Finite economic certificates
+on:
+  push:
+    branches: [research/finite-economic-certificates]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check source and finite examples
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Source HEAD $GITHUB_SHA"
+          bash scripts/check-headers.sh
+          python3 -B -m unittest discover -s research/joint-iv
+          python3 -B -m unittest discover -s research/finite-certificates
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Build the nine examples
+        run: |
+          lake build MathEconLibExamples.Auction.InterimCuts MathEconLibExamples.Decision.BrierGarbling \
+            MathEconLibExamples.DynamicProgramming.{OccupancyError,OfflineSupport,OneBudget} \
+            MathEconLibExamples.Econometrics.JointIVBounds \
+            MathEconLibExamples.Finance.CappedExecution \
+            MathEconLibExamples.Matching.AssignmentPrices \
+            MathEconLibExamples.RevealedPreference.CycleRepair
+      - name: Audit transitive axioms
+        run: lake env python3 research/finite-certificates/audit.py
