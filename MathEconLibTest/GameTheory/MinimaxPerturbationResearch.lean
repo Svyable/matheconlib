@@ -20,7 +20,7 @@ This is a fork-only candidate for coordination with #581, not an upstream API.
 
 set_option linter.privateModule false
 
-open MathEconLib.GameTheory MathEconLib.Probability
+open MathEconLib.GameTheory MathEconLib.Probability NNReal
 
 namespace MathEconLibTest.GameTheory.MinimaxPerturbation
 
@@ -72,5 +72,57 @@ theorem abs_securityValue_sub_le [∀ i, Nonempty (A i)]
   have hGH := saddle_le G H σ τ C h hσ₁ hτ₀
   have hHG := saddle_le H G τ σ C (fun a ↦ by rw [abs_sub_comm]; exact h a) hτ₁ hσ₀
   exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+section Discounted
+
+variable {S : Type*} [Fintype S] [∀ i, Nonempty (A i)]
+
+/-- The finite stage game at a proposed continuation value. Payoffs are
+zero-sum, and transitions are existing FinDist rows on the joint action. -/
+private noncomputable def stageGame (r : S → (∀ i, A i) → ℝ)
+    (P : S → (∀ i, A i) → FinDist S) (β : ℝ≥0) (v : S → ℝ) (s : S) :
+    StrategicGame (Fin 2) A ℝ where
+  payoff i a := if i = 0 then r s a + (β : ℝ) * (P s a).expect v
+    else -(r s a + (β : ℝ) * (P s a).expect v)
+
+/-- Test-local Shapley operator uses the existing security-level expression
+from #390, with no additional stage-value-existence hypothesis. -/
+private noncomputable def shapleyStep (r : S → (∀ i, A i) → ℝ)
+    (P : S → (∀ i, A i) → FinDist S) (β : ℝ≥0) (v : S → ℝ) (s : S) : ℝ :=
+  ⨆ σ : StrategicGame.FiniteMixedStrategy A, ⨅ y : FinDist (A 1),
+    (stageGame r P β v s).finiteExpectedPayoff 0 (Function.update σ 1 y)
+
+/-- General finite discounted Shapley contraction. The stage minimax theorem
+has already supplied both saddle witnesses in the perturbation lemma. -/
+private theorem shapley_contractingWith (r : S → (∀ i, A i) → ℝ)
+    (P : S → (∀ i, A i) → FinDist S) (β : ℝ≥0) (hβ : β < 1) :
+    ContractingWith β (shapleyStep r P β) := by
+  refine ⟨hβ, LipschitzWith.of_dist_le_mul fun v w ↦ ?_⟩
+  simp only [dist_eq_norm]
+  rw [pi_norm_le_iff_of_nonneg (mul_nonneg β.coe_nonneg (norm_nonneg _))]
+  intro s
+  change ‖shapleyStep r P β v s - shapleyStep r P β w s‖ ≤ _
+  rw [Real.norm_eq_abs]
+  unfold shapleyStep
+  apply abs_securityValue_sub_le
+  intro a
+  have hrow := (P s a).abs_expect_sub_le_of_forall v w (C := ‖v - w‖) (fun t ↦ by
+    have h := norm_le_pi_norm (v - w) t
+    change ‖v t - w t‖ ≤ ‖v - w‖ at h
+    simpa only [Real.norm_eq_abs] using h)
+  simp only [stageGame, if_pos rfl, add_sub_add_left_eq_sub, ← mul_sub, abs_mul,
+    abs_of_nonneg β.coe_nonneg]
+  exact mul_le_mul_of_nonneg_left hrow β.coe_nonneg
+
+/-- Every finite discounted model with nonempty action sets has a unique
+Shapley fixed point. This does not yet identify the fixed point with the
+payoff of an arbitrary history-dependent strategy. -/
+example (r : S → (∀ i, A i) → ℝ) (P : S → (∀ i, A i) → FinDist S)
+    (β : ℝ≥0) (hβ : β < 1) :
+    ∃! v : S → ℝ, shapleyStep r P β v = v := by
+  have hT := shapley_contractingWith r P β hβ
+  exact ⟨hT.fixedPoint, hT.fixedPoint_isFixedPt, fun _ hv ↦ hT.fixedPoint_unique hv⟩
+
+end Discounted
 
 end MathEconLibTest.GameTheory.MinimaxPerturbation
