@@ -26,6 +26,9 @@ public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
 public import MathEconLibExamples.DynamicProgramming.ShapleyMatchingPennies
 public import MathEconLibExamples.DynamicProgramming.StochasticEquipmentReplacement
 public import MathEconLibExamples.Econometrics.BoundedExclusion
+public import MathEconLibExamples.Econometrics.FiniteMomentBounds
+public import MathEconLibExamples.Econometrics.JointIV
+public import MathEconLibExamples.Econometrics.JointIVWitnesses
 public import MathEconLibExamples.GameTheory.ExplicitComparisons
 public import MathEconLibExamples.GameTheory.RockPaperScissors
 public import MathEconLibExamples.GameTheory.RockPaperScissorsMinimax
