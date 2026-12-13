@@ -17,6 +17,8 @@ attained partial-weight minimum, the separating-event equality and the
 existing quantile increment bound. No second Lorenz or Gini definition.
 -/
 
+@[expose] public section
+
 set_option linter.privateModule false
 
 open BigOperators MathEconLib.Probability
