@@ -150,6 +150,7 @@ public import MathEconLib.Matching.Contracts.RosterStability
 public import MathEconLib.Matching.Contracts.RosterStableSets
 public import MathEconLib.Matching.Contracts.RosterSupermodular
 public import MathEconLib.Matching.Contracts.RuralHospitals
+public import MathEconLib.Matching.Contracts.StableSizeBound
 public import MathEconLib.Matching.Contracts.StableFixedPoints
 public import MathEconLib.Matching.Contracts.StableOrder
 public import MathEconLib.Matching.Contracts.WeakSubstitutes
