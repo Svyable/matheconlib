@@ -90,8 +90,9 @@ private theorem finite_uniform_factor {T : Type*} [Fintype T] (d : T → ℝ)
         · rw [max_eq_left h]
           exact hq1
       · intro t ht
-        rcases Finset.mem_insert.mp ht with rfl | ht
-        · have h := le_max_right q (d a / 2)
+        rcases Finset.mem_insert.mp ht with hta | ht
+        · rw [hta]
+          have hm : d a / 2 ≤ max q (d a / 2) := le_max_right _ _
           linarith
         · have h := hF t ht
           have hm := le_max_left q (d a / 2)
