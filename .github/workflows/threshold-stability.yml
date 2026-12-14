@@ -1,0 +1,40 @@
+name: Weighted stability core audit
+on:
+  pull_request:
+    paths:
+      - 'research/threshold-stability/**'
+      - '.github/workflows/threshold-stability.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ env.HEAD_SHA }}
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+      - run: lake exe cache get
+      - shell: bash
+        run: |
+          set -euo pipefail
+          source_file=research/threshold-stability/ThresholdStability.lean
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom[[:space:]]' "$source_file"; then exit 1; fi
+          lake env lean -DwarningAsError=true "$source_file" | tee audit.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          log = Path("audit.log").read_text()
+          for thm in ("localCharge", "aggregate"):
+              match = re.search(r"'ThresholdStability\." + thm + r"' depends on axioms: \[([^\]]*)\]", log)
+              assert match, thm
+              assert set(map(str.strip, match[1].split(","))) <= {"propext", "Classical.choice", "Quot.sound"}, thm
+          PY
