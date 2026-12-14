@@ -47,7 +47,8 @@ theorem exists_intercept_iff_mul_slope_sub_le :
       (t - s) * (x - y) ≤ ε + δ := by
   constructor
   · rintro ⟨c, hs, ht⟩
-    exact mul_slope_sub_le_of_affine_regret (b := 0) (by simpa using hs) (by simpa using ht)
+    exact mul_slope_sub_le_of_affine_regret (b := 0) (c := c)
+      (by simpa using hs) (by simpa using ht)
   · intro h
     exact ⟨s * x + ε - s * y, by linarith, by linarith⟩
 

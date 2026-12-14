@@ -15,15 +15,19 @@ The first example rewards incorrect endpoint forecasts. The second gives the obj
 to the low type at price one half, while the high type opts out.
 -/
 
+-- This test module only contains local examples.
+set_option linter.privateModule false
+
 open MathEconLib
 
 namespace ApproximateICTest
 
 -- At probabilities zero and one, swapping the two endpoint rewards costs one at each end.
-example : ((1 : ℝ) - 0) - (0 - 1) ≤ 2 * 1 / (1 - 0) ∧
-    ((1 : ℝ) - 0) - (0 - 1) = 2 * 1 / (1 - 0) :=
-  ⟨Choice.scoreSpread_sub_le_of_binary_regret (by norm_num) (by norm_num) (by norm_num),
-    by norm_num⟩
+example : ((1 : ℝ) - 0) - (0 - 1) = 2 * 1 / (1 - 0) := by
+  apply le_antisymm
+  · exact Choice.scoreSpread_sub_le_of_binary_regret (s := 0) (t := 1) (ε := 1)
+      (a₀ := 0) (a₁ := 1) (b₀ := 1) (b₁ := 0) (by norm_num) (by norm_num) (by norm_num)
+  · norm_num
 
 private noncomputable def reversed : SingleParameterProblem Bool where
   lowestType := 0
@@ -33,7 +37,7 @@ private noncomputable def reversed : SingleParameterProblem Bool where
   payment a := if a then 1 / 2 else 0
   strategy s := decide (s = 0)
 
--- No smaller common regret budget can explain this allocation with any payments.
+-- The two cross-deviations imply a budget of at least one half.
 example {ε : ℝ} (hs : reversed.payoff 0 (reversed.strategy 1) ≤ reversed.U 0 + ε)
     (ht : reversed.payoff 1 (reversed.strategy 0) ≤ reversed.U 1 + ε) :
     1 ≤ 2 * ε := by
