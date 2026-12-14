@@ -29,6 +29,7 @@ public import MathEconLib.BidderProblem.EnvelopeIC
 public import MathEconLib.BidderProblem.TypeDeviationIC
 public import MathEconLib.BidderProblem.UniversalIC
 public import MathEconLib.Choice
+public import MathEconLib.Choice.AffineRegret
 public import MathEconLib.Choice.Attainment
 public import MathEconLib.Choice.Basic
 public import MathEconLib.Choice.Compact
@@ -205,6 +206,7 @@ public import MathEconLib.RevealedPreference.WGARP.Choice
 public import MathEconLib.RevealedPreference.WGARP.FiniteCMU
 public import MathEconLib.RevealedPreference.WGARP.Pairwise
 public import MathEconLib.SingleParameter
+public import MathEconLib.SingleParameter.ApproximateIC
 public import MathEconLib.SingleParameter.Basic
 public import MathEconLib.SingleParameter.Choice
 public import MathEconLib.SingleParameter.EnvelopeIC
