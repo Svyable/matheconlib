@@ -17,6 +17,7 @@ jobs:
           auto-config: false
           build: false
           use-mathlib-cache: true
+      - run: bash scripts/update-imports.sh --check
       - run: lake build MathEconLibExamples.DynamicProgramming.EquipmentReplacement
       - run: |
           sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.Bellman/' MathEconLibTest/DynamicProgramming/Bellman.lean > Check.lean
@@ -28,5 +29,9 @@ jobs:
           #print axioms FiniteDecisionProblem.objective_gap_lower_bound
           #print axioms EquipmentReplacement.secondIterate_eq
           #print axioms FiniteDecisionProblem.valueFunction_eq_objective_of_gap
+          #print axioms EquipmentReplacement.secondIterate_strict
           #print axioms EquipmentReplacement.secondIterate_policy' > Audit.lean
           lake env lean Audit.lean
+      - run: python3 scripts/check-proof-integrity.py --build-only
+      - run: lake lint
+      - run: python3 scripts/check-proof-integrity.py --audit-only --jobs 3
