@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - run: git checkout --detach HEAD^2 && git rev-parse HEAD
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -20,6 +23,10 @@ jobs:
           lake env lean Check.lean
           echo 'import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
           open MathEconLib.DynamicProgramming
+          #print axioms FiniteDecisionProblem.objective_sub_of_transition_eq
+          #print axioms FiniteDecisionProblem.relative_error_le_of_residual
+          #print axioms FiniteDecisionProblem.objective_gap_lower_bound
+          #print axioms EquipmentReplacement.secondIterate_eq
           #print axioms FiniteDecisionProblem.valueFunction_eq_objective_of_gap
           #print axioms EquipmentReplacement.secondIterate_policy' > Audit.lean
           lake env lean Audit.lean
