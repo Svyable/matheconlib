@@ -47,9 +47,11 @@ theorem exists_perturbation_maximizer_iff (hε : 0 ≤ ε) :
   · rintro ⟨hx, hgap⟩
     refine ⟨fun z ↦ min (u z + ε) (u x + ε), ?_, (mem_maximizers_ofUtility _).mpr ⟨hx, ?_⟩⟩
     · intro z hz
-      rw [abs_le, le_sub_iff_add_le, le_min]
-      exact ⟨⟨by linarith, by linarith [hgap z hz]⟩,
-        by linarith [min_le_left (u z + ε) (u x + ε)]⟩
+      rw [abs_le, le_sub_iff_add_le]
+      refine ⟨le_min ?_ ?_, ?_⟩
+      · linarith
+      · linarith [hgap z hz]
+      · linarith [min_le_left (u z + ε) (u x + ε)]
     · rw [isMaxOn_iff]
       intro z _
       change min (u z + ε) (u x + ε) ≤ min (u x + ε) (u x + ε)

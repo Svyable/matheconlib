@@ -17,6 +17,9 @@ action pays two and the low action pays zero. A unit error can turn the gain int
 a tie, permitting a downward selection. Larger errors can force a strict reversal.
 -/
 
+-- This test module only contains local examples.
+set_option linter.privateModule false
+
 open MathEconLib.Choice MathEconLib.Preferences MathEconLib.ComparativeStatics
 
 namespace RobustSelectionTest
@@ -38,7 +41,9 @@ example {ε : ℝ} (hε : 0 ≤ ε) :
     · cases z <;> norm_num [high] at hz <;> linarith
   · intro h x _ y _ hxy
     cases x <;> cases y <;> try exact (hxy (by decide)).elim
-    exact Or.inr ⟨true, Set.mem_univ _, by norm_num [high]; linarith⟩
+    refine Or.inr ⟨true, Set.mem_univ _, ?_⟩
+    norm_num [high]
+    linarith
 
 -- At the boundary both high-parameter payoffs can equal one.
 example : (∀ z : Bool, |(1 : ℝ) - high z| ≤ 1) ∧
