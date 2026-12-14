@@ -1,0 +1,49 @@
+name: Affine regret and robust selection
+on:
+  push:
+    branches: [check/affine-and-selection]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: 72044fa674ac0a4ab55d965a8ee89d7971d51dd1
+            target: MathEconLibTest.SingleParameter.ApproximateIC
+            imports: MathEconLib.SingleParameter.ApproximateIC
+            axioms: |
+              #print axioms MathEconLib.Choice.mul_slope_sub_le_of_affine_regret
+              #print axioms MathEconLib.Choice.slope_sub_le_of_affine_regret
+              #print axioms MathEconLib.Choice.exists_intercept_iff_mul_slope_sub_le
+              #print axioms MathEconLib.Choice.scoreSpread_sub_le_of_binary_regret
+              #print axioms MathEconLib.SingleParameterProblem.q_sub_le_of_approximateIC
+          - ref: 886104ecbbbf87bec70aa17d6a1e40c36cbc9ab6
+            target: MathEconLibTest.ComparativeStatics.RobustSelection
+            imports: MathEconLib.ComparativeStatics.RobustSelection
+            axioms: |
+              #print axioms MathEconLib.ComparativeStatics.exists_perturbation_maximizer_iff
+              #print axioms MathEconLib.ComparativeStatics.robust_maximizers_le_iff
+              #print axioms MathEconLib.ComparativeStatics.monotone_of_crossing_margin
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git rev-parse HEAD && bash scripts/check-headers.sh
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: lake build ${{ matrix.target }}
+      - run: |
+          echo 'import ${{ matrix.imports }}' > Audit.lean
+          echo '${{ matrix.axioms }}' >> Audit.lean
+          lake env lean Audit.lean
+      - run: bash scripts/update-imports.sh --check
