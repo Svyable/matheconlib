@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ref: 72044fa674ac0a4ab55d965a8ee89d7971d51dd1
+          - ref: 44f230f3849e5c90529d93fdbae5a179c742f6db
             target: MathEconLibTest.SingleParameter.ApproximateIC
             imports: MathEconLib.SingleParameter.ApproximateIC
             axioms: |
@@ -21,7 +21,7 @@ jobs:
               #print axioms MathEconLib.Choice.exists_intercept_iff_mul_slope_sub_le
               #print axioms MathEconLib.Choice.scoreSpread_sub_le_of_binary_regret
               #print axioms MathEconLib.SingleParameterProblem.q_sub_le_of_approximateIC
-          - ref: 886104ecbbbf87bec70aa17d6a1e40c36cbc9ab6
+          - ref: 04c38ae1011cf674ea5ca2dc70235a91d237143b
             target: MathEconLibTest.ComparativeStatics.RobustSelection
             imports: MathEconLib.ComparativeStatics.RobustSelection
             axioms: |
@@ -40,7 +40,14 @@ jobs:
           build: false
           test: false
           lint: false
-          use-mathlib-cache: true
+          use-github-cache: false
+          use-mathlib-cache: false
+      - run: >-
+          lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Algebra.Order.Field.Basic
+          Mathlib.Order.Interval.Set.Basic Mathlib.Order.Preorder.Chain Mathlib.Order.SupClosed
+          Mathlib.Order.Filter.Extr Mathlib.Order.Antisymmetrization Mathlib.Order.Preorder.Finite
+          Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.Tactic.Linarith
+          Mathlib.Tactic.NormNum Mathlib.Tactic.ByContra Mathlib.Util.GetAllModules
       - run: lake build ${{ matrix.target }}
       - run: |
           echo 'import ${{ matrix.imports }}' > Audit.lean
