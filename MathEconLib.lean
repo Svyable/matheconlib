@@ -144,6 +144,7 @@ public import MathEconLib.Matching.Contracts.CumulativeOffer.Termination
 public import MathEconLib.Matching.Contracts.FixedPointConvergence
 public import MathEconLib.Matching.Contracts.JointPreservation
 public import MathEconLib.Matching.Contracts.ManyToOne
+public import MathEconLib.Matching.Contracts.ObservedContractRejections
 public import MathEconLib.Matching.Contracts.RosterAssignments
 public import MathEconLib.Matching.Contracts.RosterCompletion
 public import MathEconLib.Matching.Contracts.RosterStability
@@ -152,6 +153,7 @@ public import MathEconLib.Matching.Contracts.RosterSupermodular
 public import MathEconLib.Matching.Contracts.RuralHospitals
 public import MathEconLib.Matching.Contracts.StableFixedPoints
 public import MathEconLib.Matching.Contracts.StableOrder
+public import MathEconLib.Matching.Contracts.TwoSidedObservedStability
 public import MathEconLib.Matching.Contracts.WeakSubstitutes
 public import MathEconLib.Matching.PartnerComparisons
 public import MathEconLib.Mechanism
