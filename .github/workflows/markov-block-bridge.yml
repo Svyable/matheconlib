@@ -1,7 +1,7 @@
-name: Markov sharp pairwise bridge
+name: Markov eventual overlap and robustness
 on:
   push:
-    branches: [research/markov-pairwise-dobrushin-20261213]
+    branches: [research/markov-eventual-overlap-20261214]
     paths:
       - 'contributor-lab/Markov*.lean'
       - '.github/workflows/markov-block-bridge.yml'
@@ -37,8 +37,9 @@ jobs:
           cp contributor-lab/MarkovBlockContraction.lean .
           cp contributor-lab/MarkovFiniteBridge.lean .
           cp contributor-lab/MarkovPairwiseDobrushin.lean .
-          cp "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean lean-toolchain lake-manifest.json "$RUNNER_TEMP/evidence/"
-          sha256sum "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean | tee "$RUNNER_TEMP/evidence/source-hashes.txt"
+          cp contributor-lab/MarkovEventualOverlap.lean .
+          cp "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean MarkovEventualOverlap.lean lean-toolchain lake-manifest.json "$RUNNER_TEMP/evidence/"
+          sha256sum "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean MarkovPairwiseDobrushin.lean MarkovEventualOverlap.lean | tee "$RUNNER_TEMP/evidence/source-hashes.txt"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -66,15 +67,16 @@ jobs:
           lake env lean -o .lake/build/lib/lean/Cesaro.olean Cesaro.lean 2>&1 | tee "$RUNNER_TEMP/evidence/cesaro.log"
           lake env lean -o .lake/build/lib/lean/MarkovBlockContraction.olean MarkovBlockContraction.lean 2>&1 | tee "$RUNNER_TEMP/evidence/abstract.log"
           lake env lean -o .lake/build/lib/lean/MarkovFiniteBridge.olean MarkovFiniteBridge.lean 2>&1 | tee "$RUNNER_TEMP/evidence/bridge.log"
-          lake env lean MarkovPairwiseDobrushin.lean 2>&1 | tee "$RUNNER_TEMP/evidence/pairwise.log"
+          lake env lean -o .lake/build/lib/lean/MarkovPairwiseDobrushin.olean MarkovPairwiseDobrushin.lean 2>&1 | tee "$RUNNER_TEMP/evidence/pairwise.log"
+          lake env lean MarkovEventualOverlap.lean 2>&1 | tee "$RUNNER_TEMP/evidence/overlap.log"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           d = Path(os.environ["RUNNER_TEMP"]) / "evidence"
-          sources = ["MixtureStability.lean", "Cesaro.lean", "MarkovBlockContraction.lean", "MarkovFiniteBridge.lean", "MarkovPairwiseDobrushin.lean"]
+          sources = ["MixtureStability.lean", "Cesaro.lean", "MarkovBlockContraction.lean", "MarkovFiniteBridge.lean", "MarkovPairwiseDobrushin.lean", "MarkovEventualOverlap.lean"]
           for name in sources:
               assert not re.search(r"\b(?:sorry|admit|sorryAx)\b|^\s*axiom\s", (d/name).read_text(), re.M), name
-          logs = "\n".join((d/name).read_text() for name in ["cesaro.log", "abstract.log", "bridge.log", "pairwise.log"])
+          logs = "\n".join((d/name).read_text() for name in ["cesaro.log", "abstract.log", "bridge.log", "pairwise.log", "overlap.log"])
           assert not re.search(r"declaration uses .sorry.|sorryAx", logs), logs
           expected = ["CesaroPilot.exists_stationary",
                       "MarkovBlockResearch.block_fixed_unique",
@@ -88,7 +90,13 @@ jobs:
                       "MarkovFiniteResearch.stationary_error_le_block_residual",
                       "MarkovPairwiseResearch.signed_pairwise_bound",
                       "MarkovPairwiseResearch.row_distance_iff_contraction",
-                      "MarkovPairwiseResearch.exists_unique_stationary_of_pairwise"]
+                      "MarkovPairwiseResearch.exists_unique_stationary_of_pairwise",
+                      "MarkovOverlapResearch.l1_eq_two_sub_overlap",
+                      "MarkovOverlapResearch.l1_lt_two_iff_overlap",
+                      "MarkovOverlapResearch.row_distance_antitone",
+                      "MarkovOverlapResearch.eventual_overlap_iff_uniform_block",
+                      "MarkovOverlapResearch.stationary_of_eventual_overlap",
+                      "MarkovOverlapResearch.stationary_perturbation_weighted"]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
