@@ -20,8 +20,8 @@ jobs:
       - run: bash scripts/update-imports.sh --check
       - run: lake build MathEconLibExamples.DynamicProgramming.EquipmentReplacement
       - run: |
-          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.Bellman/' MathEconLibTest/DynamicProgramming/Bellman.lean > Check.lean
-          lake env lean Check.lean
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.Bellman/' MathEconLibTest/DynamicProgramming/Bellman.lean > "$RUNNER_TEMP/Check.lean"
+          lake env lean "$RUNNER_TEMP/Check.lean"
           echo 'import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
           open MathEconLib.DynamicProgramming
           #print axioms FiniteDecisionProblem.objective_sub_of_transition_eq
@@ -30,8 +30,8 @@ jobs:
           #print axioms EquipmentReplacement.secondIterate_eq
           #print axioms FiniteDecisionProblem.valueFunction_eq_objective_of_gap
           #print axioms EquipmentReplacement.secondIterate_strict
-          #print axioms EquipmentReplacement.secondIterate_policy' > Audit.lean
-          lake env lean Audit.lean
+          #print axioms EquipmentReplacement.secondIterate_policy' > "$RUNNER_TEMP/Audit.lean"
+          lake env lean "$RUNNER_TEMP/Audit.lean"
       - run: python3 scripts/check-proof-integrity.py --build-only
       - run: lake lint
       - run: python3 scripts/check-proof-integrity.py --audit-only --jobs 3
