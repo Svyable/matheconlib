@@ -1,0 +1,25 @@
+name: Bellman certificate check
+on:
+  push:
+    branches: [check/bellman-action-certificate]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: true
+      - run: lake build MathEconLibExamples.DynamicProgramming.EquipmentReplacement
+      - run: |
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.Bellman/' MathEconLibTest/DynamicProgramming/Bellman.lean > Check.lean
+          lake env lean Check.lean
+          echo 'import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
+          open MathEconLib.DynamicProgramming
+          #print axioms FiniteDecisionProblem.valueFunction_eq_objective_of_gap
+          #print axioms EquipmentReplacement.secondIterate_policy' > Audit.lean
+          lake env lean Audit.lean
