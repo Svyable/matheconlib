@@ -15,7 +15,9 @@ supermodular in the action and has increasing differences in the action and the 
 Milgrom and Shannon (1994) replace them by the ordinal conditions `Quasisupermodular` and
 `SingleCrossing` of `MathEconLib.ComparativeStatics.MilgromShannon`. This file shows that the
 cardinal conditions imply the ordinal ones, and composes the implications with the sufficiency
-half of Milgrom and Shannon (1994, Theorem 4) in `MilgromShannon`.
+half of Milgrom and Shannon (1994, Theorem 4) in `MilgromShannon`. For real-valued objectives,
+Milgrom and Shannon (1994, Theorem 5) state the resulting cardinal result and credit it to Topkis
+(1978).
 
 Values lie in an ordered cancellative additive commutative monoid, such as `ℝ` or `ℤ`.
 Supermodularity of `u : X → V` on a lattice `X` is the inequality
@@ -40,20 +42,30 @@ introduces no new definitions.
 
 ## Implementation notes
 
-As in `MilgromShannon`, maximizers are the greatest feasible alternatives, ties are retained, and
-existence is not assumed: the conclusions hold trivially when a set of maximizers is empty. Only
-the sufficiency half of Milgrom and Shannon (1994, Theorem 4) is used, so completeness plays no
-role beyond the totality that values in `V` may or may not have.
+As in `MilgromShannon`, the maximizers of a value function on a feasible set are the feasible
+alternatives whose value weakly beats the value of every feasible alternative. Ties are retained,
+and existence is not assumed: the conclusions hold trivially when a set of maximizers is empty. The
+order on values may be partial, so two feasible alternatives need not be comparable. Only the
+sufficiency half of Milgrom and Shannon (1994, Theorem 4) is used.
 
-The implications are one-way. Quasisupermodularity and single crossing are ordinal: they survive
-strictly increasing transformations of the objective, which supermodularity and increasing
-differences need not. The test file `MathEconLibTest/ComparativeStatics/Topkis.lean` gives a
-family with the single crossing property but without increasing differences.
+The implications are one-way. Both ordinal conditions are preserved by order embeddings, including
+strictly increasing transformations of real-valued objectives, while supermodularity and
+increasing differences need not be. A strictly monotone map out of a partial order need not
+preserve the ordinal conditions, because it can create comparisons: summing the coordinates of
+payoffs in `ℤ × ℤ` can break both of them. The test file
+`MathEconLibTest/ComparativeStatics/Topkis.lean` gives a family with the single crossing property
+but without increasing differences.
 
-`singleCrossing_ofUtility_of_increasingDifferences` proves both clauses of `SingleCrossing`,
-including its `strict` clause. It does not prove the paper's separate *strict* single crossing
-property, which is not formalized in `MilgromShannon`; strict single crossing would need strictly
-increasing differences.
+`singleCrossing_ofUtility_of_increasingDifferences` proves both clauses of `SingleCrossing`. Its
+`strict` clause carries a strict preference for the larger action at the lower parameter to the
+higher parameter. Milgrom and Shannon (1994) also define a separate *strict* single crossing
+property, which turns a weak preference for the larger action at the lower parameter into a strict
+preference at the higher parameter when both the action and the parameter comparisons are strict.
+It is not formalized in `MilgromShannon`; strictly increasing differences on strictly ordered
+pairs suffice for it.
+
+The worked applications, complementary inputs chosen from a box and a jointly supermodular
+objective, are in `MathEconLibExamples/ComparativeStatics/Topkis.lean`.
 
 ## References
 
