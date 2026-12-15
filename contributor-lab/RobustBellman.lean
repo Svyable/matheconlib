@@ -7,6 +7,7 @@ import MathEconLib.DynamicProgramming.Bellman
 import MathEconLib.Probability.FinDist.Expect
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # Robust action certification for deterministic Bellman problems
@@ -129,5 +130,78 @@ theorem stochastic_action_of_gap (β : ℝ≥0) (hβ : β < 1)
 
 #print axioms row_span
 #print axioms stochastic_action_of_gap
+
+
+/-- Half the L1 distance between two signed row errors. A common perturbation cancels. -/
+noncomputable def errorDistance (P Q R T : FinDist S) : ℝ :=
+  (∑ x, |(P.pmf x - Q.pmf x) - (R.pmf x - T.pmf x)|) / 2
+
+/-- Bound the difference of expectation errors using the midpoint of the value range. -/
+theorem error_spread (P Q R T : FinDist S) (v : S → ℝ) {l u : ℝ}
+    (hv : ∀ x, l ≤ v x ∧ v x ≤ u) :
+    (P.expect v - Q.expect v) - (R.expect v - T.expect v) ≤
+      errorDistance P Q R T * (u - l) := by
+  let c := (u + l) / 2
+  let f := fun x ↦ v x - c
+  have shift (D : FinDist S) : D.expect f = D.expect v - c := by
+    change D.expect (fun x ↦ v x - (fun _ : S ↦ c) x) = _
+    rw [D.expect_sub, D.expect_const]
+  have hc : (P.expect v - Q.expect v) - (R.expect v - T.expect v) =
+      (P.expect f - Q.expect f) - (R.expect f - T.expect f) := by
+    rw [shift, shift, shift, shift]
+    ring
+  rw [hc]
+  unfold errorDistance
+  rw [show (∑ x, |(P.pmf x - Q.pmf x) - (R.pmf x - T.pmf x)|) / 2 * (u - l) =
+      (∑ x, |(P.pmf x - Q.pmf x) - (R.pmf x - T.pmf x)|) * ((u - l) / 2) by ring]
+  simp only [FinDist.expect_eq_sum, smul_eq_mul, ← Finset.sum_sub_distrib, Finset.sum_mul]
+  apply Finset.sum_le_sum
+  intro x _
+  have hf : |f x| ≤ (u - l) / 2 := by
+    dsimp only [f, c]
+    exact abs_le.mpr ⟨by linarith [(hv x).1], by linarith [(hv x).2]⟩
+  rw [← sub_mul, ← sub_mul, ← sub_mul]
+  exact (le_abs_self _).trans (by rw [abs_mul]; exact mul_le_mul_of_nonneg_left hf (abs_nonneg _))
+
+/-- Uniform row TV radius ρ implies signed error diameter at most 2ρ. -/
+theorem diameter_of_tv (P Q R T : FinDist S) {ρ : ℝ}
+    (hp : (∑ x, |P.pmf x - Q.pmf x|) / 2 ≤ ρ)
+    (hr : (∑ x, |R.pmf x - T.pmf x|) / 2 ≤ ρ) :
+    errorDistance P Q R T ≤ 2 * ρ := by
+  have h := Finset.sum_le_sum (s := Finset.univ) (fun x _ ↦
+    abs_sub (P.pmf x - Q.pmf x) (R.pmf x - T.pmf x))
+  rw [Finset.sum_add_distrib] at h
+  unfold errorDistance
+  linarith only [h, hp, hr]
+
+/-- A computable certificate with common rewards, nominal rows Q and true rows P.
+Use the diameter of the signed errors, or twice the uniform TV radius. -/
+theorem action_of_error_diameter (β : ℝ≥0) (hβ : β < 1)
+    (F : S → Finset A) (P Q : S → A → FinDist S) (r : S → A → ℝ)
+    (v m w : S → ℝ) {δ d l u : ℝ}
+    (hv : ∀ x, l ≤ v x ∧ v x ≤ u)
+    (hd : ∀ i j a b, a ∈ F i → b ∈ F j →
+      errorDistance (P j b) (Q j b) (P i a) (Q i a) ≤ d)
+    (hm : ∀ i, (∃ a ∈ F i, m i = r i a + (β : ℝ) * (Q i a).expect v) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (Q i a).expect v ≤ m i)
+    (hw : ∀ i, (∃ a ∈ F i, w i = r i a + (β : ℝ) * (P i a).expect w) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (P i a).expect w ≤ w i)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, (P s a = P s b ∧ r s b ≤ r s a) ∨
+      (β : ℝ) * (d * (u - l)) + (β : ℝ) * ((δ + (β : ℝ) * (d * (u - l))) /
+        (1 - (β : ℝ))) ≤ (r s a + (β : ℝ) * (Q s a).expect v) -
+        (r s b + (β : ℝ) * (Q s b).expect v)) :
+    w s = r s a + (β : ℝ) * (P s a).expect w := by
+  refine stochastic_action_of_gap β hβ F P r (fun i c ↦ r i c + (β : ℝ) * (Q i c).expect v)
+    v m w (ε := (β : ℝ) * (d * (u - l))) hm hw hr ?_ s ha hg
+  intro i j c b hc hb
+  have h := (error_spread (P j b) (Q j b) (P i c) (Q i c) v hv).trans
+    (mul_le_mul_of_nonneg_right (hd i j c b hc hb) (sub_nonneg.mpr ((hv s).1.trans (hv s).2)))
+  linarith only [mul_le_mul_of_nonneg_left h β.coe_nonneg]
+
+#print axioms error_spread
+#print axioms diameter_of_tv
+#print axioms action_of_error_diameter
 
 end RobustBellman
