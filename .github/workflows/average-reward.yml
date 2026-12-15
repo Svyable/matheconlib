@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0b8f68a9728fa66a31de17c1c145614892e735d3
+          ref: 8c2992fab2527c6654aec57b50dc6252eb973a33
           persist-credentials: false
       - name: Install Lean
         run: |
@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          test "$(git rev-parse HEAD)" = "0b8f68a9728fa66a31de17c1c145614892e735d3"
+          test "$(git rev-parse HEAD)" = "8c2992fab2527c6654aec57b50dc6252eb973a33"
           bash scripts/update-imports.sh --check
           lean --version
           lake exe cache get
