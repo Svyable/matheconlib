@@ -110,7 +110,9 @@ private theorem shapley_contractingWith (r : S → (∀ i, A i) → ℝ)
     have h := norm_le_pi_norm (v - w) t
     change ‖v t - w t‖ ≤ ‖v - w‖ at h
     simpa only [Real.norm_eq_abs] using h)
-  simp only [stageGame, if_pos rfl, add_sub_add_left_eq_sub, ← mul_sub, abs_mul,
+  change |(r s a + (β : ℝ) * (P s a).expect v) -
+    (r s a + (β : ℝ) * (P s a).expect w)| ≤ (β : ℝ) * ‖v - w‖
+  simp only [add_sub_add_left_eq_sub, ← mul_sub, abs_mul,
     abs_of_nonneg β.coe_nonneg]
   exact mul_le_mul_of_nonneg_left hrow β.coe_nonneg
 
