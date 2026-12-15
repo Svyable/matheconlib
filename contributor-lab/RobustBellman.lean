@@ -8,6 +8,7 @@ import MathEconLib.Probability.FinDist.Expect
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Robust action certification for deterministic Bellman problems
@@ -203,5 +204,61 @@ theorem action_of_error_diameter (β : ℝ≥0) (hβ : β < 1)
 #print axioms error_spread
 #print axioms diameter_of_tv
 #print axioms action_of_error_diameter
+
+/-- The row TV rule only uses observable nominal gaps against distinct rivals. -/
+theorem action_of_tv (β : ℝ≥0) (hβ : β < 1)
+    (F : S → Finset A) (P Q : S → A → FinDist S) (r : S → A → ℝ)
+    (v m w : S → ℝ) {δ ρ l u : ℝ}
+    (hv : ∀ x, l ≤ v x ∧ v x ≤ u)
+    (htv : ∀ i a, a ∈ F i →
+      (∑ x, |(P i a).pmf x - (Q i a).pmf x|) / 2 ≤ ρ)
+    (hm : ∀ i, (∃ a ∈ F i, m i = r i a + (β : ℝ) * (Q i a).expect v) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (Q i a).expect v ≤ m i)
+    (hw : ∀ i, (∃ a ∈ F i, w i = r i a + (β : ℝ) * (P i a).expect w) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (P i a).expect w ≤ w i)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, b ≠ a →
+      (β : ℝ) * (δ + 2 * ρ * (u - l)) / (1 - (β : ℝ)) ≤ (r s a + (β : ℝ) * (Q s a).expect v) -
+        (r s b + (β : ℝ) * (Q s b).expect v)) :
+    w s = r s a + (β : ℝ) * (P s a).expect w := by
+  refine action_of_error_diameter β hβ F P Q r v m w (d := 2 * ρ) hv ?_ hm hw hr s ha ?_
+  · intro i j c b hc hb
+    exact diameter_of_tv _ _ _ _ (htv j b hb) (htv i c hc)
+  · intro b hb
+    by_cases hba : b = a
+    · subst b
+      exact Or.inl ⟨rfl, le_rfl⟩
+    right
+    refine le_trans ?_ (hg b hb hba)
+    have hp : (0 : ℝ) < 1 - (β : ℝ) := sub_pos.mpr (show (β : ℝ) < 1 from hβ)
+    apply le_of_eq
+    apply (eq_div_iff hp.ne').2
+    rw [add_mul, mul_assoc (β : ℝ) ((_ + _) / _) _, div_mul_cancel₀ _ hp.ne']
+    ring
+
+/-- Identical signed errors incur zero model penalty even when every row moves. -/
+theorem common_error_zero (P Q R T : FinDist S)
+    (h : ∀ x, P.pmf x - Q.pmf x = R.pmf x - T.pmf x) :
+    errorDistance P Q R T = 0 := by
+  unfold errorDistance
+  simp [h]
+
+#print axioms action_of_tv
+#print axioms common_error_zero
+
+/-- Two opposite point-mass moves attain the factor two in the TV diameter bound
+and the expectation spread bound together, already on two states. -/
+theorem opposite_moves :
+    let p := FinDist.pure true
+    let q := FinDist.pure false
+    let f := fun x : Bool ↦ if x then (1 : ℝ) else 0
+    (∑ x, |p.pmf x - q.pmf x|) / 2 = 1 ∧
+    (∑ x, |q.pmf x - p.pmf x|) / 2 = 1 ∧
+    errorDistance p q q p = 2 ∧
+    (p.expect f - q.expect f) - (q.expect f - p.expect f) = 2 := by
+  norm_num [errorDistance, Fintype.sum_bool, FinDist.pure_pmf, FinDist.expect_pure]
+
+#print axioms opposite_moves
 
 end RobustBellman
