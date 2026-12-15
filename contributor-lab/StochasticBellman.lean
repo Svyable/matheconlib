@@ -6,6 +6,7 @@ Authors: Sven Benson
 import MathEconLib.DynamicProgramming.Bellman
 import MathEconLib.Probability.FinDist.Expect
 import Mathlib.Data.Finset.Max
+import Mathlib.Algebra.Order.Archimedean.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
@@ -221,7 +222,7 @@ def coin (p : Prob) : FinDist Bool :=
         cases x
         · exact sub_nonneg.mpr p.property.2
         · exact p.property.1
-      · simp [Fintype.sum_bool]⟩
+      · simp⟩
 
 def zeroProb : Prob := ⟨0, le_rfl, zero_le_one⟩
 
@@ -234,12 +235,12 @@ def two (k q : Prob) : Model Bool Bool where
   row := fun x a => coin (if x then (if a then k else q) else zeroProb)
 
 theorem tv_coin (p q : Prob) : tv (coin p) (coin q) = |p.val - q.val| := by
-  simp only [tv, Fintype.sum_bool, FinDist.pmf, coin, if_true, Bool.false_eq_true, if_false]
+  simp only [tv, Fintype.sum_bool, FinDist.pmf, coin, ite_true, Bool.false_eq_true, ite_false]
   rw [show 1 - p.val - (1 - q.val) = -(p.val - q.val) by ring, abs_neg]
   ring
 
 theorem coin_high (p : Prob) : (coin p).expect high = p.val := by
-  simp [FinDist.expect_eq_sum, Fintype.sum_bool, FinDist.pmf, coin, high]
+  simp [FinDist.expect_eq_sum, FinDist.pmf, coin, high]
 
 theorem two_mixes (k q : Prob) (hq : q.val ≤ k.val) :
     ∀ i j, i ≠ j → ∀ a ∈ (two k q).menu i, ∀ b ∈ (two k q).menu j,
@@ -405,6 +406,169 @@ theorem margins_iff (hβ : β < 1) (v : S → ℝ) (target : S → A → A → �
     rw [← gap_identity] at hh
     linarith only [hh, hg s a b]
 
+/- Passing to discount one by iterating the anchored Bellman operator. -/
+def Mix (k : ℝ) : Prop :=
+  ∀ i j, i ≠ j → ∀ a ∈ M.menu i, ∀ b ∈ M.menu j,
+    tv (M.row i a) (M.row j b) ≤ k
+
+def anchor (o : S) (v : S → ℝ) (i : S) := T M 1 v i - T M 1 v o
+
+theorem span_step {k : ℝ} (hk : 0 ≤ k) (mix : Mix M k)
+    (v w : S → ℝ) {d : ℝ} (hd : 0 ≤ d)
+    (h : ∀ i j, (v i - w i) - (v j - w j) ≤ d) (i j : S) :
+    (T M 1 v i - T M 1 w i) - (T M 1 v j - T M 1 w j) ≤ k * d := by
+  by_cases hij : i = j
+  · rw [hij, sub_self]
+    exact mul_nonneg hk hd
+  obtain ⟨a, ha, hi⟩ := attained M 1 v i
+  obtain ⟨b, hb, hj⟩ := attained M 1 w j
+  have ha' := le_T M 1 w i ha
+  have hb' := le_T M 1 v j hb
+  have ht := (tv_span (M.row i a) (M.row j b) (fun t => v t - w t) h).trans
+    (mul_le_mul_of_nonneg_right (mix i j hij a ha b hb) hd)
+  rw [FinDist.expect_sub, FinDist.expect_sub] at ht
+  simp only [score, NNReal.coe_one, one_mul] at hi hj ha' hb'
+  linarith only [ht, hi, hj, ha', hb']
+
+theorem anchor_power (o : S) {k : ℝ} (hk : 0 ≤ k) (mix : Mix M k)
+    (v w : S → ℝ) (n : ℕ) (i j : S) :
+    ((anchor M o)^[n] v i - (anchor M o)^[n] w i) -
+    ((anchor M o)^[n] v j - (anchor M o)^[n] w j) ≤ k ^ n * (2 * ‖v - w‖) := by
+  induction n generalizing i j with
+  | zero =>
+    have h (s : S) := norm_le_pi_norm (v - w) s
+    simp only [Pi.sub_apply, Real.norm_eq_abs, abs_le] at h
+    simp only [Function.iterate_zero_apply, pow_zero, one_mul]
+    linarith only [(h i).2, (h j).1]
+  | succ n ih =>
+    have hh := span_step M hk mix _ _ (mul_nonneg (pow_nonneg hk n)
+      (mul_nonneg (by norm_num : (0 : ℝ) ≤ 2) (norm_nonneg (v - w)))) ih i j
+    rw [Function.iterate_succ_apply', Function.iterate_succ_apply', pow_succ]
+    unfold anchor
+    linarith only [hh]
+
+/-- Existence of the average-reward optimality equation, even when distinct
+rows overlap pairwise but have no global minorizing distribution. -/
+theorem bias_exists (o : S) {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1) (mix : Mix M k) :
+    ∃ w : S → ℝ, ∃ g : ℝ, ∀ i, T M 1 w i = w i + g := by
+  obtain ⟨n, hn⟩ := exists_pow_lt_of_lt_one (by norm_num : (0 : ℝ) < 1 / 2) hk1
+  let K : ℝ≥0 := ⟨k ^ (n+1) * 2, mul_nonneg (pow_nonneg hk _) (by norm_num)⟩
+  have hK : K < 1 := by
+    change k ^ (n+1) * 2 < (1 : ℝ)
+    rw [pow_succ]
+    linarith only [hn, mul_le_of_le_one_right (pow_nonneg hk n) hk1.le]
+  have hc : ContractingWith K ((anchor M o)^[n+1]) := by
+    refine ⟨hK, LipschitzWith.of_dist_le_mul fun v w => ?_⟩
+    rw [dist_eq_norm, dist_eq_norm, pi_norm_le_iff_of_nonneg
+      (mul_nonneg K.coe_nonneg (norm_nonneg _))]
+    intro s
+    rw [Pi.sub_apply, Real.norm_eq_abs, abs_le]
+    have hz (u : S → ℝ) : (anchor M o)^[n+1] u o = 0 := by
+      rw [Function.iterate_succ_apply']
+      exact sub_self _
+    have h := anchor_power M o hk mix v w (n+1) s o
+    have h' := anchor_power M o hk mix v w (n+1) o s
+    rw [hz, hz] at h h'
+    dsimp only [K]
+    constructor <;> linarith only [h, h']
+  let w := ContractingWith.fixedPoint _ hc
+  have hw : anchor M o w = w := hc.isFixedPt_fixedPoint_iterate
+  refine ⟨w, T M 1 w o, fun i => ?_⟩
+  exact sub_eq_iff_eq_add.mp (congrFun hw i)
+
+/- One approximate continuation table, a continuum of discounts.
+The endpoint tests below are affine after multiplying by 1 - βk. -/
+def defect (v : S → ℝ) (t : ℝ) (i : S) := v i - t * T M 1 v i
+
+theorem bridge_span {k : ℝ} (hk : 0 ≤ k) (mix : Mix M k)
+    (v w : S → ℝ) (g : ℝ) (sol : ∀ i, T M β w i = w i + g)
+    (hc : (β : ℝ) * k < 1) {d : ℝ}
+    (test : ∀ i j, defect M v β i - defect M v β j ≤ d)
+    (x y : S) :
+    (v x - (β : ℝ) * w x) - (v y - (β : ℝ) * w y) ≤ d / (1 - (β : ℝ) * k) := by
+  let z := fun i => (β : ℝ) * w i
+  have hT (i : S) : T M 1 z i = w i + g := by
+    rw [← sol]
+    have h : score M 1 z i = score M β w i := by
+      funext a
+      have hh : (M.row i a).expect z = (β : ℝ) * (M.row i a).expect w :=
+        (M.row i a).expect_smul (β : ℝ) w
+      simp only [score, NNReal.coe_one, one_mul, hh]
+    unfold T
+    rw [h]
+  let f := fun p : S × S => (v p.1 - z p.1) - (v p.2 - z p.2)
+  obtain ⟨⟨i,j⟩, _, hm⟩ := Finset.exists_max_image Finset.univ f
+    ⟨(x,y), Finset.mem_univ _⟩
+  refine (hm (x,y) (Finset.mem_univ _)).trans ?_
+  have hpos : 0 ≤ f (i,j) := by
+    simpa only [f, sub_self] using hm (i,i) (Finset.mem_univ _)
+  have ht := span_step M hk mix v z hpos (fun r s => hm (r,s) (Finset.mem_univ _)) i j
+  rw [hT, hT] at ht
+  apply (le_div_iff₀ (sub_pos.mpr hc)).2
+  have hh := mul_le_mul_of_nonneg_left ht β.coe_nonneg
+  have he := test i j
+  unfold defect at he
+  dsimp only [f, z] at hh ⊢
+  linarith only [he, hh]
+
+theorem bridge_gap {k : ℝ} (hk : 0 ≤ k) (mix : Mix M k)
+    (v w : S → ℝ) (g : ℝ) (sol : ∀ i, T M β w i = w i + g)
+    (hc : (β : ℝ) * k < 1) (s : S) (a b : A) (m : ℝ)
+    (test : ∀ i j, tv (M.row s a) (M.row s b) *
+      (defect M v β i - defect M v β j) ≤
+      (1 - (β : ℝ) * k) * (gap M 1 v s a b - m)) :
+    m ≤ gap M β w s a b := by
+  let f := fun p : S × S => defect M v β p.1 - defect M v β p.2
+  obtain ⟨⟨i,j⟩, _, hm⟩ := Finset.exists_max_image Finset.univ f
+    ⟨(s,s), Finset.mem_univ _⟩
+  have hb := bridge_span M β hk mix v w g sol hc (d := f (i,j))
+    (fun r t => hm (r,t) (Finset.mem_univ _))
+  let z := fun i => (β : ℝ) * w i
+  have hscore (c : A) : score M 1 z s c = score M β w s c := by
+    have hh : (M.row s c).expect z = (β : ℝ) * (M.row s c).expect w :=
+      (M.row s c).expect_smul (β : ℝ) w
+    simp only [score, NNReal.coe_one, one_mul, hh]
+  have hg := gap_loss M 1 v z hb s a b
+  have he : gap M 1 z s a b = gap M β w s a b := by rw [gap, hscore, hscore, gap]
+  rw [he, NNReal.coe_one, one_mul, ← mul_div_assoc] at hg
+  have h := (le_div_iff₀ (sub_pos.mpr hc)).mp hg
+  dsimp only [f] at h
+  apply le_of_mul_le_mul_left _ (sub_pos.mpr hc)
+  linarith only [h, test i j]
+
+def Test (v : S → ℝ) (k t : ℝ) (s : S) (a b : A) (m : ℝ) : Prop :=
+  ∀ i j, tv (M.row s a) (M.row s b) * (defect M v t i - defect M v t j) ≤
+    (1 - t * k) * (gap M 1 v s a b - m)
+
+theorem interpolate (v : S → ℝ) {k l t : ℝ} (hl : l < 1) (hlt : l ≤ t) (ht : t ≤ 1)
+    (s : S) (a b : A) (m : ℝ) (lo : Test M v k l s a b m) (hi : Test M v k 1 s a b m) :
+    Test M v k t s a b m := by
+  intro i j
+  have h := mul_le_mul_of_nonneg_left (lo i j) (sub_nonneg.mpr ht)
+  have h' := mul_le_mul_of_nonneg_left (hi i j) (sub_nonneg.mpr hlt)
+  apply le_of_mul_le_mul_left _ (sub_pos.mpr hl)
+  unfold defect at h h' ⊢
+  linarith only [h, h']
+
+/-- Two endpoint checks certify a margin simultaneously for every discounted
+fixed point in the interval and for a solution at discount one. -/
+theorem interval_certificate (o : S) {k l : ℝ}
+    (hk : 0 ≤ k) (hk1 : k < 1) (mix : Mix M k) (hl : l < 1)
+    (v : S → ℝ) (s : S) (a b : A) (m : ℝ)
+    (lo : Test M v k l s a b m) (hi : Test M v k 1 s a b m) :
+    (∀ t : ℝ≥0, l ≤ (t : ℝ) → ∀ ht : t < 1, m ≤ gap M t (V M t ht) s a b) ∧
+    (∃ w : S → ℝ, ∃ g : ℝ, (∀ i, T M 1 w i = w i + g) ∧ m ≤ gap M 1 w s a b) := by
+  constructor
+  · intro t hlt ht
+    have ht' : (t : ℝ) < 1 := ht
+    exact bridge_gap M t hk mix v (V M t ht) 0
+      (by intro i; rw [fixed, add_zero])
+      (lt_of_le_of_lt (mul_le_of_le_one_left hk ht'.le) hk1) s a b m
+      (interpolate M v hl hlt ht'.le s a b m lo hi)
+  · obtain ⟨w,g,hw⟩ := bias_exists M o hk hk1 mix
+    exact ⟨w,g,hw,bridge_gap M 1 hk mix v w g hw
+      (by rw [NNReal.coe_one, one_mul]; exact hk1) s a b m hi⟩
+
 #print axioms tv_nonneg
 #print axioms tv_le_one
 #print axioms tv_span
@@ -429,5 +593,12 @@ theorem margins_iff (hβ : β < 1) (v : S → ℝ) (target : S → A → A → �
 #print axioms exact_envelope
 #print axioms gap_identity
 #print axioms margins_iff
+#print axioms span_step
+#print axioms anchor_power
+#print axioms bias_exists
+#print axioms bridge_span
+#print axioms bridge_gap
+#print axioms interpolate
+#print axioms interval_certificate
 
 end StochasticBellman
