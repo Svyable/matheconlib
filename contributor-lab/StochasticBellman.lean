@@ -444,7 +444,7 @@ theorem anchor_power (o : S) {k : ℝ} (hk : 0 ≤ k) (mix : Mix M k)
     have hh := span_step M hk mix _ _ (mul_nonneg (pow_nonneg hk n)
       (mul_nonneg (by norm_num : (0 : ℝ) ≤ 2) (norm_nonneg (v - w)))) ih i j
     rw [Function.iterate_succ_apply', Function.iterate_succ_apply', pow_succ]
-    unfold anchor
+    unfold anchor at hh ⊢
     linarith only [hh]
 
 /-- Existence of the average-reward optimality equation, even when distinct
@@ -469,7 +469,7 @@ theorem bias_exists (o : S) {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1) (mix : Mix M 
     have h := anchor_power M o hk mix v w (n+1) s o
     have h' := anchor_power M o hk mix v w (n+1) o s
     rw [hz, hz] at h h'
-    dsimp only [K]
+    rw [show (K : ℝ) = k ^ (n+1) * 2 from rfl]
     constructor <;> linarith only [h, h']
   let w := ContractingWith.fixedPoint _ hc
   have hw : anchor M o w = w := hc.isFixedPt_fixedPoint_iterate
@@ -569,6 +569,189 @@ theorem interval_certificate (o : S) {k l : ℝ}
     exact ⟨w,g,hw,bridge_gap M 1 hk mix v w g hw
       (by rw [NNReal.coe_one, one_mul]; exact hk1) s a b m hi⟩
 
+/- Finite-horizon consequences. The benchmark reoptimizes at every horizon.
+The competitor π uses one stationary action forever. -/
+def play (π : S → A) (v : S → ℝ) (s : S) := score M β v s (π s)
+
+theorem cross_expect (p q : FinDist S) (f g : S → ℝ) {D : ℝ}
+    (h : ∀ i j, f i - g j ≤ D) : p.expect f - q.expect g ≤ D := by
+  apply sub_le_iff_le_add.mpr
+  rw [← p.expect_const (D + q.expect g)]
+  apply FinDist.expect_mono
+  intro i
+  have hh := q.expect_mono (fun _ => f i) (fun j => D + g j)
+    (fun j => sub_le_iff_le_add.mp (h i j))
+  rwa [q.expect_const, q.expect_const_add] at hh
+
+theorem horizon_regret (π : S → A) (w : S → ℝ) (g D : ℝ)
+    (sol : ∀ i, T M β w i = w i + g)
+    (opt : ∀ i, play M β π w i = w i + g)
+    (span : ∀ i j, w i - w j ≤ D) (n : ℕ) (s : S) :
+    (T M β)^[n] 0 s - (play M β π)^[n] 0 s ≤ (β : ℝ) ^ n * D := by
+  have bound (m : ℕ) (i j : S) :
+      ((T M β)^[m] 0 i - w i) - ((play M β π)^[m] 0 j - w j) ≤ (β : ℝ) ^ m * D := by
+    induction m generalizing i j with
+    | zero =>
+      simp only [Function.iterate_zero_apply, Pi.zero_apply, pow_zero, one_mul]
+      linarith only [span j i]
+    | succ m ih =>
+      let u := (T M β)^[m] 0
+      let z := (play M β π)^[m] 0
+      obtain ⟨a,ha,he⟩ := attained M β u i
+      have hi := le_T M β w i ha
+      rw [sol] at hi
+      have hj := opt j
+      have ht := cross_expect (M.row i a) (M.row j (π j))
+        (fun x => u x - w x) (fun y => z y - w y) ih
+      rw [FinDist.expect_sub, FinDist.expect_sub] at ht
+      rw [Function.iterate_succ_apply', Function.iterate_succ_apply', pow_succ]
+      change (T M β u i - w i) - (play M β π z j - w j) ≤ _
+      rw [he]
+      dsimp only [play, score] at hi hj ⊢
+      linarith only [hi, hj, mul_le_mul_of_nonneg_left ht β.coe_nonneg]
+  linarith only [bound n s s]
+
+theorem bias_span {k R : ℝ} (mix : Mix M k) (hc : (β : ℝ) * k < 1)
+    (hr : ∀ i j, T M 0 0 i - T M 0 0 j ≤ R)
+    (w : S → ℝ) (g : ℝ) (sol : ∀ i, T M β w i = w i + g) (x y : S) :
+    w x - w y ≤ R / (1 - (β : ℝ) * k) := by
+  let f := fun p : S × S => w p.1 - w p.2
+  obtain ⟨⟨i,j⟩, _, hm⟩ := Finset.exists_max_image Finset.univ f
+    ⟨(x,y), Finset.mem_univ _⟩
+  refine (hm (x,y) (Finset.mem_univ _)).trans ?_
+  change w i - w j ≤ _
+  by_cases hij : i = j
+  · rw [hij, sub_self]
+    exact div_nonneg (by simpa using hr i i) (sub_pos.mpr hc).le
+  obtain ⟨a, ha, hi⟩ := attained M β w i
+  obtain ⟨b, hb, hj⟩ := attained M 0 0 j
+  have hia := le_T M 0 0 i ha
+  have hjb := le_T M β w j hb
+  rw [sol] at hi hjb
+  have hp : 0 ≤ w i - w j := by simpa only [f, sub_self] using hm (i,i) (Finset.mem_univ _)
+  have ht := (tv_span (M.row i a) (M.row j b) w (d := w i - w j)
+    (fun r t => hm (r,t) (Finset.mem_univ _))).trans
+    (mul_le_mul_of_nonneg_right (mix i j hij a ha b hb) hp)
+  apply (le_div_iff₀ (sub_pos.mpr hc)).2
+  simp only [score, NNReal.coe_zero, zero_mul, add_zero] at hi hj hia hjb
+  linarith only [hr i j, hi, hj, hia, hjb, mul_le_mul_of_nonneg_left ht β.coe_nonneg]
+
+/-- Two endpoint tests, one feasible stationary policy, every horizon.
+The benchmark is the optimal n-step value starting with zero terminal reward.
+At β = 1 regret remains bounded independently of n. -/
+theorem uniform_policy (o : S) {k l R : ℝ}
+    (hk : 0 ≤ k) (hk1 : k < 1) (mix : Mix M k) (hl : l < 1)
+    (hr : ∀ i j, T M 0 0 i - T M 0 0 j ≤ R)
+    (v : S → ℝ) (π : S → A) (ha : ∀ s, π s ∈ M.menu s)
+    (lo : ∀ s b, b ∈ M.menu s → Test M v k l s (π s) b 0)
+    (hi : ∀ s b, b ∈ M.menu s → Test M v k 1 s (π s) b 0)
+    (hlβ : l ≤ (β : ℝ)) (hb : β ≤ 1) :
+    ∃ w : S → ℝ, ∃ g : ℝ, (∀ s, T M β w s = w s + g) ∧
+      (∀ s, play M β π w s = w s + g) ∧
+      ∀ n : ℕ, ∀ s, (T M β)^[n] 0 s - (play M β π)^[n] 0 s ≤
+        (β : ℝ) ^ n * (R / (1 - (β : ℝ) * k)) := by
+  have hc : (β : ℝ) * k < 1 := lt_of_le_of_lt
+    (mul_le_of_le_one_left hk (show (β : ℝ) ≤ 1 from hb)) hk1
+  have ex : ∃ w : S → ℝ, ∃ g : ℝ, ∀ s, T M β w s = w s + g := by
+    rcases hb.eq_or_lt with h | h
+    · rw [h]
+      exact bias_exists M o hk hk1 mix
+    · exact ⟨V M β h, 0, by intro s; rw [fixed, add_zero]⟩
+  obtain ⟨w, g, sol⟩ := ex
+  have opt (s : S) : play M β π w s = w s + g := by
+    rw [← sol]
+    refine le_antisymm (le_T M β w s (ha s)) ?_
+    obtain ⟨b, hb', he⟩ := attained M β w s
+    rw [he]
+    exact sub_nonneg.mp (bridge_gap M β hk mix v w g sol hc s (π s) b 0
+      (interpolate M v hl hlβ (show (β : ℝ) ≤ 1 from hb) s (π s) b 0
+        (lo s b hb') (hi s b hb')))
+  exact ⟨w, g, sol, opt, horizon_regret M β π w g _ sol opt (bias_span M β mix hc hr w g sol)⟩
+
+/- Harvest or continue. A productive asset pays 1 and survives with probability
+one half if continued. Harvest pays 3/2 once. The exhausted state pays zero. -/
+def half : Prob := ⟨1/2, by norm_num, by norm_num⟩
+
+def asset : Model Bool Bool :=
+  {two half zeroProb with
+    reward := fun s a => if s then (if a then 1 else 3/2) else 0}
+
+def keep : Bool → Bool := fun _ => true
+def bias : Bool → ℝ := fun s => if s then 2 else 0
+
+theorem asset_score (v : Bool → ℝ) (s a : Bool) :
+    score asset β v s a =
+      if s then
+        (if a then 1 + (β : ℝ) * ((v true + v false) / 2)
+        else 3/2 + (β : ℝ) * v false)
+      else (β : ℝ) * v false := by
+  cases s <;> cases a <;>
+    norm_num [score, asset, two, FinDist.expect_eq_sum, FinDist.pmf, coin, zeroProb, half] <;> ring
+
+theorem asset_backup (s : Bool) : T asset 1 bias s = bias s := by
+  obtain ⟨a, _, ha⟩ := attained asset 1 bias s
+  have ht := le_T asset 1 bias s (a := true) (Finset.mem_univ _)
+  rw [ha, asset_score, asset_score] at ht
+  rw [ha, asset_score]
+  cases s <;> cases a <;> norm_num [bias] at ht <;> norm_num [bias]
+
+theorem asset_immediate (s : Bool) :
+    T asset 0 0 s = if s then (3/2 : ℝ) else 0 := by
+  obtain ⟨a, _, ha⟩ := attained asset 0 0 s
+  have ht := le_T asset 0 0 s (a := false) (Finset.mem_univ _)
+  rw [ha, asset_score, asset_score] at ht
+  rw [ha, asset_score]
+  cases s <;> cases a <;> norm_num at ht <;> norm_num
+
+theorem asset_test (t : ℝ) (ht : t = 2/3 ∨ t = 1) (s b : Bool) :
+    Test asset bias (1/2) t s (keep s) b 0 := by
+  intro i j
+  simp only [defect, asset_backup, gap, asset_score]
+  rcases ht with rfl | rfl <;> cases s <;> cases b <;> cases i <;> cases j <;>
+    norm_num [asset, two, tv_coin, half, zeroProb, keep, bias]
+
+/-- The cutoff certified by the endpoint test is exact, including the tie.
+The right side requires a Bellman solution and the same policy at every horizon
+with bounded regret, even at unit discount. -/
+theorem asset_cutoff (hb : β ≤ 1) :
+    2/3 ≤ (β : ℝ) ↔
+    ∃ w : Bool → ℝ, ∃ g : ℝ, (∀ s, T asset β w s = w s + g) ∧
+      (∀ s, play asset β keep w s = w s + g) ∧
+      ∀ n : ℕ, ∀ s, (T asset β)^[n] 0 s - (play asset β keep)^[n] 0 s ≤
+        (β : ℝ) ^ n * ((3/2) / (1 - (β : ℝ) * (1/2))) := by
+  constructor
+  · intro h
+    have hm : Mix asset (1/2) := two_mixes half zeroProb (by norm_num [half, zeroProb])
+    refine uniform_policy asset β false (k := 1/2) (l := 2/3) (R := 3/2)
+      (by norm_num) (by norm_num) hm (by norm_num) ?_ bias keep
+      (fun _ => Finset.mem_univ _) (fun s b _ => asset_test _ (.inl rfl) s b)
+      (fun s b _ => asset_test _ (.inr rfl) s b) h hb
+    intro i j
+    rw [asset_immediate, asset_immediate]
+    cases i <;> cases j <;> norm_num
+  · rintro ⟨w,g,hs,hπ,_⟩
+    have h0 := hπ false
+    have h1 := hπ true
+    have hh := le_T asset β w true (a := false) (Finset.mem_univ _)
+    rw [hs] at hh
+    simp only [play, keep, asset_score, ite_true, Bool.false_eq_true, ite_false] at h0 h1 hh
+    have he : (3/2 : ℝ) ≤ w true - w false := by linarith only [h0, hh]
+    have hp : 0 ≤ 1 - (β : ℝ) / 2 := by linarith only [show (β : ℝ) ≤ 1 from hb]
+    linarith only [mul_le_mul_of_nonneg_left he hp, h0, h1]
+
+theorem asset_tie :
+    gap asset (2/3) (V asset (2/3) (by norm_num)) true true false = 0 := by
+  let w : Bool → ℝ := fun s => if s then 3/2 else 0
+  have hw : T asset (2/3) w = w := by
+    funext s
+    obtain ⟨a, _, ha⟩ := attained asset (2/3) w s
+    rw [ha, asset_score]
+    cases s <;> cases a <;> norm_num [w]
+  have he : w = V asset (2/3) (by norm_num) :=
+    (contracts asset (2/3) (by norm_num)).fixedPoint_unique hw
+  rw [← he, gap, asset_score, asset_score]
+  norm_num [w]
+
 #print axioms tv_nonneg
 #print axioms tv_le_one
 #print axioms tv_span
@@ -600,5 +783,15 @@ theorem interval_certificate (o : S) {k l : ℝ}
 #print axioms bridge_gap
 #print axioms interpolate
 #print axioms interval_certificate
+#print axioms cross_expect
+#print axioms horizon_regret
+#print axioms bias_span
+#print axioms uniform_policy
+#print axioms asset_score
+#print axioms asset_backup
+#print axioms asset_immediate
+#print axioms asset_test
+#print axioms asset_cutoff
+#print axioms asset_tie
 
 end StochasticBellman
