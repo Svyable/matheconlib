@@ -102,10 +102,6 @@ theorem bellman_eq_of_isMax (β : ℝ≥0) (v : S → ℝ) (s : S) {a : A}
   rw [heq]
   exact hmax b hb
 
-section FiniteState
-
-variable [Fintype S]
-
 /-- The chosen finite maximum is the supremum over exactly the feasible menu. -/
 private theorem bellman_eq_sSup (β : ℝ≥0) (v : S → ℝ) (s : S) :
     D.bellman β v s = sSup (D.objective β v s '' (↑(D.feasible s) : Set A)) := by
@@ -118,6 +114,10 @@ private theorem bellman_eq_sSup (β : ℝ≥0) (v : S → ℝ) (s : S) :
   · apply csSup_le (hne.image _)
     rintro _ ⟨b, hb, rfl⟩
     exact D.objective_le_bellman β v s hb
+
+section FiniteState
+
+variable [Fintype S]
 
 /-- Finite-state Bellman comparison in the existing sup norm. -/
 theorem norm_bellman_sub_le (β : ℝ≥0) (v w : S → ℝ) :
