@@ -57,6 +57,11 @@ lake build MathEconLib.DynamicProgramming.Bellman MathEconLib.Probability.FinDis
 lake env lean -DwarningAsError=true contributor-lab/StochasticBellman.lean
 ```
 
+The independent integer check in [check_stochastic_bellman.py](check_stochastic_bellman.py)
+enumerates all two-state, two-action models on its grid. Of 275,562 comparisons,
+21,836 attain the bound with positive error. Mixing certifies 9,728 additional
+decisions compared with using the same action TV and setting k = 1.
+
 The focused workflow checks the checked-out SHA, rejects proof placeholders,
 and audits the printed dependencies of all named public theorems. This is a
 research development using the existing FinDist API. It introduces a local
