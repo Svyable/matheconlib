@@ -242,7 +242,7 @@ theorem common_error_zero (P Q R T : FinDist S)
     (h : ∀ x, P.pmf x - Q.pmf x = R.pmf x - T.pmf x) :
     errorDistance P Q R T = 0 := by
   unfold errorDistance
-  simp [h]
+  simp only [h, sub_self, abs_zero, Finset.sum_const_zero, zero_div]
 
 #print axioms action_of_tv
 #print axioms common_error_zero
