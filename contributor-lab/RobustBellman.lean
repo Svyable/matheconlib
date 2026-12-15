@@ -331,4 +331,65 @@ theorem mixing_action (β : ℝ≥0) {κ : ℝ} (hκ : (β : ℝ) * κ < 1)
 #print axioms rowTV_span
 #print axioms mixing_action
 
+/-- Transport a nominal row distance using the signed error diameter. -/
+theorem rowTV_transport (p q r t : FinDist S) :
+    rowTV p r ≤ rowTV q t + errorDistance p q r t := by
+  have h := Finset.sum_le_sum (s := Finset.univ) (fun x _ ↦
+    show |p.pmf x - r.pmf x| ≤ |q.pmf x - t.pmf x| +
+      |(p.pmf x - q.pmf x) - (r.pmf x - t.pmf x)| from by
+        have he : p.pmf x - r.pmf x = q.pmf x - t.pmf x +
+            ((p.pmf x - q.pmf x) - (r.pmf x - t.pmf x)) := by ring
+        rw [he]
+        exact abs_add_le _ _)
+  rw [Finset.sum_add_distrib] at h
+  unfold rowTV errorDistance
+  linarith only [h]
+
+/-- A nominal-only gap check. The same diameter d controls both the model error
+and the possible increase in row TV. The witness w and gain g occur only in the
+Bellman equation and the conclusion. For a uniform TV radius ρ take d = 2ρ. -/
+theorem nominal_mixing_action (β : ℝ≥0) {κ d : ℝ} (hκ : (β : ℝ) * (κ + d) < 1)
+    (F : S → Finset A) (P Q : S → A → FinDist S) (r : S → A → ℝ)
+    (v m w : S → ℝ) (g : ℝ) {δ l u : ℝ}
+    (hv : ∀ x, l ≤ v x ∧ v x ≤ u)
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (Q i a) (Q j b) ≤ κ)
+    (hd : ∀ i j a b, a ∈ F i → b ∈ F j →
+      errorDistance (P i a) (Q i a) (P j b) (Q j b) ≤ d)
+    (hm : ∀ i, (∃ a ∈ F i, m i = r i a + (β : ℝ) * (Q i a).expect v) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (Q i a).expect v ≤ m i)
+    (hw : ∀ i, (∃ a ∈ F i, w i + g = r i a + (β : ℝ) * (P i a).expect w) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (P i a).expect w ≤ w i + g)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, b ≠ a →
+      (β : ℝ) * (d * (u - l)) + (β : ℝ) * (rowTV (Q s a) (Q s b) + d) *
+        ((δ + (β : ℝ) * (d * (u - l))) / (1 - (β : ℝ) * (κ + d))) ≤
+      (r s a + (β : ℝ) * (Q s a).expect v) - (r s b + (β : ℝ) * (Q s b).expect v)) :
+    w s + g = r s a + (β : ℝ) * (P s a).expect w := by
+  have transport (i j : S) (c b : A) (hc : c ∈ F i) (hb : b ∈ F j) :
+      rowTV (P i c) (P j b) ≤ rowTV (Q i c) (Q j b) + d :=
+    (rowTV_transport _ (Q i c) _ (Q j b)).trans (add_le_add le_rfl (hd i j c b hc hb))
+  have hu := sub_nonneg.mpr ((hv s).1.trans (hv s).2)
+  refine mixing_action β hκ F P r (fun i c ↦ r i c + (β : ℝ) * (Q i c).expect v)
+    v m w g (ε := (β : ℝ) * (d * (u - l))) ?_ hm hw hr ?_ s ha ?_
+  · intro i j c b hc hb
+    exact (transport i j c b hc hb).trans (add_le_add (hmix i j c b hc hb) le_rfl)
+  · intro i j c b hc hb
+    have h := (error_spread (P j b) (Q j b) (P i c) (Q i c) v hv).trans
+      (mul_le_mul_of_nonneg_right (hd j i b c hb hc) hu)
+    linarith only [mul_le_mul_of_nonneg_left h β.coe_nonneg]
+  · intro b hb hba
+    have hn : 0 ≤ d := by
+      refine le_trans ?_ (hd s s a a ha ha)
+      unfold errorDistance
+      exact div_nonneg (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _) (by norm_num)
+    have hδ : 0 ≤ δ := by linarith only [hr s s]
+    exact le_trans (add_le_add le_rfl (mul_le_mul_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (transport s s a b ha hb) β.coe_nonneg)
+      (div_nonneg (add_nonneg hδ (mul_nonneg β.coe_nonneg (mul_nonneg hn hu)))
+        (sub_pos.mpr hκ).le))) (hg b hb hba)
+
+#print axioms rowTV_transport
+#print axioms nominal_mixing_action
+
 end RobustBellman

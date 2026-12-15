@@ -36,7 +36,7 @@ jobs:
                       for n in ['residual_span_transfer', 'robust_action_of_gap']]
           expected += ['RobustBellman.row_span', 'RobustBellman.stochastic_action_of_gap']
           expected += ["RobustBellman.error_spread","RobustBellman.diameter_of_tv","RobustBellman.action_of_error_diameter","RobustBellman.action_of_tv","RobustBellman.common_error_zero","RobustBellman.opposite_moves"]
-          expected += ["RobustBellman.rowTV_nonneg","RobustBellman.rowTV_span","RobustBellman.mixing_action"]
+          expected += ["RobustBellman.rowTV_nonneg","RobustBellman.rowTV_span","RobustBellman.mixing_action","RobustBellman.rowTV_transport","RobustBellman.nominal_mixing_action"]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
