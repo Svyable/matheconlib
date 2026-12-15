@@ -1,0 +1,37 @@
+name: Exact stochastic interval source
+on:
+  push:
+    branches: [check/stochastic-discount-interval-623]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout --detach da68ab311e58a9dec17249293e4aa65953fa53f6 && test "$(git rev-parse HEAD)" = "da68ab311e58a9dec17249293e4aa65953fa53f6"
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: bash scripts/update-imports.sh --check
+      - run: lake build MathEconLibExamples.DynamicProgramming.Harvest
+      - name: Inspect theorems
+        run: |
+          echo 'import MathEconLibExamples.DynamicProgramming.Harvest
+          open MathEconLib.DynamicProgramming.StochasticBellman
+          #print axioms interval_certificate
+          #print axioms uniform_policy
+          #print axioms Harvest.asset_cutoff
+          #print axioms Harvest.asset_tie
+          #print axioms Harvest.one_period_loss' > "$RUNNER_TEMP/Audit.lean"
+          lake env lean "$RUNNER_TEMP/Audit.lean"
+      - run: python3 scripts/check-proof-integrity.py --build-only
+      - run: lake lint
+      - run: python3 scripts/check-proof-integrity.py --audit-only --jobs 3
