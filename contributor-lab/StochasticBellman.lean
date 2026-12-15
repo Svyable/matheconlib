@@ -145,6 +145,266 @@ theorem local_span (hβ : β < 1) (v : S → ℝ) {d : ℝ} (hd : 0 ≤ d)
   unfold score at htest hi hj
   linarith only [htest, hi, hj, hh]
 
+theorem mixing_span (hβ : β < 1) (v : S → ℝ) {δ κ : ℝ}
+    (hδ : 0 ≤ δ) (hk : κ ≤ 1)
+    (hr : ∀ i j, residual M β v i - residual M β v j ≤ δ)
+    (mix : ∀ i j, i ≠ j → ∀ a ∈ M.menu i, ∀ b ∈ M.menu j,
+      tv (M.row i a) (M.row j b) ≤ κ)
+    (x y : S) :
+    (v x - V M β hβ x) - (v y - V M β hβ y) ≤ δ / (1 - (β : ℝ) * κ) := by
+  have hp : 0 < 1 - (β : ℝ) * κ :=
+    sub_pos.mpr (lt_of_le_of_lt (mul_le_of_le_one_right β.coe_nonneg hk)
+      (show (β : ℝ) < 1 from hβ))
+  have hd := div_nonneg hδ hp.le
+  refine local_span M β hβ v hd ?_ x y
+  intro i j hij
+  obtain ⟨a, ha, he⟩ := attained M β v i
+  refine ⟨a, ha, ?_⟩
+  intro b hb
+  have ht := mul_le_mul_of_nonneg_right
+    (mul_le_mul_of_nonneg_left (mix i j hij a ha b hb) β.coe_nonneg) hd
+  unfold slack
+  linarith only [he, hr i j, le_T M β v j hb, ht, div_mul_cancel₀ δ hp.ne']
+
+def gap (v : S → ℝ) (s : S) (a b : A) := score M β v s a - score M β v s b
+
+theorem gap_loss (v w : S → ℝ) {d : ℝ}
+    (h : ∀ i j, (v i - w i) - (v j - w j) ≤ d) (s : S) (a b : A) :
+    gap M β v s a b - gap M β w s a b ≤ (β : ℝ) * tv (M.row s a) (M.row s b) * d := by
+  have ht := tv_span (M.row s a) (M.row s b) (fun i => v i - w i) h
+  rw [FinDist.expect_sub, FinDist.expect_sub] at ht
+  unfold gap score
+  linarith only [mul_le_mul_of_nonneg_left ht β.coe_nonneg]
+
+/-- The TV between the candidate and its rival controls the numerator.
+Only rows in distinct states enter the denominator. -/
+theorem sharp_tv (hβ : β < 1) (v : S → ℝ) {δ κ : ℝ}
+    (hδ : 0 ≤ δ) (hk : κ ≤ 1)
+    (hr : ∀ i j, residual M β v i - residual M β v j ≤ δ)
+    (mix : ∀ i j, i ≠ j → ∀ a ∈ M.menu i, ∀ b ∈ M.menu j,
+      tv (M.row i a) (M.row j b) ≤ κ)
+    (s : S) (a b : A) :
+    |gap M β v s a b - gap M β (V M β hβ) s a b| ≤
+      (β : ℝ) * tv (M.row s a) (M.row s b) * (δ / (1 - (β : ℝ) * κ)) := by
+  have h := mixing_span M β hβ v hδ hk hr mix
+  refine abs_le.mpr ⟨?_, gap_loss M β v _ h s a b⟩
+  have rev := gap_loss M β (V M β hβ) v (d := δ / (1 - (β : ℝ) * κ))
+    (fun i j => by linarith only [h j i]) s a b
+  linarith only [rev]
+
+theorem tv_certificate (hβ : β < 1) (v : S → ℝ) {δ κ : ℝ}
+    (hδ : 0 ≤ δ) (hk : κ ≤ 1)
+    (hr : ∀ i j, residual M β v i - residual M β v j ≤ δ)
+    (mix : ∀ i j, i ≠ j → ∀ a ∈ M.menu i, ∀ b ∈ M.menu j,
+      tv (M.row i a) (M.row j b) ≤ κ)
+    (s : S) {a : A} (ha : a ∈ M.menu s)
+    (hg : ∀ b ∈ M.menu s, (β : ℝ) * tv (M.row s a) (M.row s b) *
+      (δ / (1 - (β : ℝ) * κ)) ≤ gap M β v s a b) :
+    V M β hβ s = score M β (V M β hβ) s a := by
+  have hl := le_T M β (V M β hβ) s ha
+  obtain ⟨b, hb, he⟩ := attained M β (V M β hβ) s
+  rw [fixed] at hl he
+  have h := (abs_le.mp (sharp_tv M β hβ v hδ hk hr mix s a b)).2.trans (hg b hb)
+  unfold gap at h
+  linarith only [h, he, hl]
+
+/- The extremal family. At the high state stay with probability k or q.
+Low is absorbing. All rewards vanish. The true scores tie, but the
+approximation assigns a positive advantage when k > q and β > 0. -/
+abbrev Prob := Set.Icc (0 : ℝ) 1
+
+def coin (p : Prob) : FinDist Bool :=
+  ⟨fun x => if x then p.val else 1 - p.val,
+    by
+      constructor
+      · intro x
+        cases x
+        · exact sub_nonneg.mpr p.property.2
+        · exact p.property.1
+      · simp [Fintype.sum_bool]⟩
+
+def zeroProb : Prob := ⟨0, le_rfl, zero_le_one⟩
+
+def high : Bool → ℝ := fun x => if x then 1 else 0
+
+def two (k q : Prob) : Model Bool Bool where
+  menu := fun _ => Finset.univ
+  available := fun _ => ⟨false, Finset.mem_univ _⟩
+  reward := fun _ _ => 0
+  row := fun x a => coin (if x then (if a then k else q) else zeroProb)
+
+theorem tv_coin (p q : Prob) : tv (coin p) (coin q) = |p.val - q.val| := by
+  simp only [tv, Fintype.sum_bool, FinDist.pmf, coin, if_true, Bool.false_eq_true, if_false]
+  rw [show 1 - p.val - (1 - q.val) = -(p.val - q.val) by ring, abs_neg]
+  ring
+
+theorem coin_high (p : Prob) : (coin p).expect high = p.val := by
+  simp [FinDist.expect_eq_sum, Fintype.sum_bool, FinDist.pmf, coin, high]
+
+theorem two_mixes (k q : Prob) (hq : q.val ≤ k.val) :
+    ∀ i j, i ≠ j → ∀ a ∈ (two k q).menu i, ∀ b ∈ (two k q).menu j,
+      tv ((two k q).row i a) ((two k q).row j b) ≤ k.val := by
+  intro i j hij a _ b _
+  cases i <;> cases j <;> first
+    | exact (hij rfl).elim
+    | cases a <;> cases b <;>
+        simp [two, tv_coin, zeroProb, abs_of_nonneg k.property.1, abs_of_nonneg q.property.1, hq]
+
+theorem two_residual (k q : Prob) (hq : q.val ≤ k.val) (i : Bool) :
+    residual (two k q) β high i = if i then 1 - (β : ℝ) * k.val else 0 := by
+  have he : T (two k q) β high i = score (two k q) β high i true := by
+    refine le_antisymm (Finset.sup'_le _ _ ?_) (le_T _ _ _ _ (Finset.mem_univ _))
+    intro a _
+    cases i <;> cases a <;> simp [score, two, coin_high, mul_le_mul_of_nonneg_left hq β.coe_nonneg]
+  unfold residual
+  rw [he]
+  cases i <;> simp [score, two, coin_high, high, zeroProb]
+
+theorem two_zero (hβ : β < 1) (k q : Prob) : V (two k q) β hβ = 0 := by
+  have h : T (two k q) β 0 = 0 := by
+    funext i
+    obtain ⟨a, _, he⟩ := attained (two k q) β 0 i
+    rw [he]
+    change score _ _ (fun _ => 0) _ _ = (0 : ℝ)
+    rw [score, FinDist.expect_const]
+    simp [two]
+  exact ((contracts (two k q) β hβ).fixedPoint_unique h).symm
+
+/-- Simultaneous equality in numerator and denominator for all 0 ≤ q ≤ k ≤ 1.
+The observed gap is exactly the certificate threshold and the true gap is zero. -/
+theorem sharp_family (hβ : β < 1) (k q : Prob) (hq : q.val ≤ k.val) :
+    let D := two k q
+    let δ := 1 - (β : ℝ) * k.val
+    (∀ i j, residual D β high i - residual D β high j ≤ δ) ∧
+    (∀ i j, i ≠ j → ∀ a ∈ D.menu i, ∀ b ∈ D.menu j, tv (D.row i a) (D.row j b) ≤ k.val) ∧
+    tv (D.row true true) (D.row true false) = k.val - q.val ∧
+    gap D β high true true false =
+      (β : ℝ) * tv (D.row true true) (D.row true false) * (δ / (1 - (β : ℝ) * k.val)) ∧
+    gap D β (V D β hβ) true true false = 0 := by
+  dsimp only
+  have hp : 0 < 1 - (β : ℝ) * k.val := sub_pos.mpr
+    (lt_of_le_of_lt (mul_le_of_le_one_right β.coe_nonneg k.property.2)
+      (show (β : ℝ) < 1 from hβ))
+  have ht : tv ((two k q).row true true) ((two k q).row true false) = k.val - q.val :=
+    (tv_coin k q).trans (abs_of_nonneg (sub_nonneg.mpr hq))
+  refine ⟨?_, two_mixes k q hq, ht, ?_, ?_⟩
+  · intro i j
+    rw [two_residual β k q hq, two_residual β k q hq]
+    cases i <;> cases j <;> simp <;> linarith
+  · rw [ht, div_self hp.ne']
+    simp [gap, score, two, coin_high, mul_sub]
+  · rw [two_zero]
+    simp [gap, score, two, FinDist.expect_eq_sum]
+
+/- Exact signed pair bounds. No metric, positivity or symmetry is required.
+This uses a product coupling, so the test needs only iterated FinDist expectations. -/
+def liftPair (p q : FinDist S) (d : S → S → ℝ) :=
+  p.expect fun x => q.expect (d x)
+
+def difference (f : S → ℝ) (x y : S) := f x - f y
+
+theorem lift_difference (p q : FinDist S) (f : S → ℝ) :
+    liftPair p q (difference f) = p.expect f - q.expect f := by
+  have he (x : S) : q.expect (difference f x) = f x - q.expect f := by
+    change q.expect (fun y => (fun _ : S => f x) y - f y) = _
+    rw [FinDist.expect_sub, FinDist.expect_const]
+  unfold liftPair
+  simp only [he]
+  change p.expect (fun x => f x - (fun _ : S => q.expect f) x) = _
+  rw [FinDist.expect_sub, FinDist.expect_const]
+
+theorem lift_upper (p q : FinDist S) (d f : S → S → ℝ) (c : ℝ)
+    (h : ∀ i j, f i j ≤ c + d i j) :
+    liftPair p q f ≤ c + liftPair p q d := by
+  unfold liftPair
+  rw [← p.expect_const_add]
+  apply FinDist.expect_mono
+  intro i
+  rw [← q.expect_const_add]
+  exact q.expect_mono _ _ (h i)
+
+def Envelope (v : S → ℝ) (d : S → S → ℝ) : Prop :=
+  ∀ i j, ∃ a ∈ M.menu i, ∀ b ∈ M.menu j,
+    (v i - score M β v i a) - (v j - score M β v j b) +
+      (β : ℝ) * liftPair (M.row i a) (M.row j b) d ≤ d i j
+
+/-- Maximum principle on ordered pairs. The right side of the test uses no V. -/
+theorem envelope_bound (hβ : β < 1) (v : S → ℝ) {d : S → S → ℝ}
+    (hd : Envelope M β v d) (x y : S) :
+    difference (v - V M β hβ) x y ≤ d x y := by
+  let w := V M β hβ
+  let f := difference (v - w)
+  let excess := fun p : S × S => f p.1 p.2 - d p.1 p.2
+  obtain ⟨⟨i,j⟩, _, hm⟩ := Finset.exists_max_image Finset.univ excess
+    ⟨(x,y), Finset.mem_univ _⟩
+  apply sub_nonpos.mp
+  refine (hm (x,y) (Finset.mem_univ _)).trans ?_
+  obtain ⟨a, ha, ht⟩ := hd i j
+  obtain ⟨b, hb, hj⟩ := attained M β w j
+  have hi := le_T M β w i ha
+  have hw : T M β w = w := fixed M β hβ
+  rw [hw] at hj hi
+  have hl := lift_upper (M.row i a) (M.row j b) d f (excess (i,j))
+    (fun k l => sub_le_iff_le_add.mp (hm (k,l) (Finset.mem_univ _)))
+  have hu := ht b hb
+  unfold f at hl
+  rw [lift_difference] at hl
+  change (M.row i a).expect (fun t => v t - w t) -
+    (M.row j b).expect (fun t => v t - w t) ≤ _ at hl
+  rw [FinDist.expect_sub, FinDist.expect_sub] at hl
+  have hp := sub_pos.mpr (show (β : ℝ) < 1 from hβ)
+  apply le_of_mul_le_mul_left _ hp
+  have he := mul_le_mul_of_nonneg_left hl β.coe_nonneg
+  dsimp only [excess, f, difference, Pi.sub_apply] at he ⊢
+  unfold score at hi hj hu
+  linarith only [he, hi, hj, hu]
+
+theorem exact_envelope (hβ : β < 1) (v : S → ℝ) :
+    Envelope M β v (difference (v - V M β hβ)) := by
+  intro i j
+  obtain ⟨a, ha, hi⟩ := attained M β (V M β hβ) i
+  rw [fixed] at hi
+  refine ⟨a, ha, ?_⟩
+  intro b hb
+  have hj := le_T M β (V M β hβ) j hb
+  rw [fixed] at hj
+  rw [lift_difference]
+  change _ + (β : ℝ) * ((M.row i a).expect (fun t => v t - V M β hβ t) -
+      (M.row j b).expect (fun t => v t - V M β hβ t)) ≤ _
+  rw [FinDist.expect_sub, FinDist.expect_sub]
+  dsimp only [score, difference, Pi.sub_apply] at hi hj ⊢
+  linarith only [hi, hj]
+
+theorem gap_identity (v w : S → ℝ) (s : S) (a b : A) :
+    gap M β v s a b - gap M β w s a b =
+      (β : ℝ) * liftPair (M.row s a) (M.row s b) (difference (v - w)) := by
+  rw [lift_difference]
+  change _ = (β : ℝ) * ((M.row s a).expect (fun t => v t - w t) -
+    (M.row s b).expect (fun t => v t - w t))
+  rw [FinDist.expect_sub, FinDist.expect_sub]
+  unfold gap score
+  ring
+
+/-- Exact simultaneous certification of arbitrary margins. One table suffices
+for all comparisons. Checking it uses only finite inequalities at v. -/
+theorem margins_iff (hβ : β < 1) (v : S → ℝ) (target : S → A → A → ℝ) :
+    (∀ s a b, target s a b ≤ gap M β (V M β hβ) s a b) ↔
+    ∃ d : S → S → ℝ, Envelope M β v d ∧ ∀ s a b,
+      target s a b + (β : ℝ) * liftPair (M.row s a) (M.row s b) d ≤ gap M β v s a b := by
+  constructor
+  · intro h
+    refine ⟨_, exact_envelope M β hβ v, ?_⟩
+    intro s a b
+    rw [← gap_identity]
+    linarith only [h s a b]
+  · rintro ⟨d, hd, hg⟩ s a b
+    have ht := lift_upper (M.row s a) (M.row s b) d (difference (v - V M β hβ)) 0
+      (fun i j => by rw [zero_add]; exact envelope_bound M β hβ v hd i j)
+    rw [zero_add] at ht
+    have hh := mul_le_mul_of_nonneg_left ht β.coe_nonneg
+    rw [← gap_identity] at hh
+    linarith only [hh, hg s a b]
+
 #print axioms tv_nonneg
 #print axioms tv_le_one
 #print axioms tv_span
@@ -153,5 +413,21 @@ theorem local_span (hβ : β < 1) (v : S → ℝ) {d : ℝ} (hd : 0 ≤ d)
 #print axioms contracts
 #print axioms fixed
 #print axioms local_span
+#print axioms mixing_span
+#print axioms gap_loss
+#print axioms sharp_tv
+#print axioms tv_certificate
+#print axioms tv_coin
+#print axioms coin_high
+#print axioms two_mixes
+#print axioms two_residual
+#print axioms two_zero
+#print axioms sharp_family
+#print axioms lift_difference
+#print axioms lift_upper
+#print axioms envelope_bound
+#print axioms exact_envelope
+#print axioms gap_identity
+#print axioms margins_iff
 
 end StochasticBellman
