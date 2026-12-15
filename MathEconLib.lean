@@ -76,9 +76,9 @@ public import MathEconLib.ForMathlib.MeasureTheory.VonNeumannSelection
 public import MathEconLib.ForMathlib.Order.FixedPointLattice
 public import MathEconLib.ForMathlib.Order.IterateFiniteSet
 public import MathEconLib.ForMathlib.Order.IterateFixedPoint
+public import MathEconLib.ForMathlib.Order.LipschitzSupremum
 public import MathEconLib.ForMathlib.Order.Refinement
 public import MathEconLib.ForMathlib.Order.StrongSetOrder
-public import MathEconLib.ForMathlib.Order.SupremumLipschitz
 public import MathEconLib.ForMathlib.Order.ThinChains
 public import MathEconLib.ForMathlib.ProbabilityMeasure
 public import MathEconLib.ForMathlib.Quasiconvex

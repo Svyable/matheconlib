@@ -9,7 +9,7 @@ public import MathEconLib.Choice.Maximizers
 public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Topology.MetricSpace.Contracting
-import MathEconLib.ForMathlib.Order.SupremumLipschitz
+import MathEconLib.ForMathlib.Order.LipschitzSupremum
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -127,8 +127,8 @@ theorem norm_bellman_sub_le (β : ℝ≥0) (v w : S → ℝ) :
   intro s
   change ‖D.bellman β v s - D.bellman β w s‖ ≤ _
   rw [Real.norm_eq_abs, D.bellman_eq_sSup_image β v s, D.bellman_eq_sSup_image β w s]
-  apply MathEconLib.Order.abs_sSup_image_sub_sSup_image_le _ _ _ _
-    (show (↑(D.feasible s) : Set A).Nonempty from D.feasible_nonempty s)
+  apply MathEconLib.abs_sSup_image_sub_le _
+    (show (↑(D.feasible s) : Set A).Nonempty from D.feasible_nonempty s) _ _
     (D.bddAbove_objective_image β v s) (D.bddAbove_objective_image β w s)
   intro a _
   have h := norm_le_pi_norm (v - w) (D.transition s a)
