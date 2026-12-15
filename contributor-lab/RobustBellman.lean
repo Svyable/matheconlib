@@ -261,4 +261,74 @@ theorem opposite_moves :
 
 #print axioms opposite_moves
 
+
+/-- Total variation between finite transition laws. -/
+noncomputable def rowTV (p q : FinDist S) : ℝ :=
+  (∑ x, |p.pmf x - q.pmf x|) / 2
+
+theorem rowTV_nonneg (p q : FinDist S) : 0 ≤ rowTV p q :=
+  div_nonneg (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _) (by norm_num)
+
+/-- The pair's own TV controls its continuation error. -/
+theorem rowTV_span (p q : FinDist S) (v w : S → ℝ) {l u : ℝ}
+    (h : ∀ x, l ≤ v x - w x ∧ v x - w x ≤ u) :
+    (p.expect v - p.expect w) - (q.expect v - q.expect w) ≤ rowTV p q * (u - l) := by
+  have ht := error_spread p q q q (fun x ↦ v x - w x) h
+  rw [p.expect_sub, q.expect_sub, sub_self, sub_zero] at ht
+  have he : errorDistance p q q q = rowTV p q := by
+    simp only [errorDistance, rowTV, sub_self, sub_zero]
+  rwa [he] at ht
+
+/-- A global mixing bound controls propagation. Each rival pays only its local row TV.
+The gain g cancels, allowing the average reward equation at unit discount. -/
+theorem mixing_action (β : ℝ≥0) {κ : ℝ} (hκ : (β : ℝ) * κ < 1)
+    (F : S → Finset A) (P : S → A → FinDist S) (r q : S → A → ℝ)
+    (v m w : S → ℝ) (g : ℝ) {δ ε : ℝ}
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (P i a) (P j b) ≤ κ)
+    (hm : ∀ i, (∃ a ∈ F i, m i = q i a) ∧ ∀ a ∈ F i, q i a ≤ m i)
+    (hw : ∀ i, (∃ a ∈ F i, w i + g = r i a + (β : ℝ) * (P i a).expect w) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (P i a).expect w ≤ w i + g)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (he : ∀ i j a b, a ∈ F i → b ∈ F j →
+      (r j b + (β : ℝ) * (P j b).expect v - q j b) -
+      (r i a + (β : ℝ) * (P i a).expect v - q i a) ≤ ε)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, b ≠ a →
+      ε + (β : ℝ) * rowTV (P s a) (P s b) * ((δ + ε) / (1 - (β : ℝ) * κ)) ≤
+        q s a - q s b) :
+    w s + g = r s a + (β : ℝ) * (P s a).expect w := by
+  let e := fun p : S × S ↦ (v p.1 - w p.1) - (v p.2 - w p.2)
+  obtain ⟨⟨i, j⟩, _, hmax⟩ := Finset.exists_max_image Finset.univ e
+    ⟨(s, s), Finset.mem_univ _⟩
+  have hext (x : S) : v j - w j ≤ v x - w x ∧ v x - w x ≤ v i - w i := by
+    have hx := hmax (x, j) (Finset.mem_univ _)
+    have hy := hmax (i, x) (Finset.mem_univ _)
+    dsimp only [e] at hx hy
+    constructor <;> linarith only [hx, hy]
+  have hn : 0 ≤ e (i, j) := sub_nonneg.mpr (hext i).1
+  have bound (p t : FinDist S) :
+      (β : ℝ) * ((p.expect v - p.expect w) - (t.expect v - t.expect w)) ≤
+        (β : ℝ) * rowTV p t * e (i, j) := by
+    rw [mul_assoc (β : ℝ) (rowTV p t)]
+    exact mul_le_mul_of_nonneg_left (rowTV_span p t v w hext) β.coe_nonneg
+  have hs : e (i, j) ≤ (δ + ε) / (1 - (β : ℝ) * κ) := by
+    obtain ⟨c, hc, hci⟩ := (hm i).1
+    obtain ⟨d, hd, hdj⟩ := (hw j).1
+    have h := (bound (P i c) (P j d)).trans (mul_le_mul_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (hmix i j c d hc hd) β.coe_nonneg) hn)
+    apply (le_div_iff₀ (sub_pos.mpr hκ)).2
+    dsimp only [e] at h ⊢
+    linarith only [h, hr i j, he i j c d hc hd, hci, hdj, (hw i).2 c hc, (hm j).2 d hd]
+  refine le_antisymm ?_ ((hw s).2 a ha)
+  obtain ⟨b, hb, hsb⟩ := (hw s).1
+  by_cases hba : b = a
+  · exact le_of_eq (hba ▸ hsb)
+  have h := (bound (P s a) (P s b)).trans (mul_le_mul_of_nonneg_left hs
+    (mul_nonneg β.coe_nonneg (rowTV_nonneg _ _)))
+  linarith only [h, hg b hb hba, he s s a b ha hb, hsb]
+
+#print axioms rowTV_nonneg
+#print axioms rowTV_span
+#print axioms mixing_action
+
 end RobustBellman
