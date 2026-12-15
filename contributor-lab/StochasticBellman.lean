@@ -686,8 +686,9 @@ theorem asset_score (v : Bool → ℝ) (s a : Bool) :
         else 3/2 + (β : ℝ) * v false)
       else (β : ℝ) * v false := by
   cases s <;> cases a <;>
-    norm_num [score, asset, two, FinDist.expect_eq_sum, FinDist.pmf, coin, zeroProb, half] <;> ring
-  all_goals exact Or.inl trivial
+    norm_num [score, asset, two, FinDist.expect_eq_sum, FinDist.pmf, coin, zeroProb, half]
+  ring
+  exact Or.inl trivial
 
 theorem asset_backup (s : Bool) : T asset 1 bias s = bias s := by
   obtain ⟨a, _, ha⟩ := attained asset 1 bias s
