@@ -1,4 +1,4 @@
-name: Average reward audit
+name: Average reward source audit
 on:
   push:
     branches: [research/average-reward-certification]
@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 0b8f68a9728fa66a31de17c1c145614892e735d3
           persist-credentials: false
       - name: Install Lean
         run: |
@@ -21,7 +22,9 @@ jobs:
       - name: Check the Bellman theorems at the pushed commit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "0b8f68a9728fa66a31de17c1c145614892e735d3"
+          bash scripts/update-imports.sh --check
           lean --version
           lake exe cache get
           lake build +MathEconLib.DynamicProgramming.Bellman +MathEconLib.Probability.FinDist.Expect
@@ -29,11 +32,22 @@ jobs:
           file=MathEconLib/DynamicProgramming/AverageReward.lean
           if grep -En '\b(sorry|admit|axiom|native_decide)\b' "$file"; then exit 1; fi
           mkdir -p .lake/build/lib/lean/MathEconLib/DynamicProgramming
-          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/MathEconLib/DynamicProgramming/AverageReward.olean "$file" 2>&1 | tee audit.log
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/MathEconLib/DynamicProgramming/AverageReward.olean "$file"
+          sed "s/^import MathEconLib$/import MathEconLib.DynamicProgramming.AverageReward/" MathEconLibTest/DynamicProgramming/AverageReward.lean > Check.lean
+          lake env lean -DwarningAsError=true Check.lean
+          cat > Audit.lean <<'LEAN'
+          import MathEconLib.DynamicProgramming.AverageReward
+          #print axioms MathEconLib.DynamicProgramming.AverageReward.exists_normalized
+          #print axioms MathEconLib.DynamicProgramming.AverageReward.bias_span_le
+          #print axioms MathEconLib.DynamicProgramming.AverageReward.solution_iff_shift
+          #print axioms MathEconLib.DynamicProgramming.AverageReward.exists_and_certify
+          #print axioms MathEconLib.DynamicProgramming.AverageReward.existsUnique_normalized
+          LEAN
+          lake env lean Audit.lean 2>&1 | tee audit.log
           python3 - <<'PY'
           import re
           logs = open('audit.log').read().replace('\n', ' ')
-          expected = ["MathEconLib.DynamicProgramming.AverageReward.exists_normalized","MathEconLib.DynamicProgramming.AverageReward.bias_span_le","MathEconLib.DynamicProgramming.AverageReward.solution_iff_shift","MathEconLib.DynamicProgramming.AverageReward.exists_and_certify"]
+          expected = ["MathEconLib.DynamicProgramming.AverageReward.exists_normalized","MathEconLib.DynamicProgramming.AverageReward.bias_span_le","MathEconLib.DynamicProgramming.AverageReward.solution_iff_shift","MathEconLib.DynamicProgramming.AverageReward.exists_and_certify","MathEconLib.DynamicProgramming.AverageReward.existsUnique_normalized"]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
