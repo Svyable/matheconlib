@@ -33,7 +33,7 @@ jobs:
           python3 - <<'PY'
           import re
           logs = open('audit.log').read().replace('\n', ' ')
-          expected = []
+          expected = ["MathEconLib.DynamicProgramming.AverageReward.exists_normalized","MathEconLib.DynamicProgramming.AverageReward.bias_span_le","MathEconLib.DynamicProgramming.AverageReward.solution_iff_shift","MathEconLib.DynamicProgramming.AverageReward.exists_and_certify"]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)

@@ -128,4 +128,129 @@ private theorem fixed_of_span (o : S) (B : (S → ℝ) → S → ℝ) {κ : ℝ}
   change B^[n] (B w) = B w
   rw [← iterate_succ_apply, iterate_succ_apply', hw]
 
+variable (F : S → Finset A) (P : S → A → FinDist S) (r : S → A → ℝ)
+
+/-- A gain and a bias exist if all feasible rows have pairwise total variation
+bounded strictly below one. Normalize the bias at any reference state. -/
+theorem exists_normalized (o : S) (hF : ∀ i, (F i).Nonempty) {κ : ℝ} (hk : κ < 1)
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (P i a) (P j b) ≤ κ) :
+    ∃ w g, w o = 0 ∧ IsSolution F P r w g := by
+  have hmax (v : S → ℝ) (i : S) : ∃ y : ℝ,
+      (∃ a ∈ F i, y = r i a + (P i a).expect v) ∧
+      ∀ a ∈ F i, r i a + (P i a).expect v ≤ y := by
+    obtain ⟨a, ha, h⟩ := Finset.exists_max_image (F i)
+      (fun b ↦ r i b + (P i b).expect v) (hF i)
+    exact ⟨_, ⟨a, ha, rfl⟩, h⟩
+  choose T ht using hmax
+  let B := fun v i ↦ T v i - T v o
+  obtain ⟨a, ha⟩ := hF o
+  have hn := (tv_nonneg _ _).trans (hmix o o a a ha ha)
+  have hc (v w : S → ℝ) (d : ℝ) (hd : ∀ i j, (v i - w i) - (v j - w j) ≤ d)
+      (i j : S) : (B v i - B w i) - (B v j - B w j) ≤ κ * d := by
+    obtain ⟨b, hb, hi⟩ := (ht v i).1
+    obtain ⟨c, hc, hj⟩ := (ht w j).1
+    have h := (row_bound o (P i b) (P j c) v w hd).trans
+      (mul_le_mul_of_nonneg_right (hmix i j b c hb hc) (by linarith only [hd o o]))
+    dsimp only [B]
+    linarith only [hi, hj, (ht w i).2 b hb, (ht v j).2 c hc, h]
+  obtain ⟨w, hw⟩ := fixed_of_span o B hn hk (fun v ↦ sub_self _) hc
+  refine ⟨w, T w o, ?_, ?_⟩
+  · exact (congrFun hw o).symm.trans (sub_self _)
+  · intro i
+    have hi : w i + T w o = T w i := by
+      have h : T w i - T w o = w i := congrFun hw i
+      exact (eq_sub_iff_add_eq.mp h.symm)
+    rw [hi]
+    exact ht w i
+
+/-- Residual span and the spread of one-step model errors jointly control the
+span of the difference from any bias. The estimate is invariant to gain shifts. -/
+theorem bias_span_le (w : S → ℝ) (g : ℝ) (hw : IsSolution F P r w g)
+    {κ : ℝ} (hk : κ < 1)
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (P i a) (P j b) ≤ κ)
+    (v m : S → ℝ) (q : S → A → ℝ) {δ ε : ℝ}
+    (hm : ∀ i, (∃ a ∈ F i, m i = q i a) ∧ ∀ a ∈ F i, q i a ≤ m i)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (he : ∀ i j a b, a ∈ F i → b ∈ F j →
+      (r j b + (P j b).expect v - q j b) - (r i a + (P i a).expect v - q i a) ≤ ε)
+    (x y : S) : (v x - w x) - (v y - w y) ≤ (δ + ε) / (1 - κ) := by
+  let e := fun p : S × S ↦ (v p.1 - w p.1) - (v p.2 - w p.2)
+  obtain ⟨⟨i, j⟩, _, hmax⟩ := Finset.exists_max_image Finset.univ e
+    ⟨(x, y), Finset.mem_univ _⟩
+  refine (hmax (x, y) (Finset.mem_univ _)).trans ?_
+  obtain ⟨a, ha, hi⟩ := (hm i).1
+  obtain ⟨b, hb, hj⟩ := (hw j).1
+  have hn : 0 ≤ e (i, j) := (sub_self (v x - w x)).ge.trans (hmax (x, x) (Finset.mem_univ _))
+  have h := (row_bound x (P i a) (P j b) v w (d := e (i, j))
+    (fun k l ↦ hmax (k, l) (Finset.mem_univ _))).trans
+      (mul_le_mul_of_nonneg_right (hmix i j a b ha hb) hn)
+  apply (le_div_iff₀ (sub_pos.mpr hk)).2
+  dsimp only [e] at h ⊢
+  linarith only [hr i j, he i j a b ha hb, hi, hj, (hw i).2 a ha, (hm j).2 b hb, h]
+
+/-- The entire solution set consists of one gain and all constant translates
+of any one bias. The reference state witnesses nonemptiness. -/
+theorem solution_iff_shift (o : S) {κ : ℝ} (hk : κ < 1)
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (P i a) (P j b) ≤ κ)
+    {w : S → ℝ} {g : ℝ} (hw : IsSolution F P r w g) (v : S → ℝ) (t : ℝ) :
+    IsSolution F P r v t ↔ t = g ∧ ∃ c : ℝ, ∀ i, v i = c + w i := by
+  constructor
+  · intro hv
+    have h (i j : S) : (v i - w i) - (v j - w j) ≤ 0 := by
+      have hh := bias_span_le F P r w g hw hk hmix v (fun x ↦ v x + t)
+        (fun x a ↦ r x a + (P x a).expect v) (δ := 0) (ε := 0) hv
+        (fun _ _ ↦ by linarith) (fun _ _ _ _ _ _ ↦ by simp) i j
+      simpa only [add_zero, zero_div] using hh
+    let c := v o - w o
+    have he (i : S) : v i = c + w i := by
+      dsimp only [c]
+      linarith only [h i o, h o i]
+    refine ⟨?_, c, he⟩
+    have he' (p : FinDist S) : p.expect v = c + p.expect w := by
+      rw [show v = fun i ↦ c + w i from funext he, p.expect_const_add]
+    obtain ⟨a, ha, h₁⟩ := (hv o).1
+    obtain ⟨b, hb, h₂⟩ := (hw o).1
+    linarith only [h₁, h₂, (hw o).2 a ha, (hv o).2 b hb, he o, he' (P o a), he' (P o b)]
+  · rintro ⟨rfl, c, hc⟩
+    rw [show v = fun i ↦ c + w i from funext hc]
+    intro i
+    obtain ⟨a, ha, hi⟩ := (hw i).1
+    constructor
+    · refine ⟨a, ha, ?_⟩
+      rw [FinDist.expect_const_add]
+      linarith only [hi]
+    · intro b hb
+      rw [FinDist.expect_const_add]
+      linarith only [(hw i).2 b hb]
+
+/-- From finite nonempty menus and mixing alone, construct a normalized solution
+and certify the selected action at every solution. The table q can be approximate.
+Its row maxima m and residual span δ are observable. The budget ε bounds the spread
+of one-step errors, allowing an arbitrary common offset. Equality permits a tie. -/
+theorem exists_and_certify (hF : ∀ i, (F i).Nonempty) {κ : ℝ} (hk : κ < 1)
+    (hmix : ∀ i j a b, a ∈ F i → b ∈ F j → rowTV (P i a) (P j b) ≤ κ)
+    (v m : S → ℝ) (q : S → A → ℝ) {δ ε : ℝ}
+    (hm : ∀ i, (∃ a ∈ F i, m i = q i a) ∧ ∀ a ∈ F i, q i a ≤ m i)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (he : ∀ i j a b, a ∈ F i → b ∈ F j →
+      (r j b + (P j b).expect v - q j b) - (r i a + (P i a).expect v - q i a) ≤ ε)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, b ≠ a →
+      ε + rowTV (P s a) (P s b) * ((δ + ε) / (1 - κ)) ≤ q s a - q s b) :
+    (∃ w g, w s = 0 ∧ IsSolution F P r w g) ∧
+      ∀ w g, IsSolution F P r w g → w s + g = r s a + (P s a).expect w := by
+  refine ⟨exists_normalized F P r s hF hk hmix, ?_⟩
+  intro w g hw
+  have h := bias_span_le F P r w g hw hk hmix v m q hm hr he
+  refine le_antisymm ?_ ((hw s).2 a ha)
+  obtain ⟨b, hb, hsb⟩ := (hw s).1
+  by_cases hba : b = a
+  · exact le_of_eq (hba ▸ hsb)
+  have hrow := row_bound s (P s a) (P s b) v w h
+  linarith only [hrow, hg b hb hba, he s s a b ha hb, hsb]
+
 end MathEconLib.DynamicProgramming.AverageReward
+#print axioms MathEconLib.DynamicProgramming.AverageReward.exists_normalized
+#print axioms MathEconLib.DynamicProgramming.AverageReward.bias_span_le
+#print axioms MathEconLib.DynamicProgramming.AverageReward.solution_iff_shift
+#print axioms MathEconLib.DynamicProgramming.AverageReward.exists_and_certify
