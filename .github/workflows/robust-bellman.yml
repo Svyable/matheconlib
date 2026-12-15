@@ -18,13 +18,13 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Check the two theorems at the pushed commit
+      - name: Check all four theorems at the pushed commit
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           lean --version
           lake exe cache get
-          lake build +MathEconLib.DynamicProgramming.Bellman
+          lake build +MathEconLib.DynamicProgramming.Bellman +MathEconLib.Probability.FinDist.Expect
           git diff --exit-code -- lean-toolchain lake-manifest.json
           file=contributor-lab/RobustBellman.lean
           if grep -En '\b(sorry|admit|axiom|native_decide)\b' "$file"; then exit 1; fi
@@ -34,6 +34,7 @@ jobs:
           logs = open('audit.log').read().replace('\n', ' ')
           expected = ['MathEconLib.DynamicProgramming.FiniteDecisionProblem.' + n
                       for n in ['residual_span_transfer', 'robust_action_of_gap']]
+          expected += ['RobustBellman.row_span', 'RobustBellman.stochastic_action_of_gap']
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name in expected:
               m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)

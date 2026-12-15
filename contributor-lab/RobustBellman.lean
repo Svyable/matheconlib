@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Benson
 -/
 import MathEconLib.DynamicProgramming.Bellman
+import MathEconLib.Probability.FinDist.Expect
+import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -65,3 +67,67 @@ theorem robust_action_of_gap (β : ℝ≥0) (hβ : β < 1) (v : S → ℝ) {δ �
 #print axioms robust_action_of_gap
 
 end MathEconLib.DynamicProgramming.FiniteDecisionProblem
+
+namespace RobustBellman
+
+open MathEconLib.Probability
+
+variable {S A : Type*} [Fintype S]
+
+/-- Expectations under two arbitrary rows differ by at most the span. -/
+theorem row_span (P Q : FinDist S) (v w : S → ℝ) {d : ℝ}
+    (h : ∀ i j, (v i - w i) - (v j - w j) ≤ d) :
+    (P.expect v - P.expect w) - (Q.expect v - Q.expect w) ≤ d := by
+  let f := fun i ↦ v i - w i
+  have hi (i : S) : f i ≤ d + Q.expect f := by
+    have hh := Q.expect_mono (fun _ ↦ f i) (fun j ↦ d + f j)
+      (fun j ↦ sub_le_iff_le_add.mp (h i j))
+    rwa [Q.expect_const, Q.expect_const_add] at hh
+  have hh := P.expect_mono f (fun _ ↦ d + Q.expect f) hi
+  rw [P.expect_const] at hh
+  rw [← P.expect_sub, ← Q.expect_sub]
+  exact sub_le_iff_le_add.mpr hh
+
+/-- The observed table q may use any approximate transition model. Its row maxima
+are m. For every stochastic model whose one-step errors have spread at most ε,
+certify the selected action at any Bellman solution w. No error bound on w is assumed. -/
+theorem stochastic_action_of_gap (β : ℝ≥0) (hβ : β < 1)
+    (F : S → Finset A) (P : S → A → FinDist S) (r q : S → A → ℝ)
+    (v m w : S → ℝ) {δ ε : ℝ}
+    (hm : ∀ i, (∃ a ∈ F i, m i = q i a) ∧ ∀ a ∈ F i, q i a ≤ m i)
+    (hw : ∀ i, (∃ a ∈ F i, w i = r i a + (β : ℝ) * (P i a).expect w) ∧
+      ∀ a ∈ F i, r i a + (β : ℝ) * (P i a).expect w ≤ w i)
+    (hr : ∀ i j, (v i - m i) - (v j - m j) ≤ δ)
+    (he : ∀ i j a b, a ∈ F i → b ∈ F j →
+      (r j b + (β : ℝ) * (P j b).expect v - q j b) -
+      (r i a + (β : ℝ) * (P i a).expect v - q i a) ≤ ε)
+    (s : S) {a : A} (ha : a ∈ F s)
+    (hg : ∀ b ∈ F s, (P s a = P s b ∧ r s b ≤ r s a) ∨
+      ε + (β : ℝ) * ((δ + ε) / (1 - (β : ℝ))) ≤ q s a - q s b) :
+    w s = r s a + (β : ℝ) * (P s a).expect w := by
+  let e := fun p : S × S ↦ (v p.1 - w p.1) - (v p.2 - w p.2)
+  obtain ⟨⟨i, j⟩, _, hmax⟩ := Finset.exists_max_image Finset.univ e
+    ⟨(s, s), Finset.mem_univ _⟩
+  have bound (p t : FinDist S) := mul_le_mul_of_nonneg_left
+    (row_span p t v w (d := e (i, j)) (fun x y ↦ hmax (x, y) (Finset.mem_univ _)))
+    β.coe_nonneg
+  have hs : e (i, j) ≤ (δ + ε) / (1 - (β : ℝ)) := by
+    obtain ⟨c, hc, hci⟩ := (hm i).1
+    obtain ⟨d, hd, hdj⟩ := (hw j).1
+    have h := bound (P i c) (P j d)
+    apply (le_div_iff₀ (sub_pos.mpr (show (β : ℝ) < 1 from hβ))).2
+    dsimp only [e] at h ⊢
+    linarith only [h, hr i j, he i j c d hc hd, hci, hdj, (hw i).2 c hc, (hm j).2 d hd]
+  refine le_antisymm ?_ ((hw s).2 a ha)
+  obtain ⟨b, hb, hsb⟩ := (hw s).1
+  rw [hsb]
+  rcases hg b hb with ⟨hp, hreward⟩ | hgap
+  · rw [hp]
+    linarith only [hreward]
+  · have h := (bound (P s a) (P s b)).trans (mul_le_mul_of_nonneg_left hs β.coe_nonneg)
+    linarith only [h, hgap, he s s a b ha hb]
+
+#print axioms row_span
+#print axioms stochastic_action_of_gap
+
+end RobustBellman
