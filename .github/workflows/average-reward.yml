@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8c2992fab2527c6654aec57b50dc6252eb973a33
+          ref: fc4f0d07300e6fa6731941a61a6fd02bbe73d0f2
           persist-credentials: false
       - name: Install Lean
         run: |
@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          test "$(git rev-parse HEAD)" = "8c2992fab2527c6654aec57b50dc6252eb973a33"
+          test "$(git rev-parse HEAD)" = "fc4f0d07300e6fa6731941a61a6fd02bbe73d0f2"
           bash scripts/update-imports.sh --check
           lean --version
           lake exe cache get
@@ -33,7 +33,7 @@ jobs:
           if grep -En '\b(sorry|admit|axiom|native_decide)\b' "$file"; then exit 1; fi
           mkdir -p .lake/build/lib/lean/MathEconLib/DynamicProgramming
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/MathEconLib/DynamicProgramming/AverageReward.olean "$file"
-          sed "s/^import MathEconLib$/import MathEconLib.DynamicProgramming.AverageReward/" MathEconLibTest/DynamicProgramming/AverageReward.lean > Check.lean
+          sed "s/^public import MathEconLib$/public import MathEconLib.DynamicProgramming.AverageReward/" MathEconLibTest/DynamicProgramming/AverageReward.lean > Check.lean
           lake env lean -DwarningAsError=true Check.lean
           cat > Audit.lean <<'LEAN'
           import MathEconLib.DynamicProgramming.AverageReward
