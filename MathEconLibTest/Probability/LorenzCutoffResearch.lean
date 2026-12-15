@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 import MathEconLib
+import Mathlib.Data.Fintype.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
