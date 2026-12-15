@@ -1,0 +1,41 @@
+name: Stochastic Bellman
+on:
+  push:
+    branches: [research/bellman-local-tv-span]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: true
+      - name: Check dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          lake build MathEconLib.DynamicProgramming.Bellman MathEconLib.Probability.FinDist.Expect
+      - name: Verify exact source and axioms
+        run: |
+          set -euo pipefail
+          file=contributor-lab/StochasticBellman.lean
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code HEAD
+          if grep -En '\b(sorry|admit|axiom|native_decide|unsafe)\b' "$file"; then exit 1; fi
+          lake env lean -DwarningAsError=true "$file" 2>&1 | tee "$RUNNER_TEMP/audit"
+          python3 - <<'PY'
+          import re,os
+          src=open('contributor-lab/StochasticBellman.lean').read()
+          txt=open(os.environ['RUNNER_TEMP']+'/audit').read()
+          names=re.findall(r'^theorem (\w+)',src,re.M)
+          assert names and len(names)==len(set(names))
+          for name in names:
+              m=re.search(r"'[^']*\."+name+r"' depends on axioms: \[([^\]]*)\]",txt)
+              assert m and set(m.group(1).replace(' ','').replace('\n','').split(',')) <= {'propext','Classical.choice','Quot.sound'}, name
+          print('Audited',len(names),'theorems at',os.environ['GITHUB_SHA'])
+          PY
