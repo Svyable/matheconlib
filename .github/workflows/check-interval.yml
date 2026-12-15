@@ -12,7 +12,7 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - run: git checkout --detach 7876f87044527d73204aed5122c33aaed1bc71bc && test "$(git rev-parse HEAD)" = "7876f87044527d73204aed5122c33aaed1bc71bc"
+      - run: git checkout --detach a1226f9124b79512e9858c4e08e48e286ea3c646 && test "$(git rev-parse HEAD)" = "a1226f9124b79512e9858c4e08e48e286ea3c646"
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -26,6 +26,9 @@ jobs:
         run: |
           echo 'import MathEconLibExamples.DynamicProgramming.Harvest
           open MathEconLib.DynamicProgramming.StochasticBellman
+          #print axioms bellman_ofDeterministic
+          #print axioms valueFunction_ofDeterministic
+          #print axioms Harvest.perennial_gain
           #print axioms interval_certificate
           #print axioms uniform_policy
           #print axioms Harvest.keep_advantage
