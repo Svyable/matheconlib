@@ -1,0 +1,48 @@
+name: Average reward audit
+on:
+  push:
+    branches: [research/average-reward-certification]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the Bellman theorems at the pushed commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          lean --version
+          lake exe cache get
+          lake build +MathEconLib.DynamicProgramming.Bellman +MathEconLib.Probability.FinDist.Expect
+          git diff --exit-code -- lean-toolchain lake-manifest.json
+          file=MathEconLib/DynamicProgramming/AverageReward.lean
+          if grep -En '\b(sorry|admit|axiom|native_decide)\b' "$file"; then exit 1; fi
+          mkdir -p .lake/build/lib/lean/MathEconLib/DynamicProgramming
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/MathEconLib/DynamicProgramming/AverageReward.olean "$file" 2>&1 | tee audit.log
+          python3 - <<'PY'
+          import re
+          logs = open('audit.log').read().replace('\n', ' ')
+          expected = []
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for name in expected:
+              m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
+              if m:
+                  actual = {x.strip() for x in m.group(1).split(",") if x.strip()}
+              else:
+                  assert "'" + name + "' does not depend on any axioms" in logs, "Missing report: " + name
+                  actual = set()
+              assert actual <= allowed, (name, actual)
+              print(name, sorted(actual))
+          print("Exact-head kernel and named axiom checks passed")
+          PY
