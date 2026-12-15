@@ -10,4 +10,4 @@ At each threshold, assign every new contract outside U to an endpoint that rejec
 
 Lean certifies the local filtered-charge and finite aggregation steps. The native Market adapter, layer-cake sum and sharp weighted examples are not yet Lean endpoints. No changes to the public MathEconLib API. For the classical one-to-one source, see [Gutin–Neary–Yeo](https://arxiv.org/abs/2505.24637). Do not assert priority before comparing against weighted matching and matroid choice.
 
-Replay: `lake env lean -DwarningAsError=true research/threshold-stability/ThresholdStability.lean`.
+Replay: `lake env lean -DwarningAsError=true contributor-lab/ThresholdStability.lean`.

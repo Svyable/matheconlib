@@ -2,7 +2,7 @@ name: Weighted stability core audit
 on:
   pull_request:
     paths:
-      - 'research/threshold-stability/**'
+      - 'contributor-lab/ThresholdStability.lean'
       - '.github/workflows/threshold-stability.yml'
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
       - shell: bash
         run: |
           set -euo pipefail
-          source_file=research/threshold-stability/ThresholdStability.lean
+          source_file=contributor-lab/ThresholdStability.lean
           if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom[[:space:]]' "$source_file"; then exit 1; fi
           lake env lean -DwarningAsError=true "$source_file" | tee audit.log
           python3 - <<'PY'
