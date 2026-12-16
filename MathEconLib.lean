@@ -63,6 +63,7 @@ public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.OccupancySimulation
 public import MathEconLib.DynamicProgramming.ReplayScoreRegret
 public import MathEconLib.DynamicProgramming.ReplaySimulation
+public import MathEconLib.DynamicProgramming.SurvivalProduct
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.ApproximateSelection
 public import MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential
