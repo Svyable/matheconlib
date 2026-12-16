@@ -25,3 +25,15 @@ inside a `module`. Expected: only `propext`, `Classical.choice`, `Quot.sound`.
 #print axioms MathEconLib.Probability.GarblingKernel.expect_joint_garbling
 #print axioms MathEconLib.Probability.GarblingKernel.pullback_mem_Icc
 #print axioms MathEconLib.Probability.GarblingKernel.tv_joint_garbling_le
+#print axioms MathEconLib.Probability.GarblingKernel.tv_joint_eq_sum
+#print axioms MathEconLib.Probability.GarblingKernel.tv_joint_le_sqrt_of_regret
+#print axioms
+  MathEconLib.Probability.GarblingKernel.tv_joint_le_sqrt_of_regret_uniform
+#print axioms
+  MathEconLib.Probability.GarblingKernel.abs_expect_joint_sub_le_sqrt_of_regret
+#print axioms
+  MathEconLib.Probability.GarblingKernel.tv_joint_garbling_le_sqrt_of_regret
+#print axioms
+  MathEconLib.Probability.GarblingKernel.tv_joint_eq_zero_of_regret_le_zero
+#print axioms
+  MathEconLib.Probability.GarblingKernel.tv_joint_single_state_certificate_insufficient
