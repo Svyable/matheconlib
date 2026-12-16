@@ -39,7 +39,13 @@ Gregory Z. Gutin, Philip R. Neary and Anders Yeo (2026 revision),
 prove the size-and-overlap inequality in the one-to-one setting. The statements
 below use the existing many-to-many contract model; the worked example shows
 that the factor two is attained. The bound counts contracts, not welfare or
-participating agents.
+participating agents. `Marriage.SizeBound` recovers the one-to-one statement.
+
+Comparisons between stable and maximum-size outcomes under matroid constraints,
+via matroid kernels, are developed in Yu Yokoi (2021), *An approximation algorithm
+for maximum stable matching with ties and constraints*,
+[arXiv:2107.03076](https://arxiv.org/abs/2107.03076). The statement here assumes
+substitutes and the law of aggregate demand instead of matroid structure.
 -/
 
 @[expose] public section
