@@ -59,6 +59,7 @@ public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
+public import MathEconLib.DynamicProgramming.ReplayScoreRegret
 public import MathEconLib.DynamicProgramming.ReplaySimulation
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.ApproximateSelection
@@ -194,6 +195,7 @@ public import MathEconLib.Probability.FinDist.Lorenz
 public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.MonotoneTransition
 public import MathEconLib.Probability.FinDist.ObservableMixture
+public import MathEconLib.Probability.FinDist.ScoreRegret
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
 public import MathEconLib.RevealedPreference
