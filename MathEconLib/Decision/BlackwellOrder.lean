@@ -216,7 +216,7 @@ theorem dotProduct_decoderVector [DecidableEq Z] (π : FinDist Θ)
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun y _ => ?_
     rw [Finset.sum_ite_eq]
-    simp only [Finset.mem_univ, if_true]
+    simp only [Finset.mem_univ, ite_true]
     ring
   simp only [dotProduct, decoderVector, ruleValue, signalPayoff, Fintype.sum_prod_type,
     Finset.mul_sum, mul_ite, mul_zero]
@@ -294,7 +294,7 @@ theorem isGarblingOf_iff_forall_decisionValue_le {Z : Type uZ} [Fintype Z]
   · intro h A _ _ u
     exact decisionValue_le_of_isGarblingOf π h u
   · intro h
-    haveI : Nonempty Z := nonempty_of_experiment π Q
+    have : Nonempty Z := nonempty_of_experiment π Q
     exact isGarblingOf_of_forall_decisionValue_le π hπ P Q fun u => h Z u
 
 /-- **Prior independence.** Dominance at one full-support prior, for payoffs with
@@ -314,7 +314,7 @@ theorem exists_decisionValue_lt_of_not_isGarblingOf [Nonempty Z]
     (h : ¬ IsGarblingOf Q P) :
     ∃ u : Θ → Z → ℝ, decisionValue π P u < decisionValue π Q u := by
   by_contra hne
-  push_neg at hne
+  push Not at hne
   exact h (isGarblingOf_of_forall_decisionValue_le π hπ P Q hne)
 
 /-- **Falsifier: full support cannot be dropped.** Put all prior mass on
