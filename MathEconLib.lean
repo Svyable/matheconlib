@@ -60,6 +60,7 @@ public import MathEconLib.Decision.BlackwellOrder
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
+public import MathEconLib.DynamicProgramming.CappedOccupancy
 public import MathEconLib.DynamicProgramming.OccupancySimulation
 public import MathEconLib.DynamicProgramming.ReplayScoreRegret
 public import MathEconLib.DynamicProgramming.ReplaySimulation
