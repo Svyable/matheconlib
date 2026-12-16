@@ -123,6 +123,8 @@ import MathEconLibTest.Probability.FinDistGarblingKernel
 import MathEconLibTest.Probability.FinDistGarblingKernelAxioms
 import MathEconLibTest.Probability.FinDistKernelCompatibility
 import MathEconLibTest.Probability.FinDistLorenz
+import MathEconLibTest.Probability.FinDistPinskerSharp
+import MathEconLibTest.Probability.FinDistPinskerSharpAxioms
 import MathEconLibTest.Probability.FinDistMixtureComposition
 import MathEconLibTest.Probability.FinDistMonotoneTransition
 import MathEconLibTest.Probability.FinDistPMFCompatibility
