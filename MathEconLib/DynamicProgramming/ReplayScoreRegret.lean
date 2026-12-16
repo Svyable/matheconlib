@@ -29,9 +29,10 @@ Instances, with exact labels:
   shows no dimension-free Brier constant exists. On `Bool` this is `η = √(Δ / 2)`, the
   binary bound of `ReplaySimulation.abs_sub_le_of_brierRewardDrop_le`, recovered here as the
   `c = 2` interface instance (`two_mul_coarsePosteriorTV_sq_le_brierRewardDrop`).
-* **Log score** (`abs_sub_le_of_logRegret_le_of_pinsker`): `η = √(Δ / 2)`, dimension-free,
-  but hypothesis-shaped: it assumes `ScoreRegret.PinskerBound`, since Mathlib has no Pinsker
-  inequality yet. The wall is named in `ScoreRegret.PinskerBound`; nothing here fakes it.
+* **Log score** (`abs_sub_le_of_logRegret_le`): `η = √(Δ / 2)`, dimension-free and
+  unconditional — finite Pinsker is proved in `ScoreRegret.two_mul_tv_sq_le_logRegret`
+  (Mathlib has no Pinsker inequality). The hypothesis-shaped
+  `abs_sub_le_of_logRegret_le_of_pinsker` is retained for compatibility.
 
 All ingredients are classical (Blackwell garbling, proper scoring, Pinsker, the simulation
 lemma); no novelty is claimed.
@@ -87,9 +88,10 @@ theorem abs_sub_le_of_brierRegret_le [Nonempty Ω] (P Q : S → FinDist Ω) (r :
   linarith
 
 /-- **Log regret to discounted value, dimension-free modulo Pinsker.** Assuming
-`ScoreRegret.PinskerBound Ω` (the named wall: Mathlib has no Pinsker inequality yet),
-per-state log regret at most `Δ`, with the support condition, bounds the value gap by the
-replay bound at `η = √(Δ / 2)`, independent of the alphabet size. -/
+`ScoreRegret.PinskerBound Ω` (now proved as `ScoreRegret.pinskerBound`; see
+`abs_sub_le_of_logRegret_le` for the unconditional form), per-state log regret at most
+`Δ`, with the support condition, bounds the value gap by the replay bound at
+`η = √(Δ / 2)`, independent of the alphabet size. -/
 theorem abs_sub_le_of_logRegret_le_of_pinsker (hPinsker : ScoreRegret.PinskerBound Ω)
     (P Q : S → FinDist Ω) (r : S → Ω → ℝ) (next : S → Ω → S)
     {γ Δ : ℝ} {VP VQ : S → ℝ}
@@ -102,6 +104,23 @@ theorem abs_sub_le_of_logRegret_le_of_pinsker (hPinsker : ScoreRegret.PinskerBou
       ≤ Real.sqrt (Δ / 2) / ((1 - γ) * (1 - γ + γ * Real.sqrt (Δ / 2))) :=
   abs_sub_le_of_scoreRegret_le P Q r next hP hQ hr₀ hr₁ hγ₀ hγ₁ (by norm_num)
     (fun x => (hPinsker (P x) (Q x) (hsupp x)).trans (hΔ x)) s
+
+/-- **Log regret to discounted value, dimension-free, unconditional.** Per-state log
+regret at most `Δ`, with the support condition, bounds the value gap by the replay bound
+at `η = √(Δ / 2)`, independent of the alphabet size. Finite Pinsker
+(`ScoreRegret.two_mul_tv_sq_le_logRegret`) supplies the constant `c = 2`. -/
+theorem abs_sub_le_of_logRegret_le
+    (P Q : S → FinDist Ω) (r : S → Ω → ℝ) (next : S → Ω → S)
+    {γ Δ : ℝ} {VP VQ : S → ℝ}
+    (hP : IsDiscountedValue P r next γ VP) (hQ : IsDiscountedValue Q r next γ VQ)
+    (hr₀ : ∀ s ω, 0 ≤ r s ω) (hr₁ : ∀ s ω, r s ω ≤ 1)
+    (hγ₀ : 0 ≤ γ) (hγ₁ : γ < 1)
+    (hsupp : ∀ s ω, Q s ω = 0 → P s ω = 0)
+    (hΔ : ∀ s, ScoreRegret.logRegret (P s) (Q s) ≤ Δ) (s : S) :
+    |VP s - VQ s|
+      ≤ Real.sqrt (Δ / 2) / ((1 - γ) * (1 - γ + γ * Real.sqrt (Δ / 2))) :=
+  abs_sub_le_of_logRegret_le_of_pinsker ScoreRegret.pinskerBound
+    P Q r next hP hQ hr₀ hr₁ hγ₀ hγ₁ hsupp hΔ s
 
 section BinaryConsistency
 

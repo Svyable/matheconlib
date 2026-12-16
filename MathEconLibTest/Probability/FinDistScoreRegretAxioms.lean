@@ -18,8 +18,14 @@ Kept in a non-`module` test file because Lean does not allow `#print axioms` ins
 #print axioms MathEconLib.Probability.ScoreRegret.halfLaw_brier_sharp
 #print axioms MathEconLib.Probability.ScoreRegret.not_exists_dimension_free_brier_constant
 #print axioms MathEconLib.Probability.ScoreRegret.tv_le_sqrt_logRegret_div_two_of_pinsker
+#print axioms MathEconLib.Probability.ScoreRegret.binaryPinsker
+#print axioms MathEconLib.Probability.ScoreRegret.two_mul_tv_sq_le_logRegret
+#print axioms MathEconLib.Probability.ScoreRegret.pinskerBound
+#print axioms MathEconLib.Probability.ScoreRegret.tv_le_sqrt_logRegret_div_two
+#print axioms MathEconLib.Probability.ScoreRegret.abs_expect_sub_le_sqrt_logRegret_div_two
 #print axioms MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_scoreRegret_le
 #print axioms MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_brierRegret_le
 #print axioms MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_logRegret_le_of_pinsker
+#print axioms MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_logRegret_le
 #print axioms
   MathEconLib.DynamicProgramming.ReplayScoreRegret.two_mul_coarsePosteriorTV_sq_le_brierRewardDrop
