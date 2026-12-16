@@ -56,6 +56,7 @@ public import MathEconLib.Competition.JointCaps
 public import MathEconLib.Competition.Permits
 public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
+public import MathEconLib.Decision.BlackwellOrder
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
