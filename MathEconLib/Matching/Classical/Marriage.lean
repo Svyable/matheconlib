@@ -15,6 +15,7 @@ public import MathEconLib.Matching.Classical.Marriage.Improvements
 public import MathEconLib.Matching.Classical.Marriage.LoneWolf
 public import MathEconLib.Matching.Classical.Marriage.OrderIdeals
 public import MathEconLib.Matching.Classical.Marriage.RankInput
+public import MathEconLib.Matching.Classical.Marriage.SizeBound
 public import MathEconLib.Matching.Classical.Marriage.StableOrder
 public import MathEconLib.Matching.Classical.Marriage.Truncation
 
@@ -30,7 +31,8 @@ installed on bare `PEquiv`.
 The components separate basic economic definitions and direct classical facts,
 preferences and their induced choice, the embedding into contracts, stable
 existence, the symmetric extrema, fixed-point convergence, lone wolf results,
-and the distributive stable-matching lattice with its intrinsic ideal representation.
+the stable size bound (`Marriage.SizeBound`), and the distributive stable-matching
+lattice with its intrinsic ideal representation.
 `Marriage.Improvements` defines unambiguous improvements and proves that they preserve
 selection from a fixed menu.
 `Marriage.DeferredAcceptance` develops the
