@@ -42,6 +42,7 @@ import MathEconLibTest.Decision.BlackwellOrderAxioms
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
+import MathEconLibTest.DynamicProgramming.OccupancySimulationAxioms
 import MathEconLibTest.DynamicProgramming.ReplaySimulation
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
