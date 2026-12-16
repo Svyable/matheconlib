@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.DynamicProgramming.ReplaySimulation
+public import MathEconLib.Probability.FinDist.GarblingKernel
 public import MathEconLib.Probability.FinDist.ScoreRegret
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -121,6 +122,33 @@ theorem abs_sub_le_of_logRegret_le
       ≤ Real.sqrt (Δ / 2) / ((1 - γ) * (1 - γ + γ * Real.sqrt (Δ / 2))) :=
   abs_sub_le_of_logRegret_le_of_pinsker ScoreRegret.pinskerBound
     P Q r next hP hQ hr₀ hr₁ hγ₀ hγ₁ hsupp hΔ s
+
+/-- **Garbled log regret to discounted value.** If the fine per-state laws
+`P s Q s` on signals `Y` have log regret at most `Δ` (with support), then the
+discounted values of the laws garbled through one state-independent kernel
+`K : Y → FinDist Ω` differ by at most the replay bound at `η = √(Δ / 2)`,
+dimension-free. The budget travels through the garbling itself: log regret
+contracts under garbling (`GarblingKernel.logRegret_garble_le`, the log-sum
+inequality), so the coarse laws inherit the fine budget and
+`abs_sub_le_of_logRegret_le` applies to them directly. For Brier regret this
+route is unavailable — Brier regret does not contract
+(`GarblingKernel.brierRegret_not_contracts`) and only the TV consequence
+transfers. Classical composition; no novelty claimed. -/
+theorem abs_sub_le_of_garbled_logRegret_le {Y : Type*} [Fintype Y]
+    (K : Y → FinDist Ω) (P Q : S → FinDist Y) (r : S → Ω → ℝ)
+    (next : S → Ω → S) {γ Δ : ℝ} {VP VQ : S → ℝ}
+    (hP : IsDiscountedValue (fun s => GarblingKernel.garble K (P s)) r next γ VP)
+    (hQ : IsDiscountedValue (fun s => GarblingKernel.garble K (Q s)) r next γ VQ)
+    (hr₀ : ∀ s ω, 0 ≤ r s ω) (hr₁ : ∀ s ω, r s ω ≤ 1)
+    (hγ₀ : 0 ≤ γ) (hγ₁ : γ < 1)
+    (hsupp : ∀ s y, Q s y = 0 → P s y = 0)
+    (hΔ : ∀ s, ScoreRegret.logRegret (P s) (Q s) ≤ Δ) (s : S) :
+    |VP s - VQ s|
+      ≤ Real.sqrt (Δ / 2) / ((1 - γ) * (1 - γ + γ * Real.sqrt (Δ / 2))) :=
+  abs_sub_le_of_logRegret_le _ _ r next hP hQ hr₀ hr₁ hγ₀ hγ₁
+    (fun x => GarblingKernel.garble_support K (P x) (Q x) (hsupp x))
+    (fun x => GarblingKernel.logRegret_garble_le_of_le K (P x) (Q x)
+      (hsupp x) (hΔ x)) s
 
 section BinaryConsistency
 

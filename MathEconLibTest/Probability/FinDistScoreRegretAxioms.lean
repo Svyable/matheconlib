@@ -29,3 +29,7 @@ Kept in a non-`module` test file because Lean does not allow `#print axioms` ins
 #print axioms MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_logRegret_le
 #print axioms
   MathEconLib.DynamicProgramming.ReplayScoreRegret.two_mul_coarsePosteriorTV_sq_le_brierRewardDrop
+#print axioms MathEconLib.Probability.ScoreRegret.logRegret_self
+#print axioms MathEconLib.Probability.ScoreRegret.logRegret_nonneg_of_support
+#print axioms
+  MathEconLib.DynamicProgramming.ReplayScoreRegret.abs_sub_le_of_garbled_logRegret_le

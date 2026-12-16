@@ -37,3 +37,10 @@ inside a `module`. Expected: only `propext`, `Classical.choice`, `Quot.sound`.
   MathEconLib.Probability.GarblingKernel.tv_joint_eq_zero_of_regret_le_zero
 #print axioms
   MathEconLib.Probability.GarblingKernel.tv_joint_single_state_certificate_insufficient
+#print axioms MathEconLib.Probability.GarblingKernel.garble_support
+#print axioms MathEconLib.Probability.GarblingKernel.logRegret_garble_le
+#print axioms MathEconLib.Probability.GarblingKernel.logRegret_garble_le_of_le
+#print axioms MathEconLib.Probability.GarblingKernel.tv_garble_le_sqrt_of_logRegret
+#print axioms MathEconLib.Probability.GarblingKernel.logRegret_garble_const
+#print axioms MathEconLib.Probability.GarblingKernel.logRegret_garble_pure
+#print axioms MathEconLib.Probability.GarblingKernel.logRegret_garble_support_necessary

@@ -123,4 +123,37 @@ theorem zero_regret_exact_joint_recovery {c Δ : ℝ} (hc : 0 < c)
   ⟨tv_joint_eq_zero_of_regret_le_zero hc π P Q h0,
     tv_joint_le_sqrt_of_regret_uniform hc π P Q hΔ⟩
 
+/-- Positive control: log regret contracts under garbling (log-sum), the
+budget transfers to the coarse laws, and coarse TV is within `√(Δ / 2)`. -/
+theorem log_regret_contracts {Δ : ℝ} (K : Bool → FinDist Bool)
+    (μ ν : FinDist Bool) (hsupp : ∀ y, ν y = 0 → μ y = 0)
+    (hΔ : logRegret μ ν ≤ Δ) :
+    logRegret (garble K μ) (garble K ν) ≤ logRegret μ ν
+      ∧ logRegret (garble K μ) (garble K ν) ≤ Δ
+      ∧ tv (garble K μ) (garble K ν) ≤ Real.sqrt (Δ / 2)
+      ∧ 0 ≤ logRegret μ ν :=
+  ⟨logRegret_garble_le K μ ν hsupp,
+    logRegret_garble_le_of_le K μ ν hsupp hΔ,
+    tv_garble_le_sqrt_of_logRegret K μ ν hsupp hΔ,
+    logRegret_nonneg_of_support μ ν hsupp⟩
+
+/-- Boundary controls: identity kernel attains equality in log-regret data
+processing; constant kernel collapses log regret to zero; self-regret is
+zero even with zero-mass outcomes. -/
+theorem log_regret_boundaries (μ ν ν₀ : FinDist Bool) :
+    logRegret (garble FinDist.pure μ) (garble FinDist.pure ν) = logRegret μ ν
+      ∧ logRegret (garble (fun _ => ν₀) μ) (garble (fun _ => ν₀) ν) = 0
+      ∧ logRegret μ μ = 0 :=
+  ⟨logRegret_garble_pure μ ν, logRegret_garble_const ν₀ μ ν, logRegret_self μ⟩
+
+/-- Falsifier control: without the support hypothesis garbling can strictly
+increase log regret, so the hypothesis in `logRegret_garble_le` is essential.
+Contrast Brier regret, which fails to contract even with support
+(`brierRegret_not_contracts`). -/
+theorem log_regret_support_essential :
+    ∃ (K : Bool → FinDist Bool) (μ ν : FinDist Bool),
+      (¬ ∀ y, ν y = 0 → μ y = 0)
+        ∧ logRegret μ ν < logRegret (garble K μ) (garble K ν) :=
+  logRegret_garble_support_necessary
+
 end MathEconLibTest.FinDistGarblingKernel

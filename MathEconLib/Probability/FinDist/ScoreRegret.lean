@@ -317,6 +317,15 @@ conventions `log 0 = 0`. It is faithful only under the support condition
 noncomputable def logRegret (μ ν : FinDist α) : ℝ :=
   ∑ a, μ a * Real.log (μ a / ν a)
 
+/-- Boundary: log regret of a law against itself is zero, including at zero-mass
+outcomes where `Real.log (0 / 0) = Real.log 0 = 0`. -/
+theorem logRegret_self (μ : FinDist α) : logRegret μ μ = 0 := by
+  unfold logRegret
+  refine Finset.sum_eq_zero fun a _ => ?_
+  by_cases h : μ a = 0
+  · simp [h]
+  · simp [div_self h]
+
 /-- The support condition in `PinskerBound` cannot be dropped for this definition:
 opposite point masses have `TV = 1` but `logRegret = 0`, because `Real.log 0 = 0`. -/
 theorem logRegret_pure_true_pure_false :
@@ -775,6 +784,16 @@ theorem abs_expect_sub_le_sqrt_logRegret_div_two
     (u : α → ℝ) (hu₀ : ∀ a, 0 ≤ u a) (hu₁ : ∀ a, u a ≤ 1) :
     |(∑ a, μ a * u a) - ∑ a, ν a * u a| ≤ Real.sqrt (Δ / 2) :=
   abs_expect_sub_le_sqrt_logRegret_div_two_of_pinsker pinskerBound μ ν hsupp hΔ u hu₀ hu₁
+
+/-- Under the support condition log regret is nonnegative: it is the finite KL
+divergence. This is Pinsker at `TV ≥ 0`; without support it fails, since the
+`log 0 = 0` convention can make `logRegret` negative
+(`GarblingKernel.logRegret_garble_support_necessary`). -/
+theorem logRegret_nonneg_of_support (μ ν : FinDist α)
+    (hsupp : ∀ a, ν a = 0 → μ a = 0) : 0 ≤ logRegret μ ν := by
+  have h := two_mul_tv_sq_le_logRegret μ ν hsupp
+  have h2 : (0 : ℝ) ≤ 2 * (tv μ ν) ^ 2 := by positivity
+  linarith
 
 end LogScore
 
