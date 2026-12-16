@@ -1,0 +1,344 @@
+/-
+Copyright (c) 2026 Sven Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Benson
+-/
+module
+
+public import MathEconLib.Probability.FinDist.ScoreRegret
+public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+/-!
+# Garbling kernels: the general-experiment bridge to score regret
+
+`ScoreRegret` starts from two laws `μ ν` on one alphabet and a regret bound
+`c * TV(μ, ν) ^ 2 ≤ Δ`. This file supplies the missing input side: a general finite
+experiment and a Blackwell garbling kernel, and derives the total-variation bound
+from the kernel itself.
+
+A garbling kernel `K : Y → FinDist Z` pushes a law on fine signals `Y` to a law on
+coarse signals `Z` (`garble`). The kernel is applied after the signal is drawn and
+does not see the state; that state-independence is exactly what makes the two
+contraction theorems true, and `not_isGarblingOf_state_dependent` shows it cannot
+be dropped.
+
+## Main statements
+
+* `tv_garble_le` (data processing): `TV(garble K μ, garble K ν) ≤ TV(μ, ν)`.
+  Garbling cannot separate two laws; it can only merge them. The constant kernel
+  collapses `TV = 1` to `0` (`tv_garble_const`), so the inequality is strict in
+  general, and the identity kernel attains equality (`garble_pure`).
+* `brierRegret_not_contracts` (falsifier): Brier regret itself does **not**
+  contract under garbling — merging coordinates can increase squared mass
+  error — so the certificate travels through total variation, not through the
+  coarse Brier regret. (Log regret does contract classically, by the log-sum
+  inequality; that direction is not proved here.)
+* `tv_garble_le_sqrt_of_regret`, `abs_expect_garble_sub_le_sqrt_of_regret`: a
+  score-regret certificate on the fine laws transfers through any garbling kernel
+  to the coarse laws, composing `tv_garble_le` with the `ScoreRegret` interface.
+* `IsGarblingOf Q P`: experiment `Q : Θ → FinDist Z` is a garbling of experiment
+  `P : Θ → FinDist Y` when one state-independent kernel pushes every `P θ` to
+  `Q θ`. This is one direction of Blackwell's garbling order; the converse
+  (value dominance for all decision problems implies a garbling) is Blackwell's
+  theorem and is **not** proved here.
+* `expect_joint_garbling`: every payoff `f` on state and coarse signal has the
+  same expectation under the coarse joint law as its kernel pullback under the
+  fine joint law, and the pullback of a `[0, 1]` payoff is a `[0, 1]` payoff
+  (`pullback_mem_Icc`). So every coarse decision rule is replicated by a fine
+  one: the sufficiency direction of Blackwell dominance, at the level of payoff
+  functions.
+
+## Labels
+
+Everything here is classical: Blackwell (1953) garbling, data processing for total
+variation, Jensen for the Brier score. No novelty is claimed; the contribution is
+the exact Lean interface connecting a general experiment and garbling kernel to
+the `ScoreRegret` certificate, closing the residual named in that file. The
+remaining wall is the converse Blackwell direction (dominance ⇒ garbling) and
+log-regret data processing.
+
+## References
+
+* David Blackwell (1953), *Equivalent Comparisons of Experiments*, *Annals of
+  Mathematical Statistics* **24**(2), 265–272.
+  [DOI](https://doi.org/10.1214/aoms/1177729032).
+* Glenn W. Brier (1950), *Verification of Forecasts Expressed in Terms of
+  Probability*, *Monthly Weather Review* **78**(1), 1–3.
+-/
+
+@[expose] public section
+
+open BigOperators
+
+namespace MathEconLib.Probability.GarblingKernel
+
+open MathEconLib.Probability.ScoreRegret
+
+variable {Θ Y Z W : Type*} [Fintype Θ] [Fintype Y] [Fintype Z] [Fintype W]
+
+/-- Push a law on fine signals through a garbling kernel: draw `y ~ μ`, then draw
+the coarse signal from `K y`. The kernel sees the signal, never the state. -/
+noncomputable def garble (K : Y → FinDist Z) (μ : FinDist Y) : FinDist Z :=
+  FinDist.finMixture μ K
+
+@[simp] theorem garble_apply (K : Y → FinDist Z) (μ : FinDist Y) (z : Z) :
+    garble K μ z = ∑ y, μ y * K y z :=
+  rfl
+
+/-- Boundary: the identity kernel (point masses) changes nothing, so total
+variation contraction below is attained. -/
+theorem garble_pure [DecidableEq Y] (μ : FinDist Y) :
+    garble FinDist.pure μ = μ :=
+  FinDist.finMixture_pure_right μ
+
+/-- Boundary: a constant kernel forgets the signal entirely. -/
+theorem garble_const (ν : FinDist Z) (μ : FinDist Y) :
+    garble (fun _ => ν) μ = ν := by
+  apply FinDist.ext
+  intro z
+  have hμ1 : ∑ i, μ i = 1 := μ.sum_one
+  simp only [FinDist.pmf_eq_coe, garble_apply, ← Finset.sum_mul, hμ1, one_mul]
+
+/-- Garbling twice is garbling once through the composed kernel. -/
+theorem garble_garble (K : Y → FinDist Z) (L : Z → FinDist W) (μ : FinDist Y) :
+    garble L (garble K μ) = garble (fun y => garble L (K y)) μ :=
+  FinDist.finMixture_assoc μ K L
+
+/-- The coarse mass difference is the kernel average of the fine mass differences. -/
+theorem garble_sub_apply (K : Y → FinDist Z) (μ ν : FinDist Y) (z : Z) :
+    (garble K μ).pmf z - (garble K ν).pmf z
+      = ∑ y, (μ.pmf y - ν.pmf y) * (K y).pmf z := by
+  simp only [FinDist.pmf_eq_coe, garble_apply, ← Finset.sum_sub_distrib]
+  exact Finset.sum_congr rfl fun y _ => by ring
+
+/-- **Data processing for total variation.** Garbling both laws through the same
+state-independent kernel cannot increase their total variation distance. -/
+theorem tv_garble_le (K : Y → FinDist Z) (μ ν : FinDist Y) :
+    tv (garble K μ) (garble K ν) ≤ tv μ ν := by
+  have hsum : (∑ z, |(garble K μ).pmf z - (garble K ν).pmf z|)
+      ≤ ∑ y, |μ.pmf y - ν.pmf y| := by
+    calc (∑ z, |(garble K μ).pmf z - (garble K ν).pmf z|)
+        = ∑ z, |∑ y, (μ.pmf y - ν.pmf y) * (K y).pmf z| := by
+          exact Finset.sum_congr rfl fun z _ => by rw [garble_sub_apply]
+      _ ≤ ∑ z, ∑ y, |μ.pmf y - ν.pmf y| * (K y).pmf z := by
+          refine Finset.sum_le_sum fun z _ => ?_
+          refine (Finset.abs_sum_le_sum_abs _ _).trans_eq ?_
+          exact Finset.sum_congr rfl fun y _ => by
+            rw [abs_mul, abs_of_nonneg ((K y).nonneg z)]
+      _ = ∑ y, |μ.pmf y - ν.pmf y| := by
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun y _ => ?_
+          rw [← Finset.mul_sum, (K y).sum_one, mul_one]
+  simp only [FinDist.pmf_eq_coe] at hsum
+  unfold tv
+  linarith
+
+/-- **Falsifier: Brier regret does not contract under garbling.** Merging
+coordinates can increase the squared mass error: with `μ = (1/2, 1/2, 0)`,
+`ν = (0, 0, 1)` on `Fin 3` and the kernel merging the first two signals,
+`brierRegret μ ν = 3 / 2` but the garbled pair `(1, 0)`, `(0, 1)` has
+`brierRegret = 2`. So the regret certificate must be carried on the fine laws
+and transferred through total variation (`tv_garble_le_sqrt_of_regret`), not
+through the Brier regret of the coarse laws. (Log regret does contract
+classically, by the log-sum inequality; not proved here.) -/
+theorem brierRegret_not_contracts :
+    ∃ (K : Fin 3 → FinDist Bool) (μ ν : FinDist (Fin 3)),
+      brierRegret μ ν < brierRegret (garble K μ) (garble K ν) := by
+  classical
+  let μ : FinDist (Fin 3) :=
+    ⟨![1 / 2, 1 / 2, 0], by
+      constructor
+      · intro i
+        fin_cases i <;> simp
+      · simp [Fin.sum_univ_three]
+        norm_num⟩
+  let ν : FinDist (Fin 3) := FinDist.pure 2
+  let K : Fin 3 → FinDist Bool := fun i => FinDist.pure (i ≠ 2)
+  refine ⟨K, μ, ν, ?_⟩
+  have hμ : ∀ i, μ i = ![1 / 2, 1 / 2, 0] i := fun i => rfl
+  have hgarbleμ : garble K μ = FinDist.pure true := by
+    apply FinDist.ext
+    intro b
+    cases b <;>
+      simp only [FinDist.pmf_eq_coe, garble_apply, K, Fin.sum_univ_three, hμ] <;>
+      norm_num
+  have hgarbleν : garble K ν = FinDist.pure false := by
+    apply FinDist.ext
+    intro b
+    cases b <;>
+      simp only [FinDist.pmf_eq_coe, garble_apply, K, ν, Fin.sum_univ_three] <;>
+      norm_num
+  rw [hgarbleμ, hgarbleν]
+  have h1 : brierRegret μ ν = 3 / 2 := by
+    simp only [brierRegret, Fin.sum_univ_three, hμ, ν]
+    norm_num [FinDist.pure_pmf]
+  have h2 : brierRegret (FinDist.pure true) (FinDist.pure false) = 2 := by
+    simp [brierRegret]
+    norm_num
+  rw [h1, h2]
+  norm_num
+
+/-- A score-regret certificate on the fine laws transfers through any garbling
+kernel: the coarse laws are within `√(Δ / c)`. -/
+theorem tv_garble_le_sqrt_of_regret {c Δ : ℝ} (hc : 0 < c)
+    (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (h : c * (tv μ ν) ^ 2 ≤ Δ) :
+    tv (garble K μ) (garble K ν) ≤ Real.sqrt (Δ / c) :=
+  (tv_garble_le K μ ν).trans (tv_le_sqrt_of_regret hc h)
+
+/-- Every `[0, 1]` payoff on coarse signals loses at most `√(Δ / c)` when the
+fine laws carry a score-regret certificate `c * TV ^ 2 ≤ Δ`. -/
+theorem abs_expect_garble_sub_le_sqrt_of_regret {c Δ : ℝ} (hc : 0 < c)
+    (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (h : c * (tv μ ν) ^ 2 ≤ Δ)
+    (u : Z → ℝ) (hu₀ : ∀ z, 0 ≤ u z) (hu₁ : ∀ z, u z ≤ 1) :
+    |(∑ z, (garble K μ).pmf z * u z) - ∑ z, (garble K ν).pmf z * u z|
+      ≤ Real.sqrt (Δ / c) :=
+  (abs_expect_sub_le_tv _ _ u hu₀ hu₁).trans
+    (tv_garble_le_sqrt_of_regret hc K μ ν h)
+
+/-- Falsifier/boundary: contraction is strict in general. Opposite point masses
+have `TV = 1`, and a constant kernel collapses them to `TV = 0`. -/
+theorem tv_garble_const_collapse :
+    tv (FinDist.pure true) (FinDist.pure false) = 1
+      ∧ ∀ ν : FinDist Bool,
+        tv (garble (fun _ => ν) (FinDist.pure true))
+          (garble (fun _ => ν) (FinDist.pure false)) = 0 := by
+  refine ⟨logRegret_pure_true_pure_false.2, fun ν => ?_⟩
+  rw [garble_const, garble_const, tv_self]
+
+section Experiment
+
+/-- Experiment `Q` is a **garbling** of experiment `P` (Blackwell's order, one
+direction) when a single state-independent kernel pushes every fine signal law
+`P θ` to the coarse signal law `Q θ`. -/
+def IsGarblingOf (Q : Θ → FinDist Z) (P : Θ → FinDist Y) : Prop :=
+  ∃ K : Y → FinDist Z, ∀ θ, Q θ = garble K (P θ)
+
+omit [Fintype Θ] in
+/-- Every experiment is a garbling of itself, via the identity kernel. -/
+theorem isGarblingOf_refl (P : Θ → FinDist Y) :
+    IsGarblingOf P P := by
+  classical
+  exact ⟨FinDist.pure, fun θ => (garble_pure (P θ)).symm⟩
+
+omit [Fintype Θ] in
+/-- Garbling is transitive: compose the kernels. -/
+theorem IsGarblingOf.trans {P : Θ → FinDist Y} {Q : Θ → FinDist Z}
+    {R : Θ → FinDist W} (hQ : IsGarblingOf Q P) (hR : IsGarblingOf R Q) :
+    IsGarblingOf R P := by
+  obtain ⟨K, hK⟩ := hQ
+  obtain ⟨L, hL⟩ := hR
+  exact ⟨fun y => garble L (K y), fun θ => by
+    rw [hL θ, hK θ, garble_garble]⟩
+
+omit [Fintype Θ] in
+/-- Boundary: an uninformative experiment (same signal law in every state) is a
+garbling of every experiment, via a constant kernel. -/
+theorem isGarblingOf_const (ν : FinDist Z) (P : Θ → FinDist Y) :
+    IsGarblingOf (fun _ => ν) P :=
+  ⟨fun _ => ν, fun θ => (garble_const ν (P θ)).symm⟩
+
+/-- **State-independence is essential.** A perfectly informative binary
+experiment is not a garbling of an uninformative one: any kernel applied to the
+same fine law in both states produces the same coarse law in both states, so it
+cannot manufacture state information. A state-dependent "kernel" would break
+every contraction theorem in this file. -/
+theorem not_isGarblingOf_state_dependent :
+    ¬ IsGarblingOf (fun θ : Bool => FinDist.pure θ)
+        (fun _ : Bool => FinDist.pure ()) := by
+  rintro ⟨K, hK⟩
+  have h : FinDist.pure true = FinDist.pure false :=
+    (hK true).trans (hK false).symm
+  have h1 := congrFun (congrArg FinDist.pmf h) true
+  simp only [FinDist.pure_pmf] at h1
+  norm_num at h1
+
+/-- The joint law of state and signal under prior `π` and experiment `P`. -/
+noncomputable def joint (π : FinDist Θ) (P : Θ → FinDist Y) : FinDist (Θ × Y) :=
+  ⟨fun x => π.pmf x.1 * (P x.1).pmf x.2,
+    fun x => mul_nonneg (π.nonneg x.1) ((P x.1).nonneg x.2), by
+      rw [Fintype.sum_prod_type]
+      simp_rw [← Finset.mul_sum, fun θ => (P θ).sum_one, mul_one, π.sum_one]⟩
+
+@[simp] theorem joint_apply (π : FinDist Θ) (P : Θ → FinDist Y) (x : Θ × Y) :
+    joint π P x = π x.1 * P x.1 x.2 :=
+  rfl
+
+/-- **Blackwell sufficiency at payoff level.** If `Q` is the garbling of `P`
+through `K`, every payoff `f` on state and coarse signal has the same
+expectation under the coarse joint law as its kernel pullback
+`(θ, y) ↦ ∑ z, K y z * f (θ, z)` under the fine joint law. Every coarse
+decision rule is replicated by a fine one. -/
+theorem expect_joint_garbling (π : FinDist Θ) (P : Θ → FinDist Y)
+    (K : Y → FinDist Z) (f : Θ × Z → ℝ) :
+    (∑ x, (joint π (fun θ => garble K (P θ))).pmf x * f x)
+      = ∑ x, (joint π P).pmf x * ∑ z, (K x.2).pmf z * f (x.1, z) := by
+  rw [Fintype.sum_prod_type, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  simp only [FinDist.pmf_eq_coe, joint_apply, garble_apply]
+  simp_rw [mul_assoc, Finset.sum_mul, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun y _ =>
+    Finset.sum_congr rfl fun z _ => by ring
+
+omit [Fintype Θ] [Fintype Y] in
+/-- The kernel pullback of a `[0, 1]` payoff is a `[0, 1]` payoff, so the
+replication in `expect_joint_garbling` stays inside the same payoff class the
+score-regret interface prices. -/
+theorem pullback_mem_Icc (K : Y → FinDist Z) (f : Θ × Z → ℝ)
+    (hf₀ : ∀ x, 0 ≤ f x) (hf₁ : ∀ x, f x ≤ 1) (x : Θ × Y) :
+    0 ≤ ∑ z, (K x.2).pmf z * f (x.1, z)
+      ∧ ∑ z, (K x.2).pmf z * f (x.1, z) ≤ 1 := by
+  constructor
+  · exact Finset.sum_nonneg fun z _ =>
+      mul_nonneg ((K x.2).nonneg z) (hf₀ (x.1, z))
+  · calc ∑ z, (K x.2).pmf z * f (x.1, z)
+        ≤ ∑ z, (K x.2).pmf z * 1 :=
+          Finset.sum_le_sum fun z _ =>
+            mul_le_mul_of_nonneg_left (hf₁ (x.1, z)) ((K x.2).nonneg z)
+      _ = 1 := by simp only [mul_one, (K x.2).sum_one]
+
+/-- Total variation between the joint laws of two experiments at the same prior
+contracts when both are garbled through the same kernel: the per-state signal
+laws are the only input, the prior is untouched. -/
+theorem tv_joint_garbling_le (π : FinDist Θ) (P Q : Θ → FinDist Y)
+    (K : Y → FinDist Z) :
+    tv (joint π (fun θ => garble K (P θ))) (joint π (fun θ => garble K (Q θ)))
+      ≤ tv (joint π P) (joint π Q) := by
+  have hsum : (∑ x : Θ × Z,
+        |(joint π (fun θ => garble K (P θ))).pmf x
+          - (joint π (fun θ => garble K (Q θ))).pmf x|)
+      ≤ ∑ x : Θ × Y, |(joint π P).pmf x - (joint π Q).pmf x| := by
+    rw [Fintype.sum_prod_type, Fintype.sum_prod_type]
+    refine Finset.sum_le_sum fun θ _ => ?_
+    have hθ : ∀ z : Z,
+        |(joint π (fun θ => garble K (P θ))).pmf (θ, z)
+          - (joint π (fun θ => garble K (Q θ))).pmf (θ, z)|
+        = π.pmf θ * |(garble K (P θ)).pmf z - (garble K (Q θ)).pmf z| := by
+      intro z
+      simp only [FinDist.pmf_eq_coe, joint_apply]
+      rw [← mul_sub, abs_mul, abs_of_nonneg (show 0 ≤ π θ from π.nonneg θ)]
+    have hθ' : ∀ y : Y,
+        |(joint π P).pmf (θ, y) - (joint π Q).pmf (θ, y)|
+        = π.pmf θ * |(P θ).pmf y - (Q θ).pmf y| := by
+      intro y
+      simp only [FinDist.pmf_eq_coe, joint_apply]
+      rw [← mul_sub, abs_mul, abs_of_nonneg (show 0 ≤ π θ from π.nonneg θ)]
+    rw [Finset.sum_congr rfl (fun z _ => hθ z), ← Finset.mul_sum,
+      Finset.sum_congr rfl (fun y _ => hθ' y), ← Finset.mul_sum]
+    refine mul_le_mul_of_nonneg_left ?_ (π.nonneg θ)
+    have h := tv_garble_le K (P θ) (Q θ)
+    unfold tv at h
+    simp only [← FinDist.pmf_eq_coe] at h
+    linarith
+  simp only [FinDist.pmf_eq_coe] at hsum
+  unfold tv
+  linarith
+
+end Experiment
+
+end MathEconLib.Probability.GarblingKernel

@@ -117,6 +117,8 @@ import MathEconLibTest.Probability.ConditionalExpectPublicImport
 import MathEconLibTest.Probability.FinDistBinaryRecovery
 import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistExpectSub
+import MathEconLibTest.Probability.FinDistGarblingKernel
+import MathEconLibTest.Probability.FinDistGarblingKernelAxioms
 import MathEconLibTest.Probability.FinDistKernelCompatibility
 import MathEconLibTest.Probability.FinDistLorenz
 import MathEconLibTest.Probability.FinDistMixtureComposition
