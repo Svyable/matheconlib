@@ -40,6 +40,7 @@ import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
+import MathEconLibTest.DynamicProgramming.ReplaySimulation
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
@@ -113,6 +114,7 @@ import MathEconLibTest.Preferences.Profile
 import MathEconLibTest.Preferences.PublicImport
 import MathEconLibTest.Pricing.Compatibility
 import MathEconLibTest.Probability.ConditionalExpectPublicImport
+import MathEconLibTest.Probability.FinDistBinaryRecovery
 import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistExpectSub
 import MathEconLibTest.Probability.FinDistKernelCompatibility
