@@ -132,6 +132,7 @@ public import MathEconLib.Matching.Classical.Marriage.RandomPreferencesUniform
 public import MathEconLib.Matching.Classical.Marriage.RankInput
 public import MathEconLib.Matching.Classical.Marriage.RankPreferences
 public import MathEconLib.Matching.Classical.Marriage.RankPreferencesDA
+public import MathEconLib.Matching.Classical.Marriage.SizeBound
 public import MathEconLib.Matching.Classical.Marriage.StableOrder
 public import MathEconLib.Matching.Classical.Marriage.ToContracts
 public import MathEconLib.Matching.Classical.Marriage.Truncation
