@@ -85,7 +85,7 @@ noncomputable def garble (K : Y → FinDist Z) (μ : FinDist Y) : FinDist Z :=
   FinDist.finMixture μ K
 
 @[simp] theorem garble_apply (K : Y → FinDist Z) (μ : FinDist Y) (z : Z) :
-    (garble K μ).pmf z = ∑ y, μ.pmf y * (K y).pmf z :=
+    garble K μ z = ∑ y, μ y * K y z :=
   rfl
 
 /-- Boundary: the identity kernel (point masses) changes nothing, so total
@@ -99,7 +99,8 @@ theorem garble_const (ν : FinDist Z) (μ : FinDist Y) :
     garble (fun _ => ν) μ = ν := by
   apply FinDist.ext
   intro z
-  simp only [garble_apply, ← Finset.sum_mul, μ.sum_one, one_mul]
+  have hμ1 : ∑ i, μ i = 1 := μ.sum_one
+  simp only [FinDist.pmf_eq_coe, garble_apply, ← Finset.sum_mul, hμ1, one_mul]
 
 /-- Garbling twice is garbling once through the composed kernel. -/
 theorem garble_garble (K : Y → FinDist Z) (L : Z → FinDist W) (μ : FinDist Y) :
@@ -110,7 +111,7 @@ theorem garble_garble (K : Y → FinDist Z) (L : Z → FinDist W) (μ : FinDist 
 theorem garble_sub_apply (K : Y → FinDist Z) (μ ν : FinDist Y) (z : Z) :
     (garble K μ).pmf z - (garble K ν).pmf z
       = ∑ y, (μ.pmf y - ν.pmf y) * (K y).pmf z := by
-  simp only [garble_apply, ← Finset.sum_sub_distrib]
+  simp only [FinDist.pmf_eq_coe, garble_apply, ← Finset.sum_sub_distrib]
   exact Finset.sum_congr rfl fun y _ => by ring
 
 /-- **Data processing for total variation.** Garbling both laws through the same
@@ -157,23 +158,22 @@ theorem brierRegret_not_contracts :
   let ν : FinDist (Fin 3) := FinDist.pure 2
   let K : Fin 3 → FinDist Bool := fun i => FinDist.pure (i ≠ 2)
   refine ⟨K, μ, ν, ?_⟩
-  have hμ : ∀ i, μ.pmf i = ![1 / 2, 1 / 2, 0] i := fun i => rfl
+  have hμ : ∀ i, μ i = ![1 / 2, 1 / 2, 0] i := fun i => rfl
   have hgarbleμ : garble K μ = FinDist.pure true := by
     apply FinDist.ext
     intro b
     cases b <;>
-      simp only [garble_apply, K, Fin.sum_univ_three, hμ, FinDist.pure_pmf] <;>
+      simp only [FinDist.pmf_eq_coe, garble_apply, K, Fin.sum_univ_three, hμ] <;>
       norm_num
   have hgarbleν : garble K ν = FinDist.pure false := by
     apply FinDist.ext
     intro b
     cases b <;>
-      simp only [garble_apply, K, ν, Fin.sum_univ_three, FinDist.pure_pmf] <;>
+      simp only [FinDist.pmf_eq_coe, garble_apply, K, ν, Fin.sum_univ_three] <;>
       norm_num
   rw [hgarbleμ, hgarbleν]
-  have hμ' : ∀ i, μ i = ![1 / 2, 1 / 2, 0] i := hμ
   have h1 : brierRegret μ ν = 3 / 2 := by
-    simp only [brierRegret, Fin.sum_univ_three, hμ', ν]
+    simp only [brierRegret, Fin.sum_univ_three, hμ, ν]
     norm_num [FinDist.pure_pmf]
   have h2 : brierRegret (FinDist.pure true) (FinDist.pure false) = 2 := by
     simp [brierRegret]
@@ -265,7 +265,7 @@ noncomputable def joint (π : FinDist Θ) (P : Θ → FinDist Y) : FinDist (Θ �
       simp_rw [← Finset.mul_sum, fun θ => (P θ).sum_one, mul_one, π.sum_one]⟩
 
 @[simp] theorem joint_apply (π : FinDist Θ) (P : Θ → FinDist Y) (x : Θ × Y) :
-    (joint π P).pmf x = π.pmf x.1 * (P x.1).pmf x.2 :=
+    joint π P x = π x.1 * P x.1 x.2 :=
   rfl
 
 /-- **Blackwell sufficiency at payoff level.** If `Q` is the garbling of `P`
@@ -279,7 +279,7 @@ theorem expect_joint_garbling (π : FinDist Θ) (P : Θ → FinDist Y)
       = ∑ x, (joint π P).pmf x * ∑ z, (K x.2).pmf z * f (x.1, z) := by
   rw [Fintype.sum_prod_type, Fintype.sum_prod_type]
   refine Finset.sum_congr rfl fun θ _ => ?_
-  simp only [joint_apply, garble_apply]
+  simp only [FinDist.pmf_eq_coe, joint_apply, garble_apply]
   simp_rw [mul_assoc, Finset.sum_mul, Finset.mul_sum]
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun y _ =>
@@ -320,14 +320,14 @@ theorem tv_joint_garbling_le (π : FinDist Θ) (P Q : Θ → FinDist Y)
           - (joint π (fun θ => garble K (Q θ))).pmf (θ, z)|
         = π.pmf θ * |(garble K (P θ)).pmf z - (garble K (Q θ)).pmf z| := by
       intro z
-      simp only [joint_apply]
-      rw [← mul_sub, abs_mul, abs_of_nonneg (π.nonneg θ)]
+      simp only [FinDist.pmf_eq_coe, joint_apply]
+      rw [← mul_sub, abs_mul, abs_of_nonneg (show 0 ≤ π θ from π.nonneg θ)]
     have hθ' : ∀ y : Y,
         |(joint π P).pmf (θ, y) - (joint π Q).pmf (θ, y)|
         = π.pmf θ * |(P θ).pmf y - (Q θ).pmf y| := by
       intro y
-      simp only [joint_apply]
-      rw [← mul_sub, abs_mul, abs_of_nonneg (π.nonneg θ)]
+      simp only [FinDist.pmf_eq_coe, joint_apply]
+      rw [← mul_sub, abs_mul, abs_of_nonneg (show 0 ≤ π θ from π.nonneg θ)]
     rw [Finset.sum_congr rfl (fun z _ => hθ z), ← Finset.mul_sum,
       Finset.sum_congr rfl (fun y _ => hθ' y), ← Finset.mul_sum]
     refine mul_le_mul_of_nonneg_left ?_ (π.nonneg θ)
