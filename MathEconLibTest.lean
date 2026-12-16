@@ -117,6 +117,8 @@ import MathEconLibTest.Preferences.PublicImport
 import MathEconLibTest.Pricing.Compatibility
 import MathEconLibTest.Probability.ConditionalExpectPublicImport
 import MathEconLibTest.Probability.FinDistBinaryRecovery
+import MathEconLibTest.Probability.FinDistBrierSharp
+import MathEconLibTest.Probability.FinDistBrierSharpAxioms
 import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistExpectSub
 import MathEconLibTest.Probability.FinDistGarblingKernel
