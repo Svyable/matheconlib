@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+project:
+  name: "Stable outcome size bound in many-to-many matching with contracts"
+  description: >-
+    In a many-to-many matching market with contracts where every agent's
+    choice function satisfies substitutes and the law of aggregate demand,
+    let A be a finite set of contracts that no single contract blocks and let
+    Y be any finite individually rational set. Then |Y| + |A ∩ Y| ≤ 2|A|.
+    Hence every individually rational outcome is at most twice the size of
+    every stable outcome, and |Y \ A| ≤ 2|A \ Y|. The bound is attained, and
+    it fails without either the law of aggregate demand or substitutes: the
+    ratio is then unbounded. This extends the one-to-one theorems of Gutin
+    and Neary (2025) to matching with contracts. A factor-one-half comparison
+    for matroidal choice is known (Fleiner; Yokoi 2021); substitutes with the
+    law of aggregate demand is a strictly larger class. We found no statement
+    of this bound in the contracts literature, but no historical priority is
+    claimed beyond that search.
+  authors: ["Sven Hardy Benson"]
+  license: "Apache-2.0"
+  responsible_maintainers: ["Sven Hardy Benson"]
+classification:
+  arxiv: ["econ.TH", "cs.GT"]
+  msc2020: ["91B68", "91A80", "68V15"]
+sources:
+  - title: "Note on the size of a stable matching"
+    authors: ["G. Z. Gutin", "P. R. Neary"]
+    id: "https://arxiv.org/abs/2505.24637"
+    location: "arXiv:2505.24637 (2025), Theorems 1 and 3"
+    type: "preprint"
+    relationship: "background"
+    note: "One-to-one case. The present result generalizes their size comparison to many-to-many matching with contracts under substitutes and the law of aggregate demand, and to sets unblocked by single contracts."
+  - title: "Contract design and stability in many-to-many matching"
+    authors: ["J. W. Hatfield", "S. D. Kominers"]
+    id: "https://doi.org/10.1016/j.geb.2016.01.002"
+    location: "Games and Economic Behavior 101 (2017), 78–97"
+    type: "article"
+    relationship: "background"
+    note: "The model, substitutability and stability notions used here."
+  - title: "Matching with contracts"
+    authors: ["J. W. Hatfield", "P. R. Milgrom"]
+    location: "American Economic Review 95 (2005), 913–935"
+    type: "article"
+    relationship: "background"
+    note: "Law of aggregate demand and the matching-with-contracts framework."
+  - title: "A matroid generalization of the stable matching polytope"
+    authors: ["T. Fleiner"]
+    location: "IPCO 2001, LNCS 2081, 105–114"
+    type: "article"
+    relationship: "background"
+    note: "Matroid kernels; the factor-one-half comparison for matroidal choice is folklore from this line of work."
+  - title: "An approximation algorithm for maximum stable matching with ties and constraints"
+    authors: ["Y. Yokoi"]
+    id: "https://arxiv.org/abs/2107.03076"
+    location: "arXiv:2107.03076 (2021), Proposition 22"
+    type: "preprint"
+    relationship: "background"
+    note: "Factor one-half for stable matchings under matroid constraints, compared against a maximum stable matching."
+  - title: "Matroidal choice functions"
+    authors: ["Y. Yokoi"]
+    location: "METR 2014-32, University of Tokyo (2014), Remark 7.9; SIAM J. Discrete Math. (2019)"
+    type: "article"
+    relationship: "background"
+    note: "Shows that substitutes with the law of aggregate demand is strictly larger than the matroidal class."
+related_formalizations:
+  - id: "https://github.com/Svyable/matheconlib/tree/1cebcc4e64ae849a18ffb4b026e308b9fdd8a4c8"
+    relationship: "independent"
+    note: "Same theorem stated over MathEconLib's contracts library (MathEconLib/Matching/Contracts/StableSize.lean), by the same author. This package restates the definitions with Mathlib only."
+  - id: "https://github.com/matheconlib/matheconlib/tree/27cf45e1ef59c7195c580f8bc8128b8b92d345cf"
+    relationship: "adapts"
+    note: "Definitions of substitutability, the law of aggregate demand, individual rationality, blocking and stability follow MathEconLib's contracts library by Scott Duke Kominers; the fiber-sum lemma is adapted from it. Apache-2.0."
+status:
+  scope: >-
+    Seven compared theorems: the general bound for sets unblocked by single
+    contracts, its stable-outcome form, the factor-two corollary, the
+    difference form, a tight example, and unbounded counterexamples without
+    the law of aggregate demand and without substitutes. Challenge imports
+    Mathlib only. The package builds on Lean v4.36.0 and Mathlib v4.36.0.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+automation:
+  methods:
+    - method: "agent"
+      models: ["Claude"]
+      framework: "Maintainer-directed AI-assisted research and Lean development"
+      tool_setup: "Lean 4, Mathlib, lake comparator (nanoda, Lean kernel, lean4lean, con-leche, con-ron)"
+  notes: "AI systems materially contributed to the proof search, the Lean development and the literature search; no independent human referee review is claimed."
+fidelity:
+  divergences: >-
+    Contracts form an arbitrary type; choice functions are arbitrary set
+    functions with each agent choosing only among its own contracts. The law
+    of aggregate demand is stated for finite supersets. Finiteness of the
+    contract type is assumed only in the stable-outcome corollaries.
+review:
+  status: "lake comparator --paranoid passes locally on all six kernels; registry acceptance not claimed"
+  reviewers: ["none (independent human referee)"]
+  notes: "Update with the submitted commit and CI evidence before submitting."
+alignment:
+  namespace: "StableSize"
+  statements:
+    - source: "Main theorem, sets unblocked by single contracts"
+      lean: "StableSize.size_bound_of_unblocked"
+      module: "Solution"
+      status: "exact"
+    - source: "Main theorem, stable outcomes"
+      lean: "StableSize.stable_size_bound"
+      module: "Solution"
+      status: "exact"
+    - source: "Corollary: |Y| ≤ 2|A|"
+      lean: "StableSize.stable_ncard_le_two_mul"
+      module: "Solution"
+      status: "exact"
+    - source: "Corollary: |Y \\ A| ≤ 2|A \\ Y|"
+      lean: "StableSize.stable_ncard_sdiff_le"
+      module: "Solution"
+      status: "exact"
+    - source: "Sharpness"
+      lean: "StableSize.size_bound_tight"
+      module: "Solution"
+      status: "exact"
+    - source: "Law of aggregate demand is necessary"
+      lean: "StableSize.aggregateDemand_necessary"
+      module: "Solution"
+      status: "exact"
+    - source: "Substitutes are necessary"
+      lean: "StableSize.substitutes_necessary"
+      module: "Solution"
+      status: "exact"
+acknowledgements: "Gregory Gutin, Philip Neary, John William Hatfield, Scott Duke Kominers, Paul Milgrom, Tamás Fleiner, Yu Yokoi, the MathEconLib and Mathlib contributors, and the Lean community."

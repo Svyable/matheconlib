@@ -1,0 +1,30 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "StableSize.size_bound_of_unblocked",
+    "StableSize.stable_size_bound",
+    "StableSize.stable_ncard_le_two_mul",
+    "StableSize.stable_ncard_sdiff_le",
+    "StableSize.size_bound_tight",
+    "StableSize.aggregateDemand_necessary",
+    "StableSize.substitutes_necessary"
+  ],
+  "definition_names": [
+    "StableSize.Substitutes",
+    "StableSize.AggregateDemand",
+    "StableSize.Market.Substitutable",
+    "StableSize.Market.LawOfAggregateDemand",
+    "StableSize.Market.buyerSide",
+    "StableSize.Market.sellerSide",
+    "StableSize.Market.IndRational",
+    "StableSize.Market.Blocks",
+    "StableSize.Market.Stable"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
