@@ -240,10 +240,6 @@ probability of moving from `s` to `s'` under outcome law `P s`. -/
 noncomputable def transition (P : S → FinDist Ω) (next : S → Ω → S) (s s' : S) : ℝ :=
   ∑ ω ∈ Finset.univ.filter (fun ω => next s ω = s'), P s ω
 
-theorem transition_nonneg (P : S → FinDist Ω) (next : S → Ω → S) (s s' : S) :
-    0 ≤ transition P next s s' :=
-  Finset.sum_nonneg fun ω _ => (P s).nonneg ω
-
 theorem transition_sum (P : S → FinDist Ω) (next : S → Ω → S) (s : S) :
     ∑ s', transition P next s s' = 1 := by
   unfold transition
@@ -363,7 +359,7 @@ theorem abs_expect_sub_le_of_visitation_domination
     (a := fun s => rowTV (P s) (Q s) / (1 - γ))
     (μ := fun s => μ s) (π := fun s => π s) (γ := γ) (κ := κ)
     (M := 1 / (1 - γ))
-    (fun s s' => transition_nonneg P next s s')
+    (fun s s' => Finset.sum_nonneg fun ω _ => (P s).nonneg ω)
     (fun s => transition_sum P next s)
     (fun s => μ.nonneg s) μ.sum_one
     (fun s => div_nonneg (rowTV_nonneg _ _) h1γ.le)
