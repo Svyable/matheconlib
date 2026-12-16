@@ -3,7 +3,10 @@ Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Hardy Benson
 -/
-import MathEconLib.Finance.ParticipationCaps
+module
+
+public import MathEconLib.Finance.ParticipationCaps
+public import Mathlib.Algebra.BigOperators.Fin
 
 /-! API pins and worked applications for optimal liquidation under participation caps.
 
@@ -12,6 +15,10 @@ target of `3` shares. The shadow price `2` certifies the optimal schedule `(2, 1
 uniform slicing `(3/2, 3/2)` costs `27/4` and is not optimal. The second application has three
 periods where the first cap binds: the shadow price `4` certifies `(1, 2, 2)`, while both uniform
 slicing and the uncapped inverse-impact split break the cap. -/
+
+@[expose] public noncomputable section
+
+namespace MathEconLibTest.Finance.ParticipationCaps
 
 open MathEconLib.Finance.ParticipationCaps
 
@@ -138,3 +145,7 @@ example : IsOptimalSchedule (fun k ↦ 1 / (![1, 3] : Fin 2 → ℝ) k)
 #print axioms isOptimalSchedule_two
 #print axioms not_isOptimalSchedule_uniform_two
 #print axioms isOptimalSchedule_three
+
+end MathEconLibTest.Finance.ParticipationCaps
+
+end

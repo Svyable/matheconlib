@@ -5,6 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Topology.Instances.Real.Lemmas
 public import Mathlib.Topology.Order.IntermediateValue
@@ -65,19 +66,7 @@ namespace MathEconLib.Finance.ParticipationCaps
 
 open Finset
 
-variable {ι : Type*} [Fintype ι]
-
-/-- Expected temporary-impact cost `∑ k, η k * (v k) ^ 2` of the schedule `v`. -/
-def impactCost (η v : ι → ℝ) : ℝ := ∑ k, η k * v k ^ 2
-
-/-- A schedule `v` is feasible for caps `c` and target `X` if it never buys, respects every
-participation cap, and sells exactly `X` in total. -/
-def IsFeasibleSchedule (c : ι → ℝ) (X : ℝ) (v : ι → ℝ) : Prop :=
-  (∀ k, 0 ≤ v k) ∧ (∀ k, v k ≤ c k) ∧ ∑ k, v k = X
-
-/-- A schedule is optimal if it is feasible and no feasible schedule has lower impact cost. -/
-def IsOptimalSchedule (η c : ι → ℝ) (X : ℝ) (v : ι → ℝ) : Prop :=
-  IsFeasibleSchedule c X v ∧ ∀ w, IsFeasibleSchedule c X w → impactCost η v ≤ impactCost η w
+variable {ι : Type*}
 
 /-- The clipped weighted allocation at shadow price `μ`: each period sells `μ / η k`, the amount
 at which its marginal impact cost `η k * v k` equals `μ`, clipped at its cap `c k`. -/
@@ -93,6 +82,20 @@ theorem clippedSchedule_le_cap (η c : ι → ℝ) (μ : ℝ) (k : ι) :
 theorem clippedSchedule_nonneg {η c : ι → ℝ} {μ : ℝ} (hη : ∀ k, 0 < η k) (hc : ∀ k, 0 ≤ c k)
     (hμ : 0 ≤ μ) (k : ι) : 0 ≤ clippedSchedule η c μ k :=
   le_min (hc k) (div_nonneg hμ (hη k).le)
+
+variable [Fintype ι]
+
+/-- Expected temporary-impact cost `∑ k, η k * (v k) ^ 2` of the schedule `v`. -/
+def impactCost (η v : ι → ℝ) : ℝ := ∑ k, η k * v k ^ 2
+
+/-- A schedule `v` is feasible for caps `c` and target `X` if it never buys, respects every
+participation cap, and sells exactly `X` in total. -/
+def IsFeasibleSchedule (c : ι → ℝ) (X : ℝ) (v : ι → ℝ) : Prop :=
+  (∀ k, 0 ≤ v k) ∧ (∀ k, v k ≤ c k) ∧ ∑ k, v k = X
+
+/-- A schedule is optimal if it is feasible and no feasible schedule has lower impact cost. -/
+def IsOptimalSchedule (η c : ι → ℝ) (X : ℝ) (v : ι → ℝ) : Prop :=
+  IsFeasibleSchedule c X v ∧ ∀ w, IsFeasibleSchedule c X w → impactCost η v ≤ impactCost η w
 
 /-- The clipped allocation is feasible as soon as it sells the target. -/
 theorem isFeasibleSchedule_clippedSchedule {η c : ι → ℝ} {μ X : ℝ} (hη : ∀ k, 0 < η k)
@@ -246,12 +249,11 @@ theorem IsOptimalSchedule.exists_mul_eq {η c v : ι → ℝ} {X : ℝ} (hη : �
       rcases min_choice (c k) (μ / η k) with h | h
       · exact absurd h (ne_of_lt hk)
       · exact h
-    rw [clippedSchedule_apply, hmin]
-    field_simp
+    rw [clippedSchedule_apply, hmin, mul_div_assoc', mul_div_cancel_left₀ μ (hη k).ne']
   · rw [clippedSchedule_apply]
     calc η k * min (c k) (μ / η k) ≤ η k * (μ / η k) :=
           mul_le_mul_of_nonneg_left (min_le_right _ _) (hη k).le
-      _ = μ := by field_simp
+      _ = μ := by rw [mul_div_assoc', mul_div_cancel_left₀ μ (hη k).ne']
 
 /-- An optimal schedule equalizes marginal impact cost `η k * v k` across periods whose cap is
 slack. -/
@@ -307,7 +309,7 @@ theorem isOptimalSchedule_vwap [Nonempty ι] {V : ι → ℝ} {a ρ X : ℝ} (hV
   refine isOptimalSchedule_clippedSchedule (fun k ↦ div_pos ha (hV k))
     (fun k ↦ mul_nonneg hρ (hV k).le) (div_nonneg (mul_nonneg ha.le hX₀) hS.le) ?_
   rw [← heq]
-  show ∑ k, X / (∑ j, V j) * V k = X
+  change ∑ k, X / (∑ j, V j) * V k = X
   rw [← Finset.mul_sum]
   have := hS.ne'
   field_simp
