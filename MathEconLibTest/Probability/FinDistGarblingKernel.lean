@@ -76,4 +76,51 @@ theorem pullback_stays_in_range (K : Bool → FinDist Bool)
       ∧ ∑ z, (K x.2).pmf z * f (x.1, z) ≤ 1 :=
   pullback_mem_Icc K f hf₀ hf₁ x
 
+/-- Positive control: per-state score-regret certificates compose at a prior
+with the prior-weighted budget, for joint TV, every `[0, 1]` state-and-signal
+payoff, and after garbling both experiments through one kernel. -/
+theorem prior_joint_certificate_composes {c : ℝ} (hc : 0 < c)
+    (π : FinDist Bool) (P Q : Bool → FinDist Bool) (K : Bool → FinDist Bool)
+    (Δ : Bool → ℝ) (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ θ)
+    (f : Bool × Bool → ℝ) (hf₀ : ∀ x, 0 ≤ f x) (hf₁ : ∀ x, f x ≤ 1) :
+    tv (joint π P) (joint π Q) ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c)
+      ∧ |(∑ x, (joint π P) x * f x) - ∑ x, (joint π Q) x * f x|
+          ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c)
+      ∧ tv (joint π (fun θ => garble K (P θ)))
+            (joint π (fun θ => garble K (Q θ)))
+          ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c) :=
+  ⟨tv_joint_le_sqrt_of_regret hc π P Q Δ h,
+    abs_expect_joint_sub_le_sqrt_of_regret hc π P Q Δ h f hf₀ hf₁,
+    tv_joint_garbling_le_sqrt_of_regret hc π P Q K Δ h⟩
+
+/-- Sharpness control: for state-independent experiments the joint TV equals
+the common per-state TV at every prior, so the prior-weighted budget cannot be
+improved in general (Jensen is attained when per-state TVs agree on the
+prior's support). -/
+theorem joint_tv_constant_experiment (π : FinDist Bool)
+    (μ ν : FinDist Bool) :
+    tv (joint π (fun _ => μ)) (joint π (fun _ => ν)) = tv μ ν := by
+  rw [tv_joint_eq_sum, ← Finset.sum_mul]
+  have hπ1 : (∑ θ, π θ) = 1 := π.sum_one
+  rw [hπ1, one_mul]
+
+/-- Falsifier control: a certificate at a single state does not bound joint
+TV; the prior-weighted budget needs every state in the prior's support. -/
+theorem single_state_certificate_insufficient :
+    ∃ (π : FinDist Bool) (P Q : Bool → FinDist Bool),
+      (∀ c : ℝ, c * (tv (P true) (Q true)) ^ 2 ≤ 0)
+        ∧ tv (joint π P) (joint π Q) = 1 :=
+  tv_joint_single_state_certificate_insufficient
+
+/-- Boundary control: zero per-state regret at a positive constant forces
+exact joint recovery, and a uniform budget works at every prior. -/
+theorem zero_regret_exact_joint_recovery {c Δ : ℝ} (hc : 0 < c)
+    (π : FinDist Bool) (P Q : Bool → FinDist Bool)
+    (h0 : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ 0)
+    (hΔ : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ) :
+    tv (joint π P) (joint π Q) = 0
+      ∧ tv (joint π P) (joint π Q) ≤ Real.sqrt (Δ / c) :=
+  ⟨tv_joint_eq_zero_of_regret_le_zero hc π P Q h0,
+    tv_joint_le_sqrt_of_regret_uniform hc π P Q hΔ⟩
+
 end MathEconLibTest.FinDistGarblingKernel

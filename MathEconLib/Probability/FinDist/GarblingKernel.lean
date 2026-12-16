@@ -44,6 +44,13 @@ be dropped.
   `Q θ`. This is one direction of Blackwell's garbling order; the converse
   (value dominance for all decision problems implies a garbling) is Blackwell's
   theorem and is **not** proved here.
+* `tv_joint_le_sqrt_of_regret` (prior-joint recovery): per-state score-regret
+  certificates `c * TV(P θ, Q θ) ^ 2 ≤ Δ θ` compose at a prior `π` to
+  `TV(joint π P, joint π Q) ≤ √((∑ θ, π θ * Δ θ) / c)` — the regret budget is
+  the prior-weighted average, via `tv_joint_eq_sum` (joint TV is the
+  prior-weighted average of per-state TVs) and Jensen. Uniform-budget,
+  `[0, 1]`-payoff, and garbled-joint corollaries follow; a certificate at a
+  single state does not suffice (`tv_joint_single_state_certificate_insufficient`).
 * `expect_joint_garbling`: every payoff `f` on state and coarse signal has the
   same expectation under the coarse joint law as its kernel pullback under the
   fine joint law, and the pullback of a `[0, 1]` payoff is a `[0, 1]` payoff
@@ -338,6 +345,129 @@ theorem tv_joint_garbling_le (π : FinDist Θ) (P Q : Θ → FinDist Y)
   simp only [FinDist.pmf_eq_coe] at hsum
   unfold tv
   linarith
+
+/-- Joint total variation at a prior is exactly the prior-weighted average of
+the per-state total variations: the prior is common to both experiments, so it
+factors out of every coordinate difference. -/
+theorem tv_joint_eq_sum (π : FinDist Θ) (P Q : Θ → FinDist Y) :
+    tv (joint π P) (joint π Q) = ∑ θ, π θ * tv (P θ) (Q θ) := by
+  unfold tv
+  rw [Fintype.sum_prod_type, Finset.sum_div]
+  refine Finset.sum_congr rfl fun θ _ => ?_
+  have hθ : (∑ y, |(joint π P) (θ, y) - (joint π Q) (θ, y)|)
+      = π θ * ∑ y, |(P θ) y - (Q θ) y| := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun y _ => ?_
+    simp only [joint_apply, ← mul_sub, abs_mul,
+      abs_of_nonneg (show 0 ≤ π θ from π.nonneg θ)]
+  rw [hθ]
+  ring
+
+/-- **Prior-joint score-regret recovery.** Per-state certificates
+`c * TV(P θ, Q θ) ^ 2 ≤ Δ θ` at a positive constant `c` compose at any prior
+`π` to a joint-law bound with the prior-weighted regret budget:
+`TV(joint π P, joint π Q) ≤ √((∑ θ, π θ * Δ θ) / c)`. The budget is the
+prior average of the per-state budgets, not their maximum: joint TV is the
+prior average of per-state TVs (`tv_joint_eq_sum`), and Jensen
+(Cauchy–Schwarz) bounds the square of that average by the average of squares.
+States outside the prior's support cost nothing; a certificate at one state
+alone does not suffice (`tv_joint_single_state_certificate_insufficient`). -/
+theorem tv_joint_le_sqrt_of_regret {c : ℝ} (hc : 0 < c) (π : FinDist Θ)
+    (P Q : Θ → FinDist Y) (Δ : Θ → ℝ)
+    (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ θ) :
+    tv (joint π P) (joint π Q) ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c) := by
+  refine tv_le_sqrt_of_regret hc ?_
+  rw [tv_joint_eq_sum]
+  have hJ : (∑ θ, π θ * tv (P θ) (Q θ)) ^ 2
+      ≤ ∑ θ, π θ * (tv (P θ) (Q θ)) ^ 2 := by
+    have hcs := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul Finset.univ
+      (r := fun θ => π θ * tv (P θ) (Q θ)) (f := fun θ => π θ)
+      (g := fun θ => π θ * (tv (P θ) (Q θ)) ^ 2)
+      (fun θ _ => π.nonneg θ)
+      (fun θ _ => mul_nonneg (π.nonneg θ) (sq_nonneg _))
+      (fun θ _ => le_of_eq (by ring))
+    have hπ1 : (∑ θ, π θ) = 1 := π.sum_one
+    rwa [hπ1, one_mul] at hcs
+  calc c * (∑ θ, π θ * tv (P θ) (Q θ)) ^ 2
+      ≤ c * ∑ θ, π θ * (tv (P θ) (Q θ)) ^ 2 :=
+        mul_le_mul_of_nonneg_left hJ hc.le
+    _ = ∑ θ, π θ * (c * (tv (P θ) (Q θ)) ^ 2) := by
+        rw [Finset.mul_sum]
+        exact Finset.sum_congr rfl fun θ _ => by ring
+    _ ≤ ∑ θ, π θ * Δ θ :=
+        Finset.sum_le_sum fun θ _ =>
+          mul_le_mul_of_nonneg_left (h θ) (π.nonneg θ)
+
+/-- Uniform-budget form: one regret bound `Δ` valid at every state gives
+`TV(joint π P, joint π Q) ≤ √(Δ / c)` at every prior. The weighted form
+`tv_joint_le_sqrt_of_regret` is sharper when the budgets vary by state. -/
+theorem tv_joint_le_sqrt_of_regret_uniform {c Δ : ℝ} (hc : 0 < c)
+    (π : FinDist Θ) (P Q : Θ → FinDist Y)
+    (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ) :
+    tv (joint π P) (joint π Q) ≤ Real.sqrt (Δ / c) := by
+  refine (tv_joint_le_sqrt_of_regret hc π P Q (fun _ => Δ) h).trans
+    (le_of_eq ?_)
+  have hsum : (∑ θ, π θ * Δ) = Δ := by
+    have hπ1 : (∑ θ, π θ) = 1 := π.sum_one
+    rw [← Finset.sum_mul, hπ1, one_mul]
+  rw [hsum]
+
+/-- Every `[0, 1]` payoff on state and signal loses at most the prior-joint
+recovery bound `√((∑ θ, π θ * Δ θ) / c)` under per-state score-regret
+certificates: garbling loss at the prior certifies recovery for every bounded
+payoff problem, not only signal-only ones. -/
+theorem abs_expect_joint_sub_le_sqrt_of_regret {c : ℝ} (hc : 0 < c)
+    (π : FinDist Θ) (P Q : Θ → FinDist Y) (Δ : Θ → ℝ)
+    (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ θ)
+    (f : Θ × Y → ℝ) (hf₀ : ∀ x, 0 ≤ f x) (hf₁ : ∀ x, f x ≤ 1) :
+    |(∑ x, (joint π P) x * f x) - ∑ x, (joint π Q) x * f x|
+      ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c) :=
+  (abs_expect_sub_le_tv _ _ f hf₀ hf₁).trans
+    (tv_joint_le_sqrt_of_regret hc π P Q Δ h)
+
+/-- **Composition with Blackwell garbling.** The prior-joint recovery bound
+survives garbling both experiments through one state-independent kernel:
+score-regret recovery and the Blackwell order compose, with the same
+prior-weighted budget. -/
+theorem tv_joint_garbling_le_sqrt_of_regret {c : ℝ} (hc : 0 < c)
+    (π : FinDist Θ) (P Q : Θ → FinDist Y) (K : Y → FinDist Z) (Δ : Θ → ℝ)
+    (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ Δ θ) :
+    tv (joint π (fun θ => garble K (P θ)))
+        (joint π (fun θ => garble K (Q θ)))
+      ≤ Real.sqrt ((∑ θ, π θ * Δ θ) / c) :=
+  (tv_joint_garbling_le π P Q K).trans
+    (tv_joint_le_sqrt_of_regret hc π P Q Δ h)
+
+/-- Boundary: zero per-state regret at a positive constant forces exact
+joint recovery at every prior. -/
+theorem tv_joint_eq_zero_of_regret_le_zero {c : ℝ} (hc : 0 < c)
+    (π : FinDist Θ) (P Q : Θ → FinDist Y)
+    (h : ∀ θ, c * (tv (P θ) (Q θ)) ^ 2 ≤ 0) :
+    tv (joint π P) (joint π Q) = 0 := by
+  have hle := tv_joint_le_sqrt_of_regret hc π P Q (fun _ => 0) h
+  simp only [mul_zero, Finset.sum_const_zero, zero_div, Real.sqrt_zero] at hle
+  exact le_antisymm hle (tv_nonneg _ _)
+
+/-- **Falsifier: a single-state certificate does not suffice.** The experiments
+agree exactly at state `true` (zero regret there at every constant), yet at the
+prior concentrated on `false`, where they are opposite point masses, the joint
+laws have `TV = 1`. The prior-weighted budget in
+`tv_joint_le_sqrt_of_regret` is therefore essential: every state in the
+prior's support must carry a certificate. -/
+theorem tv_joint_single_state_certificate_insufficient :
+    ∃ (π : FinDist Bool) (P Q : Bool → FinDist Bool),
+      (∀ c : ℝ, c * (tv (P true) (Q true)) ^ 2 ≤ 0)
+        ∧ tv (joint π P) (joint π Q) = 1 := by
+  refine ⟨FinDist.pure false, fun θ => FinDist.pure θ,
+    fun _ => FinDist.pure true, ?_, ?_⟩
+  · intro c
+    simp [tv_self]
+  · rw [tv_joint_eq_sum, Fintype.sum_bool]
+    have htv : tv (FinDist.pure false) (FinDist.pure true) = 1 := by
+      unfold tv
+      rw [Fintype.sum_bool]
+      norm_num
+    simp [htv]
 
 end Experiment
 
