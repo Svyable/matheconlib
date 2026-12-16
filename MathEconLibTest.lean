@@ -43,6 +43,7 @@ import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.BellmanOperator
 import MathEconLibTest.DynamicProgramming.Shapley
+import MathEconLibTest.DynamicProgramming.StateDependentDiscount
 import MathEconLibTest.DynamicProgramming.ShapleyMatchingPennies
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Berge
