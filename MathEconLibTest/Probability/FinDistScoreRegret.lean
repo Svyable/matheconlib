@@ -65,12 +65,46 @@ theorem self_regret_zero (μ : FinDist Bool) :
   refine ⟨tv_self μ, ?_⟩
   simp [brierRegret]
 
-/-- The log-score corollary is hypothesis-shaped: from an assumed `PinskerBound` it yields
-the dimension-free bound. This does not prove Pinsker. -/
-theorem log_bound_from_assumed_pinsker (hP : PinskerBound Bool)
+/-- Positive control: the log-score corollary is unconditional — finite Pinsker is proved
+(`two_mul_tv_sq_le_logRegret`), no assumed `PinskerBound`. -/
+theorem log_bound_unconditional
     (μ ν : FinDist Bool) (hsupp : ∀ a, ν a = 0 → μ a = 0) {Δ : ℝ}
     (hΔ : logRegret μ ν ≤ Δ) : tv μ ν ≤ Real.sqrt (Δ / 2) :=
-  tv_le_sqrt_logRegret_div_two_of_pinsker hP μ ν hsupp hΔ
+  tv_le_sqrt_logRegret_div_two μ ν hsupp hΔ
+
+/-- Positive control, binary Pinsker at the endpoints `p = 1`, `q = 1 / 2` and
+`p = 0`, `q = 1 / 2`: both give `1 / 2 ≤ log 2`. -/
+theorem binary_pinsker_endpoints :
+    (2 : ℝ) * (1 - 1 / 2) ^ 2
+        ≤ 1 * Real.log (1 / (1 / 2)) + (1 - 1) * Real.log ((1 - 1) / (1 - 1 / 2))
+      ∧ (2 : ℝ) * (0 - 1 / 2) ^ 2
+        ≤ 0 * Real.log (0 / (1 / 2)) + (1 - 0) * Real.log ((1 - 0) / (1 - 1 / 2)) :=
+  ⟨binaryPinsker (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num),
+    binaryPinsker (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num)⟩
+
+/-- Boundary control `p = q`: binary Pinsker is `0 ≤ 0`, and the constant `2` is the
+sharp limit as `p → q` at `q = 1 / 2` (see `binaryPinsker`). -/
+theorem binary_pinsker_diagonal (q : ℝ) (hq0 : 0 ≤ q) (hq1 : q ≤ 1) :
+    (2 : ℝ) * (q - q) ^ 2
+      ≤ q * Real.log (q / q) + (1 - q) * Real.log ((1 - q) / (1 - q)) :=
+  binaryPinsker hq0 hq1 hq0 hq1 (fun h => h) (fun h => h)
+
+/-- Boundary control `Δ = 0` for log score: nonpositive log regret with the support
+condition forces exact recovery. -/
+theorem log_zero_regret_exact_recovery (μ ν : FinDist Bool)
+    (hsupp : ∀ a, ν a = 0 → μ a = 0) (hΔ : logRegret μ ν ≤ 0) : tv μ ν = 0 := by
+  have h := tv_le_sqrt_logRegret_div_two μ ν hsupp hΔ
+  rw [zero_div, Real.sqrt_zero] at h
+  exact le_antisymm h (tv_nonneg μ ν)
+
+/-- Falsifier control: binary Pinsker needs its endpoint support conditions. At
+`p = 1`, `q = 0` the `log 0 = 0` convention gives RHS `0 < 2 = LHS`. -/
+theorem binary_pinsker_needs_support :
+    ¬ (2 : ℝ) * (1 - 0) ^ 2
+      ≤ 1 * Real.log (1 / 0) + (1 - 1) * Real.log ((1 - 1) / (1 - 0)) := by
+  norm_num
 
 /-- Composition smoke test: the general interface feeds the replay bound at
 `η = √(Δ / c)`. -/
