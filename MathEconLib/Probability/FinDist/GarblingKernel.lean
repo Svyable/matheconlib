@@ -34,8 +34,9 @@ be dropped.
 * `brierRegret_not_contracts` (falsifier): Brier regret itself does **not**
   contract under garbling — merging coordinates can increase squared mass
   error — so the certificate travels through total variation, not through the
-  coarse Brier regret. (Log regret does contract classically, by the log-sum
-  inequality; that direction is not proved here.)
+  coarse Brier regret. Log regret does contract (`logRegret_garble_le`, the
+  log-sum inequality), under the support condition, which is essential
+  (`logRegret_garble_support_necessary`).
 * `tv_garble_le_sqrt_of_regret`, `abs_expect_garble_sub_le_sqrt_of_regret`: a
   score-regret certificate on the fine laws transfers through any garbling kernel
   to the coarse laws, composing `tv_garble_le` with the `ScoreRegret` interface.
@@ -64,8 +65,8 @@ Everything here is classical: Blackwell (1953) garbling, data processing for tot
 variation, Jensen for the Brier score. No novelty is claimed; the contribution is
 the exact Lean interface connecting a general experiment and garbling kernel to
 the `ScoreRegret` certificate, closing the residual named in that file. The
-remaining wall is the converse Blackwell direction (dominance ⇒ garbling) and
-log-regret data processing.
+remaining wall is the converse Blackwell direction (dominance ⇒ garbling);
+log-regret data processing is proved here (`logRegret_garble_le`).
 
 ## References
 
@@ -149,8 +150,8 @@ coordinates can increase the squared mass error: with `μ = (1/2, 1/2, 0)`,
 `brierRegret μ ν = 3 / 2` but the garbled pair `(1, 0)`, `(0, 1)` has
 `brierRegret = 2`. So the regret certificate must be carried on the fine laws
 and transferred through total variation (`tv_garble_le_sqrt_of_regret`), not
-through the Brier regret of the coarse laws. (Log regret does contract
-classically, by the log-sum inequality; not proved here.) -/
+through the Brier regret of the coarse laws. Log regret does contract, by the
+log-sum inequality (`logRegret_garble_le`). -/
 theorem brierRegret_not_contracts :
     ∃ (K : Fin 3 → FinDist Bool) (μ ν : FinDist (Fin 3)),
       brierRegret μ ν < brierRegret (garble K μ) (garble K ν) := by
@@ -470,5 +471,206 @@ theorem tv_joint_single_state_certificate_insufficient :
     simp [htv]
 
 end Experiment
+
+section LogRegretDPI
+
+/-- **Log-sum inequality, finite form.** For nonnegative `a b` with the support
+condition `b i = 0 → a i = 0`,
+`(∑ i, a i) * log ((∑ i, a i) / (∑ i, b i)) ≤ ∑ i, a i * log (a i / b i)`.
+Proof: `log x ≥ 1 - x⁻¹` at `x = (a i / b i) / (A / B)` gives the per-term bound
+`a i * log (A / B) ≤ a i * log (a i / b i) - a i + A * b i / B`, and the
+correction terms sum to zero. -/
+private theorem logSum_le {ι : Type*} [Fintype ι] (a b : ι → ℝ)
+    (ha : ∀ i, 0 ≤ a i) (hb : ∀ i, 0 ≤ b i)
+    (hsupp : ∀ i, b i = 0 → a i = 0) :
+    (∑ i, a i) * Real.log ((∑ i, a i) / (∑ i, b i))
+      ≤ ∑ i, a i * Real.log (a i / b i) := by
+  set A := ∑ i, a i with hA
+  set B := ∑ i, b i with hB
+  have hA0 : 0 ≤ A := Finset.sum_nonneg fun i _ => ha i
+  rcases eq_or_lt_of_le hA0 with hAeq | hApos
+  · have hai : ∀ i, a i = 0 := by
+      have h := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (fun i _ => ha i)).mp hAeq.symm
+      exact fun i => h i (Finset.mem_univ i)
+    simp [hai, ← hAeq]
+  · have hBpos : 0 < B := by
+      rcases eq_or_lt_of_le (Finset.sum_nonneg fun i _ => hb i : (0 : ℝ) ≤ B)
+        with hBeq | hBpos
+      · exfalso
+        have hbi : ∀ i, b i = 0 := by
+          have h := (Finset.sum_eq_zero_iff_of_nonneg
+            (s := Finset.univ) (fun i _ => hb i)).mp hBeq.symm
+          exact fun i => h i (Finset.mem_univ i)
+        have : A = 0 :=
+          Finset.sum_eq_zero fun i _ => hsupp i (hbi i)
+        linarith
+      · exact hBpos
+    have hterm : ∀ i, a i * Real.log (A / B)
+        ≤ a i * Real.log (a i / b i) - a i + A * b i / B := by
+      intro i
+      rcases eq_or_lt_of_le (ha i) with hai | haipos
+      · rw [← hai]
+        simp [div_nonneg (mul_nonneg hA0 (hb i)) hBpos.le]
+      · have hbipos : 0 < b i := by
+          rcases eq_or_lt_of_le (hb i) with hbi | hbipos
+          · rw [hsupp i hbi.symm] at haipos
+            exact absurd haipos (lt_irrefl 0)
+          · exact hbipos
+        have hx : (0 : ℝ) < (a i / b i) / (A / B) :=
+          div_pos (div_pos haipos hbipos) (div_pos hApos hBpos)
+        have hlog := Real.one_sub_inv_le_log_of_pos hx
+        rw [Real.log_div (div_ne_zero haipos.ne' hbipos.ne')
+          (div_ne_zero hApos.ne' hBpos.ne')] at hlog
+        have hinv : a i * ((a i / b i) / (A / B))⁻¹ = A * b i / B := by
+          field_simp
+        have hmul := mul_le_mul_of_nonneg_left hlog haipos.le
+        rw [mul_sub, mul_one, hinv, mul_sub] at hmul
+        linarith
+    calc A * Real.log (A / B)
+        = ∑ i, a i * Real.log (A / B) := by
+          rw [← Finset.sum_mul]
+      _ ≤ ∑ i, (a i * Real.log (a i / b i) - a i + A * b i / B) :=
+          Finset.sum_le_sum fun i _ => hterm i
+      _ = ∑ i, a i * Real.log (a i / b i) := by
+          have hcorr : ∑ i, A * b i / B = A := by
+            rw [← Finset.sum_div, ← Finset.mul_sum, ← hB]
+            field_simp
+          rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← hA, hcorr]
+          ring
+
+/-- Garbling preserves the support condition: if `ν` vanishes wherever `μ`
+does not, the same holds after any kernel. -/
+theorem garble_support (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (hsupp : ∀ y, ν y = 0 → μ y = 0) (z : Z) :
+    garble K ν z = 0 → garble K μ z = 0 := by
+  intro hz
+  rw [garble_apply] at hz ⊢
+  rw [Finset.sum_eq_zero_iff_of_nonneg
+    (fun y _ => mul_nonneg (show (0 : ℝ) ≤ ν y from ν.nonneg y)
+      (show (0 : ℝ) ≤ K y z from (K y).nonneg z))] at hz
+  refine Finset.sum_eq_zero fun y _ => ?_
+  have hy := hz y (Finset.mem_univ y)
+  rcases mul_eq_zero.mp hy with hν | hK
+  · rw [hsupp y hν, zero_mul]
+  · rw [hK, mul_zero]
+
+/-- **Data processing for log regret.** Garbling both laws through the same
+state-independent kernel cannot increase log regret (the finite KL
+divergence), under the support condition. This is the classical log-sum
+inequality applied at each coarse signal; contrast
+`brierRegret_not_contracts`, where merging coordinates can increase Brier
+regret. The support hypothesis is essential for this definition
+(`logRegret_garble_support_necessary`): without it the `log 0 = 0` convention
+undercharges mass where `ν` vanishes, and garbling can expose the debt. -/
+theorem logRegret_garble_le (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (hsupp : ∀ y, ν y = 0 → μ y = 0) :
+    logRegret (garble K μ) (garble K ν) ≤ logRegret μ ν := by
+  have hterm : ∀ y z, (μ y * K y z) * Real.log ((μ y * K y z) / (ν y * K y z))
+      = K y z * (μ y * Real.log (μ y / ν y)) := by
+    intro y z
+    by_cases hK : K y z = 0
+    · simp [hK]
+    · by_cases hμ : μ y = 0
+      · simp [hμ]
+      · have hν : ν y ≠ 0 := fun h => hμ (hsupp y h)
+        rw [mul_div_mul_right _ _ hK]
+        ring
+  calc logRegret (garble K μ) (garble K ν)
+      = ∑ z, (∑ y, μ y * K y z)
+          * Real.log ((∑ y, μ y * K y z) / (∑ y, ν y * K y z)) := rfl
+    _ ≤ ∑ z, ∑ y, (μ y * K y z)
+          * Real.log ((μ y * K y z) / (ν y * K y z)) := by
+        refine Finset.sum_le_sum fun z _ => logSum_le _ _
+          (fun y => mul_nonneg (show (0 : ℝ) ≤ μ y from μ.nonneg y)
+            (show (0 : ℝ) ≤ K y z from (K y).nonneg z))
+          (fun y => mul_nonneg (show (0 : ℝ) ≤ ν y from ν.nonneg y)
+            (show (0 : ℝ) ≤ K y z from (K y).nonneg z))
+          (fun y hy => by
+            rcases mul_eq_zero.mp hy with hν | hK
+            · rw [hsupp y hν, zero_mul]
+            · rw [hK, mul_zero])
+    _ = ∑ y, ∑ z, K y z * (μ y * Real.log (μ y / ν y)) := by
+        rw [Finset.sum_comm]
+        exact Finset.sum_congr rfl fun y _ =>
+          Finset.sum_congr rfl fun z _ => hterm y z
+    _ = logRegret μ ν := by
+        unfold logRegret
+        refine Finset.sum_congr rfl fun y _ => ?_
+        have hK1 : (∑ z, K y z) = 1 := (K y).sum_one
+        rw [← Finset.sum_mul, hK1, one_mul]
+
+/-- The log-regret budget itself transfers through garbling: a fine-law budget
+`logRegret μ ν ≤ Δ` certifies the same budget for the coarse laws. For Brier
+regret this is false (`brierRegret_not_contracts`); only the TV consequence
+transfers there. -/
+theorem logRegret_garble_le_of_le {Δ : ℝ} (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (hsupp : ∀ y, ν y = 0 → μ y = 0) (hΔ : logRegret μ ν ≤ Δ) :
+    logRegret (garble K μ) (garble K ν) ≤ Δ :=
+  (logRegret_garble_le K μ ν hsupp).trans hΔ
+
+/-- Dimension-free recovery after garbling, certified on the coarse laws:
+fine log regret at most `Δ` bounds coarse total variation by `√(Δ / 2)`, via
+data processing for log regret (`logRegret_garble_le`) and Pinsker on the
+garbled pair. The same bound follows from `tv_garble_le` and Pinsker on the
+fine pair; this route additionally certifies the coarse log-regret budget
+itself (`logRegret_garble_le_of_le`). -/
+theorem tv_garble_le_sqrt_of_logRegret {Δ : ℝ} (K : Y → FinDist Z) (μ ν : FinDist Y)
+    (hsupp : ∀ y, ν y = 0 → μ y = 0) (hΔ : logRegret μ ν ≤ Δ) :
+    tv (garble K μ) (garble K ν) ≤ Real.sqrt (Δ / 2) :=
+  tv_le_sqrt_logRegret_div_two _ _ (garble_support K μ ν hsupp)
+    (logRegret_garble_le_of_le K μ ν hsupp hΔ)
+
+/-- Boundary: a constant kernel collapses log regret to zero — both coarse
+laws equal the kernel's law. Under support the fine log regret is nonnegative
+(`logRegret_nonneg_of_support`), so this is the extreme of contraction,
+matching `tv_garble_const_collapse`. -/
+theorem logRegret_garble_const (ν₀ : FinDist Z) (μ ν : FinDist Y) :
+    logRegret (garble (fun _ => ν₀) μ) (garble (fun _ => ν₀) ν) = 0 := by
+  rw [garble_const, garble_const, logRegret_self]
+
+/-- Boundary: the identity kernel attains equality in data processing for log
+regret, so the contraction constant `1` is sharp. -/
+theorem logRegret_garble_pure [DecidableEq Y] (μ ν : FinDist Y) :
+    logRegret (garble FinDist.pure μ) (garble FinDist.pure ν)
+      = logRegret μ ν := by
+  rw [garble_pure, garble_pure]
+
+/-- **Falsifier: the support hypothesis in `logRegret_garble_le` cannot be
+dropped.** With `μ` uniform on `Bool`, `ν = pure true`, the `log 0 = 0`
+convention charges nothing for the mass `μ` puts on `false`, so
+`logRegret μ ν = (1 / 2) * log (1 / 2) < 0`. A constant kernel merges both
+laws to the same point mass, whose log regret is `0`: garbling strictly
+increases log regret. The support condition is exactly what makes
+`logRegret` the KL divergence rather than an undercharge. -/
+theorem logRegret_garble_support_necessary :
+    ∃ (K : Bool → FinDist Bool) (μ ν : FinDist Bool),
+      (¬ ∀ y, ν y = 0 → μ y = 0)
+        ∧ logRegret μ ν < logRegret (garble K μ) (garble K ν) := by
+  let μ : FinDist Bool :=
+    ⟨fun _ => 1 / 2, by
+      constructor
+      · intro b
+        norm_num
+      · rw [Fintype.sum_bool]
+        norm_num⟩
+  refine ⟨fun _ => FinDist.pure true, μ, FinDist.pure true, ?_, ?_⟩
+  · intro hsupp
+    have h := hsupp false (by simp)
+    have hμf : μ false = 1 / 2 := rfl
+    rw [hμf] at h
+    norm_num at h
+  · rw [logRegret_garble_const]
+    have hμ : ∀ b, μ b = 1 / 2 := fun _ => rfl
+    have hval : logRegret μ (FinDist.pure true) = (1 / 2) * Real.log (1 / 2) := by
+      unfold logRegret
+      rw [Fintype.sum_bool]
+      simp [hμ]
+    rw [hval]
+    have hlog : Real.log (1 / 2 : ℝ) < 0 :=
+      Real.log_neg (by norm_num) (by norm_num)
+    linarith
+
+end LogRegretDPI
 
 end MathEconLib.Probability.GarblingKernel
