@@ -45,6 +45,7 @@ import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.CappedOccupancyAxioms
 import MathEconLibTest.DynamicProgramming.OccupancySimulationAxioms
 import MathEconLibTest.DynamicProgramming.ReplaySimulation
+import MathEconLibTest.DynamicProgramming.SurvivalProductAxioms
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
