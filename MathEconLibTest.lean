@@ -43,6 +43,7 @@ import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.CappedOccupancyAxioms
+import MathEconLibTest.DynamicProgramming.CappedScoreRegretAxioms
 import MathEconLibTest.DynamicProgramming.OccupancySimulationAxioms
 import MathEconLibTest.DynamicProgramming.ReplaySimulation
 import MathEconLibTest.DynamicProgramming.SurvivalProductAxioms
