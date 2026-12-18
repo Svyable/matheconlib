@@ -44,6 +44,9 @@ square completion to certify the inequality.
 
 ## Mathematical and empirical scope
 
+The fork-only Lean module is `Research.SharedRegimeExecution` (run
+`lake build +Research.SharedRegimeExecution` from the repository root).
+
 The Lean file checks the exact two-window equivalence, explicit interior
 counterexample formula, and both synthetic failure modes. This certificate
 does not establish calibration, realized execution quality, an optimal

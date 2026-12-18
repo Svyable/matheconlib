@@ -32,3 +32,8 @@ name = "MathEconLibTest"
 
 [[lean_lib]]
 name = "MathEconLibExamples"
+
+# Fork-only research: registered for the all-source audit, not a default target.
+[[lean_lib]]
+name = "Research"
+roots = ["Research.SharedRegimeExecution"]
