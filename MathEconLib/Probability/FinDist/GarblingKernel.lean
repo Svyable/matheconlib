@@ -43,8 +43,9 @@ be dropped.
 * `IsGarblingOf Q P`: experiment `Q : Θ → FinDist Z` is a garbling of experiment
   `P : Θ → FinDist Y` when one state-independent kernel pushes every `P θ` to
   `Q θ`. This is one direction of Blackwell's garbling order; the converse
-  (value dominance for all decision problems implies a garbling) is Blackwell's
-  theorem and is **not** proved here.
+  (value dominance for all decision problems implies a garbling, under a
+  full-support prior) is `isGarblingOf_of_forall_decisionValue_le` in
+  `MathEconLib.Decision.BlackwellOrder`.
 * `tv_joint_le_sqrt_of_regret` (prior-joint recovery): per-state score-regret
   certificates `c * TV(P θ, Q θ) ^ 2 ≤ Δ θ` compose at a prior `π` to
   `TV(joint π P, joint π Q) ≤ √((∑ θ, π θ * Δ θ) / c)` — the regret budget is
@@ -64,9 +65,11 @@ be dropped.
 Everything here is classical: Blackwell (1953) garbling, data processing for total
 variation, Jensen for the Brier score. No novelty is claimed; the contribution is
 the exact Lean interface connecting a general experiment and garbling kernel to
-the `ScoreRegret` certificate, closing the residual named in that file. The
-remaining wall is the converse Blackwell direction (dominance ⇒ garbling);
-log-regret data processing is proved here (`logRegret_garble_le`).
+the `ScoreRegret` certificate, closing the residual named in that file.
+Log-regret data processing is proved here (`logRegret_garble_le`); its exact
+equality case (garbling is sufficient for the pair) is in
+`MathEconLib.Probability.FinDist.LogRegretEquality`, and the converse Blackwell
+direction is in `MathEconLib.Decision.BlackwellOrder`.
 
 ## References
 
