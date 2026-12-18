@@ -47,7 +47,7 @@ Lean `v4.36.0`, Mathlib `v4.36.0`.
 
 ## Credits and prior work
 
-- G. Z. Gutin and P. R. Neary, *Note on the size of a stable matching*,
+- G. Z. Gutin, P. R. Neary and A. Yeo, *Note on the size of a stable matching*,
   https://arxiv.org/abs/2505.24637 (2025), prove the one-to-one case. This
   result extends theirs to matching with contracts.
 - A factor-one-half comparison for matroidal choice is known (Fleiner's matroid

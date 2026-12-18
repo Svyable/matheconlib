@@ -14,8 +14,8 @@ In a many-to-many matching market with contracts (Hatfield–Kominers 2017) wher
 agent's choice function satisfies substitutes and the law of aggregate demand, an
 outcome `A` that no single contract blocks satisfies `|Y| + |A ∩ Y| ≤ 2 |A|` for every
 individually rational outcome `Y`. The bound is tight, and neither condition on choice
-functions can be dropped. This extends Gutin and Neary (2025, arXiv:2505.24637),
-Theorems 1 and 3, from one-to-one matching to matching with contracts.
+functions can be dropped. This extends Gutin, Neary and Yeo (2025, arXiv:2505.24637),
+Theorems 1 and 3 of v1, from one-to-one matching to matching with contracts.
 
 Definitions are self-contained and use only Mathlib.
 -/

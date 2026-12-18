@@ -10,8 +10,8 @@ project:
     Hence every individually rational outcome is at most twice the size of
     every stable outcome, and |Y \ A| ≤ 2|A \ Y|. The bound is attained, and
     it fails without either the law of aggregate demand or substitutes: the
-    ratio is then unbounded. This extends the one-to-one theorems of Gutin
-    and Neary (2025) to matching with contracts. A factor-one-half comparison
+    ratio is then unbounded. This extends the one-to-one theorems of Gutin,
+    Neary and Yeo (2025) to matching with contracts. A factor-one-half comparison
     for matroidal choice is known (Fleiner; Yokoi 2021); substitutes with the
     law of aggregate demand is a strictly larger class. We found no statement
     of this bound in the contracts literature, but no historical priority is
@@ -24,9 +24,9 @@ classification:
   msc2020: ["91B68", "91A80", "68V15"]
 sources:
   - title: "Note on the size of a stable matching"
-    authors: ["G. Z. Gutin", "P. R. Neary"]
+    authors: ["G. Z. Gutin", "P. R. Neary", "A. Yeo"]
     id: "https://arxiv.org/abs/2505.24637"
-    location: "arXiv:2505.24637 (2025), Theorems 1 and 3"
+    location: "arXiv:2505.24637 (2025), Theorems 1 and 3 of v1"
     type: "preprint"
     relationship: "background"
     note: "One-to-one case. The present result generalizes their size comparison to many-to-many matching with contracts under substitutes and the law of aggregate demand, and to sets unblocked by single contracts."
@@ -127,4 +127,4 @@ alignment:
       lean: "StableSize.substitutes_necessary"
       module: "Solution"
       status: "exact"
-acknowledgements: "Gregory Gutin, Philip Neary, John William Hatfield, Scott Duke Kominers, Paul Milgrom, Tamás Fleiner, Yu Yokoi, the MathEconLib and Mathlib contributors, and the Lean community."
+acknowledgements: "Gregory Gutin, Philip Neary, Anders Yeo, John William Hatfield, Scott Duke Kominers, Paul Milgrom, Tamás Fleiner, Yu Yokoi, the MathEconLib and Mathlib contributors, and the Lean community."

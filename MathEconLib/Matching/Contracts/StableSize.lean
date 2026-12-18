@@ -23,7 +23,7 @@ markets. Without the law of aggregate demand, or without substitutability, the
 ratio `|Y| / |A|` is unbounded; see
 `MathEconLibTest.Matching.StableSize` for the two examples.
 
-The one-to-one case is Gutin and Neary (2025), Theorems 1 and 3.
+The one-to-one case is Gutin, Neary and Yeo (2025), Theorems 1 and 3.
 
 ## Main statements
 
@@ -52,7 +52,7 @@ to `T ⊆ A ∪ R` gives `|T| ≤ |A_i|`. Summing over agents gives
 
 ## References
 
-* Gregory Z. Gutin and Philip R. Neary, *Note on the size of a stable matching*
+* Gregory Z. Gutin, Philip R. Neary and Anders Yeo, *Note on the size of a stable matching*
   (2025), arXiv:2505.24637. https://arxiv.org/abs/2505.24637
 * John William Hatfield and Scott Duke Kominers, *Contract design and stability
   in many-to-many matching*, Games and Economic Behavior **101** (2017), 78–97.
