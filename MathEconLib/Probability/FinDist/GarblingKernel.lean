@@ -479,8 +479,9 @@ condition `b i = 0 → a i = 0`,
 `(∑ i, a i) * log ((∑ i, a i) / (∑ i, b i)) ≤ ∑ i, a i * log (a i / b i)`.
 Proof: `log x ≥ 1 - x⁻¹` at `x = (a i / b i) / (A / B)` gives the per-term bound
 `a i * log (A / B) ≤ a i * log (a i / b i) - a i + A * b i / B`, and the
-correction terms sum to zero. -/
-private theorem logSum_le {ι : Type*} [Fintype ι] (a b : ι → ℝ)
+correction terms sum to zero. Equality holds iff `a` is proportional to `b`
+(`logSum_eq_iff` in `MathEconLib.Probability.FinDist.LogRegretEquality`). -/
+theorem logSum_le {ι : Type*} [Fintype ι] (a b : ι → ℝ)
     (ha : ∀ i, 0 ≤ a i) (hb : ∀ i, 0 ≤ b i)
     (hsupp : ∀ i, b i = 0 → a i = 0) :
     (∑ i, a i) * Real.log ((∑ i, a i) / (∑ i, b i))
