@@ -45,9 +45,9 @@ theorem identity_kernel_preserves (μ ν : FinDist Bool) :
 laws agree, so the uniform law against a point mass loses strictly. -/
 theorem constant_kernel_strict (ν₀ : FinDist Bool) :
     logRegret (garble (fun _ => ν₀) (FinDist.pure true))
-        (garble (fun _ => ν₀) (FinDist.uniform Bool))
-      < logRegret (FinDist.pure true) (FinDist.uniform Bool) := by
-  have hsupp : ∀ y, (FinDist.uniform Bool) y = 0 → (FinDist.pure true) y = 0 := by
+        (garble (fun _ => ν₀) (FinDist.uniform (α := Bool)))
+      < logRegret (FinDist.pure true) (FinDist.uniform (α := Bool)) := by
+  have hsupp : ∀ y, (FinDist.uniform (α := Bool)) y = 0 → (FinDist.pure true) y = 0 := by
     intro y hy
     simp at hy
   refine lt_of_le_of_ne (logRegret_garble_le _ _ _ hsupp) fun heq => ?_

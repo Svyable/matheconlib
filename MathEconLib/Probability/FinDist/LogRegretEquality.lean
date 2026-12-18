@@ -13,7 +13,6 @@ import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.PushNeg
 import Mathlib.Tactic.Ring
 
 /-!
@@ -220,12 +219,12 @@ theorem logSum_eq_iff_support_necessary :
   · have hlog : Real.log (1 / 2 : ℝ) = -Real.log 2 := by
       rw [one_div, Real.log_inv]
     simp only [Fin.sum_univ_four, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons]
+      Matrix.cons_val_two, Matrix.cons_val_three]
     norm_num [hlog, Real.log_inv]
   · intro h
     have := h 3
     simp only [Fin.sum_univ_four, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons] at this
+      Matrix.cons_val_two, Matrix.cons_val_three] at this
     norm_num at this
 
 end LogSumEquality
@@ -269,7 +268,7 @@ theorem logRegret_garble_eq_of_ratio (K : Y → FinDist Z) (μ ν : FinDist Y)
     (h : RatioPreserved K μ ν) :
     logRegret (garble K μ) (garble K ν) = logRegret μ ν := by
   rw [← logRegret_eq_sum_fiber K μ ν]
-  show ∑ z, garble K μ z * Real.log (garble K μ z / garble K ν z) = _
+  change ∑ z, garble K μ z * Real.log (garble K μ z / garble K ν z) = _
   refine Finset.sum_congr rfl fun z _ => ?_
   have hμK : ∀ y, 0 ≤ μ y * K y z := fun y =>
     mul_nonneg (show (0 : ℝ) ≤ μ y from μ.nonneg y)
@@ -366,7 +365,6 @@ theorem ratioPreserved_pure [DecidableEq Y] (μ ν : FinDist Y) :
     by_contra hne
     exact hK (by simp [hne])
   rw [hyz]
-  ring
 
 /-- Boundary: a constant kernel preserves log regret iff the two laws agree
 (under support). So every distinct pair loses strictly under a constant kernel,
@@ -380,7 +378,7 @@ theorem logRegret_garble_const_eq_iff (ν₀ : FinDist Z) (μ ν : FinDist Y)
   · intro h
     obtain ⟨z, hz⟩ : ∃ z, ν₀ z ≠ 0 := by
       by_contra hall
-      push_neg at hall
+      simp only [not_exists, not_not] at hall
       have h1 : ∑ z, ν₀ z = 1 := ν₀.sum_one
       simp [hall] at h1
     apply FinDist.ext
@@ -409,14 +407,14 @@ theorem logRegret_garble_eq_iff_support_necessary :
     · intro i
       fin_cases i <;> norm_num
     · simp only [Fin.sum_univ_four, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons]
+        Matrix.cons_val_two, Matrix.cons_val_three]
       norm_num⟩
   let ν : FinDist (Fin 4) := ⟨![2 / 3, 0, 1 / 6, 1 / 6], by
     constructor
     · intro i
       fin_cases i <;> norm_num
     · simp only [Fin.sum_univ_four, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons]
+        Matrix.cons_val_two, Matrix.cons_val_three]
       norm_num⟩
   have hμ : ∀ i, μ i = (![1 / 3, 1 / 3, 1 / 3, 0] : Fin 4 → ℝ) i := fun _ => rfl
   have hν : ∀ i, ν i = (![2 / 3, 0, 1 / 6, 1 / 6] : Fin 4 → ℝ) i := fun _ => rfl
@@ -429,7 +427,7 @@ theorem logRegret_garble_eq_iff_support_necessary :
       rw [one_div, Real.log_inv]
     unfold logRegret
     simp only [Fin.sum_univ_four, hμ, hν, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.cons_val_three, Matrix.head_cons]
+      Matrix.cons_val_two, Matrix.cons_val_three]
     norm_num [hlog, Real.log_inv]
   · intro h
     have h3 := h 3 () (by simp)
