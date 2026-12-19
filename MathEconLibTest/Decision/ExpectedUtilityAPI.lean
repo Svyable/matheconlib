@@ -56,6 +56,32 @@ example [DecidableEq Z] (R : CompletePreference (FinDist Z))
     HasExpectedUtilityRepresentation R.toPreference :=
   hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIndependentOn hC hDB hBD
 
+example [DecidableEq Z] (R : CompletePreference (FinDist Z))
+    (hC : IsMixtureContinuousOn degenerate R.toPreference)
+    (hDD : IsMixtureIndependentOn degenerate degenerate R.toPreference)
+    (hS : ∀ (z : Z), ∀ q ∈ (binary : Set (FinDist Z)), FinDist.pure z ~[R] q →
+      ∀ (r : FinDist Z) (α : unitInterval), 0 < (α : ℝ) →
+        FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r) :
+    HasExpectedUtilityRepresentation R.toPreference :=
+  hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_mixture_antisymmRel hC hDD hS
+
+example [DecidableEq Z] (hDB : IsMixtureIndependentOn degenerate binary R)
+    (hBD : IsMixtureIndependentOn binary degenerate R) {z : Z} {q : FinDist Z}
+    (hq : q ∈ (binary : Set (FinDist Z))) (hzq : FinDist.pure z ~[R] q) (r : FinDist Z)
+    {α : unitInterval} (hα : 0 < (α : ℝ)) :
+    FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r :=
+  hDB.mixture_antisymmRel_of_pure_antisymmRel hBD hq hzq r hα
+
+example [DecidableEq Z]
+    (hS : ∀ (z : Z), ∀ q ∈ (binary : Set (FinDist Z)), FinDist.pure z ~[R] q →
+      ∀ (r : FinDist Z) (α : unitInterval), 0 < (α : ℝ) →
+        FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r)
+    (m : Z → FinDist Z) (T : Finset Z) (hm : ∀ z, FinDist.pure z ~[R] m z)
+    (hmB : ∀ z, m z ∈ (binary : Set (FinDist Z))) (hmT : ∀ z y, (m z).pmf y ≠ 0 → y ∈ T)
+    (hT : ∀ t ∈ T, m t = FinDist.pure t) (p : FinDist Z) :
+    p ~[R] FinDist.finMixture p m :=
+  antisymmRel_finMixture_of_mixture_antisymmRel hS m T hm hmB hmT hT p
+
 example (R : CompletePreference (FinDist Z)) :
     HasExpectedUtilityRepresentation R.toPreference ↔
       IsMixtureContinuous R.toPreference ∧ IsMixtureIndependent R.toPreference :=
