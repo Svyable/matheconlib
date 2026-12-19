@@ -35,15 +35,18 @@ information, and characterizes exactly when nothing is lost.
 * `mutualInfo_garble_eq_iff` (exact equality case, **no hypotheses**): garbling
   preserves mutual information iff `PosteriorPreserved π P K`: for every state
   `θ`, fine signal `y`, and coarse signal `z` that `y` can reach, the joint
-  masses satisfy `π θ P θ y · m_K z = π θ (K P θ) z · m y`. Where the
-  denominators are positive this is `Pr(θ ∣ y) = Pr(θ ∣ z)`: the coarse signal
-  is a sufficient statistic for the state. `mutualInfo_garble_lt_iff` is the
-  strict form.
+  masses satisfy `π θ * P θ y * m_K z = π θ * garble K (P θ) z * m y`,
+  where `m := signalMarginal π P` and `m_K := garble K m`. Wherever both
+  marginal masses are positive, this says that the fine and coarse posteriors
+  agree on overlapping signals. `mutualInfo_garble_lt_iff` is the strict form.
 * `mutualInfo_garble_eq_iff_isGarblingOf` (Blackwell form): at a full-support
   prior, garbling preserves mutual information iff the fine experiment is in
   turn a garbling of the coarse one (the two are Blackwell-equivalent). The
-  reverse kernel is the Bayes reverse channel
-  `R z y = m y · K y z / m_K z`. The "if" direction needs no prior assumption.
+  reverse kernel is the Bayes reverse channel, with
+  `R z y = m y * K y z / m_K z` when `m_K z > 0` and `R z = m` otherwise.
+  It recovers each charged state's signal law, not the realized fine signal.
+  A full-support prior charges every state. The "if" direction needs no prior
+  assumption.
 * `mutualInfo_garble_eq_iff_prior_free`: consequently, whether a garbling loses
   information is the same at every full-support prior.
 
@@ -69,7 +72,8 @@ Classical. Data processing for mutual information and its equality case iff
 sufficiency are Kullback–Leibler (1951) and Cover–Thomas (2006, Sections 2.8–2.9)
 in this finite setting; the Blackwell-equivalence reading is Blackwell (1953). No
 novelty is claimed; the contribution is the exact finite Lean statement on the
-`GarblingKernel` interface with each hypothesis shown necessary.
+`GarblingKernel` interface, including a counterexample to dropping full support
+from the Blackwell equivalence.
 
 ## References
 
