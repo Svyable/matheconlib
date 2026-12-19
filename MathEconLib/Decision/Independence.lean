@@ -24,14 +24,19 @@ and `0 < α ≤ 1`. Mixing both sides with a common lottery `r` does not change 
 ## Main statements
 
 * `IsMixtureIndependentOn.lt_mixture_iff`: **Lemma 3.1**, monotonicity in the probability.
-* `IsMixtureIndependentOn.antisymmRel_finMixture`: replacing prizes by indifferent binary
-  lotteries.
+* `antisymmRel_finMixture_of_mixture_antisymmRel`: replacing prizes by indifferent binary
+  lotteries, assuming only that a common mixture preserves the indifference of a sure prize and a
+  binary lottery.
+* `IsMixtureIndependentOn.antisymmRel_finMixture`: the same replacement under independence
+  between sure prizes and binary lotteries in both comparison orders.
 
 ## Implementation notes
 
 * Osborne and Rubinstein's Definition 3.4 is `IsMixtureIndependentOn degenerate binary`: `p` is a
   sure prize and `q` a binary lottery. Their proof of Proposition 3.2 also uses the reverse
   comparison, `IsMixtureIndependentOn binary degenerate`, which is assumed here explicitly.
+  The replacement step needs both orders only to transport an indifference `[z] ∼ q` through a
+  common mixture; `antisymmRel_finMixture_of_mixture_antisymmRel` assumes that step directly.
 * `α = 0` is excluded, since then both mixtures are `r`.
 
 ## References
@@ -138,11 +143,24 @@ theorem IsMixtureIndependentOn.le_mixture_iff {R : CompletePreference (FinDist Z
 
 /-! ### Replacing prizes by indifferent lotteries -/
 
-/-- If each `[z]` is indifferent to a binary lottery `m z` (with `m` fixing a finite `T` holding
-all supports), then `p ∼ ∑_z p(z) · m z`. -/
-theorem IsMixtureIndependentOn.antisymmRel_finMixture
+/-- Independence between sure prizes and binary lotteries in both comparison orders transports
+an indifference `[z] ∼ q` with `q` binary through any common mixture with weight `0 < α ≤ 1`. -/
+theorem IsMixtureIndependentOn.mixture_antisymmRel_of_pure_antisymmRel
     (hDB : IsMixtureIndependentOn degenerate binary R)
-    (hBD : IsMixtureIndependentOn binary degenerate R) (m : Z → FinDist Z) (T : Finset Z)
+    (hBD : IsMixtureIndependentOn binary degenerate R) {z : Z} {q : FinDist Z} (hq : q ∈ binary)
+    (hzq : FinDist.pure z ~[R] q) (r : FinDist Z) {α : unitInterval} (hα : 0 < (α : ℝ)) :
+    FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r :=
+  (hDB.antisymmRel_iff hBD (pure_mem_degenerate z) hq r hα).1 hzq
+
+/-- If each `[z]` is indifferent to a binary lottery `m z` (with `m` fixing a finite `T` holding
+all supports), then `p ∼ ∑_z p(z) · m z`. The only use of independence is `hS`: mixing a sure prize
+and an indifferent binary lottery with a common lottery `r`, each with weight `0 < α ≤ 1`, keeps
+them indifferent. -/
+theorem antisymmRel_finMixture_of_mixture_antisymmRel
+    (hS : ∀ (z : Z), ∀ q ∈ (binary : Set (FinDist Z)), FinDist.pure z ~[R] q →
+      ∀ (r : FinDist Z) (α : unitInterval), 0 < (α : ℝ) →
+        FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r)
+    (m : Z → FinDist Z) (T : Finset Z)
     (hm : ∀ z, FinDist.pure z ~[R] m z) (hmB : ∀ z, m z ∈ binary)
     (hmT : ∀ z y, (m z).pmf y ≠ 0 → y ∈ T) (hT : ∀ t ∈ T, m t = FinDist.pure t)
     (p : FinDist Z) :
@@ -181,8 +199,7 @@ theorem IsMixtureIndependentOn.antisymmRel_finMixture
       set q := FinDist.mixture α (m z) r with hq
       have hpq : p ~[R] q := by
         rw [hpr]
-        exact ⟨(hBD.le_iff (hmB z) (pure_mem_degenerate z) r hα).1 (hm z).1,
-          (hDB.le_iff (pure_mem_degenerate z) (hmB z) r hα).1 (hm z).2⟩
+        exact hS z (m z) (hmB z) (hm z) r α hα
       have hcard : (Finset.univ.filter fun y => q.pmf y ≠ 0 ∧ y ∉ T).card ≤ n := by
         have hsub : (Finset.univ.filter fun y => q.pmf y ≠ 0 ∧ y ∉ T) ⊆
             (Finset.univ.filter fun y => p.pmf y ≠ 0 ∧ y ∉ T).erase z := by
@@ -212,6 +229,19 @@ theorem IsMixtureIndependentOn.antisymmRel_finMixture
       subst hp1
       rw [FinDist.finMixture_pure_left]
       exact hm z
+
+/-- If each `[z]` is indifferent to a binary lottery `m z` (with `m` fixing a finite `T` holding
+all supports), then `p ∼ ∑_z p(z) · m z`. -/
+theorem IsMixtureIndependentOn.antisymmRel_finMixture
+    (hDB : IsMixtureIndependentOn degenerate binary R)
+    (hBD : IsMixtureIndependentOn binary degenerate R) (m : Z → FinDist Z) (T : Finset Z)
+    (hm : ∀ z, FinDist.pure z ~[R] m z) (hmB : ∀ z, m z ∈ binary)
+    (hmT : ∀ z y, (m z).pmf y ≠ 0 → y ∈ T) (hT : ∀ t ∈ T, m t = FinDist.pure t)
+    (p : FinDist Z) :
+    p ~[R] FinDist.finMixture p m :=
+  antisymmRel_finMixture_of_mixture_antisymmRel
+    (fun _ _ hq hzq r _ hα => hDB.mixture_antisymmRel_of_pure_antisymmRel hBD hq hzq r hα)
+    m T hm hmB hmT hT p
 
 end Monotonicity
 

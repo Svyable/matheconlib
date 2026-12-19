@@ -30,6 +30,9 @@ representation* when some `v` gives `p ≼[R] q ↔ p.expect v ≤ q.expect v` f
   All-lottery forms of **Proposition 3.1** for mixture independence and mixture continuity.
 * `exists_eq_mul_add_of_isRepresentedBy`, `isRepresentedBy_expect_mul_add`: Bernoulli functions
   are unique up to positive affine maps `w = a v + b`, `a > 0`.
+* `hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_mixture_antisymmRel`: the
+  restricted theorem with the two uses of independence separated: independence among sure prizes,
+  and preservation of a sure-prize–binary indifference under a common mixture.
 * `hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIndependentOn`:
   the restricted theorem, an adaptation of **Proposition 3.2**.
 * `hasExpectedUtilityRepresentation_iff_isMixtureContinuous_and_isMixtureIndependent`: **the
@@ -44,6 +47,13 @@ The restricted theorem adapts Osborne and Rubinstein’s Proposition 3.2.
   `[c] ≺ [b] ≺ [a]`, some `α · a ⊕ (1 − α) · c` with `0 < α < 1` is indifferent to `[b]`;
 * independence only between a sure prize and a binary lottery, in both orders,
   `IsMixtureIndependentOn degenerate binary` and `IsMixtureIndependentOn binary degenerate`.
+
+The proof uses independence twice. `IsMixtureIndependentOn degenerate degenerate` ranks mixtures of
+the best and worst prizes by the probability of the better prize. Replacing each prize by an
+indifferent binary lottery needs only that mixing `[z]` and an indifferent binary `q` with a common
+lottery, with the same weight `0 < α ≤ 1`, keeps them indifferent.
+`hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_mixture_antisymmRel` assumes exactly
+these two conditions; the two ordered independence hypotheses imply both.
 
 The iff assumes continuity `IsMixtureContinuous` and independence `IsMixtureIndependent` on all
 lotteries, which imply the restricted hypotheses, and are implied by any representation.
@@ -197,23 +207,23 @@ theorem exists_eq_mul_add_of_isRepresentedBy (hv : R.IsRepresentedBy fun p => p.
 
 /-! ### The expected utility theorem -/
 
-/-- Adaptation of **Proposition 3.2** of Osborne and Rubinstein. On finite `Z`, a complete
-preference that is continuous in mixtures among sure prizes and independent between a sure prize
-and a binary lottery in both comparison orders has an expected utility representation.
-`IsMixtureIndependentOn binary degenerate` carries the weak comparison from the sure prize
-to its binary replacement when transporting their indifference through a common mixture. -/
-theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIndependentOn
+/-- The restricted expected utility theorem with the two uses of independence separated. On finite
+`Z`, a complete preference has an expected utility representation if it is continuous in mixtures
+among sure prizes, independent among sure prizes (`hDD`), and mixing a sure prize `[z]` and an
+indifferent binary lottery `q` with a common lottery `r`, each with weight `0 < α ≤ 1`, keeps them
+indifferent (`hS`). -/
+theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_mixture_antisymmRel
     [DecidableEq Z] {R : CompletePreference (FinDist Z)}
     (hC : IsMixtureContinuousOn degenerate R.toPreference)
-    (hDB : IsMixtureIndependentOn degenerate binary R.toPreference)
-    (hBD : IsMixtureIndependentOn binary degenerate R.toPreference) :
+    (hDD : IsMixtureIndependentOn degenerate degenerate R.toPreference)
+    (hS : ∀ (z : Z), ∀ q ∈ (binary : Set (FinDist Z)), FinDist.pure z ~[R] q →
+      ∀ (r : FinDist Z) (α : unitInterval), 0 < (α : ℝ) →
+        FinDist.mixture α (FinDist.pure z) r ~[R] FinDist.mixture α q r) :
     HasExpectedUtilityRepresentation R.toPreference := by
   rcases isEmpty_or_nonempty Z with hZ | hZ
   · refine ⟨0, fun p _ => ?_⟩
     obtain ⟨z, -⟩ := p.exists_pmf_pos
     exact (IsEmpty.false z).elim
-  have hDD : IsMixtureIndependentOn degenerate degenerate R.toPreference :=
-    hDB.mono subset_rfl degenerate_subset_binary
   -- With a best prize `a` and a worst `b`, each `p` is indifferent to `mix (U p) [a] [b]`, and
   -- monotonicity ranks these mixtures by `U`.
   obtain ⟨u, hu⟩ := (R.comap FinDist.pure).exists_isRepresentedBy_real
@@ -259,8 +269,8 @@ theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIn
       rcases hs with rfl | rfl
       · exact hma
       · exact hmb
-    have hrepl := hDB.antisymmRel_finMixture hBD m {a, b} hm (fun z => mixture_mem_binary _ _ _)
-      hmT hT
+    have hrepl := antisymmRel_finMixture_of_mixture_antisymmRel hS m {a, b} hm
+      (fun z => mixture_mem_binary _ _ _) hmT hT
     let U : FinDist Z → ℝ := fun p => p.expect fun z => (tv z : ℝ)
     have hU : ∀ p, U p ∈ unitInterval := fun p =>
       Set.mem_Icc.2 ⟨FinDist.expect_nonneg p _ fun z => (tv z).2.1,
@@ -295,7 +305,7 @@ theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIn
   · have hba : FinDist.pure a ≼[R] FinDist.pure b := R.not_lt.1 hab
     have hm : ∀ z, FinDist.pure z ~[R] FinDist.pure b :=
       fun z => ⟨R.le_trans (hRa z) hba, hRb z⟩
-    have hrepl := hDB.antisymmRel_finMixture hBD (fun _ => FinDist.pure b) {b} hm
+    have hrepl := antisymmRel_finMixture_of_mixture_antisymmRel hS (fun _ => FinDist.pure b) {b} hm
       (fun _ => degenerate_subset_binary (pure_mem_degenerate b))
       (fun _ y hy => by
         rw [Finset.mem_singleton]
@@ -308,6 +318,21 @@ theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIn
     have hq := hrepl q
     rw [FinDist.finMixture_const] at hp hq
     exact R.le_trans hp.1 hq.2
+
+/-- Adaptation of **Proposition 3.2** of Osborne and Rubinstein. On finite `Z`, a complete
+preference that is continuous in mixtures among sure prizes and independent between a sure prize
+and a binary lottery in both comparison orders has an expected utility representation.
+`IsMixtureIndependentOn binary degenerate` carries the weak comparison from the sure prize
+to its binary replacement when transporting their indifference through a common mixture. -/
+theorem hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_isMixtureIndependentOn
+    [DecidableEq Z] {R : CompletePreference (FinDist Z)}
+    (hC : IsMixtureContinuousOn degenerate R.toPreference)
+    (hDB : IsMixtureIndependentOn degenerate binary R.toPreference)
+    (hBD : IsMixtureIndependentOn binary degenerate R.toPreference) :
+    HasExpectedUtilityRepresentation R.toPreference :=
+  hasExpectedUtilityRepresentation_of_isMixtureContinuousOn_of_mixture_antisymmRel hC
+    (hDB.mono subset_rfl degenerate_subset_binary)
+    (fun _ _ hq hzq r _ hα => hDB.mixture_antisymmRel_of_pure_antisymmRel hBD hq hzq r hα)
 
 /-- **The expected utility theorem**: on finite `Z`, a complete preference has an expected utility
 representation iff it is continuous in mixtures and independent on all lotteries. -/
