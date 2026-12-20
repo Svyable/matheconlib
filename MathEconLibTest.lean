@@ -41,6 +41,7 @@ import MathEconLibTest.Decision.BinaryLoss
 import MathEconLibTest.Decision.BinaryOverlap
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.Information
+import MathEconLibTest.Decision.RepeatedReports
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.Econometrics.BoundedExclusion

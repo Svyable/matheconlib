@@ -60,6 +60,7 @@ public import MathEconLib.Decision.BinaryLoss
 public import MathEconLib.Decision.BinaryOverlap
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.Information
+public import MathEconLib.Decision.RepeatedReports
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
