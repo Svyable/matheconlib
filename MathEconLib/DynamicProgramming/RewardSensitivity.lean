@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.DynamicProgramming.StochasticBellman
 import MathEconLib.ForMathlib.Order.LipschitzSupremum
+import Mathlib.Tactic.Linarith
 
 /-!
 # Reward sensitivity in a finite stochastic decision problem
@@ -64,5 +65,42 @@ theorem norm_valueFunction_sub_le_of_reward (r : S → A → ℝ) (hβ : β < 1)
   refine norm_valueFunction_sub_le_of_score M β { M with reward := r } hβ rfl hε ?_
   intro s a ha
   simpa only [score, add_sub_add_right_eq_sub] using h s a ha
+
+/-- Reprice actions under the new model at the old optimal continuation.
+The loss in this comparison depends on the distance between the two new
+transition laws. The actions need not be optimal in the original model. -/
+theorem gap_loss_of_score_error (N : Model S A) (hβ : β < 1)
+    (hm : M.menu = N.menu) {ε : ℝ} (hε : 0 ≤ ε)
+    (h : ∀ s, ∀ a ∈ M.menu s,
+      |score M β (valueFunction M β hβ) s a - score N β (valueFunction M β hβ) s a| ≤ ε)
+    (s : S) (a b : A) :
+    gap N β (valueFunction M β hβ) s a b - gap N β (valueFunction N β hβ) s a b ≤
+      (β : ℝ) * tv (N.row s a) (N.row s b) * (2 * (ε / (1 - (β : ℝ)))) := by
+  have hv := norm_valueFunction_sub_le_of_score M β N hβ hm hε h
+  have point (i : S) :
+      |valueFunction M β hβ i - valueFunction N β hβ i| ≤ ε / (1 - (β : ℝ)) := by
+    simpa only [Pi.sub_apply, Real.norm_eq_abs] using
+      (norm_le_pi_norm (valueFunction M β hβ - valueFunction N β hβ) i).trans hv
+  apply gap_loss
+  intro i j
+  linarith only [(abs_le.mp (point i)).2, (abs_le.mp (point j)).1]
+
+/-- Certify a feasible action under changed rewards or transition laws without
+computing the new value function. Each rival has its own error allowance. -/
+theorem optimal_of_score_error (N : Model S A) (hβ : β < 1)
+    (hm : M.menu = N.menu) {ε : ℝ} (hε : 0 ≤ ε)
+    (h : ∀ s, ∀ a ∈ M.menu s,
+      |score M β (valueFunction M β hβ) s a - score N β (valueFunction M β hβ) s a| ≤ ε)
+    (s : S) (a : A) (ha : a ∈ N.menu s)
+    (margin : ∀ b ∈ N.menu s,
+      (β : ℝ) * tv (N.row s a) (N.row s b) * (2 * (ε / (1 - (β : ℝ)))) ≤
+        gap N β (valueFunction M β hβ) s a b) :
+    score N β (valueFunction N β hβ) s a = valueFunction N β hβ s := by
+  obtain ⟨b, hb, best⟩ := attained N β (valueFunction N β hβ) s
+  have upper := score_le_bellman N β (valueFunction N β hβ) s ha
+  rw [fixed] at best upper
+  have loss := (gap_loss_of_score_error M β N hβ hm hε h s a b).trans (margin b hb)
+  have hn : 0 ≤ gap N β (valueFunction N β hβ) s a b := by linarith only [loss]
+  exact le_antisymm upper (best.trans_le (sub_nonneg.mp hn))
 
 end MathEconLib.DynamicProgramming.StochasticBellman

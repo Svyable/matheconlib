@@ -22,6 +22,23 @@ example {S A : Type*} [Fintype S] (M : Model S A) (β : ℝ≥0) (hβ : β < 1)
       ε / (1 - (β : ℝ)) :=
   norm_valueFunction_sub_le_of_reward M β r hβ hε h
 
+-- When actions have identical transitions, even a tied best reward suffices.
+example {S A : Type*} [Fintype S] (M N : Model S A) (β : ℝ≥0) (hβ : β < 1)
+    (hm : M.menu = N.menu) {ε : ℝ} (hε : 0 ≤ ε)
+    (h : ∀ s, ∀ a ∈ M.menu s,
+      |score M β (valueFunction M β hβ) s a - score N β (valueFunction M β hβ) s a| ≤ ε)
+    (s : S) (a : A) (ha : a ∈ N.menu s)
+    (rows : ∀ b ∈ N.menu s, N.row s a = N.row s b)
+    (pay : ∀ b ∈ N.menu s, N.reward s b ≤ N.reward s a) :
+    score N β (valueFunction N β hβ) s a = valueFunction N β hβ s := by
+  apply optimal_of_score_error M β N hβ hm hε h s a ha
+  intro b hb
+  unfold gap score
+  rw [rows b hb, add_sub_add_right_eq_sub]
+  have hz : tv (N.row s b) (N.row s b) = 0 := by simp [tv]
+  rw [hz, mul_zero, zero_mul]
+  exact sub_nonneg.mpr (pay b hb)
+
 private noncomputable def perpetuity (r : ℝ) : Model Unit Unit where
   menu _ := {()}
   available _ := Finset.singleton_nonempty _
