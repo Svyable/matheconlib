@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic
 
 /-!
@@ -44,7 +44,7 @@ theorem unitQuadraticCertificate_iff (a b c : ℝ) :
         · have hu : a * (u + 1) ≤ 2 * a := by
             calc
               a * (u + 1) ≤ a * (1 + 1) :=
-                mul_le_mul_of_nonneg_left (add_le_add_right hu1 1) ha.le
+                mul_le_mul_of_nonneg_left (by linarith only [hu1]) ha.le
               _ = 2 * a := by ring
           have hprod : 0 ≤ (u - 1) * (a * (u + 1) + b) :=
             mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr hu1) (by linarith)
