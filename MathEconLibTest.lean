@@ -144,6 +144,7 @@ import MathEconLibTest.RevealedPreference.Compatibility
 import MathEconLibTest.RevealedPreference.Examples
 import MathEconLibTest.RevealedPreference.Geometry
 import MathEconLibTest.RevealedPreference.IncomePattern
+import MathEconLibTest.RevealedPreference.ObservationCount
 import MathEconLibTest.RevealedPreference.PricePattern
 import MathEconLibTest.RevealedPreference.TwoGoods
 import MathEconLibTest.RevealedPreference.WGARP
