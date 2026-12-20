@@ -108,7 +108,7 @@ theorem sum_abs_finMixture_sub_le_of_lowerBound
     (h : ∀ b a, l a ≤ (P b).pmf a) :
     (∑ a, |(finMixture μ P).pmf a - (finMixture ν P).pmf a|) ≤
       (1 - ∑ a, l a) * (∑ b, |μ.pmf b - ν.pmf b|) := by
-  haveI : Nonempty β := by
+  have : Nonempty β := by
     obtain ⟨i, _, _⟩ := Finset.exists_ne_zero_of_sum_ne_zero
       (show (∑ i, μ.pmf i) ≠ 0 by rw [μ.sum_one]; exact one_ne_zero)
     exact ⟨i⟩
