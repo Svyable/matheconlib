@@ -41,6 +41,7 @@ import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.Decision.BlackwellGarbling
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
+import MathEconLibTest.Decision.SharedLawQuadratic
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
 import MathEconLibTest.DynamicProgramming.BellmanOperator
