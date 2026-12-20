@@ -109,9 +109,9 @@ theorem sum_abs_finMixture_sub_le_of_lowerBound
     (∑ a, |(finMixture μ P).pmf a - (finMixture ν P).pmf a|) ≤
       (1 - ∑ a, l a) * (∑ b, |μ.pmf b - ν.pmf b|) := by
   haveI : Nonempty β := by
-    by_contra! he
-    have hmass := μ.sum_one
-    simp at hmass
+    obtain ⟨i, _, _⟩ := Finset.exists_ne_zero_of_sum_ne_zero
+      (show (∑ i, μ.pmf i) ≠ 0 by rw [μ.sum_one]; exact one_ne_zero)
+    exact ⟨i⟩
   exact ((isLeast_finMixture_lipschitz_rowDiameter P).1.2 μ ν).trans
     (mul_le_mul_of_nonneg_right (dobrushin_le_of_lowerBound P l h)
       (Finset.sum_nonneg fun _ _ => abs_nonneg _))
