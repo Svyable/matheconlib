@@ -84,3 +84,21 @@ example {I : Type*} [Fintype I] (e : I → Bundle 0)
     ¬ IsWalrasianEquilibrium e P p x := by
   intro h
   exact h.price_ne_zero (Subsingleton.elim _ _)
+
+example {L : ℕ} {I : Type*} [Fintype I]
+    {e : I → Bundle L} {P : I → CompletePreference (Orthant L)}
+    {p : Bundle L} {x : I → Orthant L} (h : IsWalrasianEquilibrium e P p x) :
+    ∃! c : ℝ, 0 < c ∧ (∑ k, (c • p) k) = 1 ∧
+      IsWalrasianEquilibrium e P (c • p) x :=
+  h.existsUnique_normalizing_scale
+
+-- A zero price scale does not represent a positive price ray.
+example : budgetSet (0 : Bundle 1) (0 : Bundle 1) ≠
+    budgetSet (0 : Bundle 1) (fun _ => 1) := by
+  let z : Orthant 1 := ⟨fun _ => 1, fun _ => zero_le_one⟩
+  intro h
+  have hz : z ∈ budgetSet (0 : Bundle 1) (0 : Bundle 1) := by
+    simp [budgetSet, dot, dotProduct]
+  rw [h] at hz
+  have h10 : (1 : ℝ) ≤ 0 := by simpa [budgetSet, dot, dotProduct, z] using hz
+  exact (not_le_of_gt zero_lt_one) h10

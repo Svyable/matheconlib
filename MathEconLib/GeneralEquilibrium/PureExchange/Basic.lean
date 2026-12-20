@@ -99,6 +99,57 @@ theorem isWalrasianEquilibrium_iff {I : Type*} [Fintype I]
   · rintro ⟨he, hp, hp0, hx, hc⟩
     exact ⟨he, hp, hp0, fun i => (hx i).1, fun i => (hx i).2, hc⟩
 
+/-- A positive change of price units leaves each endowment budget unchanged. -/
+theorem budgetSet_smul_price (e p : Bundle L) {c : ℝ} (hc : 0 < c) :
+    budgetSet e (c • p) = budgetSet e p := by
+  have hd (z : Bundle L) : dot (c • p) z = c * dot p z := by
+    unfold dot dotProduct
+    simp only [Pi.smul_apply, smul_eq_mul, mul_assoc, Finset.mul_sum]
+  ext z
+  change dot (c • p) z.val ≤ dot (c • p) e ↔ dot p z.val ≤ dot p e
+  rw [hd, hd, mul_le_mul_iff_right₀ hc]
+
+/-- Demand, including ties, depends only on the positive price ray. -/
+theorem demand_smul_price (P : CompletePreference (Orthant L)) (e p : Bundle L)
+    {c : ℝ} (hc : 0 < c) : demand P e (c • p) = demand P e p := by
+  simp only [demand, budgetSet_smul_price e p hc]
+
+/-- A positive rescaling of all prices preserves the same equilibrium allocation. -/
+theorem isWalrasianEquilibrium_smul_price_iff {I : Type*} [Fintype I]
+    (e : I → Bundle L) (P : I → CompletePreference (Orthant L))
+    (p : Bundle L) (x : I → Orthant L) {c : ℝ} (hc : 0 < c) :
+    IsWalrasianEquilibrium e P (c • p) x ↔ IsWalrasianEquilibrium e P p x := by
+  have hnonneg : Nonnegative (c • p) ↔ Nonnegative p := by
+    change (∀ k, 0 ≤ c * p k) ↔ ∀ k, 0 ≤ p k
+    simp only [mul_nonneg_iff_of_pos_left hc]
+  have hnonzero : c • p ≠ 0 ↔ p ≠ 0 := by
+    simp [hc.ne']
+  simp only [isWalrasianEquilibrium_iff, hnonneg, hnonzero, demand_smul_price _ _ p hc]
+
+/-- The price ray of an equilibrium has a unique sum-one scale factor.
+This changes no consumption choice and allows zero-priced goods. -/
+theorem IsWalrasianEquilibrium.existsUnique_normalizing_scale {I : Type*} [Fintype I]
+    {e : I → Bundle L} {P : I → CompletePreference (Orthant L)}
+    {p : Bundle L} {x : I → Orthant L} (h : IsWalrasianEquilibrium e P p x) :
+    ∃! c : ℝ, 0 < c ∧ (∑ k, (c • p) k) = 1 ∧
+      IsWalrasianEquilibrium e P (c • p) x := by
+  have hsome : ∃ k, 0 < p k := by
+    by_contra hn
+    push Not at hn
+    exact h.price_ne_zero (funext fun k => le_antisymm (hn k) (h.price_nonneg k))
+  have hs : 0 < ∑ k, p k := by
+    obtain ⟨k, hk⟩ := hsome
+    exact Finset.sum_pos' (fun j _ => h.price_nonneg j) ⟨k, Finset.mem_univ _, hk⟩
+  have hsum (c : ℝ) : (∑ k, (c • p) k) = c * ∑ k, p k := by
+    simp only [Pi.smul_apply, smul_eq_mul, Finset.mul_sum]
+  refine ⟨(∑ k, p k)⁻¹, ⟨inv_pos.mpr hs, ?_, ?_⟩, ?_⟩
+  · rw [hsum, inv_mul_cancel₀ hs.ne']
+  · exact (isWalrasianEquilibrium_smul_price_iff e P p x (inv_pos.mpr hs)).2 h
+  · intro c hc
+    apply mul_right_cancel₀ hs.ne'
+    rw [inv_mul_cancel₀ hs.ne']
+    simpa only [hsum] using hc.2.1
+
 namespace Internal
 
 /-- The temporary compact consumption domain used by the existence proof. -/
