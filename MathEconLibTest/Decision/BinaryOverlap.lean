@@ -30,3 +30,7 @@ example :
     let a := fun y : Bool ↦ if y then (1 : ℝ) else 0
     (∑ y, min (a y) (a y)) = gainOverlap a a := by
   norm_num [gainOverlap, Fintype.sum_bool]
+
+#print axioms gainOverlap_le_garble
+#print axioms gainOverlap_bounds
+#print axioms decisionValue_garble_overlap_bounds

@@ -69,7 +69,7 @@ theorem gainOverlap_bounds (a b : Y → ℝ) (ha : ∀ y, 0 ≤ a y) (hb : ∀ y
   · apply Finset.sum_le_sum
     intro y _
     exact (Real.mul_self_sqrt (hf y)).symm.le.trans (mul_le_mul_of_nonneg_left
-      (Real.sqrt_le_sqrt (min_le_max _ _)) (Real.sqrt_nonneg _))
+      (Real.sqrt_le_sqrt min_le_max) (Real.sqrt_nonneg _))
   · have hs : (∑ y, (a y + b y)) - (∑ y, min (a y) (b y)) = ∑ y, g y := by
       rw [← Finset.sum_sub_distrib]
       exact Finset.sum_congr rfl fun y _ ↦ sub_eq_of_eq_add (max_add_min _ _).symm
