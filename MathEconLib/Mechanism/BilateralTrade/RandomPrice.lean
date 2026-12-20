@@ -22,7 +22,8 @@ largest expected shortfall from efficient trade over all value pairs.
 On k + 2 consecutive ticks, uniform prices on the k interior ticks are minimax.
 The lower bound uses two disjoint trade intervals. It holds for arbitrary finite
 mixtures of admissible mechanisms, even when the designer may retain a surplus.
-The result does not cover mechanisms truthful only in expectation.
+If values can instead respond to the draw, `adaptive_lower` recovers the deterministic
+lower bound. The results do not cover mechanisms truthful only in expectation.
 -/
 
 @[expose] public noncomputable section
@@ -76,8 +77,10 @@ private theorem two_profiles (a b : ℕ) (h : a + b = k)
   all_goals
     first
     | exact (miss ⟨hx, hy⟩).elim
-    | simp only [gx, gy, show (env (k + 2)).totalValue x false = 0 by rw [totalValue_eq]; rfl,
-        show (env (k + 2)).totalValue y false = 0 by rw [totalValue_eq]; rfl,
+    | simp only [gx, gy, show (env (k + 2)).totalValue x false = 0 by
+          simp only [totalValue_eq, Bool.false_eq_true, ↓reduceIte],
+        show (env (k + 2)).totalValue y false = 0 by
+          simp only [totalValue_eq, Bool.false_eq_true, ↓reduceIte],
         max_eq_left (Nat.cast_nonneg _)]
       nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) a) (Nat.cast_nonneg (α := ℝ) b)]
 
@@ -208,6 +211,68 @@ theorem lottery_frontier (hk : 0 < k) (hm : 2 ≤ m) :
     exact h.split_bound _ _ (by omega)
   have u := lottery_attain hk hm
   exact ⟨⟨weaken u, fun _ h ↦ lower h⟩, ⟨u, fun _ h ↦ lower (weaken h)⟩⟩
+
+/-- When a value pair can be chosen after the public draw, one selector can
+force at least the deterministic minimax loss on every branch simultaneously. -/
+theorem adaptive_witness {l : ℕ} (hn : 0 < n) (hm : 0 < m)
+    (M : Fin l → MathEconLib.Mechanism Bool (Grid m) Bool)
+    (σ : Fin l → ∀ i, Grid n i → Grid m i)
+    (valid : ∀ j, (M j).IsDSICWith (pref n) (σ j) ∧
+      DirectMechanism.IsExPostIR (env n) ((M j).comap (σ j)) ∧ (M j).IsNoDeficit) :
+    ∃ θ : Fin l → Profile (Grid n), ∀ j,
+      (optimum n m : ℝ) ≤ regret (θ j) (((M j).comap (σ j)).outcome (θ j)) := by
+  classical
+  suffices ∀ j, ∃ t : Profile (Grid n),
+      (optimum n m : ℝ) ≤ regret t (((M j).comap (σ j)).outcome t) by
+    exact Classical.axiomOfChoice this
+  intro j
+  let D := (M j).comap (σ j)
+  by_cases z : optimum n m = 0
+  · let t : Profile (Grid n) := fun _ ↦ ⟨0, hn⟩
+    refine ⟨t, ?_⟩
+    rw [z, Nat.cast_zero, regret]
+    apply sub_nonneg.mpr
+    cases ((M j).comap (σ j)).outcome t
+    · exact le_max_right _ _
+    · exact le_max_left _ _
+  have bad : ¬ LossLE D (optimum n m - 1) := by
+    intro h
+    obtain ⟨ic, ir, nd⟩ := valid j
+    have lower := (frontier n m (optimum n m - 1) hm).1.mp ⟨M j, σ j, ic, ir, nd, h⟩
+    omega
+  rw [loss_iff] at bad
+  obtain ⟨t, ht⟩ := not_forall.mp bad
+  refine ⟨t, ?_⟩
+  change (optimum n m : ℝ) ≤ regret t (D.outcome t)
+  unfold regret
+  apply le_sub_iff_add_le.mpr
+  cases e : D.outcome t
+  · apply le_max_of_le_left
+    simp only [e, Bool.false_eq_true, ↓reduceIte] at ht
+    simp only [totalValue_eq, Bool.false_eq_true, ↓reduceIte, add_zero]
+    apply le_sub_iff_add_le.mpr
+    rw [← Nat.cast_add]
+    exact Nat.cast_le.mpr (by omega)
+  · apply le_max_of_le_right
+    simp only [e, ↓reduceIte] at ht
+    simp only [totalValue_eq, Bool.false_eq_true, ↓reduceIte, ← add_sub_assoc, sub_nonpos]
+    rw [← Nat.cast_add]
+    exact Nat.cast_le.mpr (by omega)
+
+/-- If values may respond to the seed, the adversary forces at least the
+deterministic optimum in expectation under every distribution on seeds. -/
+theorem adaptive_lower {l : ℕ} (hn : 0 < n) (hm : 0 < m)
+    (M : Fin l → MathEconLib.Mechanism Bool (Grid m) Bool)
+    (σ : Fin l → ∀ i, Grid n i → Grid m i)
+    (valid : ∀ j, (M j).IsDSICWith (pref n) (σ j) ∧
+      DirectMechanism.IsExPostIR (env n) ((M j).comap (σ j)) ∧ (M j).IsNoDeficit) :
+    ∃ θ : Fin l → Profile (Grid n), ∀ μ : FinDist (Fin l),
+      (optimum n m : ℝ) ≤ μ.expect (fun j ↦
+        regret (θ j) (((M j).comap (σ j)).outcome (θ j))) := by
+  obtain ⟨θ, h⟩ := adaptive_witness hn hm M σ valid
+  refine ⟨θ, fun μ ↦ ?_⟩
+  exact (μ.expect_const (optimum n m : ℝ)).symm.le.trans
+    (μ.expect_mono _ _ h)
 
 end MathEconLib.Mechanism.BilateralTrade
 

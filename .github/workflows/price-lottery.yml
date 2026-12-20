@@ -33,5 +33,6 @@ jobs:
           #print axioms LotteryFeasible.split_bound
           #print axioms uniform_bound
           #print axioms lottery_frontier
+          #print axioms adaptive_lower
           EOF
           lake env lean Audit.lean
