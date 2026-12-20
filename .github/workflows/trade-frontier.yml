@@ -19,3 +19,14 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Check the push SHA, compile and replay both proofs
         run: bash Research/check-trade.sh
+      - name: Build the pinned mechanism interfaces
+        run: |
+          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Data.Fintype.Order \
+            Mathlib.Algebra.BigOperators.Group.Finset.Basic Mathlib.Basic.Real.Basic \
+            Mathlib.Logic.Function.Basic Mathlib.MeasureTheory.Constructions.Pi \
+            Mathlib.MeasureTheory.Function.LocallyIntegrable Mathlib.MeasureTheory.Measure.FiniteMeasurePi \
+            Mathlib.MeasureTheory.Measure.Prokhorov Mathlib.Order.Defs.LinearOrder \
+            Mathlib.Order.Filter.Extr Mathlib.Order.Max Mathlib.Probability.Notation
+          lake build MathEconLib.Mechanism.Core.DeterministicIC MathEconLib.Mechanism.Core.SolutionConcepts
+      - name: Check real-valued statements and replay the port
+        run: lake env bash Research/check-real.sh
