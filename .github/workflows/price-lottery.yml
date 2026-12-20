@@ -1,0 +1,27 @@
+name: Public price lottery
+on:
+  push:
+    branches: ['check/917-public-lottery']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: |
+          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Data.Fintype.Order \
+            Mathlib.Algebra.BigOperators.Group.Finset.Basic Mathlib.Basic.Real.Basic \
+            Mathlib.Logic.Function.Basic Mathlib.MeasureTheory.Constructions.Pi \
+            Mathlib.MeasureTheory.Function.LocallyIntegrable Mathlib.MeasureTheory.Measure.FiniteMeasurePi \
+            Mathlib.MeasureTheory.Measure.Prokhorov Mathlib.Order.Defs.LinearOrder \
+            Mathlib.Order.Filter.Extr Mathlib.Order.Max Mathlib.Probability.Notation \
+            Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary
+          lake build MathEconLib.Mechanism.BilateralTrade.RandomPrice
+          lake env leanchecker -v MathEconLib.Mechanism.BilateralTrade.RandomPrice
