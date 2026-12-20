@@ -34,7 +34,16 @@ example (θ x y : Bool) :
 example (θ x y : Bool) :
     (copied θ).pmf (x, y) = if x = y then (report θ).pmf x else 0 := by
   cases θ <;> cases x <;> cases y <;>
-    norm_num [copied, report, FinDist.pure_pmf, FinDist.mixture_pmf, FinDist.uniform_pmf]
+    norm_num [copied, report, FinDist.pure_pmf, FinDist.mixture_pmf, FinDist.uniform_pmf,
+      -FinDist.pmf_eq_coe]
+
+example : decisionValue FinDist.uniform FinDist.pure correct -
+    decisionValue FinDist.uniform report correct = 1 / 4 := by
+  have h := decisionValue_sub_garble_eq_sum_min FinDist.uniform FinDist.pure correct report
+  simp only [FinDist.finMixture_pure_left] at h
+  rw [h]
+  norm_num [signalPayoff, Fintype.sum_bool, FinDist.uniform_pmf, FinDist.pure_pmf,
+    report, correct, min_def, max_def]
 
 /-- Copying preserves the one-report loss. Independent resampling halves it. -/
 example :
@@ -47,7 +56,8 @@ example :
   dsimp only
   rw [h copied, h fresh]
   norm_num [signalPayoff, Fintype.sum_prod_type, Fintype.sum_bool, FinDist.uniform_pmf,
-    FinDist.pure_pmf, FinDist.mixture_pmf, copied, fresh, correct, min_def, max_def]
+    FinDist.pure_pmf, FinDist.mixture_pmf, copied, fresh, correct, min_def, max_def,
+    -FinDist.pmf_eq_coe]
 
 #print axioms gainOverlap_independentReports
 #print axioms decisionValue_loss_le_prod_overlap
