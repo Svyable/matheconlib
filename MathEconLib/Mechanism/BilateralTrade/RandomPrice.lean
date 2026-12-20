@@ -61,12 +61,14 @@ private theorem two_profiles (a b : ℕ) (h : a + b = k)
   intro x y
   have e : (k : ℝ) = a + (b : ℝ) := by rw [← h, Nat.cast_add]
   have gx : (env (k + 2)).totalValue x true = (a : ℝ) := by
-    simp [totalValue_eq, x, pair]
+    rw [totalValue_eq]
+    change (a : ℝ) - ((0 : ℕ) : ℝ) = a
+    simp
   have gy : (env (k + 2)).totalValue y true = (b : ℝ) := by
     simp only [totalValue_eq, y, pair, Bool.false_eq_true, ↓reduceIte, Nat.cast_add]
     linarith
   have miss : ¬(D.outcome x = true ∧ D.outcome y = true) := by
-    rintro ⟨u,v⟩
+    rintro ⟨u, v⟩
     have bad : a + 1 ≤ a := cross D ic ir nd u v
     omega
   unfold regret
@@ -74,8 +76,8 @@ private theorem two_profiles (a b : ℕ) (h : a + b = k)
   all_goals
     first
     | exact (miss ⟨hx, hy⟩).elim
-    | simp only [gx, gy, show (env (k + 2)).totalValue x false = 0 by simp [totalValue_eq],
-        show (env (k + 2)).totalValue y false = 0 by simp [totalValue_eq],
+    | simp only [gx, gy, show (env (k + 2)).totalValue x false = 0 by rw [totalValue_eq]; rfl,
+        show (env (k + 2)).totalValue y false = 0 by rw [totalValue_eq]; rfl,
         max_eq_left (Nat.cast_nonneg _)]
       nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) a) (Nat.cast_nonneg (α := ℝ) b)]
 
@@ -91,7 +93,7 @@ theorem LotteryFeasible.split_bound {r : ℝ}
   have avg := μ.expect_mono (fun _ ↦ (a : ℝ) * b)
     ((b : ℝ) • loss x + (a : ℝ) • loss y) (by
       intro j
-      obtain ⟨ic,ir,nd⟩ := valid j
+      obtain ⟨ic, ir, nd⟩ := valid j
       exact two_profiles a b hab _ (dsic_comap _ _ ic) ir (fun t ↦ nd (fun i ↦ σ j i (t i))))
   rw [FinDist.expect_const, FinDist.expect_add, FinDist.expect_smul,
     FinDist.expect_smul, smul_eq_mul, smul_eq_mul] at avg
@@ -165,7 +167,9 @@ theorem uniform_bound [NeZero k] (hm : 2 ≤ m) (θ : Profile (Grid (k + 2))) :
     · rw [max_eq_left (sub_nonneg.mpr (Nat.cast_le.mpr h))]
       unfold d
       rw [Nat.cast_sub h]
-      by_cases c : s.val ≤ j.val + 1 ∧ j.val + 1 ≤ b.val <;> simp [c]
+      by_cases c : s.val ≤ j.val + 1 ∧ j.val + 1 ≤ b.val
+      · rw [ite_eq_left c, ite_eq_right (not_not.mpr c), sub_self]
+      · rw [ite_eq_right c, ite_eq_left c, sub_zero]
     · have miss : ¬ (s.val ≤ j.val + 1 ∧ j.val + 1 ≤ b.val) := by omega
       rw [max_eq_right (sub_nonpos.mpr (Nat.cast_le.mpr (by omega))), ite_eq_right miss,
         ite_eq_left miss, show d = 0 by unfold d; omega, Nat.cast_zero, sub_zero]
@@ -183,7 +187,7 @@ theorem uniform_bound [NeZero k] (hm : 2 ≤ m) (θ : Profile (Grid (k + 2))) :
 /-- The same binary trading rule works for every seed and uses no outside funds. -/
 theorem lottery_attain (hk : 0 < k) (hm : 2 ≤ m) :
     LotteryFeasible (k + 2) m (·.IsBudgetBalanced) (lotteryValue k) := by
-  letI : NeZero k := ⟨hk.ne'⟩
+  let _ : NeZero k := ⟨hk.ne'⟩
   exact ⟨k, FinDist.uniform, fun j ↦ posted m (j.val + 1),
     fun j ↦ accept _ (by omega) (j.val + 1),
     fun _ ↦ ⟨posted_dsic _ _ _, posted_ir _ _ _, posted_balanced _ _⟩,

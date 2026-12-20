@@ -16,7 +16,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: |
-          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Data.Fintype.Order \
+          lake exe cache get Mathlib.Tactic.NormNum Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Data.Fintype.Order \
             Mathlib.Algebra.BigOperators.Group.Finset.Basic Mathlib.Basic.Real.Basic \
             Mathlib.Logic.Function.Basic Mathlib.MeasureTheory.Constructions.Pi \
             Mathlib.MeasureTheory.Function.LocallyIntegrable Mathlib.MeasureTheory.Measure.FiniteMeasurePi \
@@ -25,3 +25,13 @@ jobs:
             Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary
           lake build MathEconLib.Mechanism.BilateralTrade.RandomPrice
           lake env leanchecker -v MathEconLib.Mechanism.BilateralTrade.RandomPrice
+          lake build MathEconLibTest.Mechanism.BilateralTrade.RandomPrice
+          lake env leanchecker -v MathEconLibTest.Mechanism.BilateralTrade.RandomPrice
+          cat > Audit.lean <<'EOF'
+          import MathEconLib.Mechanism.BilateralTrade.RandomPrice
+          open MathEconLib.Mechanism.BilateralTrade
+          #print axioms LotteryFeasible.split_bound
+          #print axioms uniform_bound
+          #print axioms lottery_frontier
+          EOF
+          lake env lean Audit.lean
