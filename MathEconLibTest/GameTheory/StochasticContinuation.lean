@@ -141,6 +141,13 @@ private theorem reply (ρ : ∀ s, FiniteMixedStrategy (Actions s))
       linarith! only [(ρ 0 0).sum_pmf_two]
   · simp [reward, rows, hs, FinDist.expect_pure, value, FinDist.expect_const]
 
+-- The trial table is the full discounted payoff at both initial states.
+example (hβ : (1 / 2 : ℝ≥0) < 1) :
+    Stationary.value (A := Actions) rows reward (1 / 2) profile hβ = value := by
+  exact ((Stationary.contracts (A := Actions) rows reward (1 / 2) profile hβ).fixedPoint_unique
+    (show Function.IsFixedPt (Stationary.step (A := Actions) rows reward (1 / 2) profile)
+      value from reply profile (Or.inl rfl))).symm
+
 -- The active continuation game has diagonal payoffs 3 and 6. Either player's
 -- two-thirds mixture therefore equalizes every reply, including pure ones.
 example : Stationary.IsSaddle (A := Actions) rows reward (1 / 2) profile (by norm_num) := by
@@ -160,6 +167,7 @@ example (σ τ : ∀ s, FiniteMixedStrategy (Actions s)) (s : Fin 2) (ε : ℝ) 
     Stationary.allowance (A := Actions) rows β σ τ ε s = 0 := by
   simp [Stationary.allowance, h]
 
+#print axioms Stationary.gap_error
 #print axioms Stationary.isSaddle_of_margins
 
 -- Audit the dependencies of the three public bridge theorems in CI.
