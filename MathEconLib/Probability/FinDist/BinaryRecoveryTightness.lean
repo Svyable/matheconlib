@@ -7,7 +7,6 @@ module
 
 public import MathEconLib.Probability.FinDist.BinaryRecovery
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Linarith
 
 /-!
 # When is binary replay sharp?
@@ -37,14 +36,15 @@ private theorem tight (w : FinDist (Z × Y)) (p : Y → FinDist Bool)
     (x : Z × Y → ℝ) (m : ℝ) (hm : m = ∑ i, w i * x i)
     (hx : ∀ i, x i ^ 2 = (p i.2 true - coarsePosterior w p i.1) ^ 2) :
     brierRewardDrop w p / 2 = m ^ 2 ↔ ∀ i, 0 < w i → x i = m := by
-  rw [← sub_eq_zero, residual w p x m hm hx,
-    Finset.sum_eq_zero_iff_of_nonneg (fun i _ => mul_nonneg (w.nonneg i) (sq_nonneg _))]
+  have hn : ∀ i ∈ Finset.univ, 0 ≤ w i * (x i - m) ^ 2 :=
+    fun i _ => mul_nonneg (w.nonneg i) (sq_nonneg _)
+  rw [← sub_eq_zero, residual w p x m hm hx, Finset.sum_eq_zero_iff_of_nonneg hn]
   constructor
   · intro h i hi
     exact sub_eq_zero.mp (sq_eq_zero_iff.mp
       ((mul_eq_zero.mp (h i (Finset.mem_univ i))).resolve_left hi.ne'))
   · intro h i _
-    rcases (w.nonneg i).eq_or_lt with hi | hi
+    rcases (show 0 ≤ w i from w.nonneg i).eq_or_lt with hi | hi
     · rw [← hi, zero_mul]
     · rw [h i hi, sub_self, zero_pow (by decide : 2 ≠ 0), mul_zero]
 
@@ -81,6 +81,7 @@ theorem guessingGain_tight_iff (w : FinDist (Z × Y)) (p : Y → FinDist Bool) (
     unfold bitSignalMass
     cases g i.2 <;> simp <;> ring
   · intro i
-    cases g i.2 <;> simp <;> ring
+    cases g i.2 <;> simp
+    ring
 
 end MathEconLib.Probability.BinaryRecovery
