@@ -25,7 +25,7 @@ private lemma employmentRows_pmf (b t : Bool) : (employmentRows b).pmf t =
   cases b <;> cases t <;>
     simp only [employmentRows, mixture_pmf, pure_pmf] <;> norm_num
 
-/-- The employment transition with employment probabilities 9/10 and 2/5 has exact coefficient 1/2. -/
+/-- The transition with employment probabilities 9/10 and 2/5 has exact coefficient 1/2. -/
 example : IsLeast {C : ℝ | 0 ≤ C ∧ ∀ μ ν : FinDist Bool,
     (∑ t, |(finMixture μ employmentRows).pmf t - (finMixture ν employmentRows).pmf t|) ≤
       C * ∑ i, |μ.pmf i - ν.pmf i|} (1 / 2) := by
@@ -51,7 +51,7 @@ example (μ ν : FinDist Bool) :
       (μ.pmf true - ν.pmf true) / 2 := by
   have mass (p : FinDist Bool) : p.pmf true + p.pmf false = 1 := by
     simpa only [Fintype.sum_bool] using p.sum_one
-  simp only [finMixture_pmf, Fintype.sum_bool, employmentRows_pmf, if_true, if_false,
+  simp only [finMixture_pmf, Fintype.sum_bool, employmentRows_pmf, ite_true, ite_false,
     Bool.false_eq_true]
   linarith [mass μ, mass ν]
 
