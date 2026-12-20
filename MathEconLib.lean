@@ -196,6 +196,7 @@ public import MathEconLib.Preferences.Representation.Finite
 public import MathEconLib.Probability.FinDist.AffineObservation
 public import MathEconLib.Probability.FinDist.Basic
 public import MathEconLib.Probability.FinDist.BinaryRecovery
+public import MathEconLib.Probability.FinDist.BinaryRecoveryTightness
 public import MathEconLib.Probability.FinDist.ConditionalExpect
 public import MathEconLib.Probability.FinDist.ConditionalOn
 public import MathEconLib.Probability.FinDist.Convex
