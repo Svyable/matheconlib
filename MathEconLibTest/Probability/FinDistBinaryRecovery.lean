@@ -39,3 +39,7 @@ example (w : FinDist (Z × Y)) (p : Y → FinDist Bool) (g : Y → Bool) :
         (if g i.2 then p i.2 true - coarsePosterior w p i.1
           else coarsePosterior w p i.1 - p i.2 true) = guessingGain w p g :=
   guessingGain_tight_iff w p g
+
+#print axioms MathEconLib.Probability.BinaryRecovery.coarsePosteriorTV_slack
+#print axioms MathEconLib.Probability.BinaryRecovery.coarsePosteriorTV_tight_iff
+#print axioms MathEconLib.Probability.BinaryRecovery.guessingGain_tight_iff

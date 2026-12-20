@@ -40,6 +40,7 @@ noncomputable def channel (t : ℝ) (ht : 0 ≤ t) (hu : t ≤ 1 / 2) (b : Bool)
   ⟨fun y => if y = b then 1 / 2 + t else 1 / 2 - t, by
     constructor
     · intro y
+      change 0 ≤ if y = b then 1 / 2 + t else 1 / 2 - t
       split <;> linarith
     · rw [Fintype.sum_bool]
       cases b <;> simp <;> ring⟩
