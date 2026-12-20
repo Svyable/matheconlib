@@ -6,7 +6,6 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.RevealedPreference.WGARP.Counterfactual
-import Mathlib.Tactic.FinCases
 
 /-!
 # Arbitrary income patterns in WGARP predictions
@@ -147,7 +146,7 @@ private theorem characterize (hb : ∀ b ∈ B, 0 < b) (hd : 0 < d) (hu : d < 1 
       rw [← ex]
       simp [dot, dotProduct, Fin.sum_univ_three, row, show (2 : Fin 3) + 1 = 0 by decide,
         show (1 : Fin 3) + 1 = 2 by decide]
-      <;> ring
+      ring
     linarith [test 0, test 1, test 2, mul_pos hd hw]
   · intro hwB
     have pair (b : ↥B) (i : Fin 3) :
