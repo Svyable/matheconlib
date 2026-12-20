@@ -1,0 +1,43 @@
+name: Finite economic certificates
+on:
+  push:
+    paths:
+      - 'Research/FiniteCertificates/**'
+      - '.github/workflows/finite-certificates.yml'
+  pull_request:
+    paths:
+      - 'Research/FiniteCertificates/**'
+permissions:
+  contents: read
+jobs:
+  certificates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Strict build and kernel replay
+        working-directory: Research/FiniteCertificates
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan toolchain install leanprover/lean4:v4.36.0
+          export ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0
+          export LEAN_PATH="$PWD"
+          python3 examples.py
+          for f in Binary Lottery Tree; do
+            if grep -nE '\b(sorry|admit|axiom|native_decide|sorryAx|unsafe|implemented_by)\b' "$f.lean"; then exit 1; fi
+            lean -DwarningAsError=true -o "$f.olean" "$f.lean" | tee -a audit
+            "$(lean --print-prefix)/bin/leanchecker" --verbose "$f"
+          done
+          python3 - <<'PY'
+          import re
+          names=set('BinaryExperiment.sharp BinaryExperiment.optimized PriceLottery.upper PriceLottery.lower StrategicTree.ceiling StrategicTree.floorBound'.split())
+          for line in open('audit'):
+              m=re.fullmatch(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",line.strip())
+              assert m and not (set((m[2] or '').split(', ')) - {'','propext','Classical.choice','Quot.sound'}),line
+              names.remove(m[1])
+          assert not names
+          PY
