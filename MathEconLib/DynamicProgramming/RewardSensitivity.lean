@@ -61,7 +61,7 @@ theorem norm_valueFunction_sub_le_of_reward (r : S → A → ℝ) (hβ : β < 1)
     {ε : ℝ} (hε : 0 ≤ ε) (h : ∀ s, ∀ a ∈ M.menu s, |M.reward s a - r s a| ≤ ε) :
     ‖valueFunction M β hβ - valueFunction { M with reward := r } β hβ‖ ≤
       ε / (1 - (β : ℝ)) := by
-  apply norm_valueFunction_sub_le_of_score M β _ hβ rfl hε
+  refine norm_valueFunction_sub_le_of_score M β { M with reward := r } hβ rfl hε ?_
   intro s a ha
   simpa only [score, add_sub_add_right_eq_sub] using h s a ha
 
