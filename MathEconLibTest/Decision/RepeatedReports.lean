@@ -63,3 +63,36 @@ example :
 #print axioms decisionValue_loss_le_prod_overlap
 #print axioms decisionValue_loss_le_pow_overlap
 #print axioms min_stateGain_le_decisionValue_loss
+
+open Filter Topology
+
+/-- The second component is never identified, but it does not affect the best action. -/
+example (π : FinDist (Bool × Bool)) :
+    let u := fun a (θ : Bool × Bool) ↦ correct a θ.1
+    let P := fun θ : Bool × Bool ↦ FinDist.pure θ.1
+    Tendsto (fun n : ℕ ↦ decisionValue π FinDist.pure u -
+      decisionValue π (fun θ ↦ independentReports (fun _ : Fin n ↦ P θ)) u) atTop (𝓝 0) := by
+  dsimp only
+  rw [tendsto_loss_iff_distinguishes]
+  rintro ⟨a, b⟩ ⟨c, d⟩ ht hf he
+  have h := congrArg (fun p : FinDist Bool ↦ p.pmf true) he
+  have ha := π.nonneg (a, b)
+  have hc := π.nonneg (c, d)
+  cases a <;> cases c <;>
+    norm_num [stateGain, correct, FinDist.pure_pmf, lt_max_iff] at ht hf h ha hc <;> linarith
+
+/-- A constant report cannot teach which of two equally likely actions is correct. -/
+example :
+    let P := fun _ : Bool ↦ FinDist.pure true
+    ¬ Tendsto (fun n : ℕ ↦ decisionValue FinDist.uniform FinDist.pure correct -
+      decisionValue FinDist.uniform (fun θ ↦ independentReports (fun _ : Fin n ↦ P θ))
+        correct) atTop (𝓝 0) := by
+  dsimp only
+  rw [tendsto_loss_iff_distinguishes]
+  intro h
+  apply h true false _ _ rfl <;> norm_num [stateGain, correct, FinDist.uniform_pmf, max_def]
+
+#print axioms gainOverlap_lt_one_of_ne
+#print axioms min_stateGain_mul_overlap_sq_le
+#print axioms tendsto_loss_iff_prod_overlap
+#print axioms tendsto_loss_iff_distinguishes
