@@ -10,6 +10,7 @@ public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
 public import Mathlib.Topology.Semicontinuity.Hemicontinuity
 public import Mathlib.Analysis.SpecificLimits.Basic
 public import Mathlib.Topology.Sequences
+import MathEconLib.ForMathlib.Topology.Hemicontinuity
 
 /-!
 # Capped preference demand at boundary prices
@@ -227,18 +228,24 @@ theorem cappedDemand_mem_of_tendsto
       (radialWeight_nonneg n) (radialWeight_lt_one n)))
 
 /-- Positive endowment income gives upper hemicontinuity on the specified price
-set, derived from separate contour continuity and compact box containment. -/
+set, derived from separate contour continuity and compact box containment. The demand graph is
+closed by `cappedDemand_mem_of_tendsto`, and every demand lies in the compact consumption box, so
+`upperHemicontinuous_of_isClosed_graph_of_subset_compact` applies. -/
 theorem upperHemicontinuous_cappedDemand
     (R : CompletePreference (Orthant L)) (hR : PreferenceRegularity R) (e M : Bundle L)
     (P : Set (Bundle L))
     (hm : ∀ p ∈ P, 0 < dot p e) :
     UpperHemicontinuous (fun p : P => cappedDemand R e M p.val) := by
-  intro p
-  apply UpperHemicontinuousAt.of_sequences (isCompact_consumptionBox M).isSeqCompact
-    (Eventually.of_forall (fun q _ hx => cappedDemand_subset_box R e M q.val hx))
-  intro ps hps xs hxs x hx
-  exact cappedDemand_mem_of_tendsto R hR (hm p.val p.property)
-    (continuous_subtype_val.tendsto p |>.comp hps) hx hxs
+  refine upperHemicontinuous_of_isClosed_graph_of_subset_compact (isCompact_consumptionBox M)
+    (fun q _ hx => cappedDemand_subset_box R e M q.val hx) ?_
+  refine isClosed_of_closure_subset fun a ha => ?_
+  have : NeBot (comap ((↑) : {b : P × Bundle L | b.2 ∈ cappedDemand R e M b.1.val} →
+      P × Bundle L) (𝓝 a)) := mem_closure_iff_comap_neBot.mp ha
+  exact cappedDemand_mem_of_tendsto R hR (hm a.1.val a.1.property)
+    (ps := fun b : {b : P × Bundle L | b.2 ∈ cappedDemand R e M b.1.val} => b.1.1.val)
+    (xs := fun b => b.1.2)
+    (((continuous_subtype_val.comp continuous_fst).tendsto a).comp tendsto_comap)
+    ((continuous_snd.tendsto a).comp tendsto_comap) (fun b => b.2)
 
 end Internal
 end MathEconLib.GeneralEquilibrium.PureExchange
