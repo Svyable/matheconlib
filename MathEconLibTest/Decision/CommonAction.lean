@@ -36,8 +36,11 @@ private def profit (a y : Fin 3) : ℝ := if a = y then 0 else 1
 
 private theorem joint (y a : Fin 3) :
     signalPayoff FinDist.uniform FinDist.pure profit y a = if a = y then 0 else 1 / 3 := by
-  simp [signalPayoff, FinDist.pure_pmf, FinDist.uniform_pmf, profit]
-  split <;> norm_num
+  rw [signalPayoff, Finset.sum_eq_single_of_mem y (Finset.mem_univ _)]
+  · rw [FinDist.pure_pmf_self, FinDist.uniform_pmf, profit]
+    split <;> norm_num
+  · intro x _ h
+    rw [FinDist.pure_pmf_of_ne h, mul_zero, zero_mul]
 
 /-- Every pair of reports shares an optimal project. -/
 example (i j : Fin 3) : ∃ a, ∀ y, y = i ∨ y = j → ∀ b,
@@ -48,7 +51,7 @@ example (i j : Fin 3) : ∃ a, ∀ y, y = i ∨ y = j → ∀ b,
   refine ⟨a, ?_⟩
   intro y hy b
   have ha : a ≠ y := by rcases hy with rfl | rfl <;> assumption
-  rw [joint, joint, if_neg ha]
+  rw [joint, joint, ite_eq_right ha]
   split <;> norm_num
 
 /-- Pooling all three reports strictly reduces profit despite pairwise agreement. -/
@@ -60,6 +63,6 @@ example : decisionValue (FinDist.uniform (α := Fin 3))
   intro h
   obtain ⟨a, ha⟩ := h ()
   obtain ⟨b, hb⟩ := exists_ne a
-  have bad := ha a (by simp [FinDist.pure_pmf]) b
-  rw [joint, joint, if_neg hb, if_pos rfl] at bad
+  have bad := ha a (by simp) b
+  rw [joint, joint, ite_eq_right hb, ite_eq_left rfl] at bad
   norm_num at bad
