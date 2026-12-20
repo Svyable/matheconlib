@@ -22,6 +22,7 @@ the next live state. This is the construction proposed by Bo Cowgill in
 noncomputable section
 
 open MathEconLib.Probability NNReal
+open scoped Classical
 
 namespace MathEconLib.DynamicProgramming.OptimalStopping
 
