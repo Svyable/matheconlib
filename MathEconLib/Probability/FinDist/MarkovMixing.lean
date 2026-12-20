@@ -80,4 +80,32 @@ theorem tv_iterStep_le_of_block_power (P : S → FinDist S) (π : FinDist S)
     (∑ s, |(iterStep P n μ).pmf s - π.pmf s|) / 2 ≤ ε :=
   (tv_iterStep_le_pow_of_mul_le P μ π hπ hn).trans h
 
+/-- A schedule of block lengths contracts pairwise TV by the product of its
+row diameters, retaining the initial distance rather than replacing it by one.
+The blocks are listed with the most recently applied one first. -/
+theorem tv_iterStep_le_schedule (P : S → FinDist S) (ks : List ℕ) (μ ν : FinDist S) :
+    (∑ s, |(iterStep P ks.sum μ).pmf s - (iterStep P ks.sum ν).pmf s|) / 2 ≤
+      (ks.map (fun k => dobrushin (blockRows P k))).prod *
+        ((∑ s, |μ.pmf s - ν.pmf s|) / 2) := by
+  induction ks with
+  | nil => simp [iterStep_zero]
+  | cons k ks ih =>
+    have h := (isLeast_finMixture_lipschitz_rowDiameter (blockRows P k)).1
+    have bound := h.2 (iterStep P ks.sum μ) (iterStep P ks.sum ν)
+    rw [← iterStep_eq_finMixture_blockRows, ← iterStep_eq_finMixture_blockRows,
+      ← iterStep_add, ← iterStep_add] at bound
+    simp only [List.sum_cons, List.map_cons, List.prod_cons, mul_assoc]
+    exact (div_le_div_of_nonneg_right bound (by norm_num : (0 : ℝ) ≤ 2)).trans
+      (by rw [mul_div_assoc]; exact mul_le_mul_of_nonneg_left ih h.1)
+
+/-- The same product contracts distance to any supplied stationary law. -/
+theorem tv_iterStep_stationary_le_schedule (P : S → FinDist S) (ks : List ℕ)
+    (μ π : FinDist S) (hπ : finMixture π P = π) :
+    (∑ s, |(iterStep P ks.sum μ).pmf s - π.pmf s|) / 2 ≤
+      (ks.map (fun k => dobrushin (blockRows P k))).prod *
+        ((∑ s, |μ.pmf s - π.pmf s|) / 2) := by
+  have h := tv_iterStep_le_schedule P ks μ π
+  rw [(stationary_iff_iterStep P π).mp hπ ks.sum] at h
+  exact h
+
 end MathEconLib.Probability.FinDist.Markov
