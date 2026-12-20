@@ -120,7 +120,10 @@ theorem gap_error (hβ : β < 1) (v : S → ℝ) {ε : ℝ}
       (w s - step P r β τ w s) = (β : ℝ) * (p.expect (v - w) - q.expect (v - w)) := by
     have hf : step P r β σ w s = w s := congrFun (fixed P r β σ hβ) s
     change _ = (β : ℝ) * (p.expect (fun i ↦ v i - w i) - q.expect (fun i ↦ v i - w i))
-    rw [FinDist.expect_sub, FinDist.expect_sub]
+    have sub (d : FinDist S) :
+        d.expect (fun i ↦ v i - w i) = d.expect v - d.expect w := by
+      simp only [FinDist.expect_eq_sum, smul_sub, Finset.sum_sub_distrib]
+    rw [sub p, sub q]
     unfold step at hf ⊢
     dsimp only [p, q]
     linarith only [hf]
