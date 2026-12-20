@@ -105,7 +105,6 @@ public import MathEconLib.GameTheory.Strategic.Mixed.Minimax
 public import MathEconLib.GameTheory.Strategic.Outcome
 public import MathEconLib.GameTheory.Strategic.OutcomeIncentives
 public import MathEconLib.GameTheory.Strategic.StationarySaddle
-public import MathEconLib.GameTheory.Strategic.StationarySaddle
 public import MathEconLib.GameTheory.Strategic.StochasticContinuation
 public import MathEconLib.GeneralEquilibrium.PureExchange
 public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
