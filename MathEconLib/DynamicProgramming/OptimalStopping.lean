@@ -63,7 +63,7 @@ def stopOnTies (v : S → ℝ) (s : S) : Bool := decide (waitValue M β v s ≤ 
 theorem stopOnTies_isGreedy (v : S → ℝ) : IsGreedy M β (stopOnTies M β v) v := by
   funext s
   by_cases h : waitValue M β v s ≤ M.exit s
-  · simp [policyStep, bellman, stopOnTies, h, max_eq_left h]
+  · simp [policyStep, bellman, stopOnTies, h]
   · simp [policyStep, bellman, stopOnTies, h, max_eq_right (le_of_not_ge h)]
 
 private theorem wait_lipschitz (s : S) :
@@ -126,7 +126,7 @@ theorem policyValue_le_valueFunction (π : S → Bool) :
     have hs := congrFun (policy_fixed M β hβ π) s
     change policyStep M β π v s = v s at hs
     exact hs.ge.trans (by unfold policyStep bellman; split <;> simp)
-  apply le_of_tendsto ((contracts M β hβ).tendsto_iterate_fixedPoint v)
+  apply ge_of_tendsto ((contracts M β hβ).tendsto_iterate_fixedPoint v)
   apply Filter.Eventually.of_forall
   intro n
   induction n with
@@ -170,8 +170,9 @@ theorem isUpperSet_stopOnTies [Preorder S] (d : FinDist S) (c : ℝ) {e : S → 
     (he : Monotone e) (v : S → ℝ) :
     IsUpperSet {s | stopOnTies (iid d c e) β v s = true} := by
   intro i j hij hi
-  simp only [Set.mem_setOf_eq, stopOnTies, decide_eq_true_eq, iid, waitValue] at hi ⊢
-  exact hi.trans (he hij)
+  change decide (c + (β : ℝ) * d.expect v ≤ e i) = true at hi
+  change decide (c + (β : ℝ) * d.expect v ≤ e j) = true
+  exact decide_eq_true ((of_decide_eq_true hi).trans (he hij))
 
 /-- On a finite chain, a nonempty acceptance region has an attained cutoff. -/
 theorem exists_cutoff [LinearOrder S] (d : FinDist S) (c : ℝ) {e : S → ℝ}
