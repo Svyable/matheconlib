@@ -76,10 +76,11 @@ example (π : FinDist (Bool × Bool)) :
   rw [tendsto_loss_iff_distinguishes]
   rintro ⟨a, b⟩ ⟨c, d⟩ ht hf he
   have h := congrArg (fun p : FinDist Bool ↦ p.pmf true) he
-  have ha := π.nonneg (a, b)
-  have hc := π.nonneg (c, d)
-  cases a <;> cases c <;>
-    norm_num [stateGain, correct, FinDist.pure_pmf, lt_max_iff] at ht hf h ha hc <;> linarith
+  cases a
+  · norm_num [stateGain, correct, lt_max_iff] at ht
+  cases c
+  · norm_num [FinDist.pure_pmf] at h
+  · norm_num [stateGain, correct, lt_max_iff] at hf
 
 /-- A constant report cannot teach which of two equally likely actions is correct. -/
 example :
