@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import MathEconLib.Probability.FinDist.BinaryRecovery
+public import MathEconLib.Probability.FinDist.BinaryRecoveryTightness
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -40,6 +40,7 @@ noncomputable def channel (t : ℝ) (ht : 0 ≤ t) (hu : t ≤ 1 / 2) (b : Bool)
   ⟨fun y => if y = b then 1 / 2 + t else 1 / 2 - t, by
     constructor
     · intro y
+      change 0 ≤ if y = b then 1 / 2 + t else 1 / 2 - t
       split <;> linarith
     · rw [Fintype.sum_bool]
       cases b <;> simp <;> ring⟩
@@ -70,5 +71,17 @@ theorem erasure_sharp (t : ℝ) (ht : 0 ≤ t) (hu : t ≤ 1 / 2) :
   rw [show (1 / 2 - t) - 1 / 2 = -t by ring, show (1 / 2 + t) - 1 / 2 = t by ring,
     abs_neg, abs_of_nonneg ht]
   exact ⟨by ring, by ring, by ring⟩
+
+/-- Guessing the report attains the bound, while always guessing true gains nothing. -/
+theorem erasure_guess_comparison (t : ℝ) (ht : 0 ≤ t) (hu : t ≤ 1 / 2) :
+    guessingGain erasedFairSignal (channel t ht hu) id = t ∧
+    guessingGain erasedFairSignal (channel t ht hu) (fun _ => true) = 0 := by
+  refine ⟨(erasure_sharp t ht hu).2.2, ?_⟩
+  have hp (y : Bool) : channel t ht hu y true = if y then 1 / 2 + t else 1 / 2 - t := by
+    cases y <;> rfl
+  simp only [guessingGain, Fintype.sum_prod_type, Fintype.sum_unique, Fintype.sum_bool,
+    bitSignalMass, coarsePosterior, erasedFairSignal_apply, hp,
+    Bool.false_eq_true, ite_true, ite_false]
+  ring
 
 end MathEconLib.Probability.BinaryErasure
