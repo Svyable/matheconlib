@@ -22,12 +22,12 @@ the next live state. This is the construction proposed by Bo Cowgill in
 noncomputable section
 
 open MathEconLib.Probability NNReal
-open scoped Classical
 
 namespace MathEconLib.DynamicProgramming.OptimalStopping
 
 variable {S : Type*} [Fintype S] (M : Model S) (β : ℝ≥0)
 
+open Classical in
 /-- Add a zero-payoff absorbing state to encode termination. -/
 def asStochastic : StochasticBellman.Model (Option S) Bool where
   menu _ := Finset.univ
