@@ -151,6 +151,7 @@ theorem existsUnique_minimax_payment (hl : IsLeast (boundedPayments v f L U ε) 
   obtain ⟨m, hm, h⟩ := revenue_minimax hl hu
   refine ⟨m, ⟨hm, fun d => (h d).1⟩, ?_⟩
   rintro q ⟨_, hq⟩
+  classical
   funext t
   have hml := (h (FinDist.pure t)).1 lo hl.1
   have hmu := (h (FinDist.pure t)).1 hi hu.1
