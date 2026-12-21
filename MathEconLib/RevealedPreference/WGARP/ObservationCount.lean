@@ -1641,9 +1641,9 @@ private theorem incompatibleScores {a b j q s t : ℝ}
     (hx : 0 < a * (j * (a + j - 3) - q * (j - b)))
     (cap : a * s + b * t ≤ 3) (high : a + j < a * s + j * t)
     (win : a * (j * (a + j - 3) - q * (j - b)) - q * j * (3 - a - b) ≤
-      a * (j * (a + j - 3) - q * (j - b)) * s - j^2 * (3 - a - b) * t) : False := by
+      a * (j * (a + j - 3) - q * (j - b)) * s - j ^ 2 * (3 - a - b) * t) : False := by
   let L := j * (a + j - 3) - q * (j - b)
-  let W := j^2 * (3 - a - b)
+  let W := j ^ 2 * (3 - a - b)
   have lp : 0 < L := pos_of_mul_pos_right hx ha.le
   have jp := hb.trans hj
   have up : 0 < 3 - a - b := by linarith only [hu]
@@ -1707,8 +1707,8 @@ private theorem separateGoods (p S T A B C E : Bundle 3)
   let y := weightY a b i j 1
   let X := cutX a b j 1
   let Y := cutY a b i j 1
-  let U := j^2 * (3 - a - b)
-  let V := a^2 * (3 - i - j)
+  let U := j ^ 2 * (3 - a - b)
+  let V := a ^ 2 * (3 - i - j)
   have up : 0 < U := mul_pos (pow_pos jp 2) (by linarith only [he])
   have vp : 0 < V := mul_pos (pow_pos ap 2) (by linarith only [hl])
   have ax : X = x - U * dot T A := by
@@ -2115,7 +2115,8 @@ theorem income_ratio_three_goods_sharp (D : Dataset 3 (Fin 4)) (hD : WGARP D)
       · have em : m * (1 - dot (R b) (X a)) = dot (R b) y := div_mul_cancel₀ _ pA.ne'
         linarith only [em, mul_le_mul_of_nonneg_left db hn]
       · linarith only [mul_le_mul_of_nonneg_left ac hm, mul_le_mul_of_nonneg_left dc hn, nn c _ ny]
-      · linarith only [mul_le_mul_of_nonneg_left da hm, own d, nn d _ ny])
+      · rw [own]
+        linarith only [mul_le_mul_of_nonneg_left da hm, nn d _ ny])
     rw [add, pa, pd] at k
     have en : I * dot S y = (2 - B) * n := by unfold I n; rw [div_mul_eq_mul_div, mul_div_assoc]
     have em : J * dot T y = 2 * m := by unfold J m; rw [div_mul_eq_mul_div, mul_div_assoc]
