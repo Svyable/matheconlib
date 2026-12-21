@@ -106,3 +106,18 @@ example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p
   have h := income_ratio_of_four_empty_three_goods D hD p hp 100 173 (by norm_num)
     (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at h
+
+#print axioms MathEconLib.RevealedPreference.crossing_of_five_thirds
+
+-- At the endpoint, one initial observation must price the late purchase
+-- strictly above four thirds of its own bill.
+example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 3 5 →
+      ¬ WGARP (D.withPurchase p hp x hx)) :
+    ∃ c d,
+      4 * expenditure D c (D.choice c) < 3 * expenditure D c (D.choice d) := by
+  obtain ⟨a,b,c,d,_,_,lower,strict,_⟩ := crossing_of_five_thirds D hD p hp 3 5
+    (by norm_num) (by norm_num) empty
+  have nn : 0 ≤ expenditure D c (D.choice c) :=
+    Finset.sum_nonneg fun j _ => mul_nonneg (D.price_pos c j).le (D.choice_nonneg c j)
+  exact ⟨c,d,by linarith [mul_le_mul_of_nonneg_right lower.le nn]⟩

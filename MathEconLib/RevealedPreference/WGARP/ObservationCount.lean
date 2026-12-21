@@ -6,6 +6,8 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.RevealedPreference.WGARP.PricePattern
+import Mathlib.LinearAlgebra.Dimension.Constructions
+import Mathlib.Tactic.Abel
 
 /-!
 # Sharp observation cost of full and empty WGARP demand
@@ -1450,5 +1452,392 @@ theorem income_ratio_of_four_empty_three_goods
       (by linarith only [j]) (by unfold s; linarith) (by unfold t; linarith) (by linarith)
     unfold s t at h
     linarith only [h]
+
+namespace ObservationCount
+
+-- The three normalized early purchases have separate supporting prices.
+private theorem spansThree (p s t r A B C E : Bundle 3)
+    (pa : dot p A = 1) (pb : dot p B = 1) (pc : dot p C = 1)
+    (sa : 1 ≤ dot s A) (sb : 1 ≤ dot s B) (sc : dot s C < 1)
+    (ta : dot t A < 1) (tb : 1 ≤ dot t B) (tc : 1 ≤ dot t C)
+    (ra : 1 ≤ dot r A) (rb : dot r B < 1) (rc : 1 ≤ dot r C) :
+    ∃ x y z : ℝ, E = x • A + y • B + z • C := by
+  let f : Fin 4 → Bundle 3 := ![A, B, C, E]
+  have dep : ¬ LinearIndependent ℝ f := by
+    intro h
+    have bad := h.fintype_card_le_finrank
+    simp [Bundle, Module.finrank_pi] at bad
+  obtain ⟨g, eq, i, hi⟩ := Fintype.not_linearIndependent_iff.mp dep
+  simp [Fin.sum_univ_succ, f, ← add_assoc] at eq
+  have nz : g 3 ≠ 0 := by
+    intro e
+    rw [e, zero_smul, add_zero] at eq
+    have ev (q : Bundle 3) :
+        g 0 * dot q A + g 1 * dot q B + g 2 * dot q C = 0 := by
+      simpa only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul, dotProduct_zero]
+        using congrArg (dot q) eq
+    have sum := ev p
+    rw [pa, pb, pc, mul_one, mul_one, mul_one] at sum
+    have same {x y z a b c : ℝ} (l : x + y + z = 0)
+        (h : x * a + y * b + z * c = 0) (ha : a < 1) (hb : 1 ≤ b) (hc : 1 ≤ c)
+        (hy : 0 ≤ y) (hz : 0 ≤ z) : x = 0 ∧ y = 0 ∧ z = 0 := by
+      have hx : 0 ≤ x := by
+        by_contra! m
+        linarith only [h, l, mul_lt_mul_of_neg_left ha m, mul_le_mul_of_nonneg_left hb hy,
+          mul_le_mul_of_nonneg_left hc hz]
+      constructor
+      · linarith
+      constructor <;> linarith
+    have zeros (x y z : ℝ) (l : x + y + z = 0)
+        (u : x * dot s A + y * dot s B + z * dot s C = 0)
+        (v : x * dot t A + y * dot t B + z * dot t C = 0)
+        (w : x * dot r A + y * dot r B + z * dot r C = 0)
+        (h : (0 ≤ y ∧ 0 ≤ z) ∨ (0 ≤ x ∧ 0 ≤ z) ∨ (0 ≤ x ∧ 0 ≤ y)) :
+        x = 0 ∧ y = 0 ∧ z = 0 := by
+      rcases h with ⟨b,c⟩ | ⟨a,c⟩ | ⟨a,b⟩
+      · exact same l v ta tb tc b c
+      · obtain ⟨j,k,m⟩ := same (x := y) (by linarith only [l]) (by linarith only [w]) rb ra rc a c
+        exact ⟨k,j,m⟩
+      · obtain ⟨j,k,m⟩ := same (x := z) (by linarith only [l]) (by linarith only [u]) sc sa sb a b
+        exact ⟨k,m,j⟩
+    by_cases h : (0 ≤ g 1 ∧ 0 ≤ g 2) ∨ (0 ≤ g 0 ∧ 0 ≤ g 2) ∨ (0 ≤ g 0 ∧ 0 ≤ g 1)
+    · obtain ⟨a,b,c⟩ := zeros _ _ _ sum (ev s) (ev t) (ev r) h
+      apply hi
+      fin_cases i
+      · exact a
+      · exact b
+      · exact c
+      · exact e
+    · obtain ⟨a,b,c⟩ := zeros (-g 0) (-g 1) (-g 2) (by linarith only [sum])
+        (by linarith only [ev s]) (by linarith only [ev t]) (by linarith only [ev r])
+        (by grind)
+      simp only [neg_eq_zero] at a b c
+      apply hi
+      fin_cases i
+      · exact a
+      · exact b
+      · exact c
+      · exact e
+  refine ⟨(-g 3)⁻¹ * g 0, (-g 3)⁻¹ * g 1, (-g 3)⁻¹ * g 2, ?_⟩
+  rw [mul_smul, mul_smul, mul_smul, ← smul_add, ← smul_add,
+    eq_neg_of_add_eq_zero_left eq, ← neg_smul, inv_smul_smul₀ (neg_ne_zero.mpr nz)]
+
+-- Separation of C. The slope depends on the cost v of the late purchase.
+private theorem separateC {v a b c d e f g h : ℝ}
+    (lo : 4 < 3 * v) (hi : 2 * v ≤ 3)
+    (sa : 0 ≤ a) (sb : f ≤ b) (sc : 2 * c < 1) (sd : 0 ≤ d)
+    (ta : 2 * e < 1) (tb : (2 * v - 2) * f ≤ 1)
+    (tc : 1 ≤ g) (td : 2 * h ≤ 3 * v - 2) :
+    let L := fun s t : ℝ => 2 * v * t - (4 - 2 * v) * s
+    L a e ≤ 3 * v - 2 ∧ L b f ≤ 3 * v - 2 ∧
+      3 * v - 2 < L c g ∧ L d h ≤ v * (3 * v - 2) := by
+  have hv : 0 < v := by linarith
+  have hk : 0 < 4 - 2 * v := by linarith
+  dsimp only
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · linarith only [lo, mul_nonneg hk.le sa, mul_lt_mul_of_pos_left ta hv]
+  · linarith only [lo, tb, mul_le_mul_of_nonneg_left sb hk.le]
+  · linarith only [mul_lt_mul_of_pos_left sc hk, mul_le_mul_of_nonneg_left tc hv.le]
+  · linarith only [mul_nonneg hk.le sd, mul_le_mul_of_nonneg_left td hv.le]
+
+private theorem crossingSigns {x y z v a b c d e f g h i j k l m n o : ℝ}
+    (sum : x + y + z = v) (lo : 4 < 3 * v) (hi : 2 * v ≤ 3)
+    (sa : 1 ≤ a) (sb : 1 ≤ b) (sc : 2 * c < 1) (sd : d < v) (sd' : 0 ≤ d)
+    (ta : 2 * e < 1) (tb : 1 ≤ f) (tc : 1 ≤ g) (td : 2 * h ≤ 3 * v - 2)
+    (ra : 1 ≤ i) (rb : 2 * j < 1) (rc : 1 ≤ k) (rd : 1 ≤ l)
+    (va : 1 < m) (vb : n ≤ 1) (vc : o ≤ 1)
+    (bs : f ≤ b) (bt : (2 * v - 2) * f ≤ 1)
+    (S : x * a + y * b + z * c = d) (T : x * e + y * f + z * g = h)
+    (R : x * i + y * j + z * k = l) (V : x * m + y * n + z * o = 1)
+    (out : 0 ≤ x → 0 ≤ y → 0 ≤ z → False) :
+    0 < x ∧ y < 0 ∧ 0 < z ∧ v < l := by
+  have hy : y < 0 := by
+    by_contra! yy
+    rcases le_total 0 x with xx | xx
+    · have zz : z < 0 := lt_of_not_ge (out xx yy)
+      linarith only [sum, sd, S, mul_le_mul_of_nonneg_left sa xx, mul_le_mul_of_nonneg_left sb yy,
+        mul_le_mul_of_nonpos_left (show c ≤ 1 by linarith only [sc]) zz.le]
+    rcases le_total 0 z with zz | zz
+    · linarith only [sum, hi, td, T, mul_le_mul_of_nonneg_left tb yy,
+        mul_le_mul_of_nonneg_left tc zz,
+        mul_le_mul_of_nonpos_left (show e ≤ 1 by linarith only [ta]) xx]
+    · linarith only [sum, hi, R, rd, xx, zz, mul_le_mul_of_nonpos_left ra xx,
+        mul_le_mul_of_nonpos_left rc zz, mul_le_mul_of_nonneg_left rb.le yy]
+  have hz : 0 < z := by
+    by_contra! zz
+    have xx : 0 < x := by linarith only [sum, lo, hy, zz]
+    linarith only [V, sum, lo, mul_lt_mul_of_pos_left va xx,
+      mul_le_mul_of_nonpos_left vb hy.le, mul_le_mul_of_nonpos_left vc zz]
+  have hx : 0 < x := by
+    by_contra! xx
+    obtain ⟨u,w,q,r⟩ := separateC lo hi (show 0 ≤ a by linarith only [sa]) bs sc sd' ta bt tc td
+    have st := congrArg (fun t => (4 - 2 * v) * t) S
+    have tt := congrArg (fun t => 2 * v * t) T
+    have sv := congrArg (fun t => t * (3 * v - 2)) sum
+    linarith only [st, tt, sv, r, mul_le_mul_of_nonpos_left u xx,
+      mul_le_mul_of_nonpos_left w hy.le, mul_lt_mul_of_pos_left q hz]
+  refine ⟨hx, hy, hz, ?_⟩
+  linarith only [sum, R, mul_le_mul_of_nonneg_left ra hx.le, mul_le_mul_of_nonneg_left rc hz.le,
+    mul_lt_mul_of_neg_left (show j < 1 by linarith only [rb]) hy]
+
+end ObservationCount
+
+/-- Beyond five thirds the first three purchases and the late purchase
+must form a quadrilateral after budget normalization. In cycle order,
+the diagonal AC meets BD in both relative interiors. At C's prices the
+late purchase costs strictly more than its counterfactual income ratio
+times C's own bill. -/
+theorem crossing_of_five_thirds (D : Dataset 3 (Fin 4)) (hD : WGARP D)
+    (p : Bundle 3) (hp : ∀ i, 0 < p i) (u w : ℝ) (hu : 0 < u) (wide : 5 * u ≤ 3 * w)
+    (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+      ¬ WGARP (D.withPurchase p hp x hx)) :
+    ∃ a b c d, (∀ i, i = a ∨ i = b ∨ i = c ∨ i = d) ∧
+      (∀ i, i ≠ d → dot p (D.choice i) ≤ u) ∧ 4 * u < 3 * dot p (D.choice d) ∧
+      dot p (D.choice d) * expenditure D c (D.choice c) < u * expenditure D c (D.choice d) ∧
+      ∃ x y z : ℝ, 0 < x ∧ 0 < y ∧ 0 < z ∧
+        D.choice d + y • D.choice b = x • D.choice a + z • D.choice c := by
+  obtain ⟨a, b, c, d, cases4, _, _, ad, _, bd, cd, cheap, lower, upper,
+      sab, sbc, ca, sda, sbd, scd⟩ :=
+    cycleStructure (by decide) D hD p hp u w hu wide empty
+  let P : Bundle 3 := u⁻¹ • p
+  let R (i : Fin 4) : Bundle 3 := (expenditure D i (D.choice i))⁻¹ • D.price i
+  have pos (i : Fin 4) : 0 < expenditure D i (D.choice i) := by
+    have h : 0 < dot p (D.choice i) := by
+      by_cases e : i = d
+      · rw [e]; linarith
+      · exact (cheap i e).1
+    have lt : (0 : Bundle 3) < D.choice i := lt_of_le_of_ne (D.choice_nonneg i) (by
+      intro e; rw [← e, dot_zero_right] at h; exact lt_irrefl _ h)
+    simpa [expenditure] using expenditure_strictlyIncreasing D i lt
+  have evalP (x : Bundle 3) : dot P x = dot p x / u := by
+    simp only [P, dot, smul_dotProduct, smul_eq_mul, div_eq_inv_mul]
+  have evalR (i : Fin 4) (x : Bundle 3) : dot (R i) x =
+      expenditure D i x / expenditure D i (D.choice i) := by
+    simp only [R, expenditure, dot, smul_dotProduct, smul_eq_mul, div_eq_inv_mul]
+  have rp (i : Fin 4) (j : Fin 3) : 0 < R i j := mul_pos (inv_pos.mpr (pos i)) (D.price_pos i j)
+  have nn (i : Fin 4) (x : Bundle 3) (hx : Nonnegative x) : 0 ≤ dot (R i) x :=
+    Finset.sum_nonneg fun j _ => mul_nonneg (rp i j).le (hx j)
+  have own (i : Fin 4) : dot (R i) (D.choice i) = 1 := by
+    rw [evalR, div_self (pos i).ne']
+  have acc (i j : Fin 4) (h : accepts D i j) : 1 ≤ dot (R i) (D.choice j) := by
+    rw [evalR, one_le_div (pos i)]
+    exact h
+  have rule (v : ℝ) (h1 : 1 ≤ v) (h2 : v * u ≤ w)
+      (k : ℝ) (x : Bundle 3) (hx : Nonnegative x)
+      (h : ∀ i, dot P (D.choice i) ≤ v → k ≤ dot (R i) x) : k * v ≤ dot P x := by
+    rw [evalP, le_div_iff₀ hu, mul_assoc]
+    apply lowerCost D hD p hp (v * u) _ k x hx _ (by exact mul_pos (by linarith) hu)
+    · intro y hy e
+      exact empty y hy (by rw [e]; exact ⟨le_mul_of_one_le_left hu.le h1, h2⟩)
+    · intro i hi
+      have hh := h i (by rw [evalP, div_le_iff₀ hu]; exact hi)
+      rwa [evalR, le_div_iff₀ (pos i)] at hh
+  let v := dot P (D.choice d)
+  have lo : 4 < 3 * v := by
+    unfold v
+    rw [evalP, ← mul_div_assoc, lt_div_iff₀ hu]
+    linarith
+  have hi : 2 * v ≤ 3 := by
+    unfold v
+    rw [evalP, ← mul_div_assoc, div_le_iff₀ hu]
+    linarith
+  let t (i : Fin 4) := u / dot p (D.choice i)
+  let X (i : Fin 4) := t i • D.choice i
+  have big (i : Fin 4) (ine : i ≠ d) : 1 ≤ t i :=
+    (one_le_div (cheap i ine).1).mpr (cheap i ine).2
+  have tp (i : Fin 4) (ine : i ≠ d) : 0 < t i := zero_lt_one.trans_le (big i ine)
+  have px (i : Fin 4) (ine : i ≠ d) : dot P (X i) = 1 := by
+    rw [evalP]
+    simp only [X, t, dot, dotProduct_smul, smul_eq_mul]
+    rw [div_mul_cancel₀ _ (cheap i ine).1.ne', div_self hu.ne']
+  have nx (i : Fin 4) (ine : i ≠ d) : Nonnegative (X i) :=
+    smul_nonneg (tp i ine).le (D.choice_nonneg i)
+  have ax (i j : Fin 4) (jne : j ≠ d) (h : accepts D i j) : t j ≤ dot (R i) (X j) := by
+    have k := mul_le_mul_of_nonneg_left (acc i j h) (tp j jne).le
+    simpa only [X, dot, dotProduct_smul, smul_eq_mul, mul_one] using k
+  have aa := (big a ad).trans (ax a a ad le_rfl)
+  have bb := (big b bd).trans (ax b b bd le_rfl)
+  have cc := (big c cd).trans (ax c c cd le_rfl)
+  have ab := (big b bd).trans (ax a b bd sab.le)
+  have bc := (big c cd).trans (ax b c cd sbc)
+  have ac := (big a ad).trans (ax c a ad ca)
+  have da := (big a ad).trans (ax d a ad sda.le)
+  have da' : 1 < dot (R d) (X a) := by
+    have h : 1 < dot (R d) (D.choice a) := by
+      rw [evalR, one_lt_div (pos d)]
+      exact sda
+    change 1 < dot (R d) (t a • D.choice a)
+    rw [show dot (R d) (t a • D.choice a) = t a * dot (R d) (D.choice a) from
+      dotProduct_smul _ _ _]
+    exact h.trans_le (le_mul_of_one_le_left (zero_lt_one.trans h).le (big a ad))
+  have db := acc b d sbd
+  have dc := acc c d scd
+  have na := nx a ad
+  have nb := nx b bd
+  have nc := nx c cd
+  have nd := D.choice_nonneg d
+  have pa := px a ad
+  have pb := px b bd
+  have pc := px c cd
+  have pd : dot P (D.choice d) = v := rfl
+  have add (q : Bundle 3) (m n k : ℝ) (A B C : Bundle 3) :
+      dot q (m • A + n • B + k • C) = m * dot q A + n * dot q B + k * dot q C := by
+    simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
+  have early (m n k : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n) (hk : 0 ≤ k)
+      (tot : m + n + k = 4)
+      (pass : ∀ i, i = a ∨ i = b ∨ i = c →
+        3 ≤ m * dot (R i) (X a) + n * dot (R i) (X b) + k * dot (R i) (X c)) : False := by
+    have h := rule ((4 / 3 + v) / 2) (by linarith only [lo]) (by
+      linarith only [wide, hu, mul_le_mul_of_nonneg_right hi hu.le]) 3
+      (m • X a + n • X b + k • X c)
+      (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg hn nb)) (smul_nonneg hk nc))
+    have g := h (by
+      intro i l
+      rw [add]
+      apply pass
+      rcases cases4 i with e | e | e | e
+      · exact .inl e
+      · exact .inr (.inl e)
+      · exact .inr (.inr e)
+      · rw [e, pd] at l
+        linarith only [lo,l])
+    rw [add, pa, pb, pc] at g
+    linarith only [tot, lo, g]
+  have ta : 2 * dot (R b) (X a) < 1 := by
+    by_contra! h
+    apply early 2 1 1 (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    intro i l
+    rcases l with e | e | e <;> rw [e]
+    · linarith only [aa, ab, nn a _ nc]
+    · linarith only [h, bb, bc]
+    · linarith only [ac, cc, nn c _ nb]
+  have rb : 2 * dot (R c) (X b) < 1 := by
+    by_contra! h
+    apply early 1 2 1 (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    intro i l
+    rcases l with e | e | e <;> rw [e]
+    · linarith only [aa, ab, nn a _ nc]
+    · linarith only [bb, bc, nn b _ na]
+    · linarith only [ac, cc, h]
+  have sc : 2 * dot (R a) (X c) < 1 := by
+    by_contra! h
+    apply early 1 1 2 (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+    intro i l
+    rcases l with e | e | e <;> rw [e]
+    · linarith only [aa, ab, h]
+    · linarith only [bb, bc, nn b _ na]
+    · linarith only [ac, cc, nn c _ nb]
+  have budgetB : 2 * v - 2 ≤ dot P (D.choice b) := by
+    by_contra! h
+    let r := (2 + dot P (D.choice b) + 2 * v) / 4
+    have low : 1 ≤ r := by unfold r; linarith only [lo, show 0 ≤ dot P (D.choice b) by
+      rw [evalP]; exact (div_pos (cheap b bd).1 hu).le]
+    have lt : r < v := by unfold r; linarith only [h]
+    have g := rule r low (by linarith only [wide, hu, mul_lt_mul_of_pos_right lt hu,
+      mul_le_mul_of_nonneg_right hi hu.le]) 2
+      ((1 : ℝ) • X a + (1 : ℝ) • D.choice b + (1 : ℝ) • X c)
+      (by simpa only [one_smul] using add_nonneg (add_nonneg na (D.choice_nonneg b)) nc)
+    have k := g (by
+      intro i l
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e] at l ⊢
+      · linarith only [aa, acc a b sab.le, nn a _ nc]
+      · linarith only [own b, bc, nn b _ na]
+      · linarith only [ac, cc, nn c _ (D.choice_nonneg b)]
+      · linarith only [l, lt, pd])
+    rw [add, pa, pc] at k
+    unfold r at k
+    linarith only [k, h]
+  have tb : dot (R b) (X b) = t b := by
+    change dot (R b) (t b • D.choice b) = _
+    rw [show dot (R b) (t b • D.choice b) = t b * dot (R b) (D.choice b) from
+      dotProduct_smul _ _ _, own, mul_one]
+  have bt : (2 * v - 2) * dot (R b) (X b) ≤ 1 := by
+    rw [tb]
+    have h := mul_le_mul_of_nonneg_right budgetB (tp b bd).le
+    rw [evalP] at h
+    unfold t at h ⊢
+    rwa [div_mul_div_cancel₀ hu.ne', div_self (cheap b bd).1.ne'] at h
+  have late := rule (5 / 3) (by norm_num) (by linarith only [wide])
+  have vd : dot (R d) (X b) + dot (R d) (X c) ≤ 1 := by
+    by_contra! h
+    have g := late 2 ((1 : ℝ) • X a + (1 : ℝ) • X b + (1 : ℝ) • X c)
+      (by simpa only [one_smul] using add_nonneg (add_nonneg na nb) nc)
+    have k := g (by
+      intro i _
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e]
+      · linarith only [aa, ab, nn a _ nc]
+      · linarith only [bb, bc, nn b _ na]
+      · linarith only [ac, cc, nn c _ nb]
+      · linarith only [da, h])
+    rw [add, pa, pb, pc] at k
+    norm_num at k
+  have sd : dot (R a) (D.choice d) < v := by
+    by_contra! h
+    have g := late 4 ((1 : ℝ) • X a + (1 : ℝ) • X b + (3 : ℝ) • D.choice d)
+      (add_nonneg (add_nonneg (smul_nonneg (by norm_num) na) (smul_nonneg (by norm_num) nb))
+        (smul_nonneg (by norm_num) nd))
+    have k := g (by
+      intro i _
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e]
+      · linarith only [aa, ab, h, lo]
+      · linarith only [bb, db, nn b _ na]
+      · linarith only [ac, dc, nn c _ nb]
+      · linarith only [da, own d, nn d _ nb])
+    rw [add, pa, pb, pd] at k
+    linarith only [k,hi]
+  have td : 2 * dot (R b) (D.choice d) ≤ 3 * v - 2 := by
+    let m := dot (R b) (D.choice d)
+    have hm : 0 ≤ m := nn b _ nd
+    have g := late (m + 1) (m • X a + (1 : ℝ) • X b + (1 : ℝ) • D.choice d)
+      (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg (by norm_num) nb))
+        (smul_nonneg (by norm_num) nd))
+    have k := g (by
+      intro i _
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e]
+      · linarith only [mul_le_mul_of_nonneg_left aa hm, ab, nn a _ nd]
+      · linarith only [mul_nonneg hm (nn b _ na), bb, show m = dot (R b) (D.choice d) from rfl]
+      · linarith only [mul_le_mul_of_nonneg_left ac hm, dc, nn c _ nb]
+      · linarith only [mul_le_mul_of_nonneg_left da hm, own d, nn d _ nb])
+    rw [add, pa, pb, pd] at k
+    unfold m at k
+    linarith only [k]
+  obtain ⟨x,y,z,eq⟩ := spansThree P (R a) (R b) (R c) _ _ _ (D.choice d)
+    pa pb pc aa ab (by linarith only [sc]) (by linarith only [ta]) bb bc ac
+    (by linarith only [rb]) cc
+  have ev (q : Bundle 3) : x * dot q (X a) + y * dot q (X b) + z * dot q (X c) =
+      dot q (D.choice d) := (add q x y z _ _ _).symm.trans (congrArg (dot q) eq.symm)
+  have sum := ev P
+  rw [pa, pb, pc, pd, mul_one, mul_one, mul_one] at sum
+  have out (hx : 0 ≤ x) (hy : 0 ≤ y) (hz : 0 ≤ z) : False := by
+    have dom (i : Fin 4) (ine : i ≠ d) : D.choice i ≤ X i :=
+      fun j => le_mul_of_one_le_left (D.choice_nonneg i j) (big i ine)
+    have cost (i : Fin 4) (ine : i ≠ d) : dot p (X i) = u := by
+      have h := px i ine
+      rw [evalP, div_eq_iff hu.ne', one_mul] at h
+      exact h
+    apply outside D p hp (by decide) hD u w hu wide
+      (fun l hl e => empty l hl (by rw [e]; exact ⟨by linarith only [hu,wide], le_rfl⟩))
+      a b c d cases4 _ _ _ (dom a ad) (dom b bd) (dom c cd)
+      (cost a ad) (cost b bd) (cost c cd) (by linarith only [lower,hu,wide]) upper
+      sab sbc ca sda sbd scd x y z hx hy hz eq
+  have vm := ev (R d)
+  rw [own] at vm
+  obtain ⟨hx,hy,hz,strict⟩ := crossingSigns sum lo hi aa ab sc sd (nn a _ nd) ta bb bc td
+    ac rb cc dc da' (by linarith only [vd, nn d _ nc]) (by linarith only [vd, nn d _ nb])
+    (tb.le.trans (ax a b bd sab.le)) bt (ev (R a)) (ev (R b)) (ev (R c)) vm out
+  refine ⟨a,b,c,d,cases4,fun i ine => (cheap i ine).2, by linarith only [lower,wide],
+    ?_, x * t a, -y * t b, z * t c, mul_pos hx (tp a ad), mul_pos (neg_pos.mpr hy) (tp b bd),
+    mul_pos hz (tp c cd), ?_⟩
+  · unfold v at strict
+    rw [evalP, evalR, div_lt_div_iff₀ hu (pos c)] at strict
+    exact strict.trans_eq (mul_comm _ _)
+  · rw [mul_smul, mul_smul, mul_smul, neg_smul]
+    change D.choice d + -(y • X b) = x • X a + z • X c
+    rw [eq]
+    abel
 
 end MathEconLib.RevealedPreference
