@@ -37,7 +37,7 @@ theorem exists_payment_extrema (h : (boundedPayments v f L U ε).Nonempty) :
   let S := boundedPayments v f L U ε
   obtain ⟨p, hp⟩ := h
   let w : S := ⟨p, hp⟩
-  letI : Nonempty S := ⟨w⟩
+  let _ : Nonempty S := ⟨w⟩
   let l := fun t => ⨅ q : S, q.val t
   let u := fun t => ⨆ q : S, q.val t
   have hl (q : S) (t : T) : l t ≤ q.val t := by
@@ -140,6 +140,24 @@ theorem revenue_minimax (hl : IsLeast (boundedPayments v f L U ε) lo)
     exact abs_le.mpr ⟨by linarith, by linarith⟩
   · intro c δ h
     linarith [(abs_le.mp (h lo hl.1)).1, (abs_le.mp (h hi hu.1)).2]
+
+/-- Demanding the sharp guarantee simultaneously for all priors singles out
+one payment rule. Point masses identify it even at types ignored by other priors. -/
+theorem existsUnique_minimax_payment (hl : IsLeast (boundedPayments v f L U ε) lo)
+    (hu : IsGreatest (boundedPayments v f L U ε) hi) :
+    ∃! m, m ∈ boundedPayments v f L U ε ∧ ∀ d : FinDist T,
+      ∀ p ∈ boundedPayments v f L U ε,
+        |d.expect p - d.expect m| ≤ (d.expect hi - d.expect lo) / 2 := by
+  obtain ⟨m, hm, h⟩ := revenue_minimax hl hu
+  refine ⟨m, ⟨hm, fun d => (h d).1⟩, ?_⟩
+  rintro q ⟨_, hq⟩
+  funext t
+  have hml := (h (FinDist.pure t)).1 lo hl.1
+  have hmu := (h (FinDist.pure t)).1 hi hu.1
+  have hql := hq (FinDist.pure t) lo hl.1
+  have hqu := hq (FinDist.pure t) hi hu.1
+  simp only [FinDist.expect_pure, abs_le] at hml hmu hql hqu
+  linarith [hml.1, hmu.2, hql.1, hqu.2]
 
 /-- At the least feasible regret, a prior-independent pair of payment rules
 realizes the entire family of sharp revenue bounds. -/

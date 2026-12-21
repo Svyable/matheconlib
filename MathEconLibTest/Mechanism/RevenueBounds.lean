@@ -43,4 +43,5 @@ example : ∃ p ∈ boundedPayments matchValue id 0 cap 0,
 #print axioms revenue_range
 #print axioms revenue_equivalence_iff
 #print axioms revenue_minimax
+#print axioms existsUnique_minimax_payment
 #print axioms minimumRegret_revenueBounds
