@@ -1,0 +1,47 @@
+name: Cohort economics proofs
+on:
+  push:
+    branches: [research/cohort-fertility-earnings]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: false
+      - name: Check all example declarations at the pushed commit
+        run: |
+          set -euo pipefail
+          lean --version
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          root = pathlib.Path('MathEconLibExamples/Labor')
+          for name in ['FertilityTiming', 'MotherhoodEarnings']:
+              path = root / (name + '.lean')
+              if name == 'MotherhoodEarnings' and not path.exists():
+                  continue
+              src = path.read_text()
+              assert not re.search(r'\b(sorry|admit|axiom|native_decide)\b', src)
+              names = re.findall(r'^theorem (\w+)', src, re.M)
+              assert names
+              audit = pathlib.Path('Audit.lean')
+              audit.write_text(src + '\n' + ''.join(
+                  f'#print axioms MathEconLibExamples.Labor.{name}.{n}\n' for n in names))
+              log = subprocess.run(['lean', '-DautoImplicit=false', '-DwarningAsError=true',
+                                    str(audit)], text=True, stdout=subprocess.PIPE)
+              print(log.stdout)
+              log.check_returncode()
+              rows = re.findall(r"\.(\w+)' depends on axioms: \[([^\]]*)\]", log.stdout)
+              assert sorted(n for n, _ in rows) == sorted(names)
+              for n, axioms in rows:
+                  assert {a.strip() for a in axioms.split(',')} <= {
+                      'propext', 'Classical.choice', 'Quot.sound'}, n
+          PY
