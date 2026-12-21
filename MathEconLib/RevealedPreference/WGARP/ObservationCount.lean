@@ -1451,4 +1451,177 @@ theorem income_ratio_of_four_empty_three_goods
     unfold s t at h
     linarith only [h]
 
+
+namespace ObservationCount
+
+-- Homogeneous certificates for the two intercepts and their reciprocal costs.
+private def weightX (a b j l : ℝ) := a * (j * (a + j - 3*l) - (j - 2*l) * (j - b))
+private def weightY (a b i j l : ℝ) := j * (a * (a + j - 3*l) - (a - b) * (a - i))
+private def cutX (a b j l : ℝ) := weightX a b j l - (j - 2*l) * j * (3*l - a - b)
+private def cutY (a b i j l : ℝ) := weightY a b i j l - (a - b) * a * (3*l - i - j)
+
+set_option maxHeartbeats 1600000 in
+private theorem certX (h q k r u : ℝ) (hh : 0 ≤ h) (hq : 0 ≤ q) (hk : 0 ≤ k)
+    (hr : 0 ≤ r) (hu : 0 ≤ u) :
+    let d := h + q + k
+    let l := 2*d + r + u
+    let b := l + d
+    let a := b + r
+    let i := l - d + h
+    let j := 2*l + q
+    0 ≤ cutX a b j l - d*l^2 := by
+  dsimp only
+  unfold cutX weightX
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 1600000 in
+private theorem certY (h q k r u : ℝ) (hh : 0 ≤ h) (hq : 0 ≤ q) (hk : 0 ≤ k)
+    (hr : 0 ≤ r) (hu : 0 ≤ u) :
+    let d := h + q + k
+    let l := 2*d + r + u
+    let b := l + d
+    let a := b + r
+    let i := l - d + h
+    let j := 2*l + q
+    0 ≤ 2 * cutY a b i j l - weightY a b i j l - d*l^2 := by
+  dsimp only
+  unfold cutY weightY
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 1600000 in
+private theorem certFirst (h q k r u : ℝ) (hh : 0 ≤ h) (hq : 0 ≤ q) (hk : 0 ≤ k)
+    (hr : 0 ≤ r) (hu : 0 ≤ u) :
+    let d := h + q + k
+    let l := 2*d + r + u
+    let b := l + d
+    let a := b + r
+    let i := l - d + h
+    let j := 2*l + q
+    0 ≤ (2*u + 3*q) * cutX a b j l - 12*d*(weightX a b j l - cutX a b j l) - (u+q)*d^3 := by
+  dsimp only
+  unfold cutX weightX
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 1600000 in
+private theorem certSecond (h q k r u : ℝ) (hh : 0 ≤ h) (hq : 0 ≤ q) (hk : 0 ≤ k)
+    (hr : 0 ≤ r) (hu : 0 ≤ u) :
+    let d := h + q + k
+    let l := 2*d + r + u
+    let b := l + d
+    let a := b + r
+    let i := l - d + h
+    let j := 2*l + q
+    0 ≤ (i*(4*r+2*u) + 6*k*(l-d)) * cutY a b i j l -
+      15*l*i*(weightY a b i j l - cutY a b i j l) - (r+k)*d^4 := by
+  dsimp only
+  unfold cutY weightY
+  ring_nf
+  positivity
+
+set_option maxHeartbeats 800000 in
+private theorem intercepts (a b i j s t : ℝ) (hb : 1 < b) (hb' : 2*b ≤ 3)
+    (ha : b ≤ a) (he : a+b ≤ 3) (hi : 2-b ≤ i) (hj : 2 ≤ j) (hl : i+j ≤ 3)
+    (hs : 0 ≤ s) (hs' : 2*s < 1) (eq : i*s = i+b-2)
+    (ht : 0 ≤ t) (bill : 2*t+s ≤ b+1) :
+    0 < cutX a b j 1 ∧ 0 < cutY a b i j 1 ∧
+      weightX a b j 1 / cutX a b j 1 * s + weightY a b i j 1 / cutY a b i j 1 * t <
+        (b+3)/3 := by
+  let h := i+b-2
+  let q := j-2
+  let k := 3-i-j
+  let r := a-b
+  let u := 3-a-b
+  let d := b-1
+  have hh : 0 ≤ h := by unfold h; linarith
+  have hq : 0 ≤ q := by unfold q; linarith
+  have hk : 0 ≤ k := by unfold k; linarith
+  have hr : 0 ≤ r := by unfold r; linarith
+  have hu : 0 ≤ u := by unfold u; linarith
+  have hd : 0 < d := sub_pos.mpr hb
+  have id1 : h+q+k = d := by unfold h q k d; ring
+  have id2 : 2*d+r+u = 1 := by unfold d r u; ring
+  have id3 : 1+d = b := by unfold d; ring
+  have id4 : b+r = a := by unfold r; ring
+  have id5 : 1-d+h = i := by unfold d h; ring
+  have id6 : 2*1+q = j := by unfold q; ring
+  have cx := certX h q k r u hh hq hk hr hu
+  have cy := certY h q k r u hh hq hk hr hu
+  have first := certFirst h q k r u hh hq hk hr hu
+  have second := certSecond h q k r u hh hq hk hr hu
+  dsimp only at cx cy first second
+  simp only [id1, id2, id3, id4, id5, id6] at cx cy first second
+  let X := cutX a b j 1
+  let Y := cutY a b i j 1
+  let x := weightX a b j 1
+  let y := weightY a b i j 1
+  have xp : 0 < X := by unfold X; linarith only [cx,hd]
+  have dx : 0 ≤ x-X := by
+    unfold X cutX x
+    linarith only [mul_nonneg (mul_nonneg (show 0 ≤ j-2*1 by linarith only [hj])
+      (show 0 ≤ j by linarith only [hj])) (show 0 ≤ 3*1-a-b by linarith only [he])]
+  have dy : 0 ≤ y-Y := by
+    unfold Y cutY y
+    linarith only [mul_nonneg (mul_nonneg (sub_nonneg.mpr ha)
+      (show 0 ≤ a by linarith only [hb,ha])) (show 0 ≤ 3*1-i-j by linarith only [hl])]
+  have yp : 0 < Y := by
+    unfold Y y at dy
+    unfold Y
+    linarith only [cy,hd,dy]
+  have ip : 0 < i := by linarith only [hi,hb']
+  have gap : i*(d-s) = (q+k)*(1-d) := by
+    unfold d q k
+    linarith only [eq]
+  have db : 0 ≤ 1-d := by unfold d; linarith only [hb']
+  have sb : s ≤ d := by
+    apply sub_nonneg.mp
+    apply nonneg_of_mul_nonneg_right _ ip
+    rw [gap]
+    exact mul_nonneg (add_nonneg hq hk) db
+  have tb : t ≤ 5/4 := by linarith only [bill,hs,hb']
+  have e1 : 0 ≤ 2*u+3*q - 12*(x/X-1)*s := by
+    apply nonneg_of_mul_nonneg_left _ xp
+    have c : (2*u+3*q)*X - 12*d*(x-X) ≥ (u+q)*d^3 := sub_nonneg.mp first
+    have z := mul_nonneg (add_nonneg hu hq) (pow_nonneg hd.le 3)
+    have w := congrArg (fun m => m*s) (div_mul_cancel₀ x xp.ne')
+    linarith only [c,z,w,mul_le_mul_of_nonneg_right sb dx]
+  have e2 : 0 ≤ 4*r+2*u+6*(d-s)-3*q - 12*(y/Y-1)*t := by
+    apply nonneg_of_mul_nonneg_left _ (mul_pos ip yp)
+    have c : (i*(4*r+2*u)+6*k*(1-d))*Y - 15*1*i*(y-Y) ≥ (r+k)*d^4 := sub_nonneg.mp second
+    have z := mul_nonneg (add_nonneg hr hk) (pow_nonneg hd.le 4)
+    have w := congrArg (fun m => m*t*i) (div_mul_cancel₀ y yp.ne')
+    have j' : 0 ≤ 2*(1-d)-i := by unfold d; linarith only [hl,hj,hb']
+    linarith only [c,z,w,congrArg (fun m => m*Y) gap,
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right tb dy) ip.le,
+      mul_nonneg (mul_nonneg j' hq) yp.le]
+  have strict : 0 < u+q ∨ 0 < r+k := by
+    by_contra! bad
+    have k0 : q+k = 0 := by linarith only [hq,hu,hr,hk,bad.1,bad.2]
+    rw [k0, zero_mul] at gap
+    have h0 := (mul_eq_zero.mp gap).resolve_left ip.ne'
+    unfold d at h0 id2
+    linarith only [hs',h0,id2,bad.1,bad.2,hq,hk]
+  refine ⟨xp, yp, ?_⟩
+  change x/X*s + y/Y*t < _
+  have better : 0 < 2*u+3*q - 12*(x/X-1)*s ∨
+      0 < 4*r+2*u+6*(d-s)-3*q - 12*(y/Y-1)*t := by
+    rcases strict with h1 | h2
+    · left
+      apply pos_of_mul_pos_left _ xp.le
+      have c : (2*u+3*q)*X - 12*d*(x-X) ≥ (u+q)*d^3 := sub_nonneg.mp first
+      have w := congrArg (fun m => m*s) (div_mul_cancel₀ x xp.ne')
+      linarith only [c, mul_pos h1 (pow_pos hd 3), w, mul_le_mul_of_nonneg_right sb dx]
+    · right
+      apply pos_of_mul_pos_left _ (mul_pos ip yp).le
+      have c : (i*(4*r+2*u)+6*k*(1-d))*Y - 15*1*i*(y-Y) ≥ (r+k)*d^4 := sub_nonneg.mp second
+      have w := congrArg (fun m => m*t*i) (div_mul_cancel₀ y yp.ne')
+      have j' : 0 ≤ 2*(1-d)-i := by unfold d; linarith only [hl,hj,hb']
+      linarith only [c,mul_pos h2 (pow_pos hd 4),w,congrArg (fun m => m*Y) gap,
+        mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right tb dy) ip.le,
+        mul_nonneg (mul_nonneg j' hq) yp.le]
+  rcases better with l | l <;> linarith only [e1,e2,l,bill,id2,id3]
+
+end ObservationCount
 end MathEconLib.RevealedPreference
