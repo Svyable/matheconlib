@@ -106,3 +106,23 @@ example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p
   have h := income_ratio_of_four_empty_three_goods D hD p hp 100 173 (by norm_num)
     (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at h
+
+#print axioms MathEconLib.RevealedPreference.income_ratio_three_goods_sharp
+#print axioms MathEconLib.RevealedPreference.wgarp_four_empty_three_goods_iff
+
+-- The sharp endpoint is excluded even when the late purchase is mixed arbitrarily.
+example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i) :
+    ∃ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 3 5 ∧
+      WGARP (D.withPurchase p hp x hx) := by
+  by_contra bad
+  have h := income_ratio_three_goods_sharp D hD p hp 3 5 (by norm_num)
+    (fun x hx e ok => bad ⟨x,hx,e,ok⟩)
+  norm_num at h
+
+example (p : Bundle 3) (hp : ∀ i, 0 < p i) :
+    ∃ D : Dataset 3 (Fin 4), WGARP D ∧
+      ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 300 499 →
+        ¬ WGARP (D.withPurchase p hp x hx) :=
+  (wgarp_four_empty_three_goods_iff p hp 300 499 (by norm_num) (by norm_num)).mpr (by norm_num)
+
+#print axioms MathEconLib.RevealedPreference.isLeast_four_empty_three_goods_iff
