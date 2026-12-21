@@ -781,7 +781,8 @@ private noncomputable def mixSpend (d : ℝ) : Fin 4 → Bundle 3 :=
 private theorem mixOwn {d : ℝ} (hd : 0 < d) (du : d < 1 / 12) (i : Fin 4) :
     1 ≤ dot (mixPrice d i) (mixSpend d i) := by
   have h := mul_lt_mul_of_pos_left du hd
-  fin_cases i <;> norm_num [dot, dotProduct, Fin.sum_univ_three, mixPrice, mixSpend] <;> linarith
+  fin_cases i <;> norm_num [dot, dotProduct, Fin.sum_univ_three, mixPrice, mixSpend]
+  linarith
 
 private theorem mixPair {d : ℝ} (hd : 0 < d) (du : d < 1 / 12) (i j : Fin 4) :
     dot (mixPrice d j) (mixSpend d i) ≤ dot (mixPrice d j) (mixSpend d j) →
@@ -802,11 +803,11 @@ theorem exists_wgarp_four_empty_three_goods (p : Bundle 3) (hp : ∀ i, 0 < p i)
       ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ≤ w →
         (WGARP (D.withPurchase p hp x hx) ↔ dot p x < u) := by
   have hw := hu.trans_le huw
-  obtain ⟨d, hd, h⟩ := exists_between (show (0 : ℝ) < min (1 / 12) ((5 * u - 3 * w) / (20 * w))
+  obtain ⟨d, hd, h⟩ := exists_between (show (0 : ℝ) < min (1 / 12) ((5 * u - 3 * w) / (22 * w))
     from lt_min (by norm_num) (div_pos (sub_pos.mpr gap) (by positivity)))
   obtain ⟨du, dm⟩ := lt_min_iff.mp h
-  have margin : (3 + 20 * d) * w < 5 * u := by
-    linarith [(lt_div_iff₀ (show 0 < 20 * w by positivity)).mp dm]
+  have margin : (3 + 22 * d) * w < 5 * u := by
+    linarith [(lt_div_iff₀ (show 0 < 22 * w by positivity)).mp dm]
   have pos (i : Fin 4) (j : Fin 3) : 0 < mixPrice d i j := by
     fin_cases i <;> fin_cases j <;> norm_num [mixPrice] <;> linarith
   have nn (i : Fin 4) (j : Fin 3) : 0 ≤ mixSpend d i j := by
@@ -866,10 +867,10 @@ theorem exists_wgarp_four_empty_three_goods (p : Bundle 3) (hp : ∀ i, 0 < p i)
     have h1 := first 1 (by decide)
     rcases le_or_gt v (dot p x) with l | l
     · have h3 := bound 3 (by simpa [cost] using l)
-      have sum := cap 2 3 (3 + 20 * d) (by
+      have sum := cap 2 3 (3 + 22 * d) (by
         intro j
         fin_cases j <;> norm_num [mixPrice] <;> linarith)
-      linarith [mul_le_mul_of_nonneg_left ex (show 0 ≤ 3 + 20 * d by positivity)]
+      linarith [mul_le_mul_of_nonneg_left ex (show 0 ≤ 3 + 22 * d by positivity)]
     · have sum := cap 1 2 (2 + 2 * d) (by
         intro j
         fin_cases j <;> norm_num [mixPrice] <;> linarith)
