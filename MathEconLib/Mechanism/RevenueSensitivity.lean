@@ -120,7 +120,7 @@ namespace MathEconLib.Mechanism.DirectMechanism.Quasilinear
 open MathEconLib.Probability
 open MathEconLib.Probability.FinDist
 
-variable {T O : Type*} [Fintype T] [Nonempty T]
+variable {T O : Type*} [Fintype T]
 variable {v : T → O → ℝ} {f : T → O} {L U lo hi : T → ℝ} {ε a b : ℝ}
 
 /-- The endpoints of optimized revenue are expectations of fixed payment rules.
@@ -133,27 +133,20 @@ theorem optimized_revenue_endpoints (hl : IsLeast (boundedPayments v f L U ε) l
   have h := d.expect_mono lo hi (hl.2 hu.1)
   exact ⟨csInf_Icc h, csSup_Icc h⟩
 
-/-- When the range endpoints are attained, their difference is the least uniform
-total variation coefficient for the optimized value, including a constant optimum. -/
-theorem optimized_revenue_least_coefficient (hl : IsLeast (boundedPayments v f L U ε) lo)
-    (hu : IsGreatest (boundedPayments v f L U ε) hi) (hp : ∀ t, a ≤ hi t ∧ hi t ≤ b)
+private theorem least_expect_coefficient {hi : T → ℝ} (hp : ∀ t, a ≤ hi t ∧ hi t ≤ b)
     (ha : ∃ t, hi t = a) (hb : ∃ t, hi t = b) :
-    let R := fun d : FinDist T => sSup (d.expect '' boundedPayments v f L U ε)
     IsLeast {c : ℝ | 0 ≤ c ∧ ∀ μ ν : FinDist T,
-      |R μ - R ν| ≤ c / 2 * ∑ t, |μ.pmf t - ν.pmf t|} (b - a) := by
+      |μ.expect hi - ν.expect hi| ≤ c / 2 * ∑ t, |μ.pmf t - ν.pmf t|} (b - a) := by
   classical
   obtain ⟨x, hx⟩ := ha
   obtain ⟨y, hy⟩ := hb
   have hab : a ≤ b := hx.ge.trans (hp x).2
-  dsimp only
   refine ⟨⟨sub_nonneg.mpr hab, ?_⟩, ?_⟩
   · intro μ ν
-    rw [(optimized_revenue_endpoints hl hu μ).2, (optimized_revenue_endpoints hl hu ν).2]
     exact (expect_shift_sharp μ ν hp).1
   · intro c hc
     have h := hc.2 (FinDist.pure y) (FinDist.pure x)
-    rw [(optimized_revenue_endpoints hl hu _).2, (optimized_revenue_endpoints hl hu _).2,
-      expect_pure, expect_pure, hy, hx, abs_of_nonneg (sub_nonneg.mpr hab)] at h
+    rw [expect_pure, expect_pure, hy, hx, abs_of_nonneg (sub_nonneg.mpr hab)] at h
     have hd (μ ν : FinDist T) : (∑ t, |μ.pmf t - ν.pmf t|) ≤ 2 := by
       calc
         _ ≤ ∑ t, (μ.pmf t + ν.pmf t) := by
@@ -162,6 +155,55 @@ theorem optimized_revenue_least_coefficient (hl : IsLeast (boundedPayments v f L
         _ = 2 := by rw [Finset.sum_add_distrib, μ.sum_one, ν.sum_one]; linarith
     exact h.trans ((mul_le_mul_of_nonneg_left (hd _ _)
       (div_nonneg hc.1 (by linarith : (0 : ℝ) ≤ 2))).trans (by linarith))
+
+/-- When the range endpoints are attained, their difference is the least uniform
+total variation coefficient for the optimized value, including a constant optimum. -/
+theorem optimized_revenue_least_coefficient (hl : IsLeast (boundedPayments v f L U ε) lo)
+    (hu : IsGreatest (boundedPayments v f L U ε) hi) (hp : ∀ t, a ≤ hi t ∧ hi t ≤ b)
+    (ha : ∃ t, hi t = a) (hb : ∃ t, hi t = b) :
+    let R := fun d : FinDist T => sSup (d.expect '' boundedPayments v f L U ε)
+    IsLeast {c : ℝ | 0 ≤ c ∧ ∀ μ ν : FinDist T,
+      |R μ - R ν| ≤ c / 2 * ∑ t, |μ.pmf t - ν.pmf t|} (b - a) := by
+  have hR (d : FinDist T) : sSup (d.expect '' boundedPayments v f L U ε) = d.expect hi :=
+    (optimized_revenue_endpoints hl hu d).2
+  simp only [hR]
+  exact least_expect_coefficient hp ha hb
+
+/-- Evolve an initial type distribution for the first n transitions. -/
+noncomputable def evolvePrior (P : ℕ → T → FinDist T) : ℕ → FinDist T → FinDist T
+  | 0, d => d
+  | n + 1, d => finMixture (evolvePrior P n d) (P n)
+
+private theorem pullback_expect (P : ℕ → T → FinDist T) (n : ℕ) (p : T → ℝ) :
+    ∃ q : T → ℝ, ∀ d : FinDist T, (evolvePrior P n d).expect p = d.expect q := by
+  induction n generalizing p with
+  | zero => exact ⟨p, fun _ => rfl⟩
+  | succ n ih =>
+    obtain ⟨q, hq⟩ := ih (fun t => (P n t).expect p)
+    exact ⟨q, fun d => (expect_finMixture (evolvePrior P n d) (P n) p).trans (hq d)⟩
+
+variable [Nonempty T]
+
+/-- Exact coefficient for a fixed schedule. Compare the optimized terminal revenues
+from deterministic starts. Their largest difference is the best uniform sensitivity,
+even if no pair of priors saturates all the stage bounds with a positive shift. -/
+theorem optimized_schedule_least_coefficient [DecidableEq T]
+    (hl : IsLeast (boundedPayments v f L U ε) lo)
+    (hu : IsGreatest (boundedPayments v f L U ε) hi) (P : ℕ → T → FinDist T) (n : ℕ) :
+    let R := fun d : FinDist T => sSup ((evolvePrior P n d).expect '' boundedPayments v f L U ε)
+    ∃ x y : T, IsLeast {c : ℝ | 0 ≤ c ∧ ∀ μ ν : FinDist T,
+      |R μ - R ν| ≤ c / 2 * ∑ t, |μ.pmf t - ν.pmf t|}
+      (R (FinDist.pure y) - R (FinDist.pure x)) := by
+  obtain ⟨q, hq⟩ := pullback_expect P n hi
+  obtain ⟨x, _, hx⟩ := Finset.exists_min_image Finset.univ q Finset.univ_nonempty
+  obtain ⟨y, _, hy⟩ := Finset.exists_max_image Finset.univ q Finset.univ_nonempty
+  have hR (d : FinDist T) :
+      sSup ((evolvePrior P n d).expect '' boundedPayments v f L U ε) = d.expect q :=
+    (optimized_revenue_endpoints hl hu _).2.trans (hq d)
+  refine ⟨x, y, ?_⟩
+  simp only [hR, expect_pure]
+  exact least_expect_coefficient
+    (fun t => ⟨hx t (Finset.mem_univ t), hy t (Finset.mem_univ t)⟩) ⟨x, rfl⟩ ⟨y, rfl⟩
 
 /-- Exact sensitivity of reoptimized upper revenue after a common transition schedule.
 The two initial laws may differ. With a nonconstant range and nonzero product, equality

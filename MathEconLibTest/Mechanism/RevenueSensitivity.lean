@@ -35,4 +35,5 @@ example : ¬ extremeTransfer (FinDist.pure true) (FinDist.pure false) fee 2 8 :=
 #print axioms schedule_contraction_le
 #print axioms optimized_revenue_endpoints
 #print axioms optimized_revenue_least_coefficient
+#print axioms optimized_schedule_least_coefficient
 #print axioms optimized_revenue_shift
