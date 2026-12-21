@@ -70,3 +70,14 @@ example (p : Bundle 4) (hp : ∀ i, 0 < p i) :
         ¬ WGARP (D.withPurchase p hp x hx) := by
   rw [wgarp_four_empty_interval_iff (by decide : 4 ≤ 4) p hp 100 175 (by norm_num) (by norm_num)]
   norm_num
+
+#print axioms MathEconLib.RevealedPreference.exists_wgarp_four_empty_three_goods
+
+-- The mixed fourth purchase works with three goods even beyond 150/100.
+example (p : Bundle 3) (hp : ∀ i, 0 < p i) :
+    ∃ D : Dataset 3 (Fin 4), WGARP D ∧
+      ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 100 166 →
+        ¬ WGARP (D.withPurchase p hp x hx) := by
+  obtain ⟨D, hD, H⟩ := exists_wgarp_four_empty_three_goods p hp 100 166 (by norm_num)
+    (by norm_num) (by norm_num)
+  exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
