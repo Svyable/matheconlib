@@ -1,0 +1,29 @@
+name: Sparse price replay
+on:
+  pull_request:
+    paths: ['MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean', '.github/workflows/sparse-price.yml']
+  push:
+    branches: [research/sparse-price-support]
+    paths: ['MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean', '.github/workflows/sparse-price.yml']
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: |
+          set -eo pipefail
+          lake env lean MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean | tee replay.log
+          test "$(grep -c 'depends on axioms' replay.log)" = 3
+          ! grep -E 'sorryAx|admit|native_decide|implemented_by' replay.log
