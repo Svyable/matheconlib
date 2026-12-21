@@ -60,6 +60,9 @@ private noncomputable def channel (i : Bool × Bool) : FinDist (Fin 3 × Bool) :
       simp only [h, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       norm_num⟩
 
+private theorem channel_apply (i : Bool × Bool) (t : Fin 3 × Bool) :
+    channel i t = if report i t.1 = t.2 then 1 / 3 else 0 := rfl
+
 private noncomputable def groupLaw (b : Bool) : FinDist (Bool × Bool) :=
   mixture ⟨1 / 2, by constructor <;> norm_num⟩ (pure (b, true)) (pure (b, false))
 
@@ -69,8 +72,9 @@ private theorem row_distance (i j : Bool × Bool) (h : i ≠ j) :
   rcases j with ⟨c, d⟩
   cases a <;> cases b <;> cases c <;> cases d <;>
     first | exact (h rfl).elim |
-      norm_num [Fintype.sum_prod_type, Fin.sum_univ_succ, Fintype.sum_bool, pmf,
-        channel, report, Fin.ext_iff]
+      (simp only [Fintype.sum_prod_type, Fin.sum_univ_succ, Fintype.sum_bool,
+        pmf_eq_coe, channel_apply, report]
+       norm_num)
 
 private theorem channel_coefficient : dobrushin channel = 2 / 3 := by
   have h := isLeast_finMixture_lipschitz_rowDiameter channel
@@ -94,8 +98,10 @@ example :
         dobrushin channel * ∑ i, |(groupLaw true).pmf i - (groupLaw false).pmf i| := by
   rw [channel_coefficient]
   simp only [finMixture_pmf, groupLaw, mixture_pmf, pure_pmf]
-  norm_num [Fintype.sum_prod_type, Fintype.sum_bool, Fin.sum_univ_succ, pmf,
-    channel, report, Fin.ext_iff]
+  simp only [Fintype.sum_prod_type, Fintype.sum_bool, Fin.sum_univ_succ,
+    pmf_eq_coe, channel_apply, report]
+  norm_num
 
+#print axioms sum_abs_finMixture_sub_eq_iff
 
 end MathEconLib.Probability.FinDist
