@@ -191,6 +191,7 @@ public import MathEconLib.Mechanism.Groves
 public import MathEconLib.Mechanism.MinimumRegret
 public import MathEconLib.Mechanism.PaymentBounds
 public import MathEconLib.Mechanism.RevenueBounds
+public import MathEconLib.Mechanism.RevenueSensitivity
 public import MathEconLib.Preferences
 public import MathEconLib.Preferences.Basic
 public import MathEconLib.Preferences.Complete

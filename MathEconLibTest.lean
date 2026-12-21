@@ -122,6 +122,7 @@ import MathEconLibTest.Mechanism.PaymentBounds
 import MathEconLibTest.Mechanism.PostedPriceGames
 import MathEconLibTest.Mechanism.PriorityOptOut
 import MathEconLibTest.Mechanism.RevenueBounds
+import MathEconLibTest.Mechanism.RevenueSensitivity
 import MathEconLibTest.Mechanism.TruthfulNash
 import MathEconLibTest.Mechanism.TwoGoodEfficiency
 import MathEconLibTest.Mechanism.Utility
