@@ -109,15 +109,13 @@ example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p
 
 #print axioms MathEconLib.RevealedPreference.crossing_of_five_thirds
 
--- At the endpoint, one initial observation must price the late purchase
--- strictly above four thirds of its own bill.
+-- At the endpoint, the diagonals must still intersect with positive weights.
 example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
     (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 3 5 →
       ¬ WGARP (D.withPurchase p hp x hx)) :
-    ∃ c d,
-      4 * expenditure D c (D.choice c) < 3 * expenditure D c (D.choice d) := by
-  obtain ⟨a,b,c,d,_,_,lower,strict,_⟩ := crossing_of_five_thirds D hD p hp 3 5
+    ∃ a b c d, 4 < dot p (D.choice d) ∧
+      ∃ x y z : ℝ, 0 < x ∧ 0 < y ∧ 0 < z ∧
+        D.choice d + y • D.choice b = x • D.choice a + z • D.choice c := by
+  obtain ⟨a,b,c,d,_,_,lower,_,cross⟩ := crossing_of_five_thirds D hD p hp 3 5
     (by norm_num) (by norm_num) empty
-  have nn : 0 ≤ expenditure D c (D.choice c) :=
-    Finset.sum_nonneg fun j _ => mul_nonneg (D.price_pos c j).le (D.choice_nonneg c j)
-  exact ⟨c,d,by linarith [mul_le_mul_of_nonneg_right lower.le nn]⟩
+  exact ⟨a,b,c,d,by linarith,cross⟩

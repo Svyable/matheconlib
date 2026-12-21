@@ -1468,8 +1468,8 @@ private theorem spansThree (p s t r A B C E : Bundle 3)
     have bad := h.fintype_card_le_finrank
     simp [Bundle] at bad
   obtain ⟨g, eq, i, hi⟩ := Fintype.not_linearIndependent_iff.mp dep
-  simp [Fin.sum_univ_succ, f, ← add_assoc] at eq
-  change g 0 • A + g 1 • B + g 2 • C + g 3 • E = 0 at eq
+  have eq : g 0 • A + g 1 • B + g 2 • C + g 3 • E = 0 := by
+    simpa [Fin.sum_univ_succ, f, ← add_assoc] using eq
   have nz : g 3 ≠ 0 := by
     intro e
     rw [e, zero_smul, add_zero] at eq
