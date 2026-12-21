@@ -311,7 +311,8 @@ private theorem loss_feasible (k l : ℕ) : SplitBudget k l (seedLoss k l) := by
   have bound : min ((l + 1 - (c + 1)) * a) ((c + 1) * (k - a)) ≤ seedLoss k l := by
     unfold seedLoss
     refine le_trans ?_ (Finset.le_sup (b := a) (Finset.mem_range.mpr (by omega)))
-    exact Finset.le_sup (b := c + 1) (Finset.mem_range.mpr (by omega))
+    exact Finset.le_sup (f := fun j ↦ min ((l + 1 - j) * a) (j * (k - a)))
+      (Finset.mem_range.mpr (show c + 1 < l + 2 by omega))
   change (l - c) * a ≤ _
   rw [show l + 1 - (c + 1) = l - c by omega] at bound
   omega
