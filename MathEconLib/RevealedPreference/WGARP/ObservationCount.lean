@@ -502,8 +502,7 @@ theorem wgarp_cycle_band (hn : 3 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
     · exact ((suc j i (Ne.symm e) k).not_ge h).elim
   refine ⟨D, hD, cost, ?_, ?_⟩
   rotate_left
-  ·
-    intro x hx ex
+  · intro x hx ex
     apply (tests D p _ hD hp x hx rfl).mpr
     intro i _
     have lower : b * dot p x ≤ expenditure D i x := by
@@ -567,7 +566,6 @@ theorem wgarp_recovery_bound (hn : 0 < n)
     apply low x hx e
     apply (tests D p u hD hp x hx e).mpr
     exact fun s hs => ok s (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hs⟩)
-
   have cheap (i) := (le i).trans_lt lt
   have escape (y : Bundle n) (hy : Nonnegative y) (cost : dot p y ≤ w)
       (wins : ∀ t, expenditure D t (D.choice t) < expenditure D t y ∨
