@@ -1231,26 +1231,26 @@ private theorem witness (p q r x : Bundle 3) (hx : Nonnegative x) (a b c : ℝ)
 private theorem fourRegions (p q r A B C E : Bundle 3)
     (hp : ∀ i, 0 < p i) (hq : ∀ i, 0 < q i) (hr : ∀ i, 0 < r i)
     (ha : Nonnegative A) (hb : Nonnegative B) (hc : Nonnegative C) (he : Nonnegative E)
-    (early : ∀ x : Bundle 3, Nonnegative x → 12 * (dot q x + dot r x) ≤ 25 * dot p x)
-    (late : ∀ x : Bundle 3, Nonnegative x → 12 * dot q x + 37 * dot r x ≤ 50 * dot p x)
+    (early : ∀ x : Bundle 3, Nonnegative x → 23 * (dot q x + dot r x) ≤ 50 * dot p x)
+    (late : ∀ x : Bundle 3, Nonnegative x → 23 * dot q x + 73 * dot r x ≤ 100 * dot p x)
     (qa : 1 ≤ dot q A) (qb : 1 ≤ dot q B) (rb : 1 ≤ dot r B) (rc : 1 ≤ dot r C)
     (pa : dot p A ≤ 1) (pb : dot p B ≤ 1) (pc : dot p C ≤ 1)
-    (ra : 10 * dot r A < 1) (qc : 10 * dot q C < 1)
-    (pe : 37 < 25 * dot p E) (qe : 10 * dot q E < 1) (re : 10 * dot r E < 11) :
+    (ra : 6 * dot r A < 1) (qc : 6 * dot q C < 1)
+    (pe : 73 < 50 * dot p E) (qe : 20 * dot q E < 3) (re : 73 * dot r E + 27 * dot q E ≤ 77) :
     False := by
-  obtain ⟨a, h1⟩ := witness p q r A ha 1 (-1) (9 / 10) (by linarith)
+  obtain ⟨a, h1⟩ := witness p q r A ha 1 (-1) (83 / 100) (by linarith)
   obtain ⟨b, h2⟩ := witness p q r B hb 1 2 (2999 / 1000) (by linarith)
-  obtain ⟨c, h3⟩ := witness p q r C hc (-1 / 2) 1 (95 / 100) (by linarith)
-  obtain ⟨e, h4⟩ := witness p q r E he (-1) (-1) (-82 / 100) (by linarith)
+  obtain ⟨c, h3⟩ := witness p q r C hc (-1) 1 (83 / 100) (by linarith)
+  obtain ⟨e, h4⟩ := witness p q r E he (-41) (-35) (-287 / 10) (by linarith)
   have bounds (j : Fin 3) :
-      12 * (q j + r j) ≤ 25 * p j ∧ 12 * q j + 37 * r j ≤ 50 * p j := by
+      23 * (q j + r j) ≤ 50 * p j ∧ 23 * q j + 73 * r j ≤ 100 * p j := by
     have nn : Nonnegative (Pi.single j (1 : ℝ)) := by
       intro i
       simp only [Pi.single_apply, Pi.zero_apply]
       split <;> norm_num
     simpa only [dot, dotProduct_single, mul_one] using And.intro (early _ nn) (late _ nn)
-  let Q (i : Fin 3) := 82 * p i < 100 * q i
-  let R (i : Fin 3) := 90 * p i < 100 * r i
+  let Q (i : Fin 3) := 70 * p i < 100 * q i
+  let R (i : Fin 3) := 82 * p i < 100 * r i
   have a1 : Q a := by unfold Q; linarith [hp a, hr a]
   have a2 : ¬ R a := by unfold R; linarith [(bounds a).1, hp a]
   have b1 : Q b := by unfold Q; linarith [(bounds b).2, hp b]
@@ -1266,13 +1266,13 @@ private theorem fourRegions (p q r A B C E : Bundle 3)
 end ObservationCount
 
 /-- In three goods four observations cannot exclude an interval of ratio
-87/50. The common price bounds at incomes 37u/25 and 87u/50 would
+173/100. The common price bounds at incomes 73u/50 and 173u/100 would
 require four distinct goods. -/
 theorem income_ratio_of_four_empty_three_goods
     (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
     (u w : ℝ) (hu : 0 < u)
     (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
-      ¬ WGARP (D.withPurchase p hp x hx)) : 50 * w < 87 * u := by
+      ¬ WGARP (D.withPurchase p hp x hx)) : 100 * w < 173 * u := by
   by_contra! wide
   obtain ⟨a, b, c, d, cases4, _, _, ad, _, bd, cd, cheap, lower, upper,
       sab, sbc, ca, sda, sbd, scd⟩ :=
@@ -1303,7 +1303,7 @@ theorem income_ratio_of_four_empty_three_goods
   have small (i : Fin 4) (hi : i ≠ d) : dot P (D.choice i) ≤ 1 := by
     rw [evalP, div_le_one hu]
     exact (cheap i hi).2
-  have ld : 37 < 25 * dot P (D.choice d) := by
+  have ld : 73 < 50 * dot P (D.choice d) := by
     rw [evalP, ← mul_div_assoc, lt_div_iff₀ hu]
     linarith
   have ud : 2 * dot P (D.choice d) ≤ 3 := by
@@ -1336,15 +1336,15 @@ theorem income_ratio_of_four_empty_three_goods
       dot q (s • X + t • Y + Z) = s * dot q X + t * dot q Y + dot q Z := by
     simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
   have early (x : Bundle 3) (hx : Nonnegative x) :
-      12 * (dot (R a) x + dot (R b) x) ≤ 25 * dot P x := by
+      23 * (dot (R a) x + dot (R b) x) ≤ 50 * dot P x := by
     let s := dot (R a) x
     let t := dot (R b) x
     have ns : 0 ≤ s := nn a x hx
     have nt : 0 ≤ t := nn b x hx
-    have k := rule (37 / 25) (by norm_num) (by linarith) (s + t)
+    have k := rule (73 / 50) (by norm_num) (by linarith) (s + t)
       (t • D.choice a + s • D.choice c + x)
       (add_nonneg (add_nonneg (smul_nonneg nt na) (smul_nonneg ns nc)) hx)
-    have ok : ∀ i, dot P (D.choice i) ≤ 37 / 25 →
+    have ok : ∀ i, dot P (D.choice i) ≤ 73 / 50 →
         s + t ≤ dot (R i) (t • D.choice a + s • D.choice c + x) := by
       intro i hi
       rw [add]
@@ -1356,18 +1356,18 @@ theorem income_ratio_of_four_empty_three_goods
       · linarith
     have m := k ok
     rw [add] at m
-    change 12 * (s + t) ≤ _
+    change 23 * (s + t) ≤ _
     linarith [mul_le_mul_of_nonneg_left sa nt, mul_le_mul_of_nonneg_left sc ns]
   have late (x : Bundle 3) (hx : Nonnegative x) :
-      12 * dot (R a) x + 37 * dot (R b) x ≤ 50 * dot P x := by
+      23 * dot (R a) x + 73 * dot (R b) x ≤ 100 * dot P x := by
     let s := dot (R a) x
     let t := dot (R b) x
     have ns : 0 ≤ s := nn a x hx
     have nt : 0 ≤ t := nn b x hx
-    have k := rule (87 / 50) (by norm_num) (by linarith) (s + t)
+    have k := rule (173 / 100) (by norm_num) (by linarith) (s + t)
       (t • D.choice a + s • D.choice d + x)
       (add_nonneg (add_nonneg (smul_nonneg nt na) (smul_nonneg ns nd)) hx)
-    have ok : ∀ i, dot P (D.choice i) ≤ 87 / 50 →
+    have ok : ∀ i, dot P (D.choice i) ≤ 173 / 100 →
         s + t ≤ dot (R i) (t • D.choice a + s • D.choice d + x) := by
       intro i _
       rw [add]
@@ -1379,20 +1379,20 @@ theorem income_ratio_of_four_empty_three_goods
       · rw [own]; linarith [mul_le_mul_of_nonneg_left da nt, nn d x hx]
     have m := k ok
     rw [add] at m
-    change 12 * s + 37 * t ≤ _
+    change 23 * s + 73 * t ≤ _
     linarith [mul_le_mul_of_nonneg_left sa nt, mul_le_mul_of_nonneg_left ud ns]
   have check (m n k : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n)
       (ha : k ≤ m + n + 10 * dot (R a) (D.choice d))
       (hb : k ≤ n + 10 * dot (R b) (D.choice d)) (hl : k ≤ m + 10) :
-      k * (87 / 50) ≤ m + n + 15 := by
+      k * (173 / 100) ≤ m + n + 15 := by
     have e (q : Bundle 3) : dot q (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d) =
         m * dot q (D.choice a) + n * dot q (D.choice b) + 10 * dot q (D.choice d) := by
       simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
-    have h := rule (87 / 50) (by norm_num) (by linarith) k
+    have h := rule (173 / 100) (by norm_num) (by linarith) k
       (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d)
       (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg hn nb))
         (smul_nonneg (by norm_num) nd))
-    have ok : ∀ i, dot P (D.choice i) ≤ 87 / 50 → k ≤
+    have ok : ∀ i, dot P (D.choice i) ≤ 173 / 100 → k ≤
         dot (R i) (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d) := by
       intro i _
       rw [e]
@@ -1404,18 +1404,18 @@ theorem income_ratio_of_four_empty_three_goods
     have t := h ok
     rw [e] at t
     linarith [mul_le_mul_of_nonneg_left sa hm, mul_le_mul_of_nonneg_left sb hn]
-  have cycleTest (m n : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n) (total : m + n = 19)
-      (ha : 10 ≤ m + n * dot (R a) (D.choice c))
-      (hb : 10 ≤ n + m * dot (R b) (D.choice a)) : False := by
-    have e (q : Bundle 3) : dot q (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b) =
-        m * dot q (D.choice a) + n * dot q (D.choice c) + 9 * dot q (D.choice b) := by
+  have cycleTest (m n : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n) (total : m + n = 11)
+      (ha : 6 ≤ m + n * dot (R a) (D.choice c))
+      (hb : 6 ≤ n + m * dot (R b) (D.choice a)) : False := by
+    have e (q : Bundle 3) : dot q (m • D.choice a + n • D.choice c + (5 : ℝ) • D.choice b) =
+        m * dot q (D.choice a) + n * dot q (D.choice c) + 5 * dot q (D.choice b) := by
       simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
-    have h := rule (37 / 25) (by norm_num) (by linarith) 19
-      (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b)
+    have h := rule (73 / 50) (by norm_num) (by linarith) 11
+      (m • D.choice a + n • D.choice c + (5 : ℝ) • D.choice b)
       (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg hn nc))
         (smul_nonneg (by norm_num) nb))
-    have ok : ∀ i, dot P (D.choice i) ≤ 37 / 25 → 19 ≤
-        dot (R i) (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b) := by
+    have ok : ∀ i, dot P (D.choice i) ≤ 73 / 50 → 11 ≤
+        dot (R i) (m • D.choice a + n • D.choice c + (5 : ℝ) • D.choice b) := by
       intro i hi
       rw [e]
       rcases cases4 i with l | l | l | l <;> rw [l] at hi ⊢
@@ -1429,16 +1429,26 @@ theorem income_ratio_of_four_empty_three_goods
   apply fourRegions P (R a) (R b) _ _ _ _ (fun i => mul_pos (inv_pos.mpr hu) (hp i))
     (rp a) (rp b) na nb nc nd early late (own a).ge ab (own b).ge bc sa sb sc
   · by_contra! h
-    exact cycleTest 10 9 (by norm_num) (by norm_num) (by norm_num)
+    exact cycleTest 6 5 (by norm_num) (by norm_num) (by norm_num)
       (by linarith only [nn a _ nc]) (by linarith only [h])
   · by_contra! h
-    exact cycleTest 9 10 (by norm_num) (by norm_num) (by norm_num)
+    exact cycleTest 5 6 (by norm_num) (by norm_num) (by norm_num)
       (by linarith only [h]) (by linarith only [nn b _ na])
   · exact ld
   · by_contra! h
-    linarith [check 9 9 19 (by norm_num) (by norm_num) (by linarith) (by linarith) (by norm_num)]
-  · by_contra! h
-    linarith [check 11 10 21 (by norm_num) (by norm_num) (by linarith [nn a _ nd])
-      (by linarith) (by norm_num)]
+    linarith [check (17 / 2) (17 / 2) (37 / 2) (by norm_num) (by norm_num)
+      (by linarith) (by linarith) (by norm_num)]
+  · let s := 10 * dot (R a) (D.choice d)
+    let t := 10 * dot (R b) (D.choice d)
+    have l : 10 ≤ t := by unfold t; linarith only [db]
+    have j : s ≤ 10 := by
+      unfold s
+      by_contra! h
+      linarith [check 8 8 18 (by norm_num) (by norm_num)
+        (by linarith) (by linarith) (by norm_num)]
+    have h := check (t - s) (10 - s) (10 + t - s) (by linarith only [l, j])
+      (by linarith only [j]) (by unfold s; linarith) (by unfold t; linarith) (by linarith)
+    unfold s t at h
+    linarith only [h]
 
 end MathEconLib.RevealedPreference

@@ -98,11 +98,11 @@ example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p
 
 #print axioms MathEconLib.RevealedPreference.income_ratio_of_four_empty_three_goods
 
--- The dimension-free 7/4 estimate permits 174/100. Three goods rule it out.
+-- The dimension-free 7/4 estimate permits 173/100. Three goods rule it out.
 example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i) :
-    ∃ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 100 174 ∧
+    ∃ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 100 173 ∧
       WGARP (D.withPurchase p hp x hx) := by
   by_contra bad
-  have h := income_ratio_of_four_empty_three_goods D hD p hp 100 174 (by norm_num)
+  have h := income_ratio_of_four_empty_three_goods D hD p hp 100 173 (by norm_num)
     (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at h
