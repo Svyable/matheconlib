@@ -1466,9 +1466,10 @@ private theorem spansThree (p s t r A B C E : Bundle 3)
   have dep : ¬ LinearIndependent ℝ f := by
     intro h
     have bad := h.fintype_card_le_finrank
-    simp [Bundle, Module.finrank_pi] at bad
+    simp [Bundle] at bad
   obtain ⟨g, eq, i, hi⟩ := Fintype.not_linearIndependent_iff.mp dep
   simp [Fin.sum_univ_succ, f, ← add_assoc] at eq
+  change g 0 • A + g 1 • B + g 2 • C + g 3 • E = 0 at eq
   have nz : g 3 ≠ 0 := by
     intro e
     rw [e, zero_smul, add_zero] at eq
@@ -1730,8 +1731,10 @@ theorem crossing_of_five_thirds (D : Dataset 3 (Fin 4)) (hD : WGARP D)
   have budgetB : 2 * v - 2 ≤ dot P (D.choice b) := by
     by_contra! h
     let r := (2 + dot P (D.choice b) + 2 * v) / 4
-    have low : 1 ≤ r := by unfold r; linarith only [lo, show 0 ≤ dot P (D.choice b) by
-      rw [evalP]; exact (div_pos (cheap b bd).1 hu).le]
+    have nonneg : 0 ≤ dot P (D.choice b) := by
+      rw [evalP]
+      exact (div_pos (cheap b bd).1 hu).le
+    have low : 1 ≤ r := by unfold r; linarith only [lo, nonneg]
     have lt : r < v := by unfold r; linarith only [h]
     have g := rule r low (by linarith only [wide, hu, mul_lt_mul_of_pos_right lt hu,
       mul_le_mul_of_nonneg_right hi hu.le]) 2
