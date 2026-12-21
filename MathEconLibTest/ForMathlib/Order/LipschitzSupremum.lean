@@ -6,6 +6,8 @@ Authors: Sven Benson
 module
 
 import MathEconLib
+import Mathlib.Data.Finset.Max
+import Mathlib.Order.UpperLower.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
@@ -173,8 +175,8 @@ FiniteStates/OptimalStopping/OptimalStopping/Monotonicity.lean.
 No source proof is copied. No claim about arbitrary stopping times is made.
 -/
 
-/-- At a Bellman candidate, a supplied stationary choice attains the
-candidate exactly when it chooses a maximizing branch, including ties. -/
+/-- At a supplied Bellman solution V, the policy operator fixes V exactly
+when the policy is greedy. Uniqueness is a separate step in the public API. -/
 private theorem stopping_choice_eq_iff {S : Type*} [Fintype S]
     (P : S → FinDist S) (c e V : S → ℝ) (β : ℝ≥0)
     (stop : S → Prop) [DecidablePred stop]
@@ -187,27 +189,27 @@ private theorem stopping_choice_eq_iff {S : Type*} [Fintype S]
     constructor
     · intro hs
       have he := h s
-      rw [if_pos hs, hV s] at he
-      rw [he]
-      exact le_max_right _ _
+      rw [ite_eq_left hs, hV s] at he
+      exact max_eq_left_iff.mp he.symm
     · intro hs
       have hc := h s
-      rw [if_neg hs, hV s] at hc
-      rw [hc]
-      exact le_max_left _ _
+      rw [ite_eq_right hs, hV s] at hc
+      exact max_eq_right_iff.mp hc.symm
   · intro h s
     by_cases hs : stop s
-    · rw [if_pos hs, hV s, max_eq_left ((h s).1 hs)]
-    · rw [if_neg hs, hV s, max_eq_right ((h s).2 hs)]
+    · rw [ite_eq_left hs, hV s, max_eq_left ((h s).1 hs)]
+    · rw [ite_eq_right hs, hV s, max_eq_right ((h s).2 hs)]
 
-/-- With IID rows and constant continuation reward, stopping on ties gives
-an upper stopping region. Finiteness is only needed for least-element
-existence, not for this order implication. -/
-example {S : Type*} [Fintype S] [Preorder S]
-    (d : FinDist S) (c : ℝ) (e V : S → ℝ) (β : ℝ≥0) (he : Monotone e)
-    {s t : S} (hst : s ≤ t) (hs : c + (β : ℝ) * d.expect V ≤ e s) :
-    c + (β : ℝ) * d.expect V ≤ e t :=
-  hs.trans (he hst)
+/-- An IID offer is accepted when its exit value meets the common cutoff. -/
+example {S : Type*} [Preorder S] (e : S → ℝ) (he : Monotone e) (z : ℝ) :
+    IsUpperSet (e ⁻¹' Set.Ici z) :=
+  (isUpperSet_Ici z).preimage he
+
+/-- On finite support a nonempty acceptance region has a least offer. -/
+example {S : Type*} [LinearOrder S] (support : Finset S) (e : S → ℝ) (z : ℝ)
+    (hne : (support.filter (fun s ↦ z ≤ e s)).Nonempty) :
+    ∃ r, IsLeast (↑(support.filter (fun s ↦ z ≤ e s)) : Set S) r :=
+  ⟨_, Finset.isLeast_min' _ hne⟩
 
 private noncomputable def jobOffers : FinDist Bool :=
   FinDist.mixture ⟨(1 : ℝ) / 2, by constructor <;> norm_num⟩
@@ -256,6 +258,18 @@ example : (1 - (1 : ℝ) / 2) * ((1 : ℝ) / 2 * jobOffers.expect jobValue) = 2 
     (0 : ℝ) < 2 / 3 ∧ (2 : ℝ) / 3 < 2 := by
   rw [job_expect]
   norm_num
+
+/-- The smallest accepted flow wage on this support is two. -/
+example : IsLeast ({0, 2} ∩ Set.Ici ((2 : ℝ) / 3)) 2 := by
+  constructor
+  · norm_num [Set.mem_Ici]
+  · rintro w ⟨hw, h⟩
+    rcases hw with h0 | h2
+    · change w = 0 at h0
+      subst w
+      norm_num [Set.mem_Ici] at h
+    · change w = 2 at h2
+      exact h2.ge
 
 /-- At the low offer's tie value 2/3 in flow units (4/3 capitalized),
 both stationary choices reproduce the same candidate. The high offer
