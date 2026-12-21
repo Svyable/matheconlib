@@ -46,7 +46,7 @@ jobs:
           for name in names:
               match = re.search(r"ChildcareJobContinuity\." + name +
                                 r"' depends on axioms: \[([^\]]*)\]", text)
-              assert match and set(match[1].split(", ")) <= axioms, name
+              assert match and {name.strip() for name in match[1].split(",") if name.strip()} <= axioms, name
           module = Path("MathEconLibExamples/Labor/ChildcareJobContinuity.lean")
           assert not re.search(r"\b(sorry|admit|native_decide)\b", module.read_text())
           PY
