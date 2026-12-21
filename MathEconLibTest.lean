@@ -110,6 +110,7 @@ import MathEconLibTest.Mechanism.BilateralTrade.Dominance
 import MathEconLibTest.Mechanism.BilateralTrade.EqualSeeds
 import MathEconLibTest.Mechanism.BilateralTrade.Frontier
 import MathEconLibTest.Mechanism.BilateralTrade.RandomPrice
+import MathEconLibTest.Mechanism.BilateralTrade.SeedBudget
 import MathEconLibTest.Mechanism.Core
 import MathEconLibTest.Mechanism.CyclicMonotonicity
 import MathEconLibTest.Mechanism.CyclicMonotonicityPublicImport
