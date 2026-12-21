@@ -25,3 +25,14 @@ jobs:
             Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary
           lake build MathEconLib.Mechanism.BilateralTrade.EqualSeeds
           lake env leanchecker -v MathEconLib.Mechanism.BilateralTrade.EqualSeeds
+          lake build MathEconLibTest.Mechanism.BilateralTrade.EqualSeeds
+          lake env leanchecker -v MathEconLibTest.Mechanism.BilateralTrade.EqualSeeds
+          cat > Audit.lean <<'EOF'
+          import MathEconLib.Mechanism.BilateralTrade.EqualSeeds
+          open MathEconLib.Mechanism.BilateralTrade
+          #print axioms odd_minimum
+          #print axioms two_minimum
+          #print axioms even_minimum
+          #print axioms fair_bits_impossible
+          EOF
+          lake env lean Audit.lean
