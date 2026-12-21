@@ -511,7 +511,7 @@ private theorem halfTriple (hn : 0 < n) (hD : WGARP D) (v : ℝ)
   apply (tests D p v hD hp x hx eq).mpr
   intro i hi
   have pos (j : T) (hj : 0 < dot p (D.choice j)) : 0 < expenditure D i (D.choice j) := by
-    have lt := (D.choice_nonneg j).lt_of_ne (by
+    have lt : (0 : Bundle n) < D.choice j := lt_of_le_of_ne (D.choice_nonneg j) (by
       intro e
       rw [← e, dot_zero_right] at hj
       exact lt_irrefl _ hj)
@@ -569,7 +569,8 @@ theorem income_ratio_of_four_empty [Fintype T] (hn : 0 < n) (size : Fintype.card
   have card : ({a, b, c} : Finset T).card = 3 :=
     Finset.card_eq_three.mpr ⟨a, b, c, ab, ac, bc, rfl⟩
   obtain ⟨d, _, hd⟩ := Finset.exists_mem_notMem_of_card_lt_card
-    (show ({a, b, c} : Finset T).card < Finset.univ.card by rw [card, Finset.card_univ, four]; decide)
+    (show ({a, b, c} : Finset T).card < Finset.univ.card by
+      rw [card, Finset.card_univ, four]; decide)
   have eq : insert d ({a, b, c} : Finset T) = Finset.univ := by
     apply Finset.eq_of_subset_of_card_le (Finset.subset_univ _)
     rw [Finset.card_insert_of_notMem hd, card, Finset.card_univ, four]
@@ -623,13 +624,13 @@ theorem income_ratio_of_four_empty [Fintype T] (hn : 0 < n) (size : Fintype.card
 
 namespace ObservationCount
 
-private def rates (d : ℝ) : Fin 4 → Fin 4 → ℝ :=
+private noncomputable def rates (d : ℝ) : Fin 4 → Fin 4 → ℝ :=
   ![![1, 1 + d, d, d],
     ![d, 1, 1 + d, 2 / 3 + 2 * d],
     ![1 + d, d, 1, 2 / 3 + 2 * d],
     ![1 + d, d, d, 2 / 3 + d]]
 
-private def baseRate (d : ℝ) (j : Fin 4) : ℝ := if j = 3 then 2 / 3 + d else 1
+private noncomputable def baseRate (d : ℝ) (j : Fin 4) : ℝ := if j = 3 then 2 / 3 + d else 1
 
 private theorem rates_pos {d : ℝ} (hd : 0 < d) (i j : Fin 4) : 0 < rates d i j := by
   fin_cases i <;> fin_cases j <;> norm_num [rates] <;> positivity
@@ -639,7 +640,8 @@ private theorem rates_diag (d : ℝ) (i : Fin 4) : rates d i i = baseRate d i :=
 
 private theorem rates_pair {d : ℝ} (hd : 0 < d) (i j : Fin 4) :
     rates d j i ≤ baseRate d i → baseRate d j ≤ rates d i j := by
-  fin_cases i <;> fin_cases j <;> norm_num [rates, baseRate] <;> intro h <;> linarith
+  intro h
+  fin_cases i <;> fin_cases j <;> norm_num [rates, baseRate] at h ⊢ <;> linarith
 
 private theorem early {d : ℝ} (hd : 0 < d) (hu : d < 1 / 6) (j : Fin 4) :
     rates d 0 j + rates d 1 j + rates d 2 j ≤ 2 + 2 * d := by
