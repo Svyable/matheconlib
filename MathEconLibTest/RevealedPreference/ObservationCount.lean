@@ -44,8 +44,8 @@ example (p : Bundle 4) (hp : ∀ i, 0 < p i) :
 -- At 150 even excluding just the endpoints is impossible.
 example (p : Bundle 4) (hp : ∀ i, 0 < p i) (D : Dataset 4 (Fin 3)) (hD : WGARP D)
     (h : ∀ x (hx : Nonnegative x), dot p x = 100 → ¬ WGARP (D.withPurchase p hp x hx)) :
-    ∃ x (hx : Nonnegative x), dot p x = 150 ∧ WGARP (D.withPurchase p hp x hx) := by
-  by_contra! bad
+    ∃ (x : Bundle 4) (hx : Nonnegative x), dot p x = 150 ∧ WGARP (D.withPurchase p hp x hx) := by
+  by_contra bad
   have bound := income_ratio_of_three_empty (by decide : 0 < 4) (by simp) D hD p hp
-    100 150 (by norm_num) h bad
+    100 150 (by norm_num) h (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at bound

@@ -376,7 +376,7 @@ theorem exists_wgarp_empty_interval (hn : 3 ≤ n) (p : Bundle n) (hp : ∀ i, 0
       split_ifs <;> positivity
     choice_nonneg := by
       intro i j
-      simp only [Pi.single_apply, Pi.zero_apply]
+      simp only [Pi.single_apply]
       split
       · exact (div_pos hu (hp _)).le
       · exact le_rfl }
