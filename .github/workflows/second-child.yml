@@ -1,0 +1,74 @@
+name: Second child and cohort proofs
+on:
+  push:
+    branches: [research/second-child-cliff]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: false
+      - name: Check all example declarations at the pushed commit
+        run: |
+          set -euo pipefail
+          lean --version
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          root = pathlib.Path('MathEconLibExamples/Labor')
+          for name in ['FertilityTiming', 'MotherhoodEarnings', 'SecondChild']:
+              path = root / (name + '.lean')
+              src = path.read_text()
+              assert not re.search(r'\b(sorry|admit|axiom|native_decide)\b', src)
+              names = re.findall(r'^theorem (\w+)', src, re.M)
+              assert len(names) == (18 if name == 'SecondChild' else 5)
+              audit = pathlib.Path('Audit.lean')
+              audit.write_text(src + '\n' + ''.join(
+                  f'#print axioms MathEconLibExamples.Labor.{name}.{n}\n' for n in names))
+              log = subprocess.run(['lean', '-DautoImplicit=false', '-DwarningAsError=true',
+                                    str(audit)], text=True, stdout=subprocess.PIPE)
+              print(log.stdout)
+              log.check_returncode()
+              rows = re.findall(r"\.(\w+)' depends on axioms: \[([^\]]*)\]", log.stdout)
+              free = re.findall(r"\.(\w+)' does not depend on any axioms", log.stdout)
+              assert sorted([n for n, _ in rows] + free) == sorted(names)
+              for n, axioms in rows:
+                  assert {a.strip() for a in axioms.split(',')} <= {
+                      'propext', 'Classical.choice', 'Quot.sound'}, n
+          PY
+      - name: Enumerate small budgets independently
+        run: |
+          python3 - <<'PY'
+          from itertools import product
+          cases = reversals = 0
+          # Maximum uncovered gap 12, net pay at least 1, last eligible count at most 7.
+          for gap, award, income, cutoff, gross in product(
+                  range(-3, 13), range(7), range(5), range(8), range(1, 5)):
+              for net in range(1, gross + 1):
+                  def benefit(n):
+                      return award if income + n * gross <= cutoff else 0
+                  ok = [n * net + benefit(n) >= gap for n in range(20)]
+                  lo = max(0, -((award - gap) // net))
+                  hi = max(0, -((-gap) // net))
+                  stop = max(0, (cutoff - income) // gross + 1)
+                  assert ok.index(True) == (lo if lo < stop else hi)
+                  safe = next(n for n in range(20) if all(ok[n:]))
+                  assert safe == (lo if hi <= stop else hi)
+                  assert (ok.index(True) < safe) == (lo < stop < hi)
+                  for k in range(1, 14):
+                      pay = max(0, -((benefit(k) - gap) // k), -((-gap) // max(k, stop)))
+                      assert (pay <= net) == (safe <= k)
+                  assert max(max(0, gap-n*net) for n in range(stop, 20)) == max(0, gap-stop*net)
+                  cases += 1
+                  reversals += ok.index(True) < safe
+          assert (cases, reversals) == (44800, 3149)
+          print(cases, "budgets,", reversals, "reversals")
+          PY
