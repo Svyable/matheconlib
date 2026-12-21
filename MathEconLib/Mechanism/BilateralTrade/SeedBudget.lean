@@ -117,7 +117,7 @@ private theorem right (h : SplitBudget k l H) {i : Fin l} {b : ℕ}
       exact miss.not_ge (Nat.find_min' (exists_price k l H i)
         ⟨le_of_not_gt bad, le_of_not_gt hn⟩)
     refine ⟨?_, (Nat.mul_le_mul_right _ (Nat.sub_le b 1)).trans big.le⟩
-    apply Nat.le_of_mul_le_mul_right (Nat.succ_pos l)
+    refine Nat.le_of_mul_le_mul_right ?_ (Nat.succ_pos l)
     have u := Nat.mul_le_mul_right t big.le
     change b * t * (l + 1) ≤ _
     linarith
@@ -191,7 +191,7 @@ private theorem misses (h : SplitBudget k l H) (b s : Fin (k + 2)) (hs : s.val �
     show b.val - 1 = b.val - s.val + (s.val - 1) by omega,
     Nat.add_mul, Nat.add_mul] at rhs
   have gap : (b.val - s.val) * (l + 1) ≤ j * (k - 1) := by omega
-  apply Nat.le_of_mul_le_mul_right (Nat.succ_pos l)
+  refine Nat.le_of_mul_le_mul_right ?_ (Nat.succ_pos l)
   change t * _ * _ ≤ _
   rw [Nat.mul_assoc]
   exact (Nat.mul_le_mul_left t gap).trans (by
@@ -250,6 +250,44 @@ Two messages suffice and allowing surplus does not enlarge the feasible set. -/
 theorem seedBudget_iff [NeZero l] (hm : 2 ≤ m) :
     EqualSeeds k m l (·.IsNoDeficit) ((H : ℝ) / l) ↔ SplitBudget k l H :=
   ⟨EqualSeeds.splitBudget, fun h ↦ (h.realize hm).noDeficit⟩
+
+/-- A single split and two complementary ranks certify a lower bound against
+arbitrary mechanisms and arbitrary real loss caps. -/
+theorem EqualSeeds.rank_bound {r : ℝ} (h : EqualSeeds k m l (·.IsNoDeficit) r)
+    (a b j t : ℕ) (hab : a + b = k) (e : j + t = l + 1) :
+    (↑(min (t * a) (j * b)) : ℝ) / l ≤ r := by
+  have hl : 0 < l := by obtain ⟨ne, _⟩ := h; exact Nat.pos_of_ne_zero ne.out
+  apply (div_le_iff₀ (by positivity : (0 : ℝ) < l)).mpr
+  obtain ⟨c, hc, lo, hi⟩ := h.split_count a b hab
+  rw [← Nat.cast_sub hc, ← Nat.cast_mul] at lo
+  rw [← Nat.cast_mul] at hi
+  by_cases hj : j ≤ c
+  · exact (Nat.cast_le.mpr ((min_le_right _ _).trans (Nat.mul_le_mul_right _ hj))).trans hi
+  · exact (Nat.cast_le.mpr ((min_le_left _ _).trans
+      (Nat.mul_le_mul_right _ (by omega : t ≤ l - c)))).trans lo
+
+/-- Test each split using the largest count allowed by the second interval.
+Only one division per interior split is needed. -/
+def checkSplits (k l H : ℕ) : Bool :=
+  (List.range k).all fun a ↦ decide ((l - H / (k - a)) * a ≤ H)
+
+/-- A finite arithmetic test for the split inequalities. -/
+theorem checkSplits_iff : checkSplits k l H = true ↔ SplitBudget k l H := by
+  simp only [checkSplits, List.all_eq_true, List.mem_range, decide_eq_true_eq]
+  constructor
+  · intro test a b hab
+    by_cases hb : b = 0
+    · exact ⟨l, le_rfl, by simp, by simp [hb]⟩
+    have lo := test a (by omega)
+    rw [show k - a = b by omega] at lo
+    refine ⟨min l (H / b), min_le_left _ _, ?_, ?_⟩
+    · rw [show l - min l (H / b) = l - H / b by omega]
+      exact lo
+    · exact (Nat.mul_le_mul_right _ (min_le_right _ _)).trans (Nat.div_mul_le_self H b)
+  · intro h a ha
+    obtain ⟨c, _, lo, hi⟩ := h a (k - a) (by omega)
+    have := (Nat.le_div_iff_mul_le (by omega : 0 < k - a)).mpr hi
+    exact (Nat.mul_le_mul_right a (by omega : l - H / (k - a) ≤ l - c)).trans lo
 
 end MathEconLib.Mechanism.BilateralTrade
 

@@ -32,5 +32,7 @@ jobs:
           open MathEconLib.Mechanism.BilateralTrade
           #print axioms SplitBudget.realize
           #print axioms seedBudget_iff
+          #print axioms EqualSeeds.rank_bound
+          #print axioms checkSplits_iff
           EOF
           lake env lean Audit.lean
