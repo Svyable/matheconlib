@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Mechanism.BilateralTrade.EqualSeeds
+import Mathlib.Data.Finset.Lattice.Fold
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -77,7 +78,8 @@ private theorem slope (h : SplitBudget k l H) {j t : ℕ} (e : j + t = l + 1) :
       (Nat.mul_le_mul_right _ other)
     _ = _ := by rw [← Nat.left_distrib, e]
 
-private theorem exists_price (k l H : ℕ) (i : Fin l) :
+/-- The upper interior endpoint satisfies both price constraints. -/
+theorem exists_price (k l H : ℕ) (i : Fin l) :
     ∃ x : ℕ, (k - x) * (i.val + 1) ≤ H ∧ (i.val + 1) * (k - 1) ≤ x * (l + 1) := by
   refine ⟨k, by simp, ?_⟩
   rw [Nat.mul_comm]
@@ -130,8 +132,8 @@ private theorem rank (S : Finset (Fin l)) (hs : 0 < S.card)
     apply Finset.card_le_card_of_injOn f
     · intro i hi
       apply Finset.mem_range.mpr
-      have := fun h ↦ hn ⟨i, hi, h⟩
-      omega
+      by_contra bad
+      exact hn ⟨i, hi, by omega⟩
     · exact inj.injOn
   rw [Finset.card_range] at bound
   omega
@@ -156,7 +158,6 @@ private theorem misses (h : SplitBudget k l H) (b s : Fin (k + 2)) (hs : s.val �
       apply Fin.ext
       dsimp at eq
       omega)
-    dsimp at ri
     obtain ⟨lo, hi'⟩ := h.right (Finset.mem_filter.mp hi).2
     exact ⟨(Nat.mul_le_mul_left _ (by omega : B.card ≤ l - i.val)).trans lo,
       hi'.trans (Nat.mul_le_mul_right _ (by omega))⟩
@@ -288,6 +289,50 @@ theorem checkSplits_iff : checkSplits k l H = true ↔ SplitBudget k l H := by
     obtain ⟨c, _, lo, hi⟩ := h a (k - a) (by omega)
     have := (Nat.le_div_iff_mul_le (by omega : 0 < k - a)).mpr hi
     exact (Nat.mul_le_mul_right a (by omega : l - H / (k - a) ≤ l - c)).trans lo
+
+/-- The exact minimax total regret with l equiprobable seeds, as a finite
+maximum over a grid split a and a seed rank j. Divide by l for expected loss. -/
+def seedLoss (k l : ℕ) : ℕ :=
+  (Finset.range (k + 1)).sup fun a ↦ (Finset.range (l + 2)).sup fun j ↦
+    min ((l + 1 - j) * a) (j * (k - a))
+
+private theorem loss_feasible (k l : ℕ) : SplitBudget k l (seedLoss k l) := by
+  apply checkSplits_iff.mp
+  simp only [checkSplits, List.all_eq_true, List.mem_range, decide_eq_true_eq]
+  intro a ha
+  let c := seedLoss k l / (k - a)
+  by_cases hc : l ≤ c
+  · change (l - c) * a ≤ _
+    rw [Nat.sub_eq_zero_of_le hc, zero_mul]
+    exact Nat.zero_le _
+  have big : seedLoss k l < (c + 1) * (k - a) := by
+    rw [Nat.mul_comm]
+    exact Nat.lt_mul_div_succ _ (by omega)
+  have bound : min ((l + 1 - (c + 1)) * a) ((c + 1) * (k - a)) ≤ seedLoss k l := by
+    unfold seedLoss
+    refine le_trans ?_ (Finset.le_sup (b := a) (Finset.mem_range.mpr (by omega)))
+    exact Finset.le_sup (b := c + 1) (Finset.mem_range.mpr (by omega))
+  change (l - c) * a ≤ _
+  rw [show l + 1 - (c + 1) = l - c by omega] at bound
+  omega
+
+/-- An exactly balanced binary acceptance rule attains the finite maximum. -/
+theorem seedLoss_attained [NeZero l] (hm : 2 ≤ m) :
+    EqualSeeds k m l (·.IsBudgetBalanced) ((seedLoss k l : ℝ) / l) :=
+  (loss_feasible k l).realize hm
+
+/-- No admissible mechanism improves on the formula, even at a real-valued cap. -/
+theorem EqualSeeds.seedLoss_le {r : ℝ} (h : EqualSeeds k m l (·.IsNoDeficit) r) :
+    (seedLoss k l : ℝ) / l ≤ r := by
+  unfold seedLoss
+  obtain ⟨a, ha, ea⟩ := Finset.exists_mem_eq_sup (Finset.range (k + 1))
+    ⟨0, Finset.mem_range.mpr (by omega)⟩ (fun a ↦ (Finset.range (l + 2)).sup fun j ↦
+      min ((l + 1 - j) * a) (j * (k - a)))
+  obtain ⟨j, hj, ej⟩ := Finset.exists_mem_eq_sup (Finset.range (l + 2))
+    ⟨0, Finset.mem_range.mpr (by omega)⟩ (fun j ↦ min ((l + 1 - j) * a) (j * (k - a)))
+  rw [ea, ej]
+  rw [Finset.mem_range] at ha hj
+  exact h.rank_bound a (k - a) j (l + 1 - j) (by omega) (by omega)
 
 end MathEconLib.Mechanism.BilateralTrade
 

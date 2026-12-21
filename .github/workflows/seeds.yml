@@ -34,5 +34,7 @@ jobs:
           #print axioms seedBudget_iff
           #print axioms EqualSeeds.rank_bound
           #print axioms checkSplits_iff
+          #print axioms seedLoss_attained
+          #print axioms EqualSeeds.seedLoss_le
           EOF
           lake env lean Audit.lean
