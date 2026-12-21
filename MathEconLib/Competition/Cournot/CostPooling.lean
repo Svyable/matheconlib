@@ -59,6 +59,7 @@ private theorem expand (p z : T → ℝ) (b x : ℝ) :
       x * p t - z t * p t - b * x * (x - z t) := by ring
   simp only [gain, e, sum_sub_distrib, ← mul_sum, sum_const, card_univ, nsmul_eq_mul]
 
+omit [Fintype T] in
 private theorem revenue {Q : T → ℝ} {q : T → Fin n → ℝ} (hq : Allocates Q q)
     (a b k : ℝ) (i : Fin n) (x : ℝ) (t : T) :
     profit a b k i (Function.update (q t) i x) - profit a b k i (q t) =
