@@ -16,7 +16,7 @@ set_option linter.privateModule false
 open MathEconLib.Mechanism.DirectMechanism.Quasilinear
 
 /-- Each type gains one from the previous outcome and loses one from the next. -/
-private def value (t s : Fin 3) : ℝ :=
+private noncomputable def value (t s : Fin 3) : ℝ :=
   if t = s then 0 else if t = s + 1 then 1 else -1
 
 example (s t : Fin 3) :
@@ -29,9 +29,7 @@ private theorem triangle : cycleRegret value id 0 [1, 2] = 1 := by
 example : IsLeast {ε | ∃ p, RegretAtMost value id p ε} 1 := by
   constructor
   · refine ⟨fun _ => 0, fun t s => ?_⟩
-    simp only [id_eq, sub_zero, value, if_pos rfl]
-    split <;> norm_num
-    split <;> norm_num
+    fin_cases t <;> fin_cases s <;> norm_num [value, Fin.ext_iff]
   · rintro ε h
     rw [← triangle]
     exact (exists_payment_regretAtMost_iff value id ε).1 h 0 [1, 2] (by decide)

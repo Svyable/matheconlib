@@ -7,6 +7,8 @@ module
 
 public import MathEconLib.Mechanism.CyclicMonotonicity
 import Mathlib.Data.Fintype.List
+import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
@@ -62,20 +64,33 @@ private theorem repeated {l : List T} (h : ¬ l.Nodup) :
 private theorem all_cycles (w : T → T → ℝ)
     (h : ∀ a l, (a :: l).Nodup → 0 ≤ (path a l a).addWeight (weight w))
     (a : T) (l : List T) : 0 ≤ (path a l a).addWeight (weight w) := by
-  by_cases ha : a ∈ l
-  · obtain ⟨u, v, rfl⟩ := List.append_of_mem ha
-    rw [split_cost]
-    exact add_nonneg (all_cycles w h a u) (all_cycles w h a v)
-  by_cases hl : l.Nodup
-  · exact h a l (List.nodup_cons.mpr ⟨ha, hl⟩)
-  obtain ⟨b, u, v, r, rfl⟩ := repeated hl
-  have h₁ := all_cycles w h b v
-  have h₂ := all_cycles w h a (u ++ b :: r)
-  rw [split_cost] at h₂
-  rw [split_cost, split_cost]
-  linarith
-termination_by l.length
-decreasing_by all_goals simp <;> omega
+  suffices aux : ∀ n : ℕ, ∀ b : T, ∀ r : List T, r.length ≤ n →
+      0 ≤ (path b r b).addWeight (weight w) from aux l.length a l le_rfl
+  intro n
+  induction n with
+  | zero =>
+    intro b r hr
+    have : r = [] := List.length_eq_zero_iff.mp (by omega)
+    subst r
+    exact h b [] (by simp)
+  | succ n ih =>
+    intro b r hr
+    by_cases hb : b ∈ r
+    · obtain ⟨u, v, rfl⟩ := List.append_of_mem hb
+      simp only [List.length_append, List.length_cons] at hr
+      rw [split_cost]
+      exact add_nonneg (ih b u (by omega)) (ih b v (by omega))
+    by_cases hl : r.Nodup
+    · exact h b r (List.nodup_cons.mpr ⟨hb, hl⟩)
+    obtain ⟨c, u, v, z, rfl⟩ := repeated hl
+    simp only [List.length_append, List.length_cons] at hr
+    have h₁ := ih c v (by omega)
+    have h₂ := ih b (u ++ c :: z) (by
+      simp only [List.length_append, List.length_cons]
+      omega)
+    rw [split_cost] at h₂
+    rw [split_cost, split_cost]
+    linarith
 
 private theorem path_list (w : T → T → ℝ) {a b : Quiver.Complete T}
     (q : Quiver.Path a b) :
@@ -142,13 +157,14 @@ theorem minimumRegret [Finite T] (v : T → O → ℝ) (f : T → O) (anchor : T
   classical
   letI := Fintype.ofFinite T
   let C := T × {l : List T // l.Nodup}
-  let S : Set C := {x | x.1 ∉ x.2.val}
+  let S : Finset C := Finset.univ.filter fun x => x.1 ∉ x.2.val
   have hs : S.Nonempty := ⟨(anchor, ⟨[], by simp⟩), by simp [S]⟩
   let g := fun x : C => cycleRegret v f x.1 x.2.val
-  obtain ⟨⟨a, l, hl⟩, ha, hmax⟩ := (Set.toFinite S).exists_max_image g hs
-  have hn : (a :: l).Nodup := List.nodup_cons.mpr ⟨ha, hl⟩
+  obtain ⟨⟨a, l, hl⟩, ha, hmax⟩ := S.exists_max_image g hs
+  have hn : (a :: l).Nodup := List.nodup_cons.mpr ⟨(Finset.mem_filter.mp ha).2, hl⟩
   obtain ⟨p, hp⟩ := (exists_payment_regretAtMost_iff v f (cycleRegret v f a l)).2
-    fun b k hk => hmax (b, ⟨k, (List.nodup_cons.mp hk).2⟩) (List.nodup_cons.mp hk).1
+    fun b k hk => hmax (b, ⟨k, (List.nodup_cons.mp hk).2⟩)
+      (Finset.mem_filter.mpr ⟨Finset.mem_univ _, (List.nodup_cons.mp hk).1⟩)
   refine ⟨a, l, hn, ⟨⟨fun t => p t - p anchor, sub_self _, fun t s => ?_⟩, ?_⟩,
     ⟨⟨a, l, rfl⟩, ?_⟩⟩
   · linarith [hp t s]
