@@ -769,4 +769,116 @@ theorem isLeast_four_empty_interval (hn : 4 ≤ n) (p : Bundle n) (hp : ∀ i, 0
     · exact fun x hx e => H x hx (by rw [e]; exact ⟨le_rfl, huw⟩)
     · exact fun x hx e => H x hx (by rw [e]; exact ⟨huw, le_rfl⟩)
 
+namespace ObservationCount
+
+-- In three dimensions the fourth purchase can mix the first and third goods.
+private noncomputable def mixPrice (d : ℝ) : Fin 4 → Bundle 3 :=
+  ![![1, 1 + d, d], ![d, 1, 1 + d], ![1 + d, d, 1], ![1 + 10 * d, d, 1 / 2 + 6 * d]]
+
+private noncomputable def mixSpend (d : ℝ) : Fin 4 → Bundle 3 :=
+  ![![1, 0, 0], ![0, 1, 0], ![0, 0, 1], ![1 / 2 - 6 * d, 0, 1]]
+
+private theorem mixOwn {d : ℝ} (hd : 0 < d) (du : d < 1 / 12) (i : Fin 4) :
+    1 ≤ dot (mixPrice d i) (mixSpend d i) := by
+  have h := mul_lt_mul_of_pos_left du hd
+  fin_cases i <;> norm_num [dot, dotProduct, Fin.sum_univ_three, mixPrice, mixSpend]
+  linarith
+
+private theorem mixPair {d : ℝ} (hd : 0 < d) (du : d < 1 / 12) (i j : Fin 4) :
+    dot (mixPrice d j) (mixSpend d i) ≤ dot (mixPrice d j) (mixSpend d j) →
+      dot (mixPrice d i) (mixSpend d i) ≤ dot (mixPrice d i) (mixSpend d j) := by
+  intro h
+  have h1 := mul_lt_mul_of_pos_left du hd
+  have h2 := mul_pos hd hd
+  fin_cases i <;> fin_cases j <;>
+    norm_num [dot, dotProduct, Fin.sum_univ_three, mixPrice, mixSpend] at h ⊢ <;> linarith
+
+end ObservationCount
+
+/-- With only three goods, four observations still suffice for every ratio
+strictly below five thirds. This is a sufficient condition. -/
+theorem exists_wgarp_four_empty_three_goods (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) (gap : 3 * w < 5 * u) :
+    ∃ D : Dataset 3 (Fin 4), WGARP D ∧
+      ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ≤ w →
+        (WGARP (D.withPurchase p hp x hx) ↔ dot p x < u) := by
+  have hw := hu.trans_le huw
+  obtain ⟨d, hd, h⟩ := exists_between (show (0 : ℝ) < min (1 / 12) ((5 * u - 3 * w) / (22 * w))
+    from lt_min (by norm_num) (div_pos (sub_pos.mpr gap) (by positivity)))
+  obtain ⟨du, dm⟩ := lt_min_iff.mp h
+  have margin : (3 + 22 * d) * w < 5 * u := by
+    linarith [(lt_div_iff₀ (show 0 < 22 * w by positivity)).mp dm]
+  have pos (i : Fin 4) (j : Fin 3) : 0 < mixPrice d i j := by
+    fin_cases i <;> fin_cases j <;> norm_num [mixPrice] <;> linarith
+  have nn (i : Fin 4) (j : Fin 3) : 0 ≤ mixSpend d i j := by
+    fin_cases i <;> fin_cases j <;> norm_num [mixSpend] <;> linarith
+  let D : Dataset 3 (Fin 4) := {
+    price := fun i j => mixPrice d i j * p j
+    choice := fun i j => (u * mixSpend d i j) / p j
+    price_pos := fun i j => mul_pos (pos i j) (hp j)
+    choice_nonneg := fun i j => div_nonneg (mul_nonneg hu.le (nn i j)) (hp j).le }
+  have cross (i j : Fin 4) :
+      expenditure D i (D.choice j) = u * dot (mixPrice d i) (mixSpend d j) := by
+    unfold expenditure dot dotProduct
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro l _
+    simp only [D, mul_assoc, mul_div_cancel₀ _ (hp l).ne']
+    ring
+  have hD : WGARP D := by
+    intro i j
+    rw [expenditureGap_eq, expenditureGap_eq, cross, cross, cross, cross, sub_nonneg, sub_nonpos]
+    intro h
+    exact mul_le_mul_of_nonneg_left (mixPair hd du i j (le_of_mul_le_mul_left h hu)) hu.le
+  let v := (3 / 2 - 6 * d) * u
+  have cost (i : Fin 4) : dot p (D.choice i) = if i = 3 then v else u := by
+    have c : dot p (D.choice i) = ∑ l, u * mixSpend d i l := by
+      apply Finset.sum_congr rfl
+      intro l _
+      exact mul_div_cancel₀ _ (hp l).ne'
+    rw [c]
+    fin_cases i <;> norm_num [Fin.sum_univ_three, mixSpend, v] <;> ring
+  have uv : u < v := by
+    unfold v
+    linarith [mul_lt_mul_of_pos_right du hu]
+  refine ⟨D, hD, ?_⟩
+  intro x hx ex
+  rw [tests D p _ hD hp x hx rfl]
+  have cap (a : ℝ) (k : Fin 4) (r : ℝ)
+      (hr : ∀ l, mixPrice d 0 l + a * mixPrice d 1 l + a * mixPrice d k l ≤ r) :
+      expenditure D 0 x + a * expenditure D 1 x + a * expenditure D k x ≤ r * dot p x := by
+    unfold expenditure dot dotProduct
+    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+    apply Finset.sum_le_sum
+    intro l _
+    have h := mul_le_mul_of_nonneg_right (hr l) (mul_nonneg (hp l).le (hx l))
+    simp only [D, mul_assoc]
+    simpa only [add_mul, mul_assoc] using h
+  constructor
+  · intro H
+    by_contra! h
+    have bound (i : Fin 4) (hi : dot p (D.choice i) ≤ dot p x) : u ≤ expenditure D i x := by
+      apply le_trans _ (H i hi).1
+      rw [cross]
+      exact le_mul_of_one_le_right hu.le (mixOwn hd du i)
+    have first (i : Fin 4) (hi : i ≠ 3) : u ≤ expenditure D i x :=
+      bound i (by simpa [cost, hi] using h)
+    have h0 := first 0 (by decide)
+    have h1 := first 1 (by decide)
+    rcases le_or_gt v (dot p x) with l | l
+    · have h3 := bound 3 (by simpa [cost] using l)
+      have sum := cap 2 3 (3 + 22 * d) (by
+        intro j
+        fin_cases j <;> norm_num [mixPrice] <;> linarith)
+      linarith [mul_le_mul_of_nonneg_left ex (show 0 ≤ 3 + 22 * d by positivity)]
+    · have sum := cap 1 2 (2 + 2 * d) (by
+        intro j
+        fin_cases j <;> norm_num [mixPrice] <;> linarith)
+      have lim := mul_lt_mul_of_pos_left l (show 0 < 2 + 2 * d by positivity)
+      unfold v at lim
+      linarith [first 2 (by decide), mul_pos hd hu, mul_pos (mul_pos hd hd) hu]
+  · intro h i hi
+    rw [cost] at hi
+    split at hi <;> linarith
+
 end MathEconLib.RevealedPreference
