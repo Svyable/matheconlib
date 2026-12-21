@@ -1,0 +1,53 @@
+name: Childcare job continuity proof
+on:
+  pull_request:
+    paths:
+      - 'MathEconLibExamples/Labor/ChildcareJobContinuity.lean'
+      - '.github/workflows/childcare-job-continuity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+      - name: Build and audit the named declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake --wfail build MathEconLibExamples.Labor.ChildcareJobContinuity
+          cat > ChildcareAudit.lean <<'EOF'
+          import MathEconLibExamples.Labor.ChildcareJobContinuity
+          open MathEconLibExamples.Labor.ChildcareJobContinuity
+          #print axioms rescuedThreat_feasible_iff
+          #print axioms backupValue_ge_iff_fee_le
+          #print axioms lowLaw_fee
+          #print axioms highLaw_fee
+          #print axioms example_sharp_cells
+          #print axioms example_robust_fee
+          EOF
+          lake env lean -DwarningAsError=true ChildcareAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path("audit.log").read_text()
+          names = ("rescuedThreat_feasible_iff", "backupValue_ge_iff_fee_le",
+                   "lowLaw_fee", "highLaw_fee", "example_sharp_cells", "example_robust_fee")
+          axioms = {"propext", "Classical.choice", "Quot.sound"}
+          for name in names:
+              match = re.search(r"ChildcareJobContinuity\." + name +
+                                r"' depends on axioms: \[([^\]]*)\]", text)
+              assert match and set(match[1].split(", ")) <= axioms, name
+          module = Path("MathEconLibExamples/Labor/ChildcareJobContinuity.lean")
+          assert not re.search(r"\b(sorry|admit|native_decide)\b", module.read_text())
+          PY
+          lake env leanchecker MathEconLibExamples.Labor.ChildcareJobContinuity
