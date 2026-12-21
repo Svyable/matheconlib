@@ -1,6 +1,11 @@
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Nat.Sqrt
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Data.Finset.Card
@@ -60,7 +65,10 @@ theorem lower {k : ℕ} {F : ℕ → ℝ} (hk : 1 ≤ k) (h : Optimal k F) :
   have hr : 16*m*m ≤ k := by
     have e : 4*m ≤ k.sqrt := by unfold m; omega
     nlinarith [Nat.mul_self_le_mul_self e]
-  have hm : m ≤ k/2 := by nlinarith
+  have hm : m ≤ k/2 := by
+    have : k.sqrt ≤ k := by nlinarith
+    unfold m
+    omega
   let f := fun i => F (k/2+i)
   have step : ∀ i < m, f i < f (i+1) := by
     intro i hi
@@ -102,6 +110,7 @@ theorem lower {k : ℕ} {F : ℕ → ℝ} (hk : 1 ≤ k) (h : Optimal k F) :
 
 private def den (k b : ℕ) := k.sqrt + 1 + (k/2-b)
 private def code (k b : ℕ) := 64*k / den k b
+open scoped Classical in
 private def first (k q : ℕ) : ℕ :=
   if h : ∃ a, code k a = q then Nat.find h else 0
 private def low (k b : ℕ) := first k (code k b)
@@ -109,7 +118,7 @@ private def low (k b : ℕ) := first k (code k b)
 private theorem low_spec (k b : ℕ) : low k b ≤ b ∧ code k (low k b) = code k b := by
   have h : ∃ a, code k a = code k b := ⟨b,rfl⟩
   unfold low first
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   exact ⟨Nat.find_min' h rfl,Nat.find_spec h⟩
 
 private theorem low_mono {k a b : ℕ} (e : a ≤ b) : low k a ≤ low k b := by
@@ -135,7 +144,7 @@ private theorem error {k b : ℕ} (hk : 1 ≤ k) (hb : b ≤ k/2) :
     rw [← v,show q = code k (low k b) from (low_spec k b).2.symm]
     exact Nat.div_mul_le_self _ _
   have l : 64*k < (q+1)*u := by
-    exact Nat.lt_mul_div_succ' _ (by unfold u den; omega)
+    exact (Nat.div_lt_iff_lt_mul (show 0 < u by unfold u den; omega)).mp (Nat.lt_succ_self q)
   have a : q*t < u := by nlinarith
   have r := Nat.sqrt_le k
   have s : k.sqrt ≤ k := by nlinarith
@@ -171,7 +180,7 @@ private theorem flip (k b : ℕ) (hb : b ≤ k) :
       omega
     rw [← h]
     unfold ticket
-    rw [if_pos (by omega),e]
+    rw [ite_eq_left (by omega),e]
     omega
   unfold ticket
   rw [Nat.sub_sub_self hb]
@@ -197,7 +206,7 @@ private theorem slack {k d : ℕ} (hd : d ≤ k/2) :
   nlinarith only [congrArg (fun x : ℕ => x*x) e,congrArg (fun x : ℕ => d*x) e,
     congrArg (fun x : ℕ => d*x) t,congrArg (fun x : ℕ => k/2*x) w,
     Nat.mul_le_mul_right (k/2-d) (show 2*(k/2) ≤ k by omega),
-    congrArg (fun x : ℕ => k*x) e]
+    congrArg (fun x : ℕ => k*x) e, congrArg (fun x : ℕ => k/2*x) e]
 
 private theorem peak {k d : ℕ} (hd : d ≤ k) : d*(k-d) ≤ cap k := by
   by_cases e : d ≤ k/2
@@ -208,7 +217,7 @@ private theorem peak {k d : ℕ} (hd : d ≤ k) : d*(k-d) ≤ cap k := by
 private theorem leftTicket {k a b : ℕ} (hk : 1 ≤ k) (ha : a ≤ b) (hb : b ≤ k/2) :
     (b-a)*(k-ticket k b+ticket k a) ≤ cap k := by
   unfold ticket
-  rw [if_pos hb,if_pos (show a ≤ k/2 by omega)]
+  rw [ite_eq_left hb,ite_eq_left (show a ≤ k/2 by omega)]
   have e := (low_spec k b).1
   have f := (low_spec k a).1
   have t : k-low k b+low k a ≤ k-(b-a)+(b-low k b) := by omega
@@ -234,7 +243,7 @@ private theorem bound {k a b : ℕ} (hk : 1 ≤ k) (ha : a ≤ b) (hb : b ≤ k)
   apply le_trans _ (peak (by omega : b-a ≤ k))
   apply Nat.mul_le_mul_left
   unfold ticket
-  rw [if_neg l,if_pos (by omega : a ≤ k/2)]
+  rw [ite_eq_right l,ite_eq_left (by omega : a ≤ k/2)]
   have := (low_spec k a).1
   have := (low_spec k (k-b)).1
   omega
@@ -495,12 +504,12 @@ private theorem cert (a b : ℕ) (ha : a ≤ 99) (hb : b ≤ 99) :
     (a ≤ b → cum a ≤ cum b) ∧
     (a < b → (b-a-1)*(99*scale-cum b+cum a) ≤ 2450*scale) := by
   exact of_decide_eq_true (List.all_eq_true.mp
-    (List.all_eq_true.mp checked a (List.mem_range.mpr ha)) b (List.mem_range.mpr hb))
+    (List.all_eq_true.mp checked a (List.mem_range.mpr (by omega))) b (List.mem_range.mpr (by omega)))
 
 private theorem attained : Optimal 99 witness := by
   have hp : (0:ℝ) < scale := by norm_num [scale]
   have hc : cap 99 = 2450 := rfl
-  refine ⟨?_,?_,?_,?_,?_⟩
+  refine ⟨?_,?_,?_,?_,?_,?_⟩
   · rw [witness,show cum 0 = 0 from rfl]
     simp
   · rw [witness,show cum 99 = 99*scale from rfl]
@@ -515,23 +524,20 @@ private theorem attained : Optimal 99 witness := by
     rw [Nat.cast_mul,Nat.cast_sub m] at z
     rw [witness,hc]
     push_cast at z ⊢
-    field_simp
-    linarith only [z]
+    field_simp <;> linarith only [z]
   · intro a ha
     have z := (Nat.cast_le (α := ℝ)).mpr (cert a a ha ha).2.2.1
     rw [Nat.cast_mul,Nat.cast_sub ha] at z
     rw [witness,hc]
     push_cast at z ⊢
-    field_simp
-    linarith only [z]
+    field_simp <;> linarith only [z]
   · intro a b ha hb
     have z := (Nat.cast_le (α := ℝ)).mpr ((cert a b (ha.le.trans hb) hb).2.2.2.2 ha)
     rw [Nat.cast_mul,Nat.cast_sub (show 1 ≤ b-a by omega),Nat.cast_sub ha.le,
         Nat.cast_add,Nat.cast_sub (cert b b hb hb).1] at z
     rw [witness,witness,hc]
     push_cast at z ⊢
-    field_simp
-    linarith only [z]
+    field_simp <;> linarith only [z]
 
 private theorem small_support : support 99 witness ≤ 19 := by
   have e : levels 99 witness = ((range 100).image cum).image
