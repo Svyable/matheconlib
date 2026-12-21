@@ -22,6 +22,11 @@ excluded exactly when the ratio of endpoints is strictly below three halves.
 Four observations require a ratio strictly below seven quarters. With at
 least four goods this is sharp, as the fourth purchase can become affordable
 just before the original three cease to exclude demand.
+
+In three goods the sharp four-observation ratio is five thirds. The proof of
+`wgarp_four_empty_three_goods_iff` uses the cost of the last purchase and
+three cross-expenditures to choose two linear inequalities for each good.
+Four historical purchases would need four distinct goods to satisfy them.
 -/
 
 @[expose] public section
@@ -1629,6 +1634,8 @@ private theorem intercepts (a b i j s t : ℝ) (hb : 1 < b) (hb' : 2 * b ≤ 3)
         mul_nonneg (mul_nonneg j' hq) yp.le]
   rcases better with l | l <;> linarith only [e1, e2, l, bill, id2, id3]
 
+-- At a single good, a high combined bill conflicts with either outer
+-- comparison. Exchange the roles of the two prices for the second use.
 private theorem incompatibleScores {a b j q s t : ℝ}
     (ha : 0 < a) (hb : 0 < b) (hj : b < j) (hu : a + b < 3)
     (hx : 0 < a * (j * (a + j - 3) - q * (j - b)))
@@ -1667,6 +1674,9 @@ private theorem weakWitness (p q r x : Bundle 3) (hx : Nonnegative x)
         simpa only [add_mul, mul_assoc] using mul_lt_mul_of_pos_right (bad j) hj⟩
   linarith only [h, show a * dot q x + b * dot r x < c by simpa only [px, mul_one] using lt]
 
+-- Each of A, B, C and E supplies a good by summing a linear score.
+-- The two budget bounds separate B from A and C. The intercept estimates
+-- put E below both thresholds and keep A and C on opposite sides.
 set_option maxHeartbeats 1000000 in
 -- Check the six disjoint pairs of price comparisons in a single coordinate system.
 private theorem separateGoods (p S T A B C E : Bundle 3)
@@ -1738,7 +1748,7 @@ private theorem separateGoods (p S T A B C E : Bundle 3)
   have lc' : Y * p l ≤ y * T l - V * S l := by linarith only [lc]
   have noA : a * S g + j * T g ≤ (a + j) * p g := by
     by_contra! bad
-    apply incompatibleScores (q := j - 2) (s := S g / p g) (t := T g / p g)
+    apply incompatibleScores (j := j) (q := j - 2) (s := S g / p g) (t := T g / p g)
       ap bp (by linarith only [hj, hb']) he
     · simpa only [x, weightX, mul_one] using xp
     · rw [← mul_div_assoc, ← mul_div_assoc, ← add_div, div_le_iff₀ (hp g)]
@@ -1749,7 +1759,7 @@ private theorem separateGoods (p S T A B C E : Bundle 3)
       simpa only [X, x, U, cutX, weightX, mul_one] using ga'
   have noC : a * S l + j * T l ≤ (a + j) * p l := by
     by_contra! bad
-    apply incompatibleScores (q := a - b) (s := T l / p l) (t := S l / p l)
+    apply incompatibleScores (j := a) (q := a - b) (s := T l / p l) (t := S l / p l)
       jp ip (by linarith only [ha, hb, hl, hj]) (by linarith only [hl])
     · simpa only [y, weightY, mul_one, add_comm j a] using yp
     · rw [← mul_div_assoc, ← mul_div_assoc, ← add_div, div_le_iff₀ (hp l)]
@@ -2022,6 +2032,9 @@ theorem income_ratio_three_goods_sharp (D : Dataset 3 (Fin 4)) (hD : WGARP D)
     rw [add, pa, pb, pd] at k
     unfold m n at k
     linarith only [k]
+  -- Recover the price bounds from two experimental purchases. Before E
+  -- becomes affordable use a mixture of A and C. At five thirds replace
+  -- C by E. Each extra unit paid on a cross-bill reduces the required mix.
   let B := 3 * v - 3
   let A := B / (1 - dot S (X c))
   let I := (2 - B) / (1 - dot S E)
