@@ -167,6 +167,31 @@ example (σ τ : ∀ s, FiniteMixedStrategy (Actions s)) (s : Fin 2) (ε : ℝ) 
     Stationary.allowance (A := Actions) rows β σ τ ε s = 0 := by
   simp [Stationary.allowance, h]
 
+-- Only a single player's action at one state changes in each check.
+-- The conclusion permits randomization at both states simultaneously.
+example : Stationary.IsSaddle (A := Actions) rows reward (1 / 2) profile (by norm_num) := by
+  have hp := reply profile (Or.inl rfl)
+  refine Stationary.isSaddle_of_pure_margins _ _ _ _ _ value (ε := 0) ?_ ?_ ?_
+  · rw [hp, sub_self, norm_zero]
+  · intro s a
+    have other : Stationary.pureAt (A := Actions) profile s 0 a 0 1 = actionLaw := by
+      by_cases hs : (0 : Fin 2) = s
+      · subst s
+        simp [Stationary.pureAt, profile]
+      · simp [Stationary.pureAt, hs, profile]
+    rw [hp, reply _ (Or.inr other)]
+    simp [Stationary.allowance]
+  · intro s a
+    have other : Stationary.pureAt (A := Actions) profile s 1 a 0 0 = actionLaw := by
+      by_cases hs : (0 : Fin 2) = s
+      · subst s
+        simp [Stationary.pureAt, profile]
+      · simp [Stationary.pureAt, hs, profile]
+    rw [hp, reply _ (Or.inl other)]
+    simp [Stationary.allowance]
+
+#print axioms Stationary.isSaddle_of_pure_margins
+
 #print axioms Stationary.gap_error
 #print axioms Stationary.isSaddle_of_margins
 
