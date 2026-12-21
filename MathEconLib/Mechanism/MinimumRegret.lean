@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Mechanism.CyclicMonotonicity
 import Mathlib.Data.Fintype.List
+import Mathlib.Data.Fintype.Prod
 import Mathlib.Data.Fintype.EquivFin
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
@@ -155,11 +156,11 @@ theorem minimumRegret [Finite T] (v : T → O → ℝ) (f : T → O) (anchor : T
       IsLeast {ε | ∃ p, p anchor = 0 ∧ RegretAtMost v f p ε} (cycleRegret v f a l) ∧
       IsGreatest {r | ∃ b k, r = cycleRegret v f b k} (cycleRegret v f a l) := by
   classical
-  letI := Fintype.ofFinite T
-  let C := T × {l : List T // l.Nodup}
-  let S : Finset C := Finset.univ.filter fun x => x.1 ∉ x.2.val
+  let _ := Fintype.ofFinite T
+  let S : Finset (T × {l : List T // l.Nodup}) :=
+    Finset.univ.filter fun x => x.1 ∉ x.2.val
   have hs : S.Nonempty := ⟨(anchor, ⟨[], by simp⟩), by simp [S]⟩
-  let g := fun x : C => cycleRegret v f x.1 x.2.val
+  let g := fun x : T × {l : List T // l.Nodup} => cycleRegret v f x.1 x.2.val
   obtain ⟨⟨a, l, hl⟩, ha, hmax⟩ := S.exists_max_image g hs
   have hn : (a :: l).Nodup := List.nodup_cons.mpr ⟨(Finset.mem_filter.mp ha).2, hl⟩
   obtain ⟨p, hp⟩ := (exists_payment_regretAtMost_iff v f (cycleRegret v f a l)).2
