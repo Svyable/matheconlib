@@ -24,26 +24,34 @@ private def shifts : FinDist (Bool × Bool) :=
       norm_num
     · norm_num [Fintype.sum_prod_type, Fintype.sum_bool]⟩
 
+private theorem shifts_apply (x : Bool × Bool) : shifts x = 1 / 4 := rfl
+
 private def loss (z : Bool × Bool) : ℝ :=
   if z.1 then (if z.2 then 300 else 100) else 0
 
 private theorem low : shifts.bottomMass loss (3 / 8) = 0 := by
   rw [shifts.bottomMass_cutoff_eq loss (t := 0)]
-  all_goals norm_num [FinDist.probEvent, Finset.sum_filter, FinDist.expect, FinDist.pmf,
-    Fintype.sum_prod_type, Fintype.sum_bool, shifts, loss, smul_eq_mul, max_def]
+  · norm_num [FinDist.expect, FinDist.pmf_eq_coe, Fintype.sum_prod_type,
+      Fintype.sum_bool, shifts_apply, loss, smul_eq_mul, max_def]
+  all_goals
+    rw [FinDist.probEvent_eq_sum_ite]
+    norm_num [Fintype.sum_prod_type, Fintype.sum_bool, shifts_apply, loss]
 
 private theorem high : shifts.bottomMass loss (1 - 3 / 8) = 25 / 2 := by
   rw [shifts.bottomMass_cutoff_eq loss (t := 100)]
-  all_goals norm_num [FinDist.probEvent, Finset.sum_filter, FinDist.expect, FinDist.pmf,
-    Fintype.sum_prod_type, Fintype.sum_bool, shifts, loss, smul_eq_mul, max_def]
+  · norm_num [FinDist.expect, FinDist.pmf_eq_coe, Fintype.sum_prod_type,
+      Fintype.sum_bool, shifts_apply, loss, smul_eq_mul, max_def]
+  all_goals
+    rw [FinDist.probEvent_eq_sum_ite]
+    norm_num [Fintype.sum_prod_type, Fintype.sum_bool, shifts_apply, loss]
 
 example (y : ℝ) :
     (∃ j, Available shifts (3 / 8) j ∧ savings loss j = y) ↔ y ∈ Set.Icc 0 (175 / 2) := by
   rw [exists_available_law_iff shifts loss (a := 3 / 8) (by norm_num [Set.mem_Icc]),
     low, high]
   have he : shifts.expect loss = 100 := by
-    norm_num [FinDist.expect, FinDist.pmf, Fintype.sum_prod_type, Fintype.sum_bool,
-      shifts, loss, smul_eq_mul]
+    norm_num [FinDist.expect, FinDist.pmf_eq_coe, Fintype.sum_prod_type, Fintype.sum_bool,
+      shifts_apply, loss, smul_eq_mul]
   rw [he]
   norm_num
 
