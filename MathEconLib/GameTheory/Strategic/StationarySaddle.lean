@@ -186,13 +186,13 @@ private theorem step_eq_expect_pureAt (v : S → ℝ) (s : S) (i : Fin 2)
   refine Finset.sum_congr rfl fun b _ ↦ ?_
   rw [Finset.sum_eq_single (b i)]
   · fin_cases i
-    · simp [pureAt, Fin.prod_univ_two, FinDist.pure_pmf_self, h 1 (by decide), mul_assoc]
-    · simp [pureAt, Fin.prod_univ_two, FinDist.pure_pmf_self, h 0 (by decide),
+    · simp [pureAt, Fin.prod_univ_two, h 1 (by decide), mul_assoc]
+    · simp [pureAt, Fin.prod_univ_two, h 0 (by decide),
         mul_assoc, mul_left_comm, mul_comm]
   · intro a _ ha
     have hz : (∏ j, (pureAt σ s i a s j).pmf (b j)) = 0 := by
       apply Finset.prod_eq_zero (Finset.mem_univ i)
-      simp [pureAt, FinDist.pure_pmf, ha]
+      simp [pureAt, ha]
     rw [hz, zero_mul, mul_zero]
   · simp
 
