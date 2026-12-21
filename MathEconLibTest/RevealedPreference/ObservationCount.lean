@@ -106,3 +106,16 @@ example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p
   have h := income_ratio_of_four_empty_three_goods D hD p hp 100 173 (by norm_num)
     (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at h
+
+#print axioms MathEconLib.RevealedPreference.crossing_of_five_thirds
+
+-- At the endpoint, the diagonals must still intersect with positive weights.
+example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 3 5 →
+      ¬ WGARP (D.withPurchase p hp x hx)) :
+    ∃ a b c d, 4 < dot p (D.choice d) ∧
+      ∃ x y z : ℝ, 0 < x ∧ 0 < y ∧ 0 < z ∧
+        D.choice d + y • D.choice b = x • D.choice a + z • D.choice c := by
+  obtain ⟨a,b,c,d,_,_,lower,_,cross⟩ := crossing_of_five_thirds D hD p hp 3 5
+    (by norm_num) (by norm_num) empty
+  exact ⟨a,b,c,d,by linarith,cross⟩
