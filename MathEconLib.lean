@@ -175,6 +175,7 @@ public import MathEconLib.Mechanism.BilateralTrade.Dominance
 public import MathEconLib.Mechanism.BilateralTrade.EqualSeeds
 public import MathEconLib.Mechanism.BilateralTrade.Frontier
 public import MathEconLib.Mechanism.BilateralTrade.RandomPrice
+public import MathEconLib.Mechanism.BilateralTrade.SeedBudget
 public import MathEconLib.Mechanism.Choice
 public import MathEconLib.Mechanism.Core.Bayesian
 public import MathEconLib.Mechanism.Core.BayesianIC
