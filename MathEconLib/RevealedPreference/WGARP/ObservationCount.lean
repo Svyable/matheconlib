@@ -1038,18 +1038,19 @@ private theorem outside (hn : 0 < n) (hD : WGARP D) (u w : ℝ) (hu : 0 < u)
 
 end ObservationCount
 
-/-- Excluding a ratio of at least five thirds forces a late purchase costing
-strictly more than four thirds of the initial income. It lies outside the
-nonnegative cone of the other purchases, even in higher dimensions. -/
-theorem outside_cone_of_five_thirds (hn : 0 < n)
+private theorem cycleStructure (hn : 0 < n)
     (D : Dataset n (Fin 4)) (hD : WGARP D) (p : Bundle n) (hp : ∀ i, 0 < p i)
     (u w : ℝ) (hu : 0 < u) (wide : 5 * u ≤ 3 * w)
     (empty : ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
       ¬ WGARP (D.withPurchase p hp x hx)) :
-    ∃ d, 4 * u < 3 * dot p (D.choice d) ∧ 2 * dot p (D.choice d) ≤ 3 * u ∧
-      (∀ i, i ≠ d → dot p (D.choice i) ≤ u) ∧
-      ∀ r : Fin 4 → ℝ, (∀ i, 0 ≤ r i) → r d = 0 →
-        D.choice d ≠ ∑ i, r i • D.choice i := by
+    ∃ a b c d, (∀ i, i = a ∨ i = b ∨ i = c ∨ i = d) ∧
+      a ≠ b ∧ a ≠ c ∧ a ≠ d ∧ b ≠ c ∧ b ≠ d ∧ c ≠ d ∧
+      (∀ i, i ≠ d → 0 < dot p (D.choice i) ∧ dot p (D.choice i) ≤ u) ∧
+      2 * w < 2 * u + dot p (D.choice d) ∧ 2 * dot p (D.choice d) ≤ 3 * u ∧
+      expenditure D a (D.choice a) < expenditure D a (D.choice b) ∧
+      accepts D b c ∧ accepts D c a ∧
+      expenditure D d (D.choice d) < expenditure D d (D.choice a) ∧
+      accepts D b d ∧ accepts D c d := by
   classical
   obtain ⟨j, k, l, d, all, pj, lj, pk, lk, pl, ll, ud, lower, upper⟩ :=
     fourStructure hn (by simp) D hD p hp u w hu (by linarith) empty (by linarith)
@@ -1113,6 +1114,31 @@ theorem outside_cone_of_five_thirds (hn : 0 < n)
     have bound := halfTriple D p hp hn hD w high a b c
       (cheap a ad).1 (cheap b bd).1 (cheap c cd).1 cover
     linarith [(cheap a ad).2, (cheap b bd).2, (cheap c cd).2]
+  exact ⟨a, b, c, d, cases4, ab, ac, ad, bc, bd, cd, cheap, lower, upper,
+    strict _ _ na, sbc, ca, strict _ _ no, (strict b d onlyA.1).le, (strict c d onlyA.2).le⟩
+
+/-- Excluding a ratio of at least five thirds forces a late purchase costing
+strictly more than four thirds of the initial income. It lies outside the
+nonnegative cone of the other purchases, even in higher dimensions. -/
+theorem outside_cone_of_five_thirds (hn : 0 < n)
+    (D : Dataset n (Fin 4)) (hD : WGARP D) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (wide : 5 * u ≤ 3 * w)
+    (empty : ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+      ¬ WGARP (D.withPurchase p hp x hx)) :
+    ∃ d, 4 * u < 3 * dot p (D.choice d) ∧ 2 * dot p (D.choice d) ≤ 3 * u ∧
+      (∀ i, i ≠ d → dot p (D.choice i) ≤ u) ∧
+      ∀ r : Fin 4 → ℝ, (∀ i, 0 ≤ r i) → r d = 0 →
+        D.choice d ≠ ∑ i, r i • D.choice i := by
+  classical
+  obtain ⟨a, b, c, d, cases4, ab, ac, ad, bc, bd, cd, cheap, lower, upper,
+      sab, sbc, ca, sda, sbd, scd⟩ := cycleStructure hn D hD p hp u w hu wide empty
+  have eq : ({a, b, c, d} : Finset (Fin 4)) = Finset.univ := by
+    apply Finset.eq_of_subset_of_card_le (Finset.subset_univ _)
+    rw [Finset.card_eq_four.mpr ⟨a, b, c, d, ab, ac, ad, bc, bd, cd, rfl⟩]
+    simp
+  have ud : u < dot p (D.choice d) := by linarith
+  have high (x : Bundle n) (hx : Nonnegative x) (e : dot p x = w) :=
+    empty x hx (by rw [e]; exact ⟨by linarith, le_rfl⟩)
   refine ⟨d, by linarith, upper, fun i hi => (cheap i hi).2, ?_⟩
   intro r hr rd e
   let stretch (i : Fin 4) := u / dot p (D.choice i)
@@ -1133,8 +1159,7 @@ theorem outside_cone_of_five_thirds (hn : 0 < n)
   apply outside D p hp hn hD u w hu wide high a b c d cases4
     (X a) (X b) (X c) (dom a ad) (dom b bd) (dom c cd)
     (budget a ad) (budget b bd) (budget c cd) (hu.trans ud) upper
-    (strict a b na) sbc ca (strict d a no)
-    (strict b d onlyA.1).le (strict c d onlyA.2).le
+    sab sbc ca sda sbd scd
     _ _ _ (nn a ad) (nn b bd) (nn c cd)
   rw [recover a ad, recover b bd, recover c cd, e, ← eq]
   simp [ab, ac, ad, bc, bd, cd, rd, add_assoc]
@@ -1160,5 +1185,260 @@ theorem wgarp_empty_interval_in_cone_iff (p : Bundle 3) (hp : ∀ i, 0 < p i)
   · intro gap
     obtain ⟨D, hD, mix, H⟩ := mixedHistory p hp u w hu huw gap
     exact ⟨D, hD, mix, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
+
+namespace ObservationCount
+
+-- If each affordable bill is met, a cheaper bundle can be topped up
+-- to pass all tests strictly. The scale k avoids dividing by a zero bill.
+private theorem lowerCost (D : Dataset 3 (Fin 4)) (hD : WGARP D)
+    (p : Bundle 3) (hp : ∀ i, 0 < p i) (v : ℝ)
+    (empty : ∀ x (hx : Nonnegative x), dot p x = v → ¬ WGARP (D.withPurchase p hp x hx))
+    (k : ℝ) (x : Bundle 3) (hx : Nonnegative x)
+    (passes : ∀ i, dot p (D.choice i) ≤ v →
+      k * expenditure D i (D.choice i) ≤ expenditure D i x) (hv : 0 < v) :
+    k * v ≤ dot p x := by
+  by_contra! bad
+  have cost : 0 ≤ dot p x :=
+    Finset.sum_nonneg fun i _ => mul_nonneg (hp i).le (hx i)
+  have hk : 0 < k := pos_of_mul_pos_left (cost.trans_lt bad) hv.le
+  have e (q : Bundle 3) : dot q (k⁻¹ • x) = dot q x / k := by
+    simp only [dot, dotProduct_smul, smul_eq_mul, div_eq_inv_mul]
+  have l : dot p (k⁻¹ • x) < v := by rw [e, div_lt_iff₀ hk, mul_comm v]; exact bad
+  obtain ⟨y, hy, ey, _, lt⟩ := fill p v (by decide) hp _
+    (smul_nonneg (inv_pos.mpr hk).le hx) l.le
+  apply empty y hy ey
+  apply (tests D p v hD hp y hy ey).mpr
+  intro i hi
+  have le : expenditure D i (D.choice i) ≤ expenditure D i (k⁻¹ • x) := by
+    unfold expenditure
+    rw [e, le_div_iff₀ hk, mul_comm]
+    exact passes i hi
+  have h := le.trans_lt (expenditure_strictlyIncreasing D i (lt l))
+  exact ⟨h.le, fun _ => h⟩
+
+private theorem witness (p q r x : Bundle 3) (hx : Nonnegative x) (a b c : ℝ)
+    (h : c * dot p x < a * dot q x + b * dot r x) :
+    ∃ j, c * p j < a * q j + b * r j := by
+  by_contra! bad
+  apply h.not_ge
+  unfold dot dotProduct
+  rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  apply Finset.sum_le_sum
+  intro j _
+  simpa only [add_mul, mul_assoc] using mul_le_mul_of_nonneg_right (bad j) (hx j)
+
+/-- Each purchase requires a different good, distinguished by two price comparisons. -/
+private theorem fourRegions (p q r A B C E : Bundle 3)
+    (hp : ∀ i, 0 < p i) (hq : ∀ i, 0 < q i) (hr : ∀ i, 0 < r i)
+    (ha : Nonnegative A) (hb : Nonnegative B) (hc : Nonnegative C) (he : Nonnegative E)
+    (early : ∀ x : Bundle 3, Nonnegative x → 12 * (dot q x + dot r x) ≤ 25 * dot p x)
+    (late : ∀ x : Bundle 3, Nonnegative x → 12 * dot q x + 37 * dot r x ≤ 50 * dot p x)
+    (qa : 1 ≤ dot q A) (qb : 1 ≤ dot q B) (rb : 1 ≤ dot r B) (rc : 1 ≤ dot r C)
+    (pa : dot p A ≤ 1) (pb : dot p B ≤ 1) (pc : dot p C ≤ 1)
+    (ra : 10 * dot r A < 1) (qc : 10 * dot q C < 1)
+    (pe : 37 < 25 * dot p E) (qe : 10 * dot q E < 1) (re : 10 * dot r E < 11) :
+    False := by
+  obtain ⟨a, h1⟩ := witness p q r A ha 1 (-1) (9 / 10) (by linarith)
+  obtain ⟨b, h2⟩ := witness p q r B hb 1 2 (2999 / 1000) (by linarith)
+  obtain ⟨c, h3⟩ := witness p q r C hc (-1 / 2) 1 (95 / 100) (by linarith)
+  obtain ⟨e, h4⟩ := witness p q r E he (-1) (-1) (-82 / 100) (by linarith)
+  have bounds (j : Fin 3) :
+      12 * (q j + r j) ≤ 25 * p j ∧ 12 * q j + 37 * r j ≤ 50 * p j := by
+    have nn : Nonnegative (Pi.single j (1 : ℝ)) := by
+      intro i
+      simp only [Pi.single_apply, Pi.zero_apply]
+      split <;> norm_num
+    simpa only [dot, dotProduct_single, mul_one] using And.intro (early _ nn) (late _ nn)
+  let Q (i : Fin 3) := 82 * p i < 100 * q i
+  let R (i : Fin 3) := 90 * p i < 100 * r i
+  have a1 : Q a := by unfold Q; linarith [hp a, hr a]
+  have a2 : ¬ R a := by unfold R; linarith [(bounds a).1, hp a]
+  have b1 : Q b := by unfold Q; linarith [(bounds b).2, hp b]
+  have b2 : R b := by unfold R; linarith [(bounds b).1, hp b]
+  have c1 : ¬ Q c := by unfold Q; linarith [(bounds c).1, hp c]
+  have c2 : R c := by unfold R; linarith [hp c, hq c]
+  have e1 : ¬ Q e := by unfold Q; linarith [hr e]
+  have e2 : ¬ R e := by unfold R; linarith [hp e, hq e]
+  have pigeon : ∀ i j k l : Fin 3, i = j ∨ i = k ∨ i = l ∨ j = k ∨ j = l ∨ k = l := by decide
+  have h := pigeon a b c e
+  grind only
+
+end ObservationCount
+
+/-- In three goods four observations cannot exclude an interval of ratio
+87/50. The common price bounds at incomes 37u/25 and 87u/50 would
+require four distinct goods. -/
+theorem income_ratio_of_four_empty_three_goods
+    (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u)
+    (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+      ¬ WGARP (D.withPurchase p hp x hx)) : 50 * w < 87 * u := by
+  by_contra! wide
+  obtain ⟨a, b, c, d, cases4, _, _, ad, _, bd, cd, cheap, lower, upper,
+      sab, sbc, ca, sda, sbd, scd⟩ :=
+    cycleStructure (by decide) D hD p hp u w hu (by linarith) empty
+  let P : Bundle 3 := u⁻¹ • p
+  let R (i : Fin 4) : Bundle 3 := (expenditure D i (D.choice i))⁻¹ • D.price i
+  have pos (i : Fin 4) : 0 < expenditure D i (D.choice i) := by
+    have h : 0 < dot p (D.choice i) := by
+      by_cases e : i = d
+      · rw [e]; linarith
+      · exact (cheap i e).1
+    have lt : (0 : Bundle 3) < D.choice i := lt_of_le_of_ne (D.choice_nonneg i) (by
+      intro e; rw [← e, dot_zero_right] at h; exact lt_irrefl _ h)
+    simpa [expenditure] using expenditure_strictlyIncreasing D i lt
+  have evalP (x : Bundle 3) : dot P x = dot p x / u := by
+    simp only [P, dot, smul_dotProduct, smul_eq_mul, div_eq_inv_mul]
+  have evalR (i : Fin 4) (x : Bundle 3) : dot (R i) x =
+      expenditure D i x / expenditure D i (D.choice i) := by
+    simp only [R, expenditure, dot, smul_dotProduct, smul_eq_mul, div_eq_inv_mul]
+  have rp (i : Fin 4) (j : Fin 3) : 0 < R i j := mul_pos (inv_pos.mpr (pos i)) (D.price_pos i j)
+  have nn (i : Fin 4) (x : Bundle 3) (hx : Nonnegative x) : 0 ≤ dot (R i) x :=
+    Finset.sum_nonneg fun j _ => mul_nonneg (rp i j).le (hx j)
+  have own (i : Fin 4) : dot (R i) (D.choice i) = 1 := by
+    rw [evalR, div_self (pos i).ne']
+  have acc (i j : Fin 4) (h : accepts D i j) : 1 ≤ dot (R i) (D.choice j) := by
+    rw [evalR, one_le_div (pos i)]
+    exact h
+  have small (i : Fin 4) (hi : i ≠ d) : dot P (D.choice i) ≤ 1 := by
+    rw [evalP, div_le_one hu]
+    exact (cheap i hi).2
+  have ld : 37 < 25 * dot P (D.choice d) := by
+    rw [evalP, ← mul_div_assoc, lt_div_iff₀ hu]
+    linarith
+  have ud : 2 * dot P (D.choice d) ≤ 3 := by
+    rw [evalP, ← mul_div_assoc, div_le_iff₀ hu]
+    linarith
+  have rule (v : ℝ) (h1 : 1 ≤ v) (h2 : v * u ≤ w)
+      (k : ℝ) (x : Bundle 3) (hx : Nonnegative x)
+      (h : ∀ i, dot P (D.choice i) ≤ v → k ≤ dot (R i) x) : k * v ≤ dot P x := by
+    rw [evalP, le_div_iff₀ hu, mul_assoc]
+    apply lowerCost D hD p hp (v * u) _ k x hx _ (by exact mul_pos (by linarith) hu)
+    · intro y hy e
+      exact empty y hy (by rw [e]; exact ⟨le_mul_of_one_le_left hu.le h1, h2⟩)
+    · intro i hi
+      have hh := h i (by rw [evalP, div_le_iff₀ hu]; exact hi)
+      rwa [evalR, le_div_iff₀ (pos i)] at hh
+  have na : Nonnegative (D.choice a) := D.choice_nonneg a
+  have nb : Nonnegative (D.choice b) := D.choice_nonneg b
+  have nc : Nonnegative (D.choice c) := D.choice_nonneg c
+  have nd : Nonnegative (D.choice d) := D.choice_nonneg d
+  have sa := small a ad
+  have sb := small b bd
+  have sc := small c cd
+  have ab := acc a b sab.le
+  have bc := acc b c sbc
+  have ac := acc c a ca
+  have da := acc d a sda.le
+  have db := acc b d sbd
+  have dc := acc c d scd
+  have add (q : Bundle 3) (s t : ℝ) (X Y Z : Bundle 3) :
+      dot q (s • X + t • Y + Z) = s * dot q X + t * dot q Y + dot q Z := by
+    simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
+  have early (x : Bundle 3) (hx : Nonnegative x) :
+      12 * (dot (R a) x + dot (R b) x) ≤ 25 * dot P x := by
+    let s := dot (R a) x
+    let t := dot (R b) x
+    have ns : 0 ≤ s := nn a x hx
+    have nt : 0 ≤ t := nn b x hx
+    have k := rule (37 / 25) (by norm_num) (by linarith) (s + t)
+      (t • D.choice a + s • D.choice c + x)
+      (add_nonneg (add_nonneg (smul_nonneg nt na) (smul_nonneg ns nc)) hx)
+    have ok : ∀ i, dot P (D.choice i) ≤ 37 / 25 →
+        s + t ≤ dot (R i) (t • D.choice a + s • D.choice c + x) := by
+      intro i hi
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e] at hi ⊢
+      · rw [own]; linarith [mul_nonneg ns (nn a _ nc), show s = dot (R a) x from rfl]
+      · linarith [mul_nonneg nt (nn b _ na), mul_le_mul_of_nonneg_left bc ns,
+          show t = dot (R b) x from rfl]
+      · rw [own]; linarith [mul_le_mul_of_nonneg_left ac nt, nn c x hx]
+      · linarith
+    have m := k ok
+    rw [add] at m
+    change 12 * (s + t) ≤ _
+    linarith [mul_le_mul_of_nonneg_left sa nt, mul_le_mul_of_nonneg_left sc ns]
+  have late (x : Bundle 3) (hx : Nonnegative x) :
+      12 * dot (R a) x + 37 * dot (R b) x ≤ 50 * dot P x := by
+    let s := dot (R a) x
+    let t := dot (R b) x
+    have ns : 0 ≤ s := nn a x hx
+    have nt : 0 ≤ t := nn b x hx
+    have k := rule (87 / 50) (by norm_num) (by linarith) (s + t)
+      (t • D.choice a + s • D.choice d + x)
+      (add_nonneg (add_nonneg (smul_nonneg nt na) (smul_nonneg ns nd)) hx)
+    have ok : ∀ i, dot P (D.choice i) ≤ 87 / 50 →
+        s + t ≤ dot (R i) (t • D.choice a + s • D.choice d + x) := by
+      intro i _
+      rw [add]
+      rcases cases4 i with e | e | e | e <;> rw [e]
+      · rw [own]; linarith [mul_nonneg ns (nn a _ nd), show s = dot (R a) x from rfl]
+      · linarith [mul_nonneg nt (nn b _ na), mul_le_mul_of_nonneg_left db ns,
+          show t = dot (R b) x from rfl]
+      · linarith [mul_le_mul_of_nonneg_left ac nt, mul_le_mul_of_nonneg_left dc ns, nn c x hx]
+      · rw [own]; linarith [mul_le_mul_of_nonneg_left da nt, nn d x hx]
+    have m := k ok
+    rw [add] at m
+    change 12 * s + 37 * t ≤ _
+    linarith [mul_le_mul_of_nonneg_left sa nt, mul_le_mul_of_nonneg_left ud ns]
+  have check (m n k : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n)
+      (ha : k ≤ m + n + 10 * dot (R a) (D.choice d))
+      (hb : k ≤ n + 10 * dot (R b) (D.choice d)) (hl : k ≤ m + 10) :
+      k * (87 / 50) ≤ m + n + 15 := by
+    have e (q : Bundle 3) : dot q (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d) =
+        m * dot q (D.choice a) + n * dot q (D.choice b) + 10 * dot q (D.choice d) := by
+      simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
+    have h := rule (87 / 50) (by norm_num) (by linarith) k
+      (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d)
+      (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg hn nb))
+        (smul_nonneg (by norm_num) nd))
+    have ok : ∀ i, dot P (D.choice i) ≤ 87 / 50 → k ≤
+        dot (R i) (m • D.choice a + n • D.choice b + (10 : ℝ) • D.choice d) := by
+      intro i _
+      rw [e]
+      rcases cases4 i with h | h | h | h <;> rw [h]
+      · rw [own]; linarith [mul_le_mul_of_nonneg_left ab hn]
+      · rw [own]; linarith [mul_nonneg hm (nn b _ na)]
+      · linarith [mul_le_mul_of_nonneg_left ac hm, mul_nonneg hn (nn c _ nb)]
+      · rw [own]; linarith [mul_le_mul_of_nonneg_left da hm, mul_nonneg hn (nn d _ nb)]
+    have t := h ok
+    rw [e] at t
+    linarith [mul_le_mul_of_nonneg_left sa hm, mul_le_mul_of_nonneg_left sb hn]
+  have cycleTest (m n : ℝ) (hm : 0 ≤ m) (hn : 0 ≤ n) (total : m + n = 19)
+      (ha : 10 ≤ m + n * dot (R a) (D.choice c))
+      (hb : 10 ≤ n + m * dot (R b) (D.choice a)) : False := by
+    have e (q : Bundle 3) : dot q (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b) =
+        m * dot q (D.choice a) + n * dot q (D.choice c) + 9 * dot q (D.choice b) := by
+      simp only [dot, dotProduct_add, dotProduct_smul, smul_eq_mul]
+    have h := rule (37 / 25) (by norm_num) (by linarith) 19
+      (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b)
+      (add_nonneg (add_nonneg (smul_nonneg hm na) (smul_nonneg hn nc))
+        (smul_nonneg (by norm_num) nb))
+    have ok : ∀ i, dot P (D.choice i) ≤ 37 / 25 → 19 ≤
+        dot (R i) (m • D.choice a + n • D.choice c + (9 : ℝ) • D.choice b) := by
+      intro i hi
+      rw [e]
+      rcases cases4 i with l | l | l | l <;> rw [l] at hi ⊢
+      · rw [own]; linarith only [ha, ab]
+      · rw [own]; linarith only [hb, mul_le_mul_of_nonneg_left bc hn]
+      · rw [own]; linarith only [total, mul_le_mul_of_nonneg_left ac hm, nn c _ nb]
+      · linarith only [hi, ld]
+    have t := h ok
+    rw [e] at t
+    linarith only [total, t, sb, mul_le_mul_of_nonneg_left sa hm, mul_le_mul_of_nonneg_left sc hn]
+  apply fourRegions P (R a) (R b) _ _ _ _ (fun i => mul_pos (inv_pos.mpr hu) (hp i))
+    (rp a) (rp b) na nb nc nd early late (own a).ge ab (own b).ge bc sa sb sc
+  · by_contra! h
+    exact cycleTest 10 9 (by norm_num) (by norm_num) (by norm_num)
+      (by linarith only [nn a _ nc]) (by linarith only [h])
+  · by_contra! h
+    exact cycleTest 9 10 (by norm_num) (by norm_num) (by norm_num)
+      (by linarith only [h]) (by linarith only [nn b _ na])
+  · exact ld
+  · by_contra! h
+    linarith [check 9 9 19 (by norm_num) (by norm_num) (by linarith) (by linarith) (by norm_num)]
+  · by_contra! h
+    linarith [check 11 10 21 (by norm_num) (by norm_num) (by linarith [nn a _ nd])
+      (by linarith) (by norm_num)]
 
 end MathEconLib.RevealedPreference
