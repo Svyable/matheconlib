@@ -61,7 +61,9 @@ private theorem feasible_lift (p : T → ℝ) (ε : ℝ) (hp : ∀ t, L t ≤ p 
     unfold misreportLoss
     linarith [hr t.1 u]
   have hc : p t.1 - ε ≤ deviationCeiling v f U t.1 := by
-    refine Finset.le_inf' _ (fun u _ => ?_)
+    unfold deviationCeiling
+    rw [Finset.le_inf'_iff]
+    intro u _
     linarith [hd u, (hp u).2]
   have h : p t.1 - p s.1 - ε ≤ boundedLoss v f L U s.1 t.1 :=
     le_min (by linarith [hd s.1]) (by linarith [(hp s.1).1])
@@ -97,7 +99,7 @@ private theorem feasible_recover (hLU : ∀ t, L t ≤ U t) (anchor : T) (ε : �
   · unfold z
     linarith [ha t (Finset.mem_univ t)]
   · have hc : deviationCeiling v f U t ≤ U s + misreportLoss v f s t :=
-      Finset.inf'_le _ (Finset.mem_univ s)
+      Finset.inf'_le (fun u => U u + misreportLoss v f u t) (Finset.mem_univ s)
     have h₁ : q t - q a ≤ deviationCeiling v f U t - L a + ε :=
       (edge a t).trans (add_le_add (min_le_right _ _) le_rfl)
     have h₂ : q t - q s ≤ misreportLoss v f s t + ε :=
