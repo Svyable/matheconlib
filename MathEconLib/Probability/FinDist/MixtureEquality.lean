@@ -47,7 +47,11 @@ private theorem event_attains (p q : FinDist T) :
   have hz : ∑ t, w t = 0 := by simp only [w, Finset.sum_sub_distrib, p.sum_one, q.sum_one, sub_self]
   rw [← Finset.sum_sub_distrib, Finset.sum_filter, Finset.mul_sum]
   change (∑ t, 2 * (if 0 ≤ w t then w t else 0)) = ∑ t, |w t|
-  conv_lhs => rw [← sub_zero (∑ t, _), ← hz, ← Finset.sum_sub_distrib]
+  conv_lhs =>
+    rw [← sub_zero (∑ t, _)]
+    rhs
+    rw [← hz]
+  rw [← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun t _ => ?_
   split
   · rename_i h
