@@ -42,6 +42,17 @@ theorem effortIC_const_iff :
     EffortIC P u c (fun _ ↦ b) a ↔ ∀ a', c a ≤ c a' := by
   simp only [effortIC_iff, agentUtility_const, sub_le_sub_iff_left]
 
+/-- A fixed wage meeting the reservation equality implements a cost minimizer with
+binding participation. This step places no shape restrictions on wage utility. -/
+theorem fixedWage_feasible (P : A → FinDist X) (hc : ∀ a', c a ≤ c a')
+    (he : u b = outside + c a) :
+    EffortIC P u c (fun _ ↦ b) a ∧
+    agentUtility P u c (fun _ ↦ b) a = outside ∧
+    Participates P u c outside (fun _ ↦ b) a := by
+  have hbind : agentUtility P u c (fun _ ↦ b) a = outside := by
+    rw [agentUtility_const, he, add_sub_cancel_right]
+  exact ⟨effortIC_const_iff.mpr hc, hbind, hbind.ge⟩
+
 /-- Participation alone forces the expected wage to cover the reservation wage.
 Only wages on the target's support enter this comparison. -/
 theorem Participates.le_expect_wage (hp : Participates P u c outside t a)
@@ -82,10 +93,9 @@ theorem fixedWage_minimizes (P : A → FinDist X) (hc : ∀ a', c a ≤ c a')
     Participates P u c outside (fun _ ↦ b) a ∧
     ∀ t : X → ℝ, (∀ x, t x ∈ I) → EffortIC P u c t a → Participates P u c outside t a →
       (P a).expect (fun _ ↦ b) ≤ (P a).expect t := by
-  have hbind : agentUtility P u c (fun _ ↦ b) a = outside := by
-    rw [agentUtility_const, he, add_sub_cancel_right]
-  refine ⟨effortIC_const_iff.mpr hc, hbind, hbind.ge, fun t ht _ hp ↦ ?_⟩
+  obtain ⟨hic, hbind, hp⟩ := fixedWage_feasible P hc he
+  refine ⟨hic, hbind, hp, fun t ht _ hpart ↦ ?_⟩
   rw [FinDist.expect_const]
-  exact hp.le_expect_wage hI hr hm hb he fun x _ ↦ ht x
+  exact hpart.le_expect_wage hI hr hm hb he fun x _ ↦ ht x
 
 end MathEconLib.ContractTheory.HiddenAction

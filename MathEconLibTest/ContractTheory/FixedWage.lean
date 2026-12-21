@@ -23,6 +23,14 @@ namespace MathEconLibTest.ContractTheory.FixedWage
 
 variable {X : Type*} [Fintype X] (P : Bool → FinDist X)
 
+-- Feasibility works even when the utility function has no regularity assumptions.
+example {A : Type*} (Q : A → FinDist X) (u : ℝ → ℝ) (c : A → ℝ) (a : A)
+    (b outside : ℝ) (hc : ∀ a', c a ≤ c a') (he : u b = outside + c a) :
+    EffortIC Q u c (fun _ ↦ b) a ∧
+    agentUtility Q u c (fun _ ↦ b) a = outside ∧
+    Participates Q u c outside (fun _ ↦ b) a :=
+  fixedWage_feasible Q hc he
+
 private noncomputable def cost (a : Bool) : ℝ := if a then 1 else 0
 
 private theorem reservation : Real.sqrt 4 = 2 + cost false := by
@@ -69,5 +77,10 @@ example (t : X → ℝ) (ht : ∀ x, 0 < (P false).pmf x → 0 ≤ t x)
   refine lt_of_le_of_ne (hp.le_expect_wage hI hr Real.strictMonoOn_sqrt hb reservation ht) ?_
   intro h
   exact hj.ne ((hp.expect_wage_eq_iff hI hr Real.strictMonoOn_sqrt hb reservation ht).mp h.symm).2
+
+#print axioms fixedWage_feasible
+#print axioms Participates.le_expect_wage
+#print axioms Participates.expect_wage_eq_iff
+#print axioms fixedWage_minimizes
 
 end MathEconLibTest.ContractTheory.FixedWage
