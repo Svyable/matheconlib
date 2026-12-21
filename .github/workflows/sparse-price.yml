@@ -1,5 +1,7 @@
 name: Sparse price replay
 on:
+  pull_request:
+    paths: ['Research/SparsePrice.lean', '.github/workflows/sparse-price.yml']
   push:
     branches: [research/sparse-price-support]
     paths: ['Research/SparsePrice.lean', '.github/workflows/sparse-price.yml']
@@ -11,8 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
       - uses: leanprover/lean-action@v1
         with:
           build: false
