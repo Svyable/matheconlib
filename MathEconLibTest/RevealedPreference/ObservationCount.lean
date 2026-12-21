@@ -49,3 +49,24 @@ example (p : Bundle 4) (hp : ∀ i, 0 < p i) (D : Dataset 4 (Fin 3)) (hD : WGARP
   have bound := income_ratio_of_three_empty (by decide : 0 < 4) (by simp) D hD p hp
     100 150 (by norm_num) h (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at bound
+
+#print axioms MathEconLib.RevealedPreference.income_ratio_of_four_empty
+#print axioms MathEconLib.RevealedPreference.exists_wgarp_four_empty_interval
+#print axioms MathEconLib.RevealedPreference.wgarp_four_empty_interval_iff
+#print axioms MathEconLib.RevealedPreference.isLeast_four_empty_interval
+
+-- Four purchases suffice at the old cutoff and arbitrarily close to the new one.
+example (p : Bundle 5) (hp : ∀ i, 0 < p i) (w : ℝ) (lo : 150 ≤ w) (hi : w < 175) :
+    ∃ D : Dataset 5 (Fin 4), WGARP D ∧
+      ∀ (x : Bundle 5) (hx : Nonnegative x), dot p x ∈ Set.Icc 100 w →
+        ¬ WGARP (D.withPurchase p hp x hx) := by
+  exact (wgarp_four_empty_interval_iff (by decide : 4 ≤ 5) p hp 100 w (by norm_num)
+    (by linarith)).mpr (by linarith)
+
+-- At equality no four-observation history can exclude the entire interval.
+example (p : Bundle 4) (hp : ∀ i, 0 < p i) :
+    ¬ ∃ D : Dataset 4 (Fin 4), WGARP D ∧
+      ∀ (x : Bundle 4) (hx : Nonnegative x), dot p x ∈ Set.Icc 100 175 →
+        ¬ WGARP (D.withPurchase p hp x hx) := by
+  rw [wgarp_four_empty_interval_iff (by decide : 4 ≤ 4) p hp 100 175 (by norm_num) (by norm_num)]
+  norm_num

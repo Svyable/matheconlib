@@ -19,6 +19,9 @@ attains the resulting worst-case bound in every dimension at least three.
 
 With three observations, a whole closed interval of positive incomes can be
 excluded exactly when the ratio of endpoints is strictly below three halves.
+Four observations require a ratio strictly below seven quarters. With at
+least four goods this is sharp, as the fourth purchase can become affordable
+just before the original three cease to exclude demand.
 -/
 
 @[expose] public section
@@ -436,5 +439,332 @@ theorem wgarp_empty_interval_iff (hn : 3 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < 
   · intro gap
     obtain ⟨D, hD, _, H⟩ := exists_wgarp_empty_interval hn p hp u w hu huw gap
     exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
+
+namespace ObservationCount
+
+private def twoOf (R : T → T → Prop) (a b c i : T) : Prop :=
+  (R i a ∧ R i b) ∨ (R i a ∧ R i c) ∨ (R i b ∧ R i c)
+
+/-- With four columns and no column accepted by every row, one can
+retain three columns so each row accepts at least two of them. -/
+private theorem selectThree (R : T → T → Prop) (a b c d : T)
+    (all : ∀ i, i = a ∨ i = b ∨ i = c ∨ i = d)
+    (self : ∀ i, R i i) (total : ∀ i j, R i j ∨ R j i)
+    (reject : ∀ j, ∃ i, ¬ R i j) :
+    (∀ i, twoOf R a b c i) ∨ (∀ i, twoOf R a b d i) ∨
+    (∀ i, twoOf R a c d i) ∨ (∀ i, twoOf R b c d i) := by
+  have split (P : T → Prop) : (∀ i, P i) ↔ P a ∧ P b ∧ P c ∧ P d := by
+    constructor
+    · exact fun h => ⟨h a, h b, h c, h d⟩
+    · intro h i
+      rcases all i with rfl | rfl | rfl | rfl <;> tauto
+  have bad (j : T) : ¬ (R a j ∧ R b j ∧ R c j ∧ R d j) :=
+    fun h => (reject j).elim fun i hi => hi ((split (fun t => R t j)).mpr h i)
+  have facts := And.intro (bad a) (And.intro (bad b) (And.intro (bad c) (bad d)))
+  have edges := And.intro (total a b) (And.intro (total a c) (And.intro (total a d)
+    (And.intro (total b c) (And.intro (total b d) (total c d)))))
+  have loops := And.intro (self a) (And.intro (self b) (And.intro (self c) (self d)))
+  rw [split, split, split, split]
+  unfold twoOf
+  grind only
+
+variable (D : Dataset n T) (p : Bundle n) (hp : ∀ i, 0 < p i)
+
+private def accepts (i j : T) := expenditure D i (D.choice i) ≤ expenditure D i (D.choice j)
+
+private theorem totalAccepts (hD : WGARP D) (i j : T) :
+    accepts D i j ∨ accepts D j i := by
+  have k := hD j i
+  rw [expenditureGap_eq, expenditureGap_eq, sub_nonneg, sub_nonpos] at k
+  exact (le_total _ _).imp_right k
+
+private theorem rejected (hn : 0 < n) (hD : WGARP D) (v : ℝ)
+    (empty : ∀ x (hx : Nonnegative x), dot p x = v → ¬ WGARP (D.withPurchase p hp x hx))
+    (j : T) (hj : dot p (D.choice j) < v) :
+    ∃ i, dot p (D.choice i) ≤ v ∧ ¬ accepts D i j := by
+  by_contra! h
+  obtain ⟨x, hx, eq, _, lt⟩ := fill p v hn hp _ (D.choice_nonneg j) hj.le
+  apply empty x hx eq
+  apply (tests D p v hD hp x hx eq).mpr
+  intro i hi
+  have l := lt_of_le_of_lt (show expenditure D i (D.choice i) ≤ expenditure D i (D.choice j)
+    from h i hi) (expenditure_strictlyIncreasing D i (lt hj))
+  exact ⟨l.le, fun _ => l⟩
+
+/-- A half-sum passes strictly whenever two summands meet the historical
+bill and the remaining purchase is nonzero. -/
+private theorem halfTriple (hn : 0 < n) (hD : WGARP D) (v : ℝ)
+    (empty : ∀ x (hx : Nonnegative x), dot p x = v → ¬ WGARP (D.withPurchase p hp x hx))
+    (a b c : T) (ha : 0 < dot p (D.choice a)) (hb : 0 < dot p (D.choice b))
+    (hc : 0 < dot p (D.choice c))
+    (cover : ∀ i, dot p (D.choice i) ≤ v → twoOf (accepts D) a b c i) :
+    2 * v < dot p (D.choice a) + dot p (D.choice b) + dot p (D.choice c) := by
+  by_contra! h
+  let y := (1 / 2 : ℝ) • (D.choice a + D.choice b + D.choice c)
+  have val (q : Bundle n) : dot q y =
+      (1 / 2 : ℝ) * (dot q (D.choice a) + dot q (D.choice b) + dot q (D.choice c)) := by
+    simp only [y, dot, dotProduct_smul, smul_eq_mul, dotProduct_add]
+  have hy : Nonnegative y := smul_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    (add_nonneg (add_nonneg (D.choice_nonneg a) (D.choice_nonneg b)) (D.choice_nonneg c))
+  obtain ⟨x, hx, eq, le, _⟩ := fill p v hn hp y hy (by rw [val]; linarith)
+  apply empty x hx eq
+  apply (tests D p v hD hp x hx eq).mpr
+  intro i hi
+  have pos (j : T) (hj : 0 < dot p (D.choice j)) : 0 < expenditure D i (D.choice j) := by
+    have lt := (D.choice_nonneg j).lt_of_ne (by
+      intro e
+      rw [← e, dot_zero_right] at hj
+      exact lt_irrefl _ hj)
+    simpa [expenditure] using expenditure_strictlyIncreasing D i lt
+  have e : expenditure D i y = (1 / 2 : ℝ) * (expenditure D i (D.choice a) +
+      expenditure D i (D.choice b) + expenditure D i (D.choice c)) := val (D.price i)
+  have l : expenditure D i (D.choice i) < expenditure D i y := by
+    have k := cover i hi
+    unfold twoOf accepts at k
+    rcases k with ⟨k, l⟩ | ⟨k, l⟩ | ⟨k, l⟩ <;> linarith [pos a ha, pos b hb, pos c hc]
+  have pass := l.trans_le ((expenditure_strictlyIncreasing D i).monotone le)
+  exact ⟨pass.le, fun _ => pass⟩
+
+end ObservationCount
+
+/-- Four observations cannot exclude an interval of ratio seven quarters.
+Only three tested incomes are needed: the endpoints and three halves of
+the lower endpoint (when this lies in the interval). -/
+theorem income_ratio_of_four_empty [Fintype T] (hn : 0 < n) (size : Fintype.card T ≤ 4)
+    (D : Dataset n T) (hD : WGARP D) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w)
+    (empty : ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+      ¬ WGARP (D.withPurchase p hp x hx)) : 4 * w < 7 * u := by
+  classical
+  by_contra! wide
+  let v := 3 * u / 2
+  have uv : u < v := by unfold v; linarith
+  have vw : v < w := by unfold v; linarith
+  have fail (z : ℝ) (hz : z ∈ Set.Icc u w) (x : Bundle n) (hx : Nonnegative x)
+      (e : dot p x = z) := empty x hx (e.symm ▸ hz : dot p x ∈ Set.Icc u w)
+  have low := fail u ⟨le_rfl, huw⟩
+  have mid := fail v ⟨uv.le, vw.le⟩
+  have high := fail w ⟨huw, le_rfl⟩
+  have four : Fintype.card T = 4 := by
+    by_contra h
+    have k := income_ratio_of_three_empty hn (by omega) D hD p hp u w hu low high
+    linarith
+  have zero (x : Bundle n) (hx : Nonnegative x) (e : dot p x ≤ 0) : x = 0 := by
+    by_contra ne
+    have lt := dot_strictlyIncreasing_of_pos hp (hx.lt_of_ne (Ne.symm ne))
+    rw [dot_zero_right] at lt
+    exact lt.not_ge e
+  have full (x : Bundle n) (hx : Nonnegative x) (e : dot p x = 0) :
+      WGARP (D.withPurchase p hp x hx) := by
+    apply (tests D p 0 hD hp x hx e).mpr
+    intro i hi
+    unfold passes
+    rw [zero _ hx e.le, zero _ (D.choice_nonneg i) hi, dot_zero_right]
+    simp
+  have many := three_le_card_of_full_empty hn D hD p hp 0 u le_rfl hu full low
+  obtain ⟨a, b, c, ha, hb, hc, ab, ac, bc⟩ := Finset.two_lt_card_iff.mp many
+  obtain ⟨pa, la⟩ := (Finset.mem_filter.mp ha).2
+  obtain ⟨pb, lb⟩ := (Finset.mem_filter.mp hb).2
+  obtain ⟨pc, lc⟩ := (Finset.mem_filter.mp hc).2
+  have card : ({a, b, c} : Finset T).card = 3 :=
+    Finset.card_eq_three.mpr ⟨a, b, c, ab, ac, bc, rfl⟩
+  obtain ⟨d, _, hd⟩ := Finset.exists_mem_notMem_of_card_lt_card
+    (show ({a, b, c} : Finset T).card < Finset.univ.card by rw [card, Finset.card_univ, four]; decide)
+  have eq : insert d ({a, b, c} : Finset T) = Finset.univ := by
+    apply Finset.eq_of_subset_of_card_le (Finset.subset_univ _)
+    rw [Finset.card_insert_of_notMem hd, card, Finset.card_univ, four]
+  have all (i : T) : i = a ∨ i = b ∨ i = c ∨ i = d := by
+    have h := Finset.mem_univ i
+    rw [← eq] at h
+    simp only [Finset.mem_insert, Finset.mem_singleton] at h
+    tauto
+  have total := totalAccepts D hD
+  have self (i : T) : accepts D i i := le_rfl
+  have ld : dot p (D.choice d) ≤ v := by
+    by_contra! late
+    have other (i : T) (hi : dot p (D.choice i) ≤ v) : i = a ∨ i = b ∨ i = c := by
+      rcases all i with h | h | h | rfl
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr h)
+      · exact (late.not_ge hi).elim
+    have k := halfTriple D p hp hn hD v mid a b c pa pb pc
+    have cover (i : T) (hi : dot p (D.choice i) ≤ v) : twoOf (accepts D) a b c i := by
+      have cheap : dot p (D.choice i) < v := by
+        rcases other i hi with rfl | rfl | rfl <;> linarith
+      obtain ⟨j, hj, no⟩ := rejected D p hp hn hD v mid i cheap
+      have yes := (total i j).resolve_right no
+      have ii := self i
+      have ji := other j hj
+      have ij := other i hi
+      unfold twoOf
+      grind only
+    have l := k cover
+    unfold v at l
+    linarith
+  have cheap (i : T) : dot p (D.choice i) < w := by
+    rcases all i with rfl | rfl | rfl | rfl <;> linarith
+  have pd : 0 < dot p (D.choice d) := by
+    by_contra! h
+    have k := twice_income_lt_sum_of_empty hn D hD p hp w cheap high
+    rw [← eq, Finset.sum_insert hd, Finset.sum_insert (by simp [ab, ac]),
+      Finset.sum_pair bc] at k
+    linarith
+  have reject (j : T) : ∃ i, ¬ accepts D i j := by
+    obtain ⟨i, _, h⟩ := rejected D p hp hn hD w high j (cheap j)
+    exact ⟨i, h⟩
+  have k := halfTriple D p hp hn hD w high
+  unfold v at ld
+  rcases selectThree (accepts D) a b c d all self total reject with h | h | h | h
+  · linarith [k a b c pa pb pc (fun i _ => h i)]
+  · linarith [k a b d pa pb pd (fun i _ => h i)]
+  · linarith [k a c d pa pc pd (fun i _ => h i)]
+  · linarith [k b c d pb pc pd (fun i _ => h i)]
+
+namespace ObservationCount
+
+private def rates (d : ℝ) : Fin 4 → Fin 4 → ℝ :=
+  ![![1, 1 + d, d, d],
+    ![d, 1, 1 + d, 2 / 3 + 2 * d],
+    ![1 + d, d, 1, 2 / 3 + 2 * d],
+    ![1 + d, d, d, 2 / 3 + d]]
+
+private def baseRate (d : ℝ) (j : Fin 4) : ℝ := if j = 3 then 2 / 3 + d else 1
+
+private theorem rates_pos {d : ℝ} (hd : 0 < d) (i j : Fin 4) : 0 < rates d i j := by
+  fin_cases i <;> fin_cases j <;> norm_num [rates] <;> positivity
+
+private theorem rates_diag (d : ℝ) (i : Fin 4) : rates d i i = baseRate d i := by
+  fin_cases i <;> norm_num [rates, baseRate]
+
+private theorem rates_pair {d : ℝ} (hd : 0 < d) (i j : Fin 4) :
+    rates d j i ≤ baseRate d i → baseRate d j ≤ rates d i j := by
+  fin_cases i <;> fin_cases j <;> norm_num [rates, baseRate] <;> intro h <;> linarith
+
+private theorem early {d : ℝ} (hd : 0 < d) (hu : d < 1 / 6) (j : Fin 4) :
+    rates d 0 j + rates d 1 j + rates d 2 j ≤ 2 + 2 * d := by
+  fin_cases j <;> norm_num [rates] <;> linarith
+
+private theorem late {d : ℝ} (hd : 0 < d) (j : Fin 4) :
+    rates d 0 j + 3 * rates d 1 j + 3 * rates d 3 j ≤ 4 + 10 * d := by
+  fin_cases j <;> norm_num [rates] <;> linarith
+
+end ObservationCount
+
+/-- With four or more goods the fourth purchase can arrive just before
+the first three stop excluding demand. The resulting history is full below
+`u` and empty throughout the prescribed interval. -/
+theorem exists_wgarp_four_empty_interval (hn : 4 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) (gap : 4 * w < 7 * u) :
+    ∃ D : Dataset n (Fin 4), WGARP D ∧
+      ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ≤ w →
+        (WGARP (D.withPurchase p hp x hx) ↔ dot p x < u) := by
+  have hw := hu.trans_le huw
+  obtain ⟨d, hd, h⟩ := exists_between (show (0 : ℝ) < min (1 / 6) ((7 * u - 4 * w) / (10 * w))
+    from lt_min (by norm_num) (div_pos (sub_pos.mpr gap) (by positivity)))
+  obtain ⟨du, dm⟩ := lt_min_iff.mp h
+  have margin : (4 + 10 * d) * w < 7 * u := by
+    linarith [(lt_div_iff₀ (show 0 < 10 * w by positivity)).mp dm]
+  let g : Fin 4 → Fin n := Fin.castLE hn
+  have inj : Function.Injective g := by
+    intro i j e
+    exact Fin.ext (congrArg (fun a : Fin n => a.val) e)
+  let f := Function.invFun g
+  have hfg : Function.LeftInverse f g := Function.leftInverse_invFun inj
+  have pos (i : Fin 4) : 0 < baseRate d i := rates_diag d i ▸ rates_pos hd i i
+  let q (i : Fin 4) := u / baseRate d i
+  have qp (i : Fin 4) : 0 < q i := div_pos hu (pos i)
+  have bill (i : Fin 4) : baseRate d i * q i = u := mul_div_cancel₀ _ (pos i).ne'
+  let D : Dataset n (Fin 4) := {
+    price := fun i j => rates d i (f j) * p j
+    choice := fun i => Pi.single (g i) (q i / p (g i))
+    price_pos := fun i j => mul_pos (rates_pos hd i (f j)) (hp j)
+    choice_nonneg := by
+      intro i j
+      simp only [Pi.single_apply]
+      split
+      · exact (div_pos (qp i) (hp _)).le
+      · exact le_rfl }
+  have cost (i : Fin 4) : dot p (D.choice i) = q i := by
+    change dotProduct p (Pi.single (g i) (q i / p (g i))) = q i
+    rw [dotProduct_single, mul_div_cancel₀ _ (hp _).ne']
+  have cross (i j : Fin 4) : expenditure D i (D.choice j) = rates d i j * q j := by
+    simp only [expenditure, D, dot, dotProduct_single, hfg j, mul_assoc,
+      mul_div_cancel₀ _ (hp _).ne']
+  have own (i : Fin 4) : expenditure D i (D.choice i) = u := by
+    rw [cross, rates_diag, bill]
+  have hD : WGARP D := by
+    intro i j
+    rw [expenditureGap_eq, expenditureGap_eq, own, own, cross, cross, sub_nonneg, sub_nonpos]
+    intro h
+    have l := le_of_mul_le_mul_right (h.trans (bill i).ge) (qp i)
+    exact (bill j).ge.trans (mul_le_mul_of_nonneg_right (rates_pair hd i j l) (qp j).le)
+  refine ⟨D, hD, ?_⟩
+  intro x hx ex
+  rw [tests D p _ hD hp x hx rfl]
+  have cap (a b : ℝ) (i j k : Fin 4) (r : ℝ)
+      (hr : ∀ l, rates d i l + a * rates d j l + b * rates d k l ≤ r) :
+      expenditure D i x + a * expenditure D j x + b * expenditure D k x ≤ r * dot p x := by
+    unfold expenditure dot dotProduct
+    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+    apply Finset.sum_le_sum
+    intro l _
+    have h := mul_le_mul_of_nonneg_right (hr (f l)) (mul_nonneg (hp l).le (hx l))
+    simp only [D, mul_assoc]
+    simpa only [add_mul, mul_assoc] using h
+  constructor
+  · intro H
+    by_contra! h
+    have bound (i : Fin 4) (hi : q i ≤ dot p x) : u ≤ expenditure D i x := by
+      rw [← own i]
+      exact (H i ((cost i).le.trans hi)).1
+    have first (i : Fin 4) (hi : i ≠ 3) : u ≤ expenditure D i x := by
+      apply bound
+      simpa [q, baseRate, hi] using h
+    have h0 := first 0 (by decide)
+    have h1 := first 1 (by decide)
+    rcases le_or_gt (q 3) (dot p x) with l | l
+    · have lim := (mul_le_mul_of_nonneg_left ex (show 0 ≤ 4 + 10 * d by positivity)).trans_lt margin
+      linarith [bound 3 l, cap 3 3 0 1 3 _ (late hd)]
+    · have sum := cap 1 1 0 1 2 (2 + 2 * d) (by simpa only [one_mul] using early hd du)
+      have e : (2 / 3 + d) * q 3 = u := by simpa [baseRate] using bill 3
+      have lim := mul_lt_mul_of_pos_left l (show 0 < 2 + 2 * d by positivity)
+      linarith [first 2 (by decide), mul_pos hd (qp 3)]
+  · intro h i hi
+    rw [cost] at hi
+    have le : baseRate d i ≤ 1 := by unfold baseRate; split <;> linarith
+    exact (h.not_ge ((bill i).ge.trans ((mul_le_of_le_one_left (qp i).le le).trans hi))).elim
+
+/-- Sharp four-observation cutoff in every dimension at least four. -/
+theorem wgarp_four_empty_interval_iff (hn : 4 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) :
+    (∃ D : Dataset n (Fin 4), WGARP D ∧
+      ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+        ¬ WGARP (D.withPurchase p hp x hx)) ↔ 4 * w < 7 * u := by
+  constructor
+  · rintro ⟨D, hD, H⟩
+    exact income_ratio_of_four_empty (by omega) (by simp) D hD p hp u w hu huw H
+  · intro gap
+    obtain ⟨D, hD, H⟩ := exists_wgarp_four_empty_interval hn p hp u w hu huw gap
+    exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
+
+/-- Between the three- and four-observation cutoffs, four observations
+are necessary and sufficient, allowing any finite observation type. -/
+theorem isLeast_four_empty_interval (hn : 4 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (lo : 3 * u ≤ 2 * w) (hi : 4 * w < 7 * u) :
+    IsLeast {m : ℕ | ∃ (I : Type) (_ : Fintype I) (D : Dataset n I),
+      Fintype.card I = m ∧ WGARP D ∧
+      ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+        ¬ WGARP (D.withPurchase p hp x hx)} 4 := by
+  have huw : u ≤ w := by linarith
+  constructor
+  · obtain ⟨D, hD, H⟩ := (wgarp_four_empty_interval_iff hn p hp u w hu huw).mpr hi
+    exact ⟨Fin 4, inferInstance, D, by simp, hD, H⟩
+  · rintro m ⟨I, hI, D, size, hD, H⟩
+    by_contra! h
+    apply lo.not_gt
+    apply income_ratio_of_three_empty (by omega) (by omega) D hD p hp u w hu
+    · exact fun x hx e => H x hx (by rw [e]; exact ⟨le_rfl, huw⟩)
+    · exact fun x hx e => H x hx (by rw [e]; exact ⟨huw, le_rfl⟩)
 
 end MathEconLib.RevealedPreference
