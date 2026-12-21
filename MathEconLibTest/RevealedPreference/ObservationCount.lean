@@ -124,3 +124,5 @@ example (p : Bundle 3) (hp : ∀ i, 0 < p i) :
       ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 300 499 →
         ¬ WGARP (D.withPurchase p hp x hx) :=
   (wgarp_four_empty_three_goods_iff p hp 300 499 (by norm_num) (by norm_num)).mpr (by norm_num)
+
+#print axioms MathEconLib.RevealedPreference.isLeast_four_empty_three_goods_iff

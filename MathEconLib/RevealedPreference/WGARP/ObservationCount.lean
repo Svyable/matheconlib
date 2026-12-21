@@ -2137,4 +2137,43 @@ theorem wgarp_four_empty_three_goods_iff (p : Bundle 3) (hp : ∀ i, 0 < p i)
     obtain ⟨D, hD, H⟩ := exists_wgarp_four_empty_three_goods p hp u w hu huw gap
     exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
 
+/-- With three goods, four is the minimum number of observations exactly
+from three halves inclusive to five thirds exclusive. The index type of
+the history can be any finite type. -/
+theorem isLeast_four_empty_three_goods_iff (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) :
+    IsLeast {m : ℕ | ∃ (I : Type) (_ : Fintype I) (D : Dataset 3 I),
+      Fintype.card I = m ∧ WGARP D ∧
+      ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+        ¬ WGARP (D.withPurchase p hp x hx)} 4 ↔ 3 * u ≤ 2 * w ∧ 3 * w < 5 * u := by
+  constructor
+  · rintro ⟨⟨I, hI, D, size, hD, H⟩, least⟩
+    constructor
+    · by_contra! gap
+      obtain ⟨F, hF, empty⟩ := (wgarp_empty_interval_iff (by decide : 3 ≤ 3)
+        p hp u w hu huw).mpr gap
+      have bad : (4 : ℕ) ≤ 3 := least ⟨Fin 3, inferInstance, F, by simp, hF, empty⟩
+      exact (by decide : ¬ (4 : ℕ) ≤ 3) bad
+    · let e : I ≃ Fin 4 := Fintype.equivFinOfCardEq size
+      let F : Dataset 3 (Fin 4) := ⟨fun i => D.price (e.symm i), fun i => D.choice (e.symm i),
+        fun i => D.price_pos (e.symm i), fun i => D.choice_nonneg (e.symm i)⟩
+      have hF : WGARP F := fun i j => hD (e.symm i) (e.symm j)
+      apply income_ratio_three_goods_sharp F hF p hp u w hu
+      intro x hx cost ok
+      apply H x hx cost
+      apply (tests D p (dot p x) hD hp x hx rfl).mpr
+      intro i
+      obtain ⟨j, rfl⟩ := e.symm.surjective i
+      exact (tests F p (dot p x) hF hp x hx rfl).mp ok j
+  · rintro ⟨lo, hi⟩
+    constructor
+    · obtain ⟨D, hD, H⟩ := (wgarp_four_empty_three_goods_iff p hp u w hu huw).mpr hi
+      exact ⟨Fin 4, inferInstance, D, by simp, hD, H⟩
+    · rintro m ⟨I, hI, D, size, hD, H⟩
+      by_contra! h
+      apply lo.not_gt
+      apply income_ratio_of_three_empty (by decide) (by omega) D hD p hp u w hu
+      · exact fun x hx e => H x hx (by rw [e]; exact ⟨le_rfl, huw⟩)
+      · exact fun x hx e => H x hx (by rw [e]; exact ⟨huw, le_rfl⟩)
+
 end MathEconLib.RevealedPreference
