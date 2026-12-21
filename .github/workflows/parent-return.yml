@@ -1,0 +1,37 @@
+name: Parental return proof
+on:
+  push:
+    branches: [research/parent-return-rates]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-mathlib-cache: false
+      - name: Check proofs and axioms
+        run: |
+          set -euo pipefail
+          lean --version
+          cp MathEconLibExamples/Labor/ParentReturn.lean Audit.lean
+          echo 'open MathEconLibExamples.Labor.ParentReturn' >> Audit.lean
+          for name in decompose decline_iff reversal endpoints bounds robust_iff ambiguous; do
+            echo "#print axioms $name" >> Audit.lean
+          done
+          lean -DautoImplicit=false -DwarningAsError=true Audit.lean | tee audit.log
+          python3 - <<'PY'
+          import pathlib, re
+          rows = re.findall(r"ParentReturn\.(\w+)' depends on axioms: \[([^\]]*)\]",
+                            pathlib.Path('audit.log').read_text())
+          assert len(rows) == 7
+          for name, axioms in rows:
+              assert set(axioms.split(', ')) <= {'propext', 'Classical.choice', 'Quot.sound'}, name
+          PY
