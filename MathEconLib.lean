@@ -189,6 +189,7 @@ public import MathEconLib.Mechanism.Core.UtilityCompatibility
 public import MathEconLib.Mechanism.CyclicMonotonicity
 public import MathEconLib.Mechanism.Groves
 public import MathEconLib.Mechanism.MinimumRegret
+public import MathEconLib.Mechanism.PaymentBounds
 public import MathEconLib.Preferences
 public import MathEconLib.Preferences.Basic
 public import MathEconLib.Preferences.Complete
