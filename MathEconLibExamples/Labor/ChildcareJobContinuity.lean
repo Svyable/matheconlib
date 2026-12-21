@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -84,7 +84,7 @@ private theorem illustration_fee (t f : ℝ) (ht : t ≤ 5 / 100) :
   have h := backupValue_ge_iff_fee_le (9 / 10) 200 200 (10 / 100) (5 / 100)
     (6 / 100) t f (by norm_num) (by norm_num) (by norm_num) ht
   norm_num [contractValue] at h ⊢
-  convert h using 1 <;> ring_nf
+  exact h
 
 /-- The low-value law gives one job-threatening rescue per hundred periods. -/
 theorem lowLaw_fee (f : ℝ) :
