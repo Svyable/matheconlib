@@ -9,6 +9,7 @@ public import MathEconLib.GameTheory.Strategic.StochasticContinuation
 public import Mathlib.Analysis.Normed.Group.Constructions
 public import Mathlib.Analysis.Normed.Group.Real
 public import Mathlib.Topology.MetricSpace.Contracting
+import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -21,6 +22,9 @@ allowance proportional to the L1 distance between the two induced rows.
 
 This verifies a supplied profile against all stationary independent mixed
 deviations. It does not construct a saddle or quantify over history strategies.
+
+The pure-action certificate needs just one comparison per state and action
+for each player, even though the conclusion covers arbitrary lotteries.
 
 ## References
 
@@ -158,5 +162,81 @@ theorem isSaddle_of_margins (hβ : β < 1) (v : S → ℝ) {ε : ℝ}
     intro s
     have h := (abs_le.mp (gap_error P r β σ ρ hβ v hv s)).1
     linarith only [h, col ρ hρ s]
+
+/-- Keep the proposed profile everywhere except for player i at state s,
+where the player uses the indicated deterministic action. -/
+def pureAt (s : S) (i : Fin 2) (a : A s i) : ∀ t, FiniteMixedStrategy (A t) := by
+  classical
+  exact Function.update σ s (Function.update (σ s) i (FinDist.pure a))
+
+/-- Holding the opponent fixed makes the one-step payoff affine in the
+deviator's lottery. Only the actions at the current state enter the sum. -/
+private theorem step_eq_expect_pureAt (v : S → ℝ) (s : S) (i : Fin 2)
+    (h : ∀ j, j ≠ i → τ s j = σ s j) :
+    step P r β τ v s = (τ s i).expect (fun a ↦ step P r β (pureAt σ s i a) v s) := by
+  classical
+  have expand (ρ : ∀ s, FiniteMixedStrategy (A s)) :
+      step P r β ρ v s = ∑ b : ∀ j, A s j, (∏ j, (ρ s j).pmf (b j)) *
+        (r s b + (β : ℝ) * (P s b).expect v) := by
+    unfold step
+    rw [← expect_discountedContinuation]
+    rfl
+  simp only [expand, FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
+  conv_rhs => rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun b _ ↦ ?_
+  rw [Finset.sum_eq_single (b i)]
+  · fin_cases i
+    · simp [pureAt, Fin.prod_univ_two, FinDist.pure_pmf_self, h 1 (by decide), mul_assoc]
+    · simp [pureAt, Fin.prod_univ_two, FinDist.pure_pmf_self, h 0 (by decide),
+        mul_assoc, mul_left_comm, mul_comm]
+  · intro a _ ha
+    have hz : (∏ j, (pureAt σ s i a s j).pmf (b j)) = 0 := by
+      apply Finset.prod_eq_zero (Finset.mem_univ i)
+      simp [pureAt, FinDist.pure_pmf, ha]
+    rw [hz, zero_mul, mul_zero]
+  · simp
+
+/-- Check one margin for each player, state and pure action. The conclusion
+still covers every stationary mixed deviation. First transfer each pure
+comparison to the true continuation, then average with the deviator's weights. -/
+theorem isSaddle_of_pure_margins (hβ : β < 1) (v : S → ℝ) {ε : ℝ}
+    (hv : ‖v - step P r β σ v‖ ≤ ε)
+    (row : ∀ s (a : A s 0),
+      allowance P β σ (pureAt σ s 0 a) ε s ≤
+        step P r β σ v s - step P r β (pureAt σ s 0 a) v s)
+    (col : ∀ s (a : A s 1),
+      allowance P β σ (pureAt σ s 1 a) ε s ≤
+        step P r β (pureAt σ s 1 a) v s - step P r β σ v s) :
+    IsSaddle P r β σ hβ := by
+  let w := value P r β σ hβ
+  constructor
+  · intro ρ hρ
+    apply (compare_value P r β ρ hβ _).1
+    intro s
+    have opp : ∀ j : Fin 2, j ≠ 0 → ρ s j = σ s j := by
+      intro j hj
+      fin_cases j
+      · contradiction
+      · exact hρ s
+    rw [step_eq_expect_pureAt P r β σ ρ _ s 0 opp]
+    refine le_trans ((ρ s 0).expect_mono _ (fun _ ↦ w s) ?_) (FinDist.expect_const _ _).le
+    intro a
+    have h := (abs_le.mp (gap_error P r β σ (pureAt σ s 0 a) hβ v hv s)).2
+    dsimp only [w]
+    linarith only [h, row s a]
+  · intro ρ hρ
+    apply (compare_value P r β ρ hβ _).2
+    intro s
+    have opp : ∀ j : Fin 2, j ≠ 1 → ρ s j = σ s j := by
+      intro j hj
+      fin_cases j
+      · exact hρ s
+      · contradiction
+    rw [step_eq_expect_pureAt P r β σ ρ _ s 1 opp]
+    refine le_trans (FinDist.expect_const (ρ s 1) (w s)).ge ((ρ s 1).expect_mono _ _ ?_)
+    intro a
+    have h := (abs_le.mp (gap_error P r β σ (pureAt σ s 1 a) hβ v hv s)).1
+    dsimp only [w]
+    linarith only [h, col s a]
 
 end MathEconLib.GameTheory.StrategicGame.Stationary
