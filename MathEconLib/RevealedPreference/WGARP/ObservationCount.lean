@@ -16,6 +16,9 @@ purchases cannot obstruct any prediction after a full budget, and any two
 newly affordable purchases admit a common prediction. Alternating budgets
 force these triples to be disjoint. The construction in `PricePattern`
 attains the resulting worst-case bound in every dimension at least three.
+
+With three observations, a whole closed interval of positive incomes can be
+excluded exactly when the ratio of endpoints is strictly below three halves.
 -/
 
 @[expose] public section
@@ -249,5 +252,189 @@ theorem isLeast_wgarp_observation_count (hn : 3 ≤ n) (p : Bundle n)
     _ = (R.biUnion A).card := (Finset.card_biUnion disj).symm
     _ ≤ Fintype.card I := Finset.card_le_univ _
     _ ≤ m := size
+
+/-- If every historical purchase is strictly affordable but no prediction
+passes, the sum of historical costs must exceed twice the proposed income. -/
+theorem twice_income_lt_sum_of_empty [Fintype T] (hn : 0 < n)
+    (D : Dataset n T) (hD : WGARP D) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (w : ℝ) (cheap : ∀ t, dot p (D.choice t) < w)
+    (empty : ∀ x (hx : Nonnegative x), dot p x = w → ¬ WGARP (D.withPurchase p hp x hx)) :
+    2 * w < ∑ t, dot p (D.choice t) := by
+  classical
+  have escape (y : Bundle n) (hy : Nonnegative y) (cost : dot p y ≤ w)
+      (wins : ∀ t, expenditure D t (D.choice t) < expenditure D t y ∨
+        (expenditure D t (D.choice t) ≤ expenditure D t y ∧ dot p y < w)) : False := by
+    obtain ⟨x, hx, ex, le, lt⟩ := fill p w hn hp y hy cost
+    apply empty x hx ex
+    apply (tests D p w hD hp x hx ex).mpr
+    intro t _
+    have h : expenditure D t (D.choice t) < expenditure D t x := by
+      rcases wins t with a | ⟨a, b⟩
+      · exact a.trans_le ((expenditure_strictlyIncreasing D t).monotone le)
+      · exact a.trans_lt (expenditure_strictlyIncreasing D t (lt b))
+    exact ⟨h.le, fun _ => h⟩
+  -- Otherwise one could spend the slack of purchase s and pass every test.
+  have beats (s : T) : ∃ t, expenditure D s (D.choice s) < expenditure D s (D.choice t) := by
+    by_contra! h
+    apply escape _ (D.choice_nonneg s) (cheap s).le
+    intro t
+    have k := hD t s
+    rw [expenditureGap_eq, expenditureGap_eq, sub_nonneg, sub_nonpos] at k
+    exact Or.inr ⟨k (h t), cheap s⟩
+  by_contra! h
+  let y : Bundle n := (1 / 2 : ℝ) • ∑ t, D.choice t
+  have value (q : Bundle n) : dot q y = (1 / 2 : ℝ) * ∑ t, dot q (D.choice t) := by
+    simp only [y, dot, dotProduct_smul, smul_eq_mul, dotProduct_sum]
+  have hy : Nonnegative y := smul_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    (Finset.sum_nonneg fun t _ => D.choice_nonneg t)
+  apply escape y hy (by rw [value]; linarith)
+  intro s
+  obtain ⟨t, ht⟩ := beats s
+  have ne : s ≠ t := by rintro rfl; exact lt_irrefl _ ht
+  have bound : ∑ j ∈ ({s, t} : Finset T), expenditure D s (D.choice j) ≤
+      ∑ j, expenditure D s (D.choice j) := by
+    apply Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _)
+    intro j _ _
+    unfold expenditure dot dotProduct
+    exact Finset.sum_nonneg fun i _ => mul_nonneg (D.price_pos s i).le (D.choice_nonneg j i)
+  rw [Finset.sum_pair ne] at bound
+  left
+  have e : expenditure D s y = (1 / 2 : ℝ) * ∑ j, expenditure D s (D.choice j) :=
+    value (D.price s)
+  linarith
+
+/-- A history of at most three observations cannot exclude two positive
+incomes whose ratio is at least three halves. Affordability ties are allowed. -/
+theorem income_ratio_of_three_empty [Fintype T] (hn : 0 < n) (size : Fintype.card T ≤ 3)
+    (D : Dataset n T) (hD : WGARP D) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u)
+    (low : ∀ x (hx : Nonnegative x), dot p x = u → ¬ WGARP (D.withPurchase p hp x hx))
+    (high : ∀ x (hx : Nonnegative x), dot p x = w → ¬ WGARP (D.withPurchase p hp x hx)) :
+    2 * w < 3 * u := by
+  classical
+  by_contra! h
+  have lt : u < w := by linarith
+  let A := Finset.univ.filter fun t => dot p (D.choice t) ≤ u
+  have le (t : T) : dot p (D.choice t) ≤ u := by
+    by_contra! bad
+    have sub : A ⊂ Finset.univ := by
+      refine ⟨Finset.subset_univ _, ?_⟩
+      intro k
+      exact bad.not_ge (Finset.mem_filter.mp (k (Finset.mem_univ t))).2
+    have card := Finset.card_lt_card sub
+    rw [Finset.card_univ] at card
+    obtain ⟨x, hx, e, ok⟩ := small D p u hn hp hD hu.le A
+      (fun _ ht => (Finset.mem_filter.mp ht).2) (by omega)
+    apply low x hx e
+    apply (tests D p u hD hp x hx e).mpr
+    exact fun s hs => ok s (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hs⟩)
+  have total := twice_income_lt_sum_of_empty hn D hD p hp w (fun t => (le t).trans_lt lt) high
+  have bound : ∑ t, dot p (D.choice t) ≤ ∑ _t : T, u :=
+    Finset.sum_le_sum fun t _ => le t
+  rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at bound
+  have c : (Fintype.card T : ℝ) ≤ 3 := by exact_mod_cast size
+  exact total.not_ge (bound.trans ((mul_le_mul_of_nonneg_right c hu.le).trans h))
+
+namespace ObservationCount
+
+private def cyclic (d : ℝ) (i j : Fin 3) : ℝ :=
+  if i = j then 1 else if j = i + 1 then 1 + d else d
+
+private theorem column (d : ℝ) (j : Fin 3) :
+    cyclic d 0 j + cyclic d 1 j + cyclic d 2 j = 2 + 2 * d := by
+  fin_cases j <;> norm_num [cyclic, show (2 : Fin 3) + 1 = 0 by decide,
+    show (1 : Fin 3) + 1 = 2 by decide] <;> ring
+
+end ObservationCount
+
+/-- At any positive prices, three purchases suffice to exclude an entire
+closed interval of income ratio below three halves. All smaller incomes
+than the left endpoint admit every boundary bundle. -/
+theorem exists_wgarp_empty_interval (hn : 3 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) (gap : 2 * w < 3 * u) :
+    ∃ D : Dataset n (Fin 3), WGARP D ∧ (∀ i, dot p (D.choice i) = u) ∧
+      ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ≤ w →
+        (WGARP (D.withPurchase p hp x hx) ↔ dot p x < u) := by
+  have hw := hu.trans_le huw
+  obtain ⟨d, hd, smallD⟩ := exists_between
+    (div_pos (sub_pos.mpr gap) (show 0 < 2 * w by positivity))
+  have margin : (2 + 2 * d) * w < 3 * u := by
+    linarith [(lt_div_iff₀ (show 0 < 2 * w by positivity)).mp smallD]
+  let g : Fin 3 → Fin n := Fin.castLE hn
+  have inj : Function.Injective g := by
+    intro i j h
+    exact Fin.ext (congrArg (fun a : Fin n => a.val) h)
+  let f := Function.invFun g
+  have hfg : Function.LeftInverse f g := Function.leftInverse_invFun inj
+  let D : Dataset n (Fin 3) := {
+    price := fun i j => cyclic d i (f j) * p j
+    choice := fun i => Pi.single (g i) (u / p (g i))
+    price_pos := by
+      intro i j
+      apply mul_pos _ (hp j)
+      unfold cyclic
+      split_ifs <;> positivity
+    choice_nonneg := by
+      intro i j
+      simp only [Pi.single_apply]
+      split
+      · exact (div_pos hu (hp _)).le
+      · exact le_rfl }
+  have cost (i : Fin 3) : dot p (D.choice i) = u := by
+    change dotProduct p (Pi.single (g i) (u / p (g i))) = u
+    rw [dotProduct_single, mul_div_cancel₀ _ (hp _).ne']
+  have cross (i j : Fin 3) : expenditure D i (D.choice j) = cyclic d i j * u := by
+    simp only [expenditure, D, dot, dotProduct_single, hfg j, mul_assoc,
+      mul_div_cancel₀ _ (hp _).ne']
+  have own (i : Fin 3) : expenditure D i (D.choice i) = u := by simp [cross, cyclic]
+  have hD : WGARP D := by
+    intro i j
+    rw [expenditureGap_eq, expenditureGap_eq, own, own, cross, cross, sub_nonneg, sub_nonpos]
+    intro h
+    have cases : ∀ a b : Fin 3, a = b ∨ b = a + 1 ∨ a = b + 1 := by decide
+    have suc (a b : Fin 3) (ne : a ≠ b) (e : b = a + 1) : u < cyclic d a b * u := by
+      unfold cyclic
+      split_ifs <;> first | contradiction | linarith [mul_pos hd hu]
+    by_cases e : i = j
+    · simp [e, cyclic]
+    rcases (cases i j).resolve_left e with k | k
+    · exact (suc i j e k).le
+    · exact ((suc j i (Ne.symm e) k).not_ge h).elim
+  refine ⟨D, hD, cost, ?_⟩
+  intro x hx ex
+  rw [tests D p _ hD hp x hx rfl]
+  constructor
+  · intro H
+    by_contra! h
+    have bound (i : Fin 3) : u ≤ expenditure D i x := by
+      rw [← own i]
+      exact (H i ((cost i).le.trans h)).1
+    have total : expenditure D 0 x + expenditure D 1 x + expenditure D 2 x =
+        (2 + 2 * d) * dot p x := by
+      unfold expenditure dot dotProduct
+      rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      simp only [D, ← add_mul, column, mul_assoc]
+    have lim := (mul_le_mul_of_nonneg_left ex (show 0 ≤ 2 + 2 * d by positivity)).trans_lt margin
+    linarith [bound 0, bound 1, bound 2]
+  · intro h i hi
+    exact (h.not_ge ((cost i).ge.trans hi)).elim
+
+/-- Three observations can exclude a whole income interval if and only if
+its right endpoint is strictly below one and a half times its left endpoint. -/
+theorem wgarp_empty_interval_iff (hn : 3 ≤ n) (p : Bundle n) (hp : ∀ i, 0 < p i)
+    (u w : ℝ) (hu : 0 < u) (huw : u ≤ w) :
+    (∃ D : Dataset n (Fin 3), WGARP D ∧
+      ∀ (x : Bundle n) (hx : Nonnegative x), dot p x ∈ Set.Icc u w →
+        ¬ WGARP (D.withPurchase p hp x hx)) ↔ 2 * w < 3 * u := by
+  constructor
+  · rintro ⟨D, hD, H⟩
+    apply income_ratio_of_three_empty (by omega) (by simp) D hD p hp u w hu
+    · exact fun x hx e => H x hx (by rw [e]; exact ⟨le_rfl, huw⟩)
+    · exact fun x hx e => H x hx (by rw [e]; exact ⟨huw, le_rfl⟩)
+  · intro gap
+    obtain ⟨D, hD, _, H⟩ := exists_wgarp_empty_interval hn p hp u w hu huw gap
+    exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
 
 end MathEconLib.RevealedPreference
