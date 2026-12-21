@@ -72,7 +72,7 @@ example (t : X → ℝ) (ht : ∀ x, 0 < (P false).pmf x → 0 ≤ t x)
     (hj : (P false).expect (Real.sqrt ∘ t) < Real.sqrt ((P false).expect t)) :
     4 < (P false).expect t := by
   have hr := lotteryRiskAverse_of_concaveOn Real.strictConcaveOn_sqrt.concaveOn
-  have hI := convex_Ici (0 : ℝ)
+  have hI : Convex ℝ (Set.Ici (0 : ℝ)) := convex_Ici _
   have hb : (4 : ℝ) ∈ Set.Ici (0 : ℝ) := by norm_num
   refine lt_of_le_of_ne (hp.le_expect_wage hI hr Real.strictMonoOn_sqrt hb reservation ht) ?_
   intro h
