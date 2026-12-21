@@ -1,0 +1,25 @@
+name: Sparse price replay
+on:
+  push:
+    branches: [research/sparse-price-support]
+    paths: ['Research/SparsePrice.lean', '.github/workflows/sparse-price.yml']
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: |
+          set -eo pipefail
+          lake env lean Research/SparsePrice.lean | tee replay.log
+          ! grep -E 'sorryAx|admit|native_decide|implemented_by' replay.log
