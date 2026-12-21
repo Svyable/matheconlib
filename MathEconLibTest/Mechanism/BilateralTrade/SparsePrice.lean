@@ -524,20 +524,20 @@ private theorem attained : Optimal 99 witness := by
     rw [Nat.cast_mul,Nat.cast_sub m] at z
     rw [witness,hc]
     push_cast at z ⊢
-    field_simp <;> linarith only [z]
+    field_simp; linarith only [z]
   · intro a ha
     have z := (Nat.cast_le (α := ℝ)).mpr (cert a a ha ha).2.2.1
     rw [Nat.cast_mul,Nat.cast_sub ha] at z
     rw [witness,hc]
     push_cast at z ⊢
-    field_simp <;> linarith only [z]
+    field_simp; linarith only [z]
   · intro a b ha hb
     have z := (Nat.cast_le (α := ℝ)).mpr ((cert a b (ha.le.trans hb) hb).2.2.2.2 ha)
     rw [Nat.cast_mul,Nat.cast_sub (show 1 ≤ b-a by omega),Nat.cast_sub ha.le,
         Nat.cast_add,Nat.cast_sub (cert b b hb hb).1] at z
     rw [witness,witness,hc]
     push_cast at z ⊢
-    field_simp <;> linarith only [z]
+    field_simp; linarith only [z]
 
 private theorem small_support : support 99 witness ≤ 19 := by
   have e : levels 99 witness = ((range 100).image cum).image

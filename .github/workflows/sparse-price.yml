@@ -1,10 +1,10 @@
 name: Sparse price replay
 on:
   pull_request:
-    paths: ['Research/SparsePrice.lean', '.github/workflows/sparse-price.yml']
+    paths: ['MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean', '.github/workflows/sparse-price.yml']
   push:
     branches: [research/sparse-price-support]
-    paths: ['Research/SparsePrice.lean', '.github/workflows/sparse-price.yml']
+    paths: ['MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean', '.github/workflows/sparse-price.yml']
 permissions:
   contents: read
 jobs:
@@ -24,5 +24,6 @@ jobs:
           use-mathlib-cache: true
       - run: |
           set -eo pipefail
-          lake env lean Research/SparsePrice.lean | tee replay.log
+          lake env lean MathEconLibTest/Mechanism/BilateralTrade/SparsePrice.lean | tee replay.log
+          test "$(grep -c 'depends on axioms' replay.log)" = 3
           ! grep -E 'sorryAx|admit|native_decide|implemented_by' replay.log
