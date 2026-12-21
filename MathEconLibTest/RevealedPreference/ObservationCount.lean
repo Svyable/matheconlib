@@ -49,3 +49,42 @@ example (p : Bundle 4) (hp : ∀ i, 0 < p i) (D : Dataset 4 (Fin 3)) (hD : WGARP
   have bound := income_ratio_of_three_empty (by decide : 0 < 4) (by simp) D hD p hp
     100 150 (by norm_num) h (fun x hx e ok => bad ⟨x, hx, e, ok⟩)
   norm_num at bound
+
+#print axioms MathEconLib.RevealedPreference.wgarp_cycle_band
+#print axioms MathEconLib.RevealedPreference.wgarp_recovery_bound
+#print axioms MathEconLib.RevealedPreference.wgarp_empty_recovery_iff
+#print axioms MathEconLib.RevealedPreference.wgarp_nearby
+#print axioms MathEconLib.RevealedPreference.five_le_of_separated
+#print axioms MathEconLib.RevealedPreference.exists_five_separated
+
+-- With full demand at 200, the first excluded income 100 allows 119.
+example (p : Bundle 3) (hp : ∀ i, 0 < p i) :
+    ∃ D : Dataset 3 (Fin 3), WGARP D ∧
+      (∀ x (hx : Nonnegative x), dot p x ≤ 119 →
+        (WGARP (D.withPurchase p hp x hx) ↔ dot p x < 100)) ∧
+      ∀ x (hx : Nonnegative x), 200 ≤ dot p x → WGARP (D.withPurchase p hp x hx) := by
+  exact (wgarp_empty_recovery_iff le_rfl p hp 100 119 200 (by norm_num)
+    (by norm_num) (by norm_num)).mpr (by norm_num)
+
+-- Recovery at 200 rules out even just the two endpoints at equality.
+example (p : Bundle 3) (hp : ∀ i, 0 < p i) (D : Dataset 3 (Fin 3)) (hD : WGARP D)
+    (lo : ∀ x (hx : Nonnegative x), dot p x = 100 → ¬ WGARP (D.withPurchase p hp x hx))
+    (hi : ∀ x (hx : Nonnegative x), dot p x = 120 → ¬ WGARP (D.withPurchase p hp x hx))
+    (full : ∀ x (hx : Nonnegative x), dot p x = 200 → WGARP (D.withPurchase p hp x hx)) :
+    False := by
+  have h := wgarp_recovery_bound (by decide) D hD p hp 100 120 200 (by norm_num)
+    (by norm_num) (by norm_num) lo hi full
+  norm_num at h
+
+-- The separated example has exact minimum five at unit prices.
+example : IsLeast {k : ℕ | ∃ D : Dataset 3 (Fin k), WGARP D ∧
+    (∀ x (hx : Nonnegative x), dot (fun _ => 1) x = 0.5 →
+      WGARP (D.withPurchase (fun _ => 1) (fun _ => one_pos) x hx)) ∧
+    ∀ x (hx : Nonnegative x), dot (fun _ => 1) x = 1 ∨ dot (fun _ => 1) x = 4 →
+      ¬ WGARP (D.withPurchase (fun _ => 1) (fun _ => one_pos) x hx)} 5 := by
+  refine ⟨exists_five_separated, ?_⟩
+  rintro k ⟨D, hD, full, empty⟩
+  have bound := five_le_of_separated (by decide) D hD (fun _ => 1) (fun _ => one_pos)
+    0.5 1 4 (by norm_num) (by norm_num) (by norm_num) full
+    (fun x hx e => empty x hx (Or.inl e)) (fun x hx e => empty x hx (Or.inr e))
+  simpa using bound
