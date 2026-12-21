@@ -30,6 +30,7 @@ import MathEconLibTest.Competition.Cap
 import MathEconLibTest.Competition.CapExamples
 import MathEconLibTest.Competition.Cournot
 import MathEconLibTest.Competition.CournotCostFit
+import MathEconLibTest.Competition.CournotCostPooling
 import MathEconLibTest.Competition.CournotRegret
 import MathEconLibTest.Competition.JointCaps
 import MathEconLibTest.Competition.JointCapsExamples
