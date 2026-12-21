@@ -81,3 +81,17 @@ example (p : Bundle 3) (hp : ∀ i, 0 < p i) :
   obtain ⟨D, hD, H⟩ := exists_wgarp_four_empty_three_goods p hp 100 166 (by norm_num)
     (by norm_num) (by norm_num)
   exact ⟨D, hD, fun x hx e ok => e.1.not_gt ((H x hx e.2).mp ok)⟩
+
+#print axioms MathEconLib.RevealedPreference.outside_cone_of_five_thirds
+#print axioms MathEconLib.RevealedPreference.wgarp_empty_interval_in_cone_iff
+
+-- At the critical ratio the late observation must add a new direction.
+example (D : Dataset 3 (Fin 4)) (hD : WGARP D) (p : Bundle 3) (hp : ∀ i, 0 < p i)
+    (empty : ∀ (x : Bundle 3) (hx : Nonnegative x), dot p x ∈ Set.Icc 3 5 →
+      ¬ WGARP (D.withPurchase p hp x hx)) :
+    ∃ d, 4 < dot p (D.choice d) ∧ dot p (D.choice d) ≤ 9 / 2 ∧
+      ∀ r : Fin 4 → ℝ, (∀ i, 0 ≤ r i) → r d = 0 →
+        D.choice d ≠ ∑ i, r i • D.choice i := by
+  obtain ⟨d, lo, hi, _, no⟩ := outside_cone_of_five_thirds (by decide : 0 < 3)
+    D hD p hp 3 5 (by norm_num) (by norm_num) empty
+  exact ⟨d, by linarith, by linarith, no⟩
