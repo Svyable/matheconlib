@@ -107,6 +107,7 @@ import MathEconLibTest.Matching.SellerParticipationPublicImport
 import MathEconLibTest.Mechanism.BayesianIC
 import MathEconLibTest.Mechanism.BayesianICContract
 import MathEconLibTest.Mechanism.BilateralTrade.Dominance
+import MathEconLibTest.Mechanism.BilateralTrade.EqualSeeds
 import MathEconLibTest.Mechanism.BilateralTrade.Frontier
 import MathEconLibTest.Mechanism.BilateralTrade.RandomPrice
 import MathEconLibTest.Mechanism.Core

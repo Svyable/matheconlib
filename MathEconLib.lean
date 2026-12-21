@@ -172,6 +172,7 @@ public import MathEconLib.Mechanism.Auctions.AllPurchase.Spec
 public import MathEconLib.Mechanism.Auctions.Allocation
 public import MathEconLib.Mechanism.Auctions.FirstAndSecondPay
 public import MathEconLib.Mechanism.BilateralTrade.Dominance
+public import MathEconLib.Mechanism.BilateralTrade.EqualSeeds
 public import MathEconLib.Mechanism.BilateralTrade.Frontier
 public import MathEconLib.Mechanism.BilateralTrade.RandomPrice
 public import MathEconLib.Mechanism.Choice
