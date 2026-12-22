@@ -42,8 +42,7 @@ theorem slot_gain_eq_tail (k : ℕ) :
     rw [← d.expect_sub, FinDist.expect, FinDist.probEvent_eq_sum_ite]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     by_cases h : k < D i
-    · simp [h, min_eq_right (show k + 1 ≤ D i from h), min_eq_right h.le,
-        smul_eq_mul]
+    · simp [h, min_eq_right h.le, smul_eq_mul]
     · have hn := le_of_not_gt h
       simp [h, min_eq_left hn, min_eq_left (hn.trans (Nat.le_succ k))]
   unfold surplus
