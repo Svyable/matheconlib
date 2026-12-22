@@ -124,6 +124,7 @@ import MathEconLibTest.Probability.FinDistBinaryRecovery
 import MathEconLibTest.Probability.FinDistBrierSharp
 import MathEconLibTest.Probability.FinDistBrierSharpAxioms
 import MathEconLibTest.Probability.FinDistConditionalMeasure
+import MathEconLibTest.Probability.FinDistDobrushin
 import MathEconLibTest.Probability.FinDistExpectSub
 import MathEconLibTest.Probability.FinDistGarblingKernel
 import MathEconLibTest.Probability.FinDistGarblingKernelAxioms
@@ -141,6 +142,8 @@ import MathEconLibTest.Probability.FinDistPinskerSharpAxioms
 import MathEconLibTest.Probability.FinDistScoreRegret
 import MathEconLibTest.Probability.FinDistScoreRegretAxioms
 import MathEconLibTest.Probability.FinDistStochasticDominance
+import MathEconLibTest.Probability.FinDistStrongDataProcessing
+import MathEconLibTest.Probability.FinDistStrongDataProcessingAxioms
 import MathEconLibTest.Probability.FinDistWeightedConditional
 import MathEconLibTest.Probability.FiniteMixturePublicImport
 import MathEconLibTest.RevealedPreference.Compatibility

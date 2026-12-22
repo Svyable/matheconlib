@@ -195,6 +195,8 @@ public import MathEconLib.Probability.FinDist.BrierSharp
 public import MathEconLib.Probability.FinDist.ConditionalExpect
 public import MathEconLib.Probability.FinDist.ConditionalOn
 public import MathEconLib.Probability.FinDist.Convex
+public import MathEconLib.Probability.FinDist.Dobrushin
+public import MathEconLib.Probability.FinDist.DobrushinLogRegret
 public import MathEconLib.Probability.FinDist.Expect
 public import MathEconLib.Probability.FinDist.GarblingKernel
 public import MathEconLib.Probability.FinDist.Kernel
@@ -208,6 +210,7 @@ public import MathEconLib.Probability.FinDist.PinskerSharp
 public import MathEconLib.Probability.FinDist.ScoreRegret
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
+public import MathEconLib.Probability.FinDist.StrongDataProcessing
 public import MathEconLib.RevealedPreference
 public import MathEconLib.RevealedPreference.Afriat
 public import MathEconLib.RevealedPreference.AfriatGeometry
