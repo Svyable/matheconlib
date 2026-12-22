@@ -76,4 +76,21 @@ theorem finiteExpectedPayoff_eq_discountedContinuation (P : ∀ s, (∀ i, A s i
   rw [hpay]
   exact expect_discountedContinuation P σ r s β v
 
+/-- Holding the stationary mixed profile fixed, uniform continuation errors are
+scaled by the absolute discount. This is the pointwise stability estimate needed
+before introducing any optimization over strategies. No equilibrium is assumed. -/
+theorem abs_expect_discountedContinuation_sub_le
+    (P : ∀ s, (∀ i, A s i) → FinDist S)
+    (σ : ∀ s, FiniteMixedStrategy (A s)) (r : ∀ s, (∀ i, A s i) → ℝ)
+    (s : S) (β : ℝ) (v w : S → ℝ) {C : ℝ}
+    (h : ∀ t, |v t - w t| ≤ C) :
+    |(FinDist.productD (σ s)).expect (fun a ↦ r s a + β * (P s a).expect v) -
+      (FinDist.productD (σ s)).expect (fun a ↦ r s a + β * (P s a).expect w)| ≤
+      |β| * C := by
+  rw [expect_discountedContinuation P σ r s β v,
+    expect_discountedContinuation P σ r s β w]
+  rw [add_sub_add_left_eq_sub, ← mul_sub, abs_mul]
+  exact mul_le_mul_of_nonneg_left
+    ((mixedTransitionRow P σ s).abs_expect_sub_le_of_forall v w h) (abs_nonneg β)
+
 end MathEconLib.GameTheory.StrategicGame
