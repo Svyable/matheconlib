@@ -23,14 +23,16 @@ private def law : FinDist Bool :=
       cases i <;> norm_num
     · norm_num [Fintype.sum_bool]⟩
 
+private theorem law_apply (i : Bool) : law i = if i then 1 / 10 else 9 / 10 := rfl
+
 private def early (i : Bool) : ℝ := if i then 300 else 90
 private def late (_ : Bool) : ℝ := 100
 
 example : book law early late 10 - book law late early 10 = -8 ∧
     book law early late 90 = book law late early 90 ∧
     book law early late 200 - book law late early 200 = 11 := by
-  norm_num [book, early, late, FinDist.expect, FinDist.pmf, law, Fintype.sum_bool,
-    smul_eq_mul, max_def]
+  norm_num [book, early, late, FinDist.expect, FinDist.pmf_eq_coe, law_apply,
+    Fintype.sum_bool, smul_eq_mul, max_def]
 
 example : book law early late 0 = book law late early 0 := free_swap law early late
 
