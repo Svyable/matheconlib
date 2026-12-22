@@ -56,6 +56,7 @@ public import MathEconLib.Competition.JointCaps
 public import MathEconLib.Competition.Permits
 public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
+public import MathEconLib.ContractTheory.BinaryMonitoring
 public import MathEconLib.ContractTheory.HiddenAction
 public import MathEconLib.ContractTheory.RedundantSignal
 public import MathEconLib.ContractTheory.SignalProfit

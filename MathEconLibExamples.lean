@@ -19,6 +19,7 @@ public import MathEconLibExamples.Competition.Permits
 public import MathEconLibExamples.Competition.Pigou
 public import MathEconLibExamples.Competition.SupportingPrice
 public import MathEconLibExamples.Competition.Weitzman
+public import MathEconLibExamples.ContractTheory.BinaryMonitoring
 public import MathEconLibExamples.ContractTheory.HiddenAction
 public import MathEconLibExamples.Decision.BundleRiskAversion
 public import MathEconLibExamples.Decision.CertaintyEquivalent
