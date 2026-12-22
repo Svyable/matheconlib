@@ -8,9 +8,10 @@ module
 import MathEconLib
 
 /-! Checked applications of strong data processing for garbling kernels:
-positive controls, the erasure channel where the Doeblin factor is attained, and
-a kernel where the Dobrushin coefficient is strictly below the Doeblin
-coefficient. -/
+positive controls, the erasure channel where the Doeblin and Dobrushin factors are
+attained, and a kernel where the Dobrushin coefficient is strictly below the
+Doeblin coefficient, so that only the Dobrushin bound gives log-regret
+contraction. -/
 
 set_option linter.privateModule false
 
@@ -77,5 +78,30 @@ theorem other_dobrushin : dobrushin other = 1 / 2 := by
       simp [tv, other_apply, Fin.sum_univ_three]
   · refine le_trans ?_ (tv_le_dobrushin other 0 1)
     simp [tv, other_apply, Fin.sum_univ_three]
+
+/-- Positive control for the Cohen–Kemperman–Zbăganu factor: log regret and mutual
+information both contract by the Dobrushin coefficient. -/
+theorem dobrushin_contractions (π : FinDist Bool) (P : Bool → FinDist (Fin 3))
+    (K : Fin 3 → FinDist Bool) (μ ν : FinDist (Fin 3)) (hsupp : ∀ y, ν y = 0 → μ y = 0) :
+    logRegret (garble K μ) (garble K ν) ≤ dobrushin K * logRegret μ ν
+      ∧ mutualInfo π (fun θ => garble K (P θ)) ≤ dobrushin K * mutualInfo π P :=
+  ⟨logRegret_garble_le_dobrushin K μ ν hsupp, mutualInfo_garble_le_dobrushin π P K⟩
+
+/-- Gap control, the payoff: the Doeblin bound says nothing for `other`, but the
+Dobrushin bound halves its log regret. -/
+theorem other_halves_logRegret (μ ν : FinDist (Fin 3)) (hsupp : ∀ y, ν y = 0 → μ y = 0) :
+    logRegret (garble other μ) (garble other ν) ≤ logRegret μ ν / 2 := by
+  have := logRegret_garble_le_dobrushin other μ ν hsupp
+  rw [other_dobrushin] at this
+  linarith
+
+/-- Sharpness control: for erasure on a two-point signal set, the Dobrushin
+coefficient is `1 - ε` and is the least log-regret contraction factor. -/
+theorem erasure_dobrushin_least (ε : ℝ) (h0 : 0 ≤ ε) (h1 : ε ≤ 1) :
+    dobrushin (erasure (Y := Bool) ε h0 h1) = 1 - ε ∧
+      IsLeast {η : ℝ | ∀ μ ν : FinDist Bool, (∀ y, ν y = 0 → μ y = 0) →
+        logRegret (garble (erasure ε h0 h1) μ) (garble (erasure ε h0 h1) ν)
+          ≤ η * logRegret μ ν} (dobrushin (erasure (Y := Bool) ε h0 h1)) :=
+  ⟨dobrushin_erasure ε h0 h1, isLeast_logRegret_contraction_erasure_dobrushin ε h0 h1⟩
 
 end MathEconLibTest.FinDistStrongDataProcessing

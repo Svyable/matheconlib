@@ -53,13 +53,14 @@ which is the best possible factor for it.
 * `isLeast_tv_garble_dobrushin`: the total-variation factor is exact for every
   kernel.
 
-## What this file does not prove
+## The sharper log-regret factor
 
 The sharper log-regret factor `dobrushin K` (Cohen, Kemperman and Zbăganu: the KL
-contraction coefficient of a kernel is at most its Dobrushin coefficient) is not
-proved here. `dobrushin K` can be much smaller than `doeblinCoeff K`: a kernel on
-three signals whose rows are uniform on the other two signals has
-`doeblinCoeff K = 1` but `dobrushin K = 1 / 2`.
+contraction coefficient of a kernel is at most its Dobrushin coefficient) is proved
+in `MathEconLib.Probability.FinDist.DobrushinLogRegret`, which needs the interval
+integral and so is kept out of this file. `dobrushin K` can be much smaller than
+`doeblinCoeff K`: a kernel on three signals whose rows are uniform on the other two
+signals has `doeblinCoeff K = 1` but `dobrushin K = 1 / 2`.
 
 ## Labels
 
