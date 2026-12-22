@@ -51,8 +51,8 @@ theorem utility_gap (hp : (P true).pmf true = p) (hq : (P false).pmf true = q)
     (w : Bool → ℝ) (c : ℝ) :
     agentUtility P Real.sqrt (cost c) w true - agentUtility P Real.sqrt (cost c) w false =
       (p - q) * (Real.sqrt (w true) - Real.sqrt (w false)) - c := by
-  simp only [agentUtility, expect_bool, Function.comp_apply, hp, hq, cost, if_true,
-    Bool.false_eq_true, if_false]
+  simp only [agentUtility, expect_bool, Function.comp_apply, hp, hq, cost, ite_true,
+    Bool.false_eq_true, ite_false]
   ring
 
 /-- The best flat wage guarantee is low-effort revenue, attained by paying zero. -/
@@ -148,7 +148,7 @@ theorem recoverable_iff (hp : (P true).pmf true = p) (hq : (P false).pmf true = 
       apply sub_pos.mp
       rw [utility_gap hp hq]
       have hi := (div_lt_iff₀ hd).mp hs
-      simp only [w, if_true, Bool.false_eq_true, if_false, Real.sqrt_zero, sub_zero]
+      simp only [w, ite_true, Bool.false_eq_true, ite_false, Real.sqrt_zero, sub_zero]
       linarith only [hi]
     have hh : EffortIC P Real.sqrt (cost c) w true := by
       rw [effortIC_iff]
