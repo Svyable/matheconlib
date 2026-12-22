@@ -1,0 +1,106 @@
+name: Markov finite block bridge
+on:
+  push:
+    branches: [research/markov-block-contraction-20261212]
+    paths:
+      - 'contributor-lab/Markov*.lean'
+      - '.github/workflows/markov-block-bridge.yml'
+permissions:
+  contents: read
+concurrency:
+  group: markov-block-bridge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      STABILITY: ea753c5e284bfd408da952d9f2c1daaf3477a09c
+      CESARO: 0ca9bb52791097b99e6a992d21be5bbe0ec62228
+      MATHLIB: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Stage exact research dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/evidence/head.txt"
+          git fetch --no-tags origin "$STABILITY" "$CESARO"
+          path=MathEconLib/Probability/FinDist/MixtureStability.lean
+          test ! -e "$path"
+          git show "$STABILITY:$path" > "$path"
+          git show "$CESARO:contributor-lab/tau-ceti-comparator/Cesaro.lean" > Cesaro.lean
+          cp contributor-lab/MarkovBlockContraction.lean .
+          cp contributor-lab/MarkovFiniteBridge.lean .
+          cp "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean lean-toolchain lake-manifest.json "$RUNNER_TEMP/evidence/"
+          sha256sum "$path" Cesaro.lean MarkovBlockContraction.lean MarkovFiniteBridge.lean | tee "$RUNNER_TEMP/evidence/source-hashes.txt"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          pins = {p["name"]: p["rev"] for p in json.loads(Path("lake-manifest.json").read_text())["packages"]}
+          assert pins["mathlib"] == os.environ["MATHLIB"], pins
+          PY
+      - name: Install Lean
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build exact Mathlib and FinDist leaves
+        run: |
+          set -euo pipefail
+          lean --version | tee "$RUNNER_TEMP/evidence/lean-version.txt"
+          lake exe cache get 2>&1 | tee "$RUNNER_TEMP/evidence/cache.log"
+          lake build +MathEconLib.Probability.FinDist.Markov +MathEconLib.Probability.FinDist.MixtureStability 2>&1 | tee "$RUNNER_TEMP/evidence/build.log"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "$MATHLIB"
+          git diff --exit-code -- lean-toolchain lake-manifest.json
+      - name: Elaborate all research sources and audit named axioms
+        run: |
+          set -euo pipefail
+          mkdir -p .lake/build/lib/lean
+          lake env lean -o .lake/build/lib/lean/Cesaro.olean Cesaro.lean 2>&1 | tee "$RUNNER_TEMP/evidence/cesaro.log"
+          lake env lean -o .lake/build/lib/lean/MarkovBlockContraction.olean MarkovBlockContraction.lean 2>&1 | tee "$RUNNER_TEMP/evidence/abstract.log"
+          lake env lean MarkovFiniteBridge.lean 2>&1 | tee "$RUNNER_TEMP/evidence/bridge.log"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          d = Path(os.environ["RUNNER_TEMP"]) / "evidence"
+          sources = ["MixtureStability.lean", "Cesaro.lean", "MarkovBlockContraction.lean", "MarkovFiniteBridge.lean"]
+          for name in sources:
+              assert not re.search(r"\b(?:sorry|admit|sorryAx)\b|^\s*axiom\s", (d/name).read_text(), re.M), name
+          logs = "\n".join((d/name).read_text() for name in ["cesaro.log", "abstract.log", "bridge.log"])
+          assert not re.search(r"declaration uses .sorry.|sorryAx", logs), logs
+          expected = ["CesaroPilot.exists_stationary",
+                      "MarkovBlockResearch.block_fixed_unique",
+                      "MarkovBlockResearch.block_fixed_descends",
+                      "MarkovBlockResearch.geometric_recurrence",
+                      "MarkovBlockResearch.block_geometric_recurrence",
+                      "MarkovBlockResearch.block_trajectory_bound",
+                      "MarkovFiniteResearch.iterStep_eq_finMixture_rowPower",
+                      "MarkovFiniteResearch.exists_unique_stationary_of_block_floor",
+                      "MarkovFiniteResearch.exists_unique_stationary_of_common_atom",
+                      "MarkovFiniteResearch.stationary_error_le_block_residual"]
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for name in expected:
+              m = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", logs)
+              if m:
+                  actual = {x.strip() for x in m.group(1).split(",") if x.strip()}
+              else:
+                  assert "'" + name + "' does not depend on any axioms" in logs, "Missing report: " + name
+                  actual = set()
+              assert actual <= allowed, (name, actual)
+              print(name, sorted(actual))
+          print("Exact-head kernel and named axiom checks passed")
+          PY
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: markov-block-bridge-evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14
+          if-no-files-found: error
