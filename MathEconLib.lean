@@ -209,6 +209,7 @@ public import MathEconLib.Probability.FinDist.PinskerSharp
 public import MathEconLib.Probability.FinDist.ScoreRegret
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
+public import MathEconLib.Probability.FinDist.StrongDataProcessing
 public import MathEconLib.RevealedPreference
 public import MathEconLib.RevealedPreference.Afriat
 public import MathEconLib.RevealedPreference.AfriatGeometry

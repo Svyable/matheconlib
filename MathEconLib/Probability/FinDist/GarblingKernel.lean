@@ -70,8 +70,9 @@ Log-regret data processing is proved here (`logRegret_garble_le`); its exact
 equality case (garbling is sufficient for the pair) is in
 `MathEconLib.Probability.FinDist.LogRegretEquality`, mutual-information data
 processing and its sufficiency equality case are in
-`MathEconLib.Probability.FinDist.MutualInformation`, and the converse Blackwell
-direction is in `MathEconLib.Decision.BlackwellOrder`.
+`MathEconLib.Probability.FinDist.MutualInformation`, strong (quantitative) data
+processing is in `MathEconLib.Probability.FinDist.StrongDataProcessing`, and the
+converse Blackwell direction is in `MathEconLib.Decision.BlackwellOrder`.
 
 ## References
 
