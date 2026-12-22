@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Order.Interval.Set.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -35,13 +35,13 @@ theorem extra_shift_loss_iff (ha : 0 ≤ a) {x y : ℝ} (h : x < y) :
   have hm := mul_le_mul_of_nonneg_left h.le ha
   unfold cliff
   by_cases hy : y ≤ T
-  · rw [if_pos hy, if_pos (h.le.trans hy)]
+  · rw [ite_eq_left hy, ite_eq_left (h.le.trans hy)]
     exact iff_of_false (by linarith) (fun e ↦ (not_lt_of_ge hy) e.2.1)
-  rw [if_neg hy]
+  rw [ite_eq_right hy]
   by_cases hx : x ≤ T
-  · rw [if_pos hx]
+  · rw [ite_eq_left hx]
     exact ⟨fun e ↦ ⟨hx, lt_of_not_ge hy, by linarith⟩, fun e ↦ by linarith [e.2.2]⟩
-  rw [if_neg hx]
+  rw [ite_eq_right hx]
   exact iff_of_false (by linarith) (fun e ↦ hx e.1)
 
 /-- A subsidy declining linearly from S to zero over width w above T. -/
