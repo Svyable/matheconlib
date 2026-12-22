@@ -68,7 +68,9 @@ the exact Lean interface connecting a general experiment and garbling kernel to
 the `ScoreRegret` certificate, closing the residual named in that file.
 Log-regret data processing is proved here (`logRegret_garble_le`); its exact
 equality case (garbling is sufficient for the pair) is in
-`MathEconLib.Probability.FinDist.LogRegretEquality`, and the converse Blackwell
+`MathEconLib.Probability.FinDist.LogRegretEquality`, mutual-information data
+processing and its sufficiency equality case are in
+`MathEconLib.Probability.FinDist.MutualInformation`, and the converse Blackwell
 direction is in `MathEconLib.Decision.BlackwellOrder`.
 
 ## References
