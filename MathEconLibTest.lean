@@ -46,6 +46,7 @@ import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
 import MathEconLibTest.DynamicProgramming.BellmanOperator
 import MathEconLibTest.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 import MathEconLibTest.DynamicProgramming.Shapley
+import MathEconLibTest.DynamicProgramming.StateDependentDiscount
 import MathEconLibTest.DynamicProgramming.ShapleyMatchingPennies
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Berge
