@@ -5,6 +5,12 @@ Authors: Sven Benson
 -/
 import MathEconLib
 
+/-!
+# Policy reversal regressions
+
+Markov versus one-draw Hoeffding, and the i.i.d. reversal bound.
+-/
+
 open MathEconLib.Probability
 
 noncomputable section

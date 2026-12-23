@@ -5,6 +5,12 @@ Authors: Sven Benson
 -/
 import MathEconLib
 
+/-!
+# Control budget regressions
+
+Reachable report distributions and the total-variation gap.
+-/
+
 open MathEconLib.Probability
 
 noncomputable section
