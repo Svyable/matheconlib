@@ -59,6 +59,7 @@ public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BlackwellGarbling
 public import MathEconLib.Decision.CertaintyEquivalent
+public import MathEconLib.Decision.EntropicCertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder
@@ -207,6 +208,7 @@ public import MathEconLib.Probability.FinDist.ConditionalExpect
 public import MathEconLib.Probability.FinDist.ConditionalOn
 public import MathEconLib.Probability.FinDist.Convex
 public import MathEconLib.Probability.FinDist.Expect
+public import MathEconLib.Probability.FinDist.KullbackLeibler
 public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.Simplex
