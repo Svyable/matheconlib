@@ -145,4 +145,61 @@ example :
 #print axioms StrategicGame.StationaryEvaluation.value_le_add_of_step_le
 #print axioms StrategicGame.StationaryEvaluation.value_le_of_step_le_value
 
+
+private noncomputable def goSafe (_ : Bool) (_ : Fin 2 → Unit) : FinDist Bool :=
+  FinDist.pure false
+
+private noncomputable def onlyMove (_ : Bool) (_ : Fin 2) : FinDist Unit :=
+  FinDist.pure ()
+
+private def transientReward (s : Bool) (_ : Fin 2 → Unit) : ℝ := if s then 1 else 0
+
+/-- The state with positive residual is left immediately. Its total value is one,
+not the uniform worst-state bound of two. The safe state has zero value. -/
+private lemma transient_value :
+    StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Unit)
+      goSafe onlyMove transientReward half half_lt_one =
+        fun s ↦ if s then 1 else 0 := by
+  have h : StrategicGame.StationaryEvaluation.step (I := Fin 2) (A := fun _ _ ↦ Unit)
+      goSafe onlyMove transientReward half (fun s ↦ if s then 1 else 0) =
+        fun s ↦ if s then 1 else 0 := by
+    funext s
+    have hr : StrategicGame.StationaryEvaluation.row (I := Fin 2) (A := fun _ _ ↦ Unit)
+        goSafe onlyMove s = FinDist.pure false := by
+      rw [StrategicGame.StationaryEvaluation.row,
+        show onlyMove s = fun _ ↦ FinDist.pure () from rfl, FinDist.productD_pure,
+        FinDist.finMixture_pure_left]
+      rfl
+    rw [StrategicGame.StationaryEvaluation.step, hr, FinDist.expect_pure]
+    cases s <;> simp [transientReward, FinDist.expect_const]
+  exact (StrategicGame.StationaryEvaluation.eq_value_of_step_eq _ _ _ _ half_lt_one h).symm
+
+/-- The exact gain is 1 for a transient high-residual state, and 0 for the absorbing safe state. -/
+example :
+    (StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Unit)
+        goSafe onlyMove transientReward half half_lt_one true = 1) ∧
+      (StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Unit)
+        goSafe onlyMove transientReward half half_lt_one false = 0) := by
+  rw [transient_value]
+  simp
+
+/-- The public exact residual identity specializes to the one-state switching game. -/
+example :
+    (fun s ↦ StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Bool)
+        stay2 switch pay half half_lt_one s -
+      StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Bool)
+        stay2 off pay half half_lt_one s) =
+      StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Bool)
+        stay2 switch
+        (StrategicGame.StationaryEvaluation.residualReward stay2 switch pay half
+          (StrategicGame.StationaryEvaluation.value (I := Fin 2) (A := fun _ _ ↦ Bool)
+            stay2 off pay half half_lt_one)) half half_lt_one :=
+  StrategicGame.StationaryEvaluation.value_sub_eq_value_advantage
+    stay2 off pay half half_lt_one switch
+
+#print axioms StrategicGame.StationaryEvaluation.value_sub_eq_value_residual
+#print axioms StrategicGame.StationaryEvaluation.value_mono_expected_reward
+#print axioms StrategicGame.StationaryEvaluation.value_le_add_of_residual_le
+#print axioms StrategicGame.StationaryEvaluation.value_sub_eq_value_advantage
+
 end MathEconLibTest.GameTheory.StationaryEvaluation
