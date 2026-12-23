@@ -58,8 +58,8 @@ public import MathEconLib.Competition.Permits
 public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BlackwellGarbling
-public import MathEconLib.Decision.DistanceVersusInformation
 public import MathEconLib.Decision.CertaintyEquivalent
+public import MathEconLib.Decision.DistanceVersusInformation
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder

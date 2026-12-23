@@ -39,8 +39,8 @@ import MathEconLibTest.Competition.PigouExamples
 import MathEconLibTest.Competition.SupportingPrice
 import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.Decision.BlackwellGarbling
-import MathEconLibTest.Decision.DistanceVersusInformation
 import MathEconLibTest.Decision.Compatibility
+import MathEconLibTest.Decision.DistanceVersusInformation
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
