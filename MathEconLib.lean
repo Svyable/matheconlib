@@ -94,6 +94,7 @@ public import MathEconLib.ForMathlib.Quasiconvex
 public import MathEconLib.ForMathlib.Schauder
 public import MathEconLib.ForMathlib.StochasticOrder
 public import MathEconLib.ForMathlib.Topology.MetricSpace.CoverMax
+public import MathEconLib.GameTheory.Adoption
 public import MathEconLib.GameTheory.Equilibrium.Choice
 public import MathEconLib.GameTheory.Equilibrium.Problem
 public import MathEconLib.GameTheory.Stochastic.Basic
@@ -194,6 +195,7 @@ public import MathEconLib.Mechanism.Core.Utility
 public import MathEconLib.Mechanism.Core.UtilityCompatibility
 public import MathEconLib.Mechanism.CyclicMonotonicity
 public import MathEconLib.Mechanism.Groves
+public import MathEconLib.Order.MonotoneClosure
 public import MathEconLib.Preferences
 public import MathEconLib.Preferences.Basic
 public import MathEconLib.Preferences.Complete

@@ -80,6 +80,7 @@ import MathEconLibTest.GameTheory.Stochastic.Basic
 import MathEconLibTest.GameTheory.Strategic
 import MathEconLibTest.GameTheory.StrategicTransport
 import MathEconLibTest.GameTheory.TicTacToe
+import MathEconLibTest.GameTheory.TippingPointsAxioms
 import MathEconLibTest.GameTheory.Transport
 import MathEconLibTest.GameTheory.VectorPayoffs
 import MathEconLibTest.GeneralEquilibrium.PureExchange.Examples

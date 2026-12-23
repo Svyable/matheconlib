@@ -33,6 +33,7 @@ public import MathEconLibExamples.GameTheory.RockPaperScissors
 public import MathEconLibExamples.GameTheory.RockPaperScissorsMinimax
 public import MathEconLibExamples.GameTheory.SolanVieillePhase3
 public import MathEconLibExamples.GameTheory.TicTacToe
+public import MathEconLibExamples.GameTheory.TippingPoints
 public import MathEconLibExamples.Labor.EmploymentStochasticOrder
 public import MathEconLibExamples.GameTheory.MatchingPennies
 public import MathEconLibExamples.GameTheory.MatchingPenniesBestResponses
