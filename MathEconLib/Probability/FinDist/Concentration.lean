@@ -62,7 +62,7 @@ theorem expect_exp_centered_le (d : FinDist α) (X : α → ℝ) {l u : ℝ}
     apply Finset.sum_eq_zero
     intro a _
     by_cases ha : X a ∈ Set.Icc l u
-    · simp [ha]
+    · rw [ite_eq_right (by rw [Set.mem_ofPred_eq]; exact not_not_intro ha)]
     · have hz : d a = 0 := by
         by_contra hne
         have hp : 0 < d.pmf a := lt_of_le_of_ne (d.nonneg a) (Ne.symm hne)
