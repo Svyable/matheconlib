@@ -90,9 +90,9 @@ theorem probEvent_le_expect_of_le (d : FinDist α) (e : Set α) [DecidablePred (
     simp
   · have haS : a ∈ d.support := by simpa [FinDist.support] using hpos
     by_cases ha : a ∈ e
-    · rw [if_pos ha]
+    · simp only [ha, ↓reduceIte]
       nlinarith [he a haS ha]
-    · rw [if_neg ha]
+    · simp only [ha, ↓reduceIte]
       exact mul_nonneg hna (hg a haS)
 
 /-- One-draw Markov reversal bound: if the payoff advantage is at most `u > 0` on the support,
@@ -134,10 +134,8 @@ theorem one_sub_le_exp_neg_two_mul_sq {r : ℝ} (hr : 0 ≤ r) :
       have h := ((hasDerivAt_pow 2 x).const_mul (2 : ℝ)).exp
       convert h using 1
       rw [show (2 : ℕ) - 1 = 1 from rfl, pow_one]
-      first
-        | (push_cast; ring)
-        | ring
-        | norm_num
+      push_cast
+      ring
     convert h1.mul h2 using 1
     ring
   have hanti : AntitoneOn (fun y : ℝ => (1 - y) * Real.exp (2 * y ^ 2)) (Set.Ici 0) := by
@@ -188,7 +186,7 @@ end OneDraw
 section ManyPeriods
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
-variable {β : ι → Type*} [∀ i, Fintype (β i)] [∀ i, DecidableEq (β i)]
+variable {β : ι → Type*} [∀ i, Fintype (β i)]
 
 /-- Under an independent product law, the expectation of a product of coordinate functions
 is the product of the coordinate expectations. -/
@@ -239,7 +237,7 @@ theorem probEvent_sum_nonpos_le_exp (d : ∀ i, FinDist (β i)) (X : ∀ i, β i
       ≤ ∏ i, (d i).expect (fun b => Real.exp (-t * X i b)) :=
         h1.trans_eq (expect_productD_prod d fun i b => Real.exp (-t * X i b))
     _ ≤ ∏ i, Real.exp (-t * (d i).expect (X i) + ((u - l) / 2) ^ 2 * t ^ 2 / 2) :=
-        Finset.prod_le_prod (fun i _ => expect_nonneg _ _ fun b => (Real.exp_pos _).le)
+        Finset.prod_le_prod₀ (fun i _ => expect_nonneg _ _ fun b => (Real.exp_pos _).le)
           fun i _ => h2 i
     _ = Real.exp (∑ i, (-t * (d i).expect (X i) + ((u - l) / 2) ^ 2 * t ^ 2 / 2)) :=
         (Real.exp_sum _ _).symm
@@ -269,14 +267,13 @@ theorem probEvent_sum_reversal_le (d : ∀ i, FinDist (β i)) (X : ∀ i, β i �
     have ht : 0 ≤ 4 * M / ((Fintype.card ι : ℝ) * (u - l) ^ 2) :=
       div_nonneg (mul_nonneg (by norm_num) hmean) (mul_pos hn' (pow_pos hw 2)).le
     refine (probEvent_sum_nonpos_le_exp d X hX ht).trans_eq (congrArg Real.exp ?_)
-    first
-      | (field_simp; ring)
-      | field_simp
+    field_simp
+    ring
 
 /-- i.i.d. reversal bound. Over `n` independent draws from the same law, with payoff advantage
 in `[l, u]` and mean advantage `E X ≥ 0`, the total realized advantage is nonpositive with
 probability at most `exp (-2 n (E X)^2 / (u - l)^2)`. -/
-theorem probEvent_iid_reversal_le {α : Type*} [Fintype α] [DecidableEq α] (d : FinDist α)
+theorem probEvent_iid_reversal_le {α : Type*} [Fintype α] (d : FinDist α)
     (X : α → ℝ) {l u : ℝ} (hX : ∀ a ∈ d.support, l ≤ X a ∧ X a ≤ u) (hlu : l < u)
     (hmean : 0 ≤ d.expect X) :
     (productD (fun _ : ι => d)).probEvent {x | ∑ i, X (x i) ≤ 0} ≤
