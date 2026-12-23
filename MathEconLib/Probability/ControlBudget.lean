@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Probability.ScoreRegretTotalVariation
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # What a controlled share of voters can do to an outcome distribution
@@ -65,13 +66,13 @@ theorem exists_mixture_eq_iff (t : unitInterval) (ht : (t : ℝ) < 1) (p q : Fin
   · intro h
     refine ⟨⟨fun a => (q.pmf a - (t : ℝ) * p.pmf a) / (1 - (t : ℝ)),
       fun a => div_nonneg (by linarith [h a]) hpos.le, ?_⟩, ?_⟩
-    · show ∑ a, (q.pmf a - (t : ℝ) * p.pmf a) / (1 - (t : ℝ)) = 1
+    · change ∑ a, (q.pmf a - (t : ℝ) * p.pmf a) / (1 - (t : ℝ)) = 1
       rw [← Finset.sum_div, Finset.sum_sub_distrib, ← Finset.mul_sum, q.sum_one, p.sum_one,
         mul_one, div_self hpos.ne']
     · apply FinDist.ext
       intro a
       rw [FinDist.mixture_pmf]
-      show (t : ℝ) * p.pmf a + (1 - (t : ℝ)) * ((q.pmf a - (t : ℝ) * p.pmf a) / (1 - (t : ℝ))) =
+      change (t : ℝ) * p.pmf a + (1 - (t : ℝ)) * ((q.pmf a - (t : ℝ) * p.pmf a) / (1 - (t : ℝ))) =
         q.pmf a
       rw [mul_div_cancel₀ _ hpos.ne']
       ring
