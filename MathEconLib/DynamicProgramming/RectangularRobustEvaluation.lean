@@ -48,7 +48,7 @@ theorem rowStep_mono (P : S → FinDist S) (r : S → ℝ) {β : ℝ} (hβ : 0 �
     {v w : S → ℝ} (h : ∀ s, v s ≤ w s) (s : S) :
     rowStep P r β v s ≤ rowStep P r β w s := by
   unfold rowStep
-  exact add_le_add_left (mul_le_mul_of_nonneg_left ((P s).expect_mono v w h) hβ) _
+  exact add_le_add_right (mul_le_mul_of_nonneg_left ((P s).expect_mono v w h) hβ) _
 
 /-- Finite discounted comparison principle. No fixed-point existence
 assumption is needed: any subsolution is below any supersolution. -/
