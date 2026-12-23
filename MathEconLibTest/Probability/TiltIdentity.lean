@@ -12,7 +12,7 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 # Controls for the tilt identity (note 000133)
 
 Evidence-style controls for `MathEconLib.Probability.TiltIdentity`, after
-anthropics/crypto-notes note 000133 (CC0-1.0).
+anthropics/crypto-notes note 000133 (dual MIT/CC0).
 
 * Positive: the coin pair (distance `0.6`) and the erasure pair (distance
   `0.4`) of the note, with total variation computed exactly, and the four

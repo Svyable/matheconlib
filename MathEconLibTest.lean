@@ -39,6 +39,7 @@ import MathEconLibTest.Competition.PigouExamples
 import MathEconLibTest.Competition.SupportingPrice
 import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.Decision.BlackwellGarbling
+import MathEconLibTest.Decision.DistanceVersusInformation
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
@@ -126,6 +127,7 @@ import MathEconLibTest.Preferences.Complete
 import MathEconLibTest.Preferences.Profile
 import MathEconLibTest.Preferences.PublicImport
 import MathEconLibTest.Pricing.Compatibility
+import MathEconLibTest.Probability.AdaptiveReversal
 import MathEconLibTest.Probability.ConditionalExpectPublicImport
 import MathEconLibTest.Probability.ControlBudget
 import MathEconLibTest.Probability.FinDistConditionalMeasure

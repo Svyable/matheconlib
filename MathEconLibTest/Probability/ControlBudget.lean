@@ -29,7 +29,23 @@ example : ¬ ∃ r : FinDist (Fin 2),
     FinDist.mixture ⟨1 / 2, by norm_num, by norm_num⟩ FinDist.uniform r = FinDist.pure 0 :=
   tvDist_understates_control_budget.2 _ (show (0 : ℝ) < 1 / 2 by norm_num)
 
+-- The fair coin needs full control to become a sure head, though its distance is only `1/2`.
+example : maxHonestShare (FinDist.uniform : FinDist (Fin 2)) (FinDist.pure 0) = 0 :=
+  maxHonestShare_uniform_pure
+
+-- The minimal budget always covers the total variation.
+example (p q : FinDist (Fin 4)) : tvDist p q ≤ 1 - maxHonestShare p q :=
+  tvDist_le_one_sub_maxHonestShare p q
+
+-- No manipulation is needed to stay put.
+example (p : FinDist (Fin 4)) : maxHonestShare p p = 1 :=
+  (maxHonestShare_eq_one_iff p p).mpr rfl
+
 #print axioms MathEconLib.Probability.exists_mixture_eq_iff
+#print axioms MathEconLib.Probability.exists_mixture_eq_iff_le_maxHonestShare
+#print axioms MathEconLib.Probability.tvDist_le_one_sub_maxHonestShare
+#print axioms MathEconLib.Probability.maxHonestShare_eq_one_iff
+#print axioms MathEconLib.Probability.maxHonestShare_uniform_pure
 #print axioms MathEconLib.Probability.tvDist_mixture_le
 #print axioms MathEconLib.Probability.tvDist_le_of_mixture_eq
 #print axioms MathEconLib.Probability.tvDist_understates_control_budget
