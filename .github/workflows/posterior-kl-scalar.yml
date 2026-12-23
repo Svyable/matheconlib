@@ -1,0 +1,44 @@
+name: Posterior KL scalar certificate
+on:
+  push:
+    paths:
+      - 'research/posterior-kl/**'
+      - '.github/workflows/posterior-kl-scalar.yml'
+  pull_request:
+    paths:
+      - 'research/posterior-kl/**'
+      - '.github/workflows/posterior-kl-scalar.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Exact-head scalar proof
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          target=research/posterior-kl/ScalarBound.lean
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target"; then exit 1; fi
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true --root=research/posterior-kl -o .lake/build/lib/lean/ScalarBound.olean "$target" | tee audit.log
+          lake env leanchecker -v ScalarBound
+          python3 - <<'PY'
+          import re
+          expected = {'log_chord','scalar_envelope','reverseJensen'}
+          rows = re.findall(r"'PosteriorKL\.(\w+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
+          for n,a in rows:
+              assert set(filter(None,a.split(', '))) <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+          PY
