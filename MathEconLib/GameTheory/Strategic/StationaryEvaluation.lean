@@ -46,6 +46,9 @@ uniform-equilibrium proof.
 * `value_le_add_of_step_le`: one-step gains of at most `ε` give total gains of at most
   `ε / (1 - β)`.
 * `value_le_of_step_le_value`: with no one-step gain there is no gain at all.
+* `value_sub_eq_value_residual`: the exact value error is the value of the residual reward.
+* `value_le_add_of_residual_le`: a state-dependent residual certificate.
+* `value_sub_eq_value_advantage`: an exact stationary performance difference identity.
 
 ## References
 
@@ -186,6 +189,58 @@ theorem value_le_of_step_le_value (hβ : β < 1) (τ : ∀ s, FiniteMixedStrateg
   intro s
   have := value_le_add_of_step_le P σ r β hβ τ (ε := 0) (fun t ↦ by linarith [h t]) s
   simpa using this
+
+
+/-- The Bellman residual of a trial table, treated as an action-independent state reward. -/
+def residualReward (w : S → ℝ) : ∀ s, (∀ i, A s i) → ℝ :=
+  fun s _ ↦ step P σ r β w s - w s
+
+/-- Evaluating the residual under the same profile gives the exact value error, at each
+state. This is the fixed-point form of the performance difference lemma; the trial table
+need not be a policy value (Kakade and Langford, ICML 2002). -/
+theorem value_sub_eq_value_residual (hβ : β < 1) (w : S → ℝ) :
+    (fun s ↦ value P σ r β hβ s - w s) =
+      value P σ (residualReward P σ r β w) β hβ := by
+  apply eq_value_of_step_eq P σ (residualReward P σ r β w) β hβ
+  funext s
+  have hv := congrFun (step_value P σ r β hβ) s
+  simp only [step] at hv
+  simp only [step, residualReward, FinDist.expect_const, FinDist.expect_sub]
+  linarith
+
+/-- One stationary profile's value is monotone in its expected immediate reward. -/
+theorem value_mono_expected_reward (hβ : β < 1) (r' : ∀ s, (∀ i, A s i) → ℝ)
+    (h : ∀ s, (FinDist.productD (σ s)).expect (r s) ≤
+        (FinDist.productD (σ s)).expect (r' s)) :
+    value P σ r β hβ ≤ value P σ r' β hβ := by
+  apply value_le_of_step_le P σ r β hβ
+  intro s
+  have hv := congrFun (step_value P σ r' β hβ) s
+  simp only [step] at hv ⊢
+  linarith [h s]
+
+/-- A state-dependent residual cap is priced by its discounted value under the
+candidate profile, rather than its worst-state value divided by `1 - β`. -/
+theorem value_le_add_of_residual_le (hβ : β < 1) (w cap : S → ℝ)
+    (h : ∀ s, step P σ r β w s ≤ w s + cap s) :
+    value P σ r β hβ ≤
+      fun s ↦ w s + value P σ (fun t _ ↦ cap t) β hβ s := by
+  have hc := value_mono_expected_reward P σ (residualReward P σ r β w) β hβ
+    (fun t _ ↦ cap t) (fun s ↦ by
+      simp only [residualReward, FinDist.expect_const]
+      linarith [h s])
+  rw [← value_sub_eq_value_residual P σ r β hβ w] at hc
+  intro s
+  have hs := hc s
+  linarith
+
+/-- The exact value gain of a stationary switch is the value of its one-step
+advantage, propagated under the switched profile itself. -/
+theorem value_sub_eq_value_advantage (hβ : β < 1)
+    (τ : ∀ s, FiniteMixedStrategy (A s)) :
+    (fun s ↦ value P τ r β hβ s - value P σ r β hβ s) =
+      value P τ (residualReward P τ r β (value P σ r β hβ)) β hβ :=
+  value_sub_eq_value_residual P τ r β hβ (value P σ r β hβ)
 
 end General
 
