@@ -25,8 +25,8 @@ theorem log_chord {t r : ℝ} (ht : 1 < t) (hr : 1 ≤ r) (hrt : r ≤ t) :
     dsimp [w]
     field_simp [ne_of_gt hden] <;> ring
   have hc := strictConcaveOn_log_Ioi.concaveOn.2
-    (show (1 : ℝ) ∈ Set.Ioi 0 from zero_lt_one)
-    (show t ∈ Set.Ioi 0 from lt_trans zero_lt_one ht)
+    (show (1 : ℝ) ∈ Set.Ioi 0 by exact Set.mem_Ioi.mpr (by norm_num))
+    (show t ∈ Set.Ioi 0 by exact Set.mem_Ioi.mpr (lt_trans zero_lt_one ht))
     (sub_nonneg.mpr hw1) hw0 (by ring : (1 - w) + w = 1)
   simp only [smul_eq_mul, Real.log_one, mul_zero, zero_add, hpoint] at hc
   calc

@@ -40,5 +40,5 @@ jobs:
           rows = re.findall(r"'PosteriorKL\.(\w+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
           for n,a in rows:
-              assert set(filter(None,a.split(', '))) <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (n,a)
           PY
