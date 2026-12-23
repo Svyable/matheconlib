@@ -2,11 +2,11 @@ name: Posterior KL scalar certificate
 on:
   push:
     paths:
-      - 'research/posterior-kl/**'
+      - 'MathEconLibTest/Probability/PosteriorKLScalar.lean'
       - '.github/workflows/posterior-kl-scalar.yml'
   pull_request:
     paths:
-      - 'research/posterior-kl/**'
+      - 'MathEconLibTest/Probability/PosteriorKLScalar.lean'
       - '.github/workflows/posterior-kl-scalar.yml'
   workflow_dispatch:
 permissions:
@@ -29,11 +29,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
-          target=research/posterior-kl/ScalarBound.lean
+          target=MathEconLibTest/Probability/PosteriorKLScalar.lean
           if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target"; then exit 1; fi
           mkdir -p .lake/build/lib/lean
-          lake env lean -DwarningAsError=true --root=research/posterior-kl -o .lake/build/lib/lean/ScalarBound.olean "$target" | tee audit.log
-          lake env leanchecker -v ScalarBound
+          lake env lean -DwarningAsError=true --root=MathEconLibTest/Probability -o .lake/build/lib/lean/PosteriorKLScalar.olean "$target" | tee audit.log
+          lake env leanchecker -v PosteriorKLScalar
           python3 - <<'PY'
           import re
           expected = {'log_chord','scalar_envelope','reverseJensen'}

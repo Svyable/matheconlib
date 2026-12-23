@@ -3,11 +3,12 @@ Copyright (c) 2026 Sven Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Benson
 -/
-/-! Research candidate only; not compiled. No dependency on new KL API.
-The mathematical proof and AI assistance are documented in README.md. -/
 import Mathlib.Analysis.Convex.SpecificFunctions.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Tactic
+
+/-! Research candidate only; no dependency on new KL API.
+The mathematical proof and AI assistance are documented in research/posterior-kl/README.md. -/
 
 open scoped BigOperators
 
