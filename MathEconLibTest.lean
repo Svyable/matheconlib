@@ -76,6 +76,7 @@ import MathEconLibTest.GameTheory.PerformanceDifference
 import MathEconLibTest.GameTheory.PointwiseInterim
 import MathEconLibTest.GameTheory.PointwiseInterimNonintegrability
 import MathEconLibTest.GameTheory.RockPaperScissors
+import MathEconLibTest.GameTheory.ShapleyOperator
 import MathEconLibTest.GameTheory.StateOutcomeEvaluation
 import MathEconLibTest.GameTheory.StationaryEvaluation
 import MathEconLibTest.GameTheory.StationaryEvaluationPublicImport

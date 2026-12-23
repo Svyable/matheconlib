@@ -115,6 +115,7 @@ public import MathEconLib.GameTheory.Strategic.Mixed.Minimax
 public import MathEconLib.GameTheory.Strategic.Outcome
 public import MathEconLib.GameTheory.Strategic.OutcomeIncentives
 public import MathEconLib.GameTheory.Strategic.PerformanceDifference
+public import MathEconLib.GameTheory.Strategic.ShapleyOperator
 public import MathEconLib.GameTheory.Strategic.StationaryEvaluation
 public import MathEconLib.GameTheory.Strategic.StochasticContinuation
 public import MathEconLib.GeneralEquilibrium.PureExchange
