@@ -133,6 +133,7 @@ import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistStochasticDominance
 import MathEconLibTest.Probability.FiniteConcentration
 import MathEconLibTest.Probability.FiniteMixturePublicImport
+import MathEconLibTest.Probability.PolicyReversal
 import MathEconLibTest.Probability.ScoreRegretTotalVariation
 import MathEconLibTest.Probability.ScoreRegretTotalVariationAxioms
 import MathEconLibTest.Probability.TiltIdentity

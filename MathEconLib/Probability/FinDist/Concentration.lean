@@ -32,6 +32,14 @@ namespace MathEconLib.Probability.FinDist
 
 variable {α : Type*} [Fintype α]
 
+/-- Event probability depends only on which outcomes the event contains, not on the
+decidability instance used to compute it. -/
+lemma probEvent_congr (d : FinDist α) {e e' : Set α} [DecidablePred (· ∈ e)]
+    [DecidablePred (· ∈ e')] (h : ∀ a, a ∈ e ↔ a ∈ e') :
+    d.probEvent e = d.probEvent e' := by
+  rw [probEvent_eq_sum_ite, probEvent_eq_sum_ite]
+  exact Finset.sum_congr rfl fun a _ => if_congr (h a) rfl rfl
+
 /-- A payoff bounded on the support satisfies the finite Hoeffding
 moment bound, with the variance proxy equal to one quarter width squared. -/
 theorem expect_exp_centered_le (d : FinDist α) (X : α → ℝ) {l u : ℝ}
@@ -42,9 +50,9 @@ theorem expect_exp_centered_le (d : FinDist α) (X : α → ℝ) {l u : ℝ}
   letI : MeasurableSpace α := ⊤
   letI : MeasurableSingletonClass α := ⟨fun _ => trivial⟩
   have hw : l ≤ u := by
-    obtain ⟨a,ha⟩ := d.exists_pmf_pos
-    exact (hX a (by simp [FinDist.support,ha])).1.trans
-      (hX a (by simp [FinDist.support,ha])).2
+    obtain ⟨a, ha⟩ := d.exists_pmf_pos
+    have haS : a ∈ d.support := by simpa [FinDist.support] using ha
+    exact (hX a haS).1.trans (hX a haS).2
   have hae : ∀ᵐ a ∂d.toMeasure, X a ∈ Set.Icc l u := by
     rw [MeasureTheory.ae_iff, d.toMeasure_apply (by trivial)]
     suffices hz : d.probEvent {a | ¬ X a ∈ Set.Icc l u} = 0 by
@@ -54,11 +62,12 @@ theorem expect_exp_centered_le (d : FinDist α) (X : α → ℝ) {l u : ℝ}
     apply Finset.sum_eq_zero
     intro a _
     by_cases ha : X a ∈ Set.Icc l u
-    · simp [ha]
-    · have hn : ¬ 0 < d.pmf a := fun hp =>
-        ha (hX a (by simp [FinDist.support,hp]))
-      have hz : d.pmf a = 0 := le_antisymm (le_of_not_gt hn) (d.nonneg a)
-      simp [ha, ← pmf_eq_coe, hz]
+    · rw [if_neg (by rw [Set.mem_ofPred_eq]; exact not_not_intro ha)]
+    · have hz : d a = 0 := by
+        by_contra hne
+        have hp : 0 < d.pmf a := lt_of_le_of_ne (d.nonneg a) (Ne.symm hne)
+        exact ha (hX a (by simpa [FinDist.support] using hp))
+      simp [hz]
   have hg := ProbabilityTheory.hasSubgaussianMGF_of_mem_Icc
     (μ := d.toMeasure) (X := X) measurable_from_top.aemeasurable hae
   have hm := hg.mgf_le t
@@ -78,10 +87,10 @@ theorem probEvent_ge_le_exp_moment (d : FinDist α) (X : α → ℝ)
   intro a _
   rw [smul_eq_mul]
   by_cases ha : z ≤ X a
-  · simp only [Set.mem_setOf_eq, ha, ite_true]
+  · simp only [Set.mem_ofPred_eq, ha, ite_true]
     exact mul_le_mul_of_nonneg_left
       (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left ha ht)) (d.nonneg a)
-  · simp only [Set.mem_setOf_eq, ha, ite_false, zero_mul]
+  · simp only [Set.mem_ofPred_eq, ha, ite_false, zero_mul]
     exact mul_nonneg (d.nonneg a) (Real.exp_pos _).le
 
 /-- A positive deviation from the mean of a bounded finite payoff has a
@@ -106,7 +115,7 @@ theorem probEvent_upper_tail_bounded (d : FinDist α) (X : α → ℝ)
       congr 1
       dsimp [t,c]
       field_simp
-      <;> ring
+      ring
 
 
 /-- A policy with nonnegative expected payoff advantage can still lose in
@@ -119,16 +128,16 @@ theorem probEvent_payoff_reversal_le (d : FinDist α) (X : α → ℝ)
     d.probEvent {a | X a ≤ 0} ≤
       Real.exp (-2*(d.expect X)^2/(u-l)^2) := by
   have hneg : d.expect (fun a => -X a) = -d.expect X := by
-    simp [expect_eq_sum,smul_neg,Finset.sum_neg_distrib]
+    simp [expect_eq_sum, Finset.sum_neg_distrib]
   have h := probEvent_upper_tail_bounded d (fun a => -X a)
     (l := -u) (u := -l) (z := d.expect X)
     (fun a ha => ⟨neg_le_neg (hX a ha).2,neg_le_neg (hX a ha).1⟩)
     (neg_lt_neg hlu) hmean
   rw [hneg,show -l - -u = u-l by ring] at h
-  have he : {a | d.expect X ≤ -X a - -d.expect X} = {a | X a ≤ 0} := by
-    ext a
-    simp only [Set.mem_setOf_eq]
+  have he : ∀ a, a ∈ {a | X a ≤ 0} ↔ a ∈ {a | d.expect X ≤ -X a - -d.expect X} := by
+    intro a
+    simp only [Set.mem_ofPred_eq]
     constructor <;> intro hh <;> linarith
-  rwa [he] at h
+  exact (probEvent_congr d he).trans_le h
 
 end MathEconLib.Probability.FinDist
