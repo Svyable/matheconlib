@@ -60,6 +60,7 @@ public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BlackwellGarbling
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
+public import MathEconLib.Decision.SharedLawQuadratic
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder
 public import MathEconLib.DynamicProgramming.BellmanOperator
