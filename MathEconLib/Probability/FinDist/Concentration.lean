@@ -108,4 +108,27 @@ theorem probEvent_upper_tail_bounded (d : FinDist α) (X : α → ℝ)
       field_simp
       <;> ring
 
+
+/-- A policy with nonnegative expected payoff advantage can still lose in
+a realized state; this bounds that reversal probability, using only the
+support width of the statewise payoff difference. No independence between
+the two policies' payoffs is required. -/
+theorem probEvent_payoff_reversal_le (d : FinDist α) (X : α → ℝ)
+    {l u : ℝ} (hX : ∀ a ∈ d.support, l ≤ X a ∧ X a ≤ u)
+    (hlu : l < u) (hmean : 0 ≤ d.expect X) :
+    d.probEvent {a | X a ≤ 0} ≤
+      Real.exp (-2*(d.expect X)^2/(u-l)^2) := by
+  have hneg : d.expect (fun a => -X a) = -d.expect X := by
+    simp [expect_eq_sum,smul_neg,Finset.sum_neg_distrib]
+  have h := probEvent_upper_tail_bounded d (fun a => -X a)
+    (l := -u) (u := -l) (z := d.expect X)
+    (fun a ha => ⟨neg_le_neg (hX a ha).2,neg_le_neg (hX a ha).1⟩)
+    (neg_lt_neg hlu) hmean
+  rw [hneg,show -l - -u = u-l by ring] at h
+  have he : {a | d.expect X ≤ -X a - -d.expect X} = {a | X a ≤ 0} := by
+    ext a
+    simp only [Set.mem_setOf_eq]
+    constructor <;> intro hh <;> linarith
+  rwa [he] at h
+
 end MathEconLib.Probability.FinDist
