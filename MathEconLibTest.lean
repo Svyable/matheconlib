@@ -43,6 +43,7 @@ import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.ContractTheory.HiddenAction
 import MathEconLibTest.ContractTheory.HiddenActionExamples
 import MathEconLibTest.Decision.Compatibility
+import MathEconLibTest.Decision.EntropicCertaintyEquivalent
 import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.RiskAversionExamples
@@ -147,6 +148,7 @@ import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistExpectSub
 import MathEconLibTest.Probability.FinDistIncreasingConcave
 import MathEconLibTest.Probability.FinDistKernelCompatibility
+import MathEconLibTest.Probability.FinDistKullbackLeiblerPublicImport
 import MathEconLibTest.Probability.FinDistLorenz
 import MathEconLibTest.Probability.FinDistMapPublicImport
 import MathEconLibTest.Probability.FinDistMixtureComposition

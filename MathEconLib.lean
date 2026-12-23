@@ -60,6 +60,7 @@ public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.ContractTheory.HiddenAction
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.Continuity
+public import MathEconLib.Decision.EntropicCertaintyEquivalent
 public import MathEconLib.Decision.ExpectedUtility
 public import MathEconLib.Decision.Independence
 public import MathEconLib.Decision.Lottery
@@ -214,6 +215,7 @@ public import MathEconLib.Probability.FinDist.Convex
 public import MathEconLib.Probability.FinDist.Expect
 public import MathEconLib.Probability.FinDist.IncreasingConcave
 public import MathEconLib.Probability.FinDist.Kernel
+public import MathEconLib.Probability.FinDist.KullbackLeibler
 public import MathEconLib.Probability.FinDist.Lorenz
 public import MathEconLib.Probability.FinDist.Map
 public import MathEconLib.Probability.FinDist.Measure
