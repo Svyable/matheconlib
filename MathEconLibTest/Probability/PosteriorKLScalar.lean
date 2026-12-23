@@ -23,7 +23,7 @@ theorem log_chord {t r : ℝ} (ht : 1 < t) (hr : 1 ≤ r) (hrt : r ≤ t) :
   have hw1 : w ≤ 1 := (div_le_one hden).mpr (by linarith)
   have hpoint : (1 - w) * 1 + w * t = r := by
     dsimp [w]
-    field_simp [ne_of_gt hden] <;> ring
+    field_simp [ne_of_gt hden]; ring
   have hc := strictConcaveOn_log_Ioi.concaveOn.2
     (show (1 : ℝ) ∈ Set.Ioi 0 by exact Set.mem_Ioi.mpr (by norm_num))
     (show t ∈ Set.Ioi 0 by exact Set.mem_Ioi.mpr (lt_trans zero_lt_one ht))
