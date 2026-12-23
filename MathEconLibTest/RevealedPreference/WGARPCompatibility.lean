@@ -198,3 +198,27 @@ example : Continuous (fun q : ℝ × ℝ =>
   have hi' : i = false := by simpa [singletonCoalition] using hi
   subst i
   exact continuous_id
+
+/-! ### Counterfactual unit-price purchases -/
+
+example {n : ℕ} {T : Type*} (D : Dataset n T) (hD : WGARP D) (x : Bundle n)
+    (hx : Nonnegative x) (h : ∀ t, ∑ i, D.choice t i < ∑ i, x i) :
+    WGARP (D.withUnitPurchase x hx) ↔
+      ∀ t, expenditure D t (D.choice t) < expenditure D t x :=
+  wgarp_withUnitPurchase_iff D hD x hx h
+
+example {n : ℕ} {T : Type*} [Finite T] [NeZero n] (D : Dataset n T) (hD : WGARP D) (w : ℝ)
+    (h : ∀ t, ∑ i, D.choice t i < w) :
+    (∃ (x : Bundle n) (hx : Nonnegative x), ∑ i, x i = w ∧ WGARP (D.withUnitPurchase x hx)) ↔
+      ∀ I : Finset T, I.card ≤ n → ∃ x : Bundle n, Nonnegative x ∧ ∑ i, x i = w ∧
+        ∀ t ∈ I, expenditure D t (D.choice t) < expenditure D t x :=
+  exists_wgarp_withUnitPurchase_iff D hD w h
+
+example {n : ℕ} (hn : 3 ≤ n) :
+    ∃ (D : Dataset n (Fin n)) (w : ℝ), WGARP D ∧
+      (∀ i, ∑ j, D.choice i j < w) ∧
+      (∀ (x : Bundle n) (hx : Nonnegative x), ∑ j, x j = w →
+        ¬ WGARP (D.withUnitPurchase x hx)) ∧
+      ∀ k, ∃ x : Bundle n, Nonnegative x ∧ ∑ j, x j = w ∧
+        ∀ i, i ≠ k → expenditure D i (D.choice i) < expenditure D i x :=
+  exists_minimal_empty_unit_demand hn

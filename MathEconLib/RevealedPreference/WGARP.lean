@@ -10,6 +10,7 @@ public import MathEconLib.RevealedPreference.WGARP.Pairwise
 public import MathEconLib.RevealedPreference.WGARP.FiniteCMU
 public import MathEconLib.RevealedPreference.WGARP.Characterization
 public import MathEconLib.RevealedPreference.WGARP.Choice
+public import MathEconLib.RevealedPreference.WGARP.Counterfactual
 
 /-!
 # Finite WGARP rationalization
@@ -24,6 +25,7 @@ pair and combines the resulting utilities through finite minima and maxima.
 WGARP to GARP on two observations. `FiniteCMU` supplies finite coalition evaluation,
 `Characterization` assembles the rationalizer, and `Choice` expresses observed
 membership using the existing choice-function API. These preferences may be cyclic.
+`Counterfactual` tests whether a proposed unit-price purchase keeps the data WGARP.
 
 See `docs/WGARP.md` for the exact scope and source attribution.
 -/
