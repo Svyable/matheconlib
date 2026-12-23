@@ -59,6 +59,8 @@ public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BinaryLoss
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.Information
+public import MathEconLib.Decision.PaidReview
+public import MathEconLib.Decision.ReviewExperiment
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
