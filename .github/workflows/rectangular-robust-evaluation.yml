@@ -26,6 +26,7 @@ jobs:
         with:
           build: false
           test: false
+          lint: false
       - name: Kernel and public-import regression audit
         run: |
           set -euo pipefail
