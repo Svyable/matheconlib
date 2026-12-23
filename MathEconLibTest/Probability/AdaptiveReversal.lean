@@ -22,8 +22,8 @@ example : AdaptivePlay.probTotalLe (AdaptivePlay.done : AdaptivePlay (Fin 2) 0) 
 
 -- Two periods. The second period's law and gain are chosen after seeing the first outcome; only
 -- the conditional mean floor `1/4` and the range `[-1, 1]` are assumed.
-example (d₁ : FinDist (Fin 2)) (g₁ : Fin 2 → ℝ) (d₂ : Fin 2 → FinDist (Fin 3))
-    (g₂ : Fin 2 → Fin 3 → ℝ) (h₁ : ∀ b, -1 ≤ g₁ b ∧ g₁ b ≤ 1)
+example (d₁ : FinDist (Fin 2)) (g₁ : Fin 2 → ℝ) (d₂ : Fin 2 → FinDist (Fin 2))
+    (g₂ : Fin 2 → Fin 2 → ℝ) (h₁ : ∀ b, -1 ≤ g₁ b ∧ g₁ b ≤ 1)
     (h₂ : ∀ b c, -1 ≤ g₂ b c ∧ g₂ b c ≤ 1) (m₁ : 1 / 4 ≤ d₁.expect g₁)
     (m₂ : ∀ b, 1 / 4 ≤ (d₂ b).expect (g₂ b)) :
     AdaptivePlay.probTotalLe

@@ -156,8 +156,8 @@ likelihood ratio `q a / p a` over the support of `p`. The minimal control budget
 def maxHonestShare (p q : FinDist α) : ℝ :=
   p.support.inf' (support_nonempty_of_finDist p) fun a => q.pmf a / p.pmf a
 
-/-- The one-sided tilt condition holds for a nonnegative share exactly up to `maxHonestShare`. -/
-theorem forall_mul_le_iff_le_maxHonestShare {t : ℝ} (ht : 0 ≤ t) (p q : FinDist α) :
+/-- The one-sided tilt condition `t * p ≤ q` holds exactly when `t ≤ maxHonestShare p q`. -/
+theorem forall_mul_le_iff_le_maxHonestShare {t : ℝ} (p q : FinDist α) :
     (∀ a, t * p.pmf a ≤ q.pmf a) ↔ t ≤ maxHonestShare p q := by
   constructor
   · intro h
@@ -176,7 +176,7 @@ theorem maxHonestShare_nonneg (p q : FinDist α) : 0 ≤ maxHonestShare p q :=
 
 /-- The largest honest share is at most one: no target keeps more than all of the honest mass. -/
 theorem maxHonestShare_le_one (p q : FinDist α) : maxHonestShare p q ≤ 1 := by
-  have h := (forall_mul_le_iff_le_maxHonestShare (maxHonestShare_nonneg p q) p q).mpr le_rfl
+  have h := (forall_mul_le_iff_le_maxHonestShare p q).mpr le_rfl
   have hsum : maxHonestShare p q * ∑ a, p.pmf a ≤ ∑ a, q.pmf a := by
     rw [Finset.mul_sum]
     exact Finset.sum_le_sum fun a _ => h a
@@ -189,7 +189,7 @@ theorem exists_mixture_eq_iff_le_maxHonestShare (t : unitInterval) (ht : (t : �
     (p q : FinDist α) :
     (∃ r : FinDist α, FinDist.mixture t p r = q) ↔ (t : ℝ) ≤ maxHonestShare p q := by
   rw [exists_mixture_eq_iff t ht p q]
-  exact forall_mul_le_iff_le_maxHonestShare t.2.1 p q
+  exact forall_mul_le_iff_le_maxHonestShare p q
 
 /-- Keeping a share `τ ≤ 1` of every honest probability moves the distribution by at most
 `1 - τ` in total variation. -/
@@ -215,13 +215,13 @@ reaches `q`, namely `1 - maxHonestShare p q`, is at least `tvDist p q`. -/
 theorem tvDist_le_one_sub_maxHonestShare (p q : FinDist α) :
     tvDist p q ≤ 1 - maxHonestShare p q :=
   tvDist_le_one_sub_of_forall_mul_le (maxHonestShare_le_one p q)
-    ((forall_mul_le_iff_le_maxHonestShare (maxHonestShare_nonneg p q) p q).mpr le_rfl)
+    ((forall_mul_le_iff_le_maxHonestShare p q).mpr le_rfl)
 
 /-- No budget is needed exactly when the target is the honest distribution. -/
 theorem maxHonestShare_eq_one_iff (p q : FinDist α) : maxHonestShare p q = 1 ↔ p = q := by
   constructor
   · intro h1
-    have h := (forall_mul_le_iff_le_maxHonestShare (maxHonestShare_nonneg p q) p q).mpr le_rfl
+    have h := (forall_mul_le_iff_le_maxHonestShare p q).mpr le_rfl
     rw [h1] at h
     have hle : ∀ a ∈ Finset.univ, p.pmf a ≤ q.pmf a := fun a _ => by
       have ha := h a

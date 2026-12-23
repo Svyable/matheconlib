@@ -157,14 +157,14 @@ theorem guessValue_binaryExperiment (p q : FinDist X) :
 def coinSignalZero : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 4 / 5 else 1 / 5, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Coin, state `1`. -/
 def coinSignalOne : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 1 / 5 else 4 / 5, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Erasure channel, state `0`: the signal reveals the state (outcome `0`) with probability
