@@ -1,0 +1,47 @@
+name: Sparse welfare comparison certificate
+on:
+  push:
+    branches: ['research/welfare-adjacent-certificates']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Certify sparse comparison and cycle witnesses
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake build MathEconLibExamples.Welfare.AdjacentRepair
+          lake env lean -DwarningAsError=true MathEconLibExamples/Welfare/AdjacentRepair.lean
+          lake env leanchecker --verbose MathEconLibExamples.Welfare.AdjacentRepair
+          cat > /tmp/AdjacentRepairAxioms.lean <<'EOF'
+          import MathEconLibExamples.Welfare.AdjacentRepair
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.all_comparisons_iff_adjacent
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.feasible_iff_adjacent
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_cycle_budget_independent
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_cycle_rate_le
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_zero_span_infeasible
+          EOF
+          lake env lean /tmp/AdjacentRepairAxioms.lean | tee /tmp/adjacent-axioms.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/adjacent-axioms.log').read()
+          audits = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", text)
+          assert len(audits) == 5, audits
+          for name, axioms in audits:
+              assert set(x.strip() for x in axioms.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print("AXIOM AUDIT PASS", len(audits))
+          PY
