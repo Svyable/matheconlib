@@ -47,7 +47,7 @@ namespace MarkovChain.ZeroVariance
 
 universe u
 
-variable {S : Type*} [Fintype S]
+variable {S : Type*} [Fintype S] [DecidableEq S]
 
 @[expose] public section
 
@@ -72,12 +72,15 @@ variable {P : Matrix S S ℝ} {π : S → ℝ}
 private abbrev Reach (P : Matrix S S ℝ) : S → S → Prop :=
   Relation.ReflTransGen fun a b ↦ 0 < P a b
 
+omit [DecidableEq S] in
 private theorem stat_apply (hπ : IsStationary P π) (j : S) : ∑ i, π i * P i j = π j :=
   congrFun hπ.2.2 j
 
+omit [DecidableEq S] in
 private theorem mulVec_apply' (h : S → ℝ) (i : S) : P.mulVec h i = ∑ j, P i j * h j := rfl
 
 /-- Stationarity: the `π`-mean of `P f` is the `π`-mean of `f`. -/
+omit [DecidableEq S] in
 private theorem sum_mul_sum_eq (hπ : IsStationary P π) (f : S → ℝ) :
     ∑ i, π i * ∑ j, P i j * f j = ∑ j, π j * f j := by
   simp_rw [mul_sum, ← mul_assoc]
@@ -85,6 +88,7 @@ private theorem sum_mul_sum_eq (hπ : IsStationary P π) (f : S → ℝ) :
   refine sum_congr rfl fun j _ ↦ ?_
   rw [← sum_mul, stat_apply hπ j]
 
+omit [DecidableEq S] in
 private theorem sum_congr_pos {w f g : S → ℝ} (hw : ∀ a, 0 ≤ w a)
     (h : ∀ a, 0 < w a → f a = g a) : ∑ a, w a * f a = ∑ a, w a * g a := by
   refine sum_congr rfl fun a _ ↦ ?_
@@ -92,12 +96,14 @@ private theorem sum_congr_pos {w f g : S → ℝ} (hw : ∀ a, 0 ≤ w a)
   · rw [← h0, zero_mul, zero_mul]
   · rw [h a hp]
 
+omit [DecidableEq S] in
 private theorem eq_of_sum_eq_of_le {w f g : S → ℝ} (hw : ∀ a, 0 ≤ w a) (hle : ∀ a, f a ≤ g a)
     (he : ∑ a, w a * f a = ∑ a, w a * g a) {a : S} (ha : 0 < w a) : f a = g a := by
   have hall := (sum_eq_sum_iff_of_le fun b _ ↦
     mul_le_mul_of_nonneg_left (hle b) (hw b)).mp he a (mem_univ a)
   exact mul_left_cancel₀ ha.ne' hall
 
+omit [DecidableEq S] in
 private theorem sum_mul_eq_zero_iff {w f : S → ℝ} (hw : ∀ a, 0 ≤ w a) (hf : ∀ a, 0 ≤ f a) :
     ∑ a, w a * f a = 0 ↔ ∀ a, 0 < w a → f a = 0 := by
   rw [sum_eq_zero_iff_of_nonneg fun a _ ↦ mul_nonneg (hw a) (hf a)]
@@ -145,6 +151,7 @@ private theorem reach_back (hP : P ∈ Matrix.rowStochastic ℝ S) (hπ : IsStat
           (fun l _ ↦ mul_nonneg (hPn i l) (hf0 l)) (mem_univ j)
   linarith
 
+omit [DecidableEq S] in
 private theorem exists_walk_of_reach (c : S → ℝ) {i k : S} (h : Reach P i k) :
     ∃ s, SupportWalk P c i k s := by
   induction h with
@@ -153,6 +160,7 @@ private theorem exists_walk_of_reach (c : S → ℝ) {i k : S} (h : Reach P i k)
     obtain ⟨s, hs⟩ := ih
     exact ⟨_, SupportWalk.tail hs hbc⟩
 
+omit [DecidableEq S] in
 private theorem walk_trans {c : S → ℝ} {i j k : S} {s t : ℝ}
     (h₁ : SupportWalk P c i j s) (h₂ : SupportWalk P c j k t) :
     SupportWalk P c i k (s + t) := by
@@ -298,7 +306,7 @@ theorem sum_stepCovariance_pos_of_walk (hP : P ∈ Matrix.rowStochastic ℝ S) {
 
 end
 
-variable [DecidableEq S] [MeasurableSpace S] [DiscreteMeasurableSpace S]
+variable [MeasurableSpace S] [DiscreteMeasurableSpace S]
 
 omit [DecidableEq S] in
 private theorem measurable_centredSum' {Ω : Type*} [MeasurableSpace Ω] {X : ℕ → Ω → S}
