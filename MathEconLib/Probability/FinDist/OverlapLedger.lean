@@ -756,3 +756,13 @@ theorem signedWeights_counterexample :
 end FinDist
 
 end MathEconLib.Probability
+
+-- TEMP-AXIOM-AUDIT (reverted after CI log capture; not part of the library)
+#print axioms MathEconLib.Probability.FinDist.probEvent_eventCount_pos_eq_sum
+#print axioms MathEconLib.Probability.FinDist.reciprocalLedger_le_probEvent_eventCount_pos
+#print axioms MathEconLib.Probability.FinDist.globalSecondMoment_le_reciprocalLedger
+#print axioms MathEconLib.Probability.FinDist.globalSecondMoment_le_probEvent_iUnion_of_static
+#print axioms MathEconLib.Probability.FinDist.globalSecondMoment_le_probEvent_eventCount_pos
+#print axioms MathEconLib.Probability.FinDist.probEvent_iUnion_ge_sum_sq_div_overlap
+#print axioms MathEconLib.Probability.FinDist.twoCluster_globalSecondMoment_lt_reciprocalLedger
+#print axioms MathEconLib.Probability.FinDist.signedWeights_counterexample
