@@ -222,6 +222,7 @@ public import MathEconLib.Probability.FinDist.Map
 public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.MonotoneTransition
 public import MathEconLib.Probability.FinDist.ObservableMixture
+public import MathEconLib.Probability.FinDist.PathDivergence
 public import MathEconLib.Probability.FinDist.Pinsker
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
