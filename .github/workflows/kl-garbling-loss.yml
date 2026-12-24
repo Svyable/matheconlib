@@ -40,7 +40,7 @@ jobs:
           lake env leanchecker -v MathEconLib.Probability.FinDist.KullbackLeiblerGarbling
           python3 - <<'PY'
           import re
-          expected = {'garblingPosterior_pmf_of_pos','garblingPosterior_mass','support_subset_swap_iff','klDiv_swap','klDiv_garbling_decomposition','klDiv_finMixture_le'}
+          expected = {'garblingPosterior_pmf_of_pos','garblingPosterior_mass','support_subset_swap_iff','klDiv_swap','klDiv_garbling_decomposition','klDiv_finMixture_le','garbling_support','klDivReal_garbling_decomposition','klDiv_finMixture_eq_iff'}
           rows = re.findall(r"'MathEconLib\.Probability\.FinDist\.(\w+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
           for n,a in rows:
