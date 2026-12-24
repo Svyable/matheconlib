@@ -5,8 +5,8 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLib.Probability.FinDist.ZeroVariance
-import Mathlib.Tactic.NormNum
+public import MathEconLib.Probability.FinDist.ZeroVariance
+public import Mathlib.Tactic.NormNum
 
 /-!
 # Tests for zero long-run variance
