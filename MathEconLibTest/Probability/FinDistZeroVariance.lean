@@ -86,7 +86,9 @@ theorem train_zeroCirculation : ZeroCirculation (FinDist.pure false) train fun i
 creates no variance. -/
 theorem flip_longRunVariance (μ : FinDist Bool) (v : Bool → ℝ) :
     longRunVariance μ (fun i ↦ FinDist.pure (!i)) v = 0 := by
-  simp [longRunVariance, stepVariance, expect_pure, expect_const]
+  have hz : stepVariance (fun i ↦ FinDist.pure (!i)) v = fun _ ↦ (0 : ℝ) :=
+    funext fun i ↦ by simp [stepVariance, expect_pure]
+  rw [longRunVariance, hz, expect_const]
 
 end
 
