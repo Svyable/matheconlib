@@ -105,7 +105,7 @@ theorem pathPayment_feasible {cap : G → ℝ}
     (h : Quiver.HasNoNegativeCycle (edgeWeight label earn net line rate cap)) :
     Feasible label earn net line rate (pathPayment label earn net line rate cap) ∧
       pathPayment label earn net line rate cap ≤ cap := by
-  let w := edgeWeight label earn net line rate cap
+  let w : ∀ {a b : Vertex label earn}, (a ⟶ b) → ℝ := edgeWeight label earn net line rate cap
   have hz := h.pathPotential_self (Vertex.anchor : Vertex label earn)
   have he {a b : Vertex label earn} (e : a ⟶ b) :
       Quiver.pathPotential w Vertex.anchor b - Quiver.pathPotential w Vertex.anchor a ≤ w e :=
@@ -212,7 +212,7 @@ Earnings 0,1,2,3, label A,B,B,A, net incomes 0,0,100,1.
 Both within-label schedules are nondecreasing, but A to B requires
 pay B ≥ pay A and B to A requires pay A ≥ pay B+99. -/
 example : ¬ ∃ pay : Bool → ℝ,
-    Feasible (fun i : Fin 4 ↦ i = 1 || i = 2) (fun i ↦ (i.val:ℝ))
+    Feasible (fun i : Fin 4 ↦ decide (i = 1 ∨ i = 2)) (fun i ↦ (i.val:ℝ))
       (fun i ↦ if i = 2 then 100 else if i = 3 then 1 else 0) 0 0 pay := by
   rintro ⟨pay,h⟩
   have h1 := h.2.2 0 1 (by norm_num)
