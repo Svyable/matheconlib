@@ -1,0 +1,52 @@
+name: Canonical gap ledger replay
+on:
+  push:
+    branches:
+      - research/bellman-gap-ledger
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanGapLedger.lean
+      - MathEconLibTest/DynamicProgramming/BellmanGapLedger.lean
+      - .github/workflows/bellman-gap-ledger.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay gap ledger and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanGapLedger.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanGapLedger.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.DynamicProgramming.BellmanGapLedger
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanGapLedger
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanGapLedger
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['policyStatePrice_fixed','policyStatePrice_nonneg','one_le_policyStatePrice_self','policyValue_stateReward_eq_sum','sum_policyStatePrice','canonicalActionGap_nonneg','optimalValue_sub_policyValue_eq_gapLedger','optimalValue_eq_policyValue_at_iff','prices_exact','unreachable_mistake']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all ten named endpoints audited')
+          PY
