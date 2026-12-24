@@ -79,8 +79,8 @@ private theorem stat_apply (hπ : IsStationary P π) (j : S) : ∑ i, π i * P i
 omit [DecidableEq S] in
 private theorem mulVec_apply' (h : S → ℝ) (i : S) : P.mulVec h i = ∑ j, P i j * h j := rfl
 
-/-- Stationarity: the `π`-mean of `P f` is the `π`-mean of `f`. -/
 omit [DecidableEq S] in
+/-- Stationarity: the `π`-mean of `P f` is the `π`-mean of `f`. -/
 private theorem sum_mul_sum_eq (hπ : IsStationary P π) (f : S → ℝ) :
     ∑ i, π i * ∑ j, P i j * f j = ∑ j, π j * f j := by
   simp_rw [mul_sum, ← mul_assoc]
@@ -151,7 +151,7 @@ private theorem reach_back (hP : P ∈ Matrix.rowStochastic ℝ S) (hπ : IsStat
           (fun l _ ↦ mul_nonneg (hPn i l) (hf0 l)) (mem_univ j)
   linarith
 
-omit [DecidableEq S] in
+omit [Fintype S] [DecidableEq S] in
 private theorem exists_walk_of_reach (c : S → ℝ) {i k : S} (h : Reach P i k) :
     ∃ s, SupportWalk P c i k s := by
   induction h with
@@ -160,7 +160,7 @@ private theorem exists_walk_of_reach (c : S → ℝ) {i k : S} (h : Reach P i k)
     obtain ⟨s, hs⟩ := ih
     exact ⟨_, SupportWalk.tail hs hbc⟩
 
-omit [DecidableEq S] in
+omit [Fintype S] [DecidableEq S] in
 private theorem walk_trans {c : S → ℝ} {i j k : S} {s t : ℝ}
     (h₁ : SupportWalk P c i j s) (h₂ : SupportWalk P c j k t) :
     SupportWalk P c i k (s + t) := by
