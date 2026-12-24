@@ -1,0 +1,67 @@
+name: Global entropy budget (dynamic Gibbs tilt)
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'MathEconLib/DynamicProgramming/DynamicGibbsTilt.lean'
+      - 'MathEconLibTest/DynamicProgramming/DynamicGibbsTilt*.lean'
+      - '.github/workflows/global-entropy-budget.yml'
+  pull_request:
+    paths:
+      - 'MathEconLib/DynamicProgramming/DynamicGibbsTilt.lean'
+      - 'MathEconLibTest/DynamicProgramming/DynamicGibbsTilt*.lean'
+      - '.github/workflows/global-entropy-budget.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Kernel, public-import and axiom audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          mods=""
+          tests=""
+          for m in MathEconLib.DynamicProgramming.DynamicGibbsTilt; do
+            f="$(echo "$m" | tr . /).lean"
+            if [ -f "$f" ]; then mods="$mods $m"; fi
+          done
+          for m in MathEconLibTest.DynamicProgramming.DynamicGibbsTilt; do
+            f="$(echo "$m" | tr . /).lean"
+            if [ -f "$f" ]; then tests="$tests $m"; fi
+          done
+          files=""
+          for m in $mods $tests; do files="$files $(echo "$m" | tr . /).lean"; done
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' $files; then exit 1; fi
+          lake build $mods $tests
+          for f in $files; do lake env lean -DwarningAsError=true "$f"; done
+          : > audit.log
+          for m in $tests; do
+            f="$(echo "$m" | tr . /)Axioms.lean"
+            lake env lean -DwarningAsError=true "$f" | tee -a audit.log
+          done
+          for m in $mods; do lake env leanchecker -v "$m"; done
+          python3 - <<'PY'
+          import re
+          txt = open('audit.log').read()
+          rows = re.findall(r"'([\w.]+)' depends on axioms: \[([^\]]*)\]", txt)
+          bad = [l for l in txt.splitlines() if 'does not depend on any axioms' not in l and 'depends on axioms' not in l and l.strip()]
+          assert rows, txt
+          for n, a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, (n, a)
+          print(f"{len(rows)} declarations audited; standard axioms only")
+          PY
+      - name: Root import
+        run: lake build MathEconLib
