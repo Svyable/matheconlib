@@ -136,13 +136,13 @@ theorem card_mul_le_welfareGap (μ : FinDist (Bits n)) (p : Bits n) (π : Bits n
 
 /-- The input space has `2ⁿ` states. -/
 theorem card_bits (n : ℕ) : Fintype.card (Bits n) = 2 ^ n := by
-  simp [Bits, Fintype.card_fun, ZMod.card]
+  simp [Bits, ZMod.card]
 
 /-- Under the uniform distribution the gap is the misclassified share of states. -/
 theorem welfareGap_uniform (p : Bits n) (π : Bits n → Bool) :
     welfareGap FinDist.uniform p π = ((misclassified p π).card : ℝ) / 2 ^ n := by
   rw [welfareGap_eq_sum, div_eq_mul_inv]
-  simp [FinDist.uniform_pmf, card_bits]
+  simp
 
 /-! ### Affine first-match rule lists -/
 
@@ -213,7 +213,7 @@ theorem inv_two_pow_le_welfareGap_uniform (A : ι → Bits n) (offset : ι → Z
     (hshort : 65536 * rules.length < xorDistance A p ^ 2) (d : Bool) :
     ((2 : ℝ) ^ n)⁻¹ ≤ welfareGap FinDist.uniform p (ruleListAction A offset rules d) :=
   minAtom_le_welfareGap A offset hp hspan rules hcov hshort d FinDist.uniform fun x ↦ by
-    simp [FinDist.uniform_pmf, card_bits]
+    simp
 
 /-! ### Coin-flip gap from the reflection polynomial -/
 
@@ -296,7 +296,7 @@ theorem misclassified_fraction_of_default (A : ι → Bits n) {p : Bits n} (hp :
     by_cases hx : evaluate A d rules x = target p x
     · rw [hx]
       simp
-    · rw [if_pos hx]
+    · rw [ite_eq_left hx]
       linarith [(error_mem_Icc (target p x) h0 h1).2,
         (error_mem_Icc (evaluate A d rules x) h0 h1).1]
   have hcount : ∑ x, AffineDecisionLists.error (target p x) (q x) ≤
@@ -441,7 +441,7 @@ theorem welfareGap_pure_zero_alwaysFalse (A : ι → Bits n) (offset : ι → ZM
     welfareGap (FinDist.pure 0) p (ruleListAction A offset (alwaysFalse (ι := ι)) d) = 0 := by
   rw [welfareGap_eq_sum]
   refine Finset.sum_eq_zero fun x hx ↦ ?_
-  rw [FinDist.pure_pmf, if_neg]
+  rw [FinDist.pure_pmf, ite_eq_right]
   rintro rfl
   simp [misclassified, ruleListAction_alwaysFalse, target, pairing] at hx
 
@@ -461,7 +461,7 @@ theorem wordVector_coordinate_of_not_mem (w : List (Fin n)) (i : Fin n) (hi : i 
     have h := ih hi.2
     simp only [wordVector, List.map_cons, List.sum_cons, Pi.add_apply] at h ⊢
     rw [h, add_zero]
-    simp [coordinateFeatures, Pi.single_apply, hi.1]
+    simp [coordinateFeatures, hi.1]
 
 /-- In the coordinate dictionary the all-ones parity needs every coordinate. -/
 theorem coordinate_distance (n : ℕ) :

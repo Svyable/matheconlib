@@ -18,7 +18,7 @@ linter.style.longLine = true
 
 # Bo Cowgill's affine decision-list lower bound (Apache-2.0), pinned to the
 # registered commit and consumed unchanged; see
-# MathEconLib/Decision/CompressedPolicy.lean. Mathlib stays last so its
+# MathEconLib/Decision/CompressedPolicyGap.lean. Mathlib stays last so its
 # pins take precedence over the donor's transitive requirements.
 [[require]]
 name = "affine-decision-lists"
