@@ -54,8 +54,12 @@ theorem expect_sub_le_tv_mul_of_span_le (p q : FinDist α) (f : α → ℝ) {d :
   let c := f i + d / 2
   let g := fun x ↦ f x - c
   have shift (D : FinDist α) : D.expect g = D.expect f - c := by
-    change D.expect (fun x ↦ f x - (fun _ : α ↦ c) x) = _
-    rw [D.expect_sub, D.expect_const]
+    have hg : g = fun x ↦ -c + f x := by
+      funext x
+      dsimp [g]
+      ring
+    rw [hg, D.expect_const_add]
+    ring
   rw [show p.expect f - q.expect f = p.expect g - q.expect g by
     rw [shift, shift]
     ring]
