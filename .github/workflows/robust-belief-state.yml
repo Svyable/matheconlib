@@ -1,14 +1,18 @@
-name: Robust belief-state control
+name: Robust and discounted belief-state control
 on:
   push:
     paths:
       - 'MathEconLib/DynamicProgramming/RobustBeliefState.lean'
       - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
+      - 'MathEconLib/DynamicProgramming/DiscountedBeliefState.lean'
+      - 'MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean'
       - '.github/workflows/robust-belief-state.yml'
   pull_request:
     paths:
       - 'MathEconLib/DynamicProgramming/RobustBeliefState.lean'
       - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
+      - 'MathEconLib/DynamicProgramming/DiscountedBeliefState.lean'
+      - 'MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean'
       - '.github/workflows/robust-belief-state.yml'
   workflow_dispatch:
 permissions:
@@ -31,16 +35,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
-          target=MathEconLib/DynamicProgramming/RobustBeliefState.lean
-          test=MathEconLibTest/DynamicProgramming/RobustBeliefState.lean
-          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target" "$test"; then exit 1; fi
-          lake build MathEconLib.DynamicProgramming.RobustBeliefState MathEconLibTest.DynamicProgramming.RobustBeliefState
-          lake env lean -DwarningAsError=true "$target"
-          lake env lean -DwarningAsError=true "$test" | tee audit.log
+          files="MathEconLib/DynamicProgramming/RobustBeliefState.lean MathEconLibTest/DynamicProgramming/RobustBeliefState.lean MathEconLib/DynamicProgramming/DiscountedBeliefState.lean MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean"
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' $files; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.RobustBeliefState MathEconLibTest.DynamicProgramming.RobustBeliefState MathEconLib.DynamicProgramming.DiscountedBeliefState MathEconLibTest.DynamicProgramming.DiscountedBeliefState
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/RobustBeliefState.lean
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/DiscountedBeliefState.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/RobustBeliefState.lean | tee audit.log
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean | tee -a audit.log
           lake env leanchecker -v MathEconLib.DynamicProgramming.RobustBeliefState
+          lake env leanchecker -v MathEconLib.DynamicProgramming.DiscountedBeliefState
           python3 - <<'PY'
           import re
-          expected = {'Model.abs_policyValue_withSignal_sub_le','Model.misspecifiedLoss_le','Model.misspecifiedLoss_le_discounted','gapWeight_one','MissedSupport.missedSupport_loss','Unreachable.lossless_not_sufficient'}
+          expected = {'Model.abs_policyValue_withSignal_sub_le','Model.misspecifiedLoss_le','Model.misspecifiedLoss_le_discounted','gapWeight_one','MissedSupport.missedSupport_loss','Unreachable.lossless_not_sufficient','Model.abs_bellman_sub_le','Model.eq_of_bellman_fixed','Model.abs_beliefValue_sub_beliefLimit_le','Model.bellman_beliefLimit','Model.policyLimit_le_beliefLimit','Model.policyLimit_stationaryPosteriorPolicy','Model.isGreatest_beliefLimit','Model.beliefLimit_sub_policyValue_posteriorPolicy_le'}
           rows = re.findall(r"'MathEconLib\.DynamicProgramming\.BeliefState\.([\w.]+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
           for n,a in rows:
