@@ -42,7 +42,7 @@ example : ¬ ∀ ℓ : Unit → ℝ, kraftSum ℓ ≤ 1 →
   exact absurd (h ℓ hK.le) (not_le.mpr hlt)
 
 -- Budget gap: a short literal description forces the coin-flip welfare gap.
-example {ι R : Type} [Fintype R] {n : ℕ} (A : ι → Bits n) (offset : ι → ZMod 2)
+example {ι R : Type} {n : ℕ} (A : ι → Bits n) (offset : ι → ZMod 2)
     {p : Bits n} (hp : p ≠ 0) {ρ : ℕ} (hρ : DistanceAtLeast A p ρ) (rule : R → Rule ι)
     (c : R → List Bool) (hdec : InformationTheory.IsUniquelyDecodable (Set.range c))
     (xs : List R) (hcov : Covers A offset (xs.map rule))
