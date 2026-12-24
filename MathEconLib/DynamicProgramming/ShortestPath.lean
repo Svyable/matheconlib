@@ -80,10 +80,10 @@ private theorem expect_add_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
 /-- Expectation of an affine difference, in the lambda form used below. -/
 private theorem expect_sub_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
     d.expect (fun t => f t - c * g t) = d.expect f - c * d.expect g := by
-  have h : (fun t => f t - c * g t) = f - c • g := by
+  have h : (fun t => c * g t) = c • g := by
     funext t
     simp [smul_eq_mul]
-  rw [h, FinDist.expect_sub, FinDist.expect_smul, smul_eq_mul]
+  rw [FinDist.expect_sub, h, FinDist.expect_smul, smul_eq_mul]
 
 /-- Expectation of a constant multiple, in the lambda form used below. -/
 private theorem expect_const_mul (d : FinDist S) (c : ℝ) (f : S → ℝ) :
@@ -141,7 +141,8 @@ theorem bellman_shift_le {v : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
     (hres : ∀ s ∉ C.exit, bellman M 1 v s - v s ≤ ε * C.cost s) (s : S) :
     bellman M 1 (fun t => v t + ε * C.potential t) s ≤ v s + ε * C.potential s := by
   by_cases hs : s ∈ C.exit
-  · exact (C.bellman_apply_of_mem_exit (v := fun t => v t + ε * C.potential t) hs).le
+  · exact (C.bellman_apply_of_mem_exit (M := M)
+      (v := fun t => v t + ε * C.potential t) hs).le
   · obtain ⟨a, ha, he⟩ := attained M 1 (fun t => v t + ε * C.potential t) s
     rw [he]
     have hexp : (M.row s a).expect (fun t => v t + ε * C.potential t)
@@ -152,6 +153,7 @@ theorem bellman_shift_le {v : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
       have hdrift := mul_le_mul_of_nonneg_left (C.drift s hs a ha) hε
       have hle := score_le_bellman M 1 v s ha
       have hres' := hres s hs
+      simp only [score, NNReal.coe_one, one_mul] at hle
       simp only [score, NNReal.coe_one, one_mul, hexp]
       linarith only [hdrift, hle, hres']
     exact hscore
@@ -162,7 +164,8 @@ theorem le_bellman_shift {v : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
     (hres : ∀ s ∉ C.exit, -(ε * C.cost s) ≤ bellman M 1 v s - v s) (s : S) :
     v s - ε * C.potential s ≤ bellman M 1 (fun t => v t - ε * C.potential t) s := by
   by_cases hs : s ∈ C.exit
-  · exact (C.bellman_apply_of_mem_exit (v := fun t => v t - ε * C.potential t) hs).ge
+  · exact (C.bellman_apply_of_mem_exit (M := M)
+      (v := fun t => v t - ε * C.potential t) hs).ge
   · obtain ⟨a, ha, he⟩ := attained M 1 v s
     have hexp : (M.row s a).expect (fun t => v t - ε * C.potential t)
         = (M.row s a).expect v - ε * (M.row s a).expect C.potential :=
@@ -171,8 +174,9 @@ theorem le_bellman_shift {v : S → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
         ≤ score M 1 (fun t => v t - ε * C.potential t) s a := by
       have hdrift := mul_le_mul_of_nonneg_left (C.drift s hs a ha) hε
       have hres' := hres s hs
-      simp only [score, NNReal.coe_one, one_mul, hexp, ← he]
-      linarith only [hdrift, hres']
+      simp only [score, NNReal.coe_one, one_mul] at he
+      simp only [score, NNReal.coe_one, one_mul, hexp]
+      linarith only [hdrift, hres', he]
     exact hscore.trans (score_le_bellman M 1 _ s ha)
 
 /-- Weighted comparison, upper side: a solution lies below every pinned
@@ -230,12 +234,12 @@ theorem le_of_bellman_le {u z : S → ℝ}
         have hle := score_le_bellman M 1 z s₀ ha
         rw [he]
         simp only [score, NNReal.coe_one, one_mul] at hle ⊢
-        rw [← FinDist.expect_sub]
+        rw [FinDist.expect_sub]
         linarith only [hle]
       exact h1.trans h2
     have hstep2 : (M.row s₀ a).expect (fun t => u t - z t)
         ≤ R * (C.potential s₀ - C.cost s₀) :=
-      (expect_mono _ _ _ hd_le).trans_eq (by
+      ((M.row s₀ a).expect_mono _ _ hd_le).trans (by
         rw [expect_const_mul]
         exact mul_le_mul_of_nonneg_left (C.drift s₀ hs₀exit a ha) hRpos.le)
     have hcost : 0 < R * C.cost s₀ := mul_pos hRpos (C.cost_pos s₀ hs₀exit)
@@ -291,12 +295,12 @@ theorem le_of_le_bellman {u z : S → ℝ}
         have hle := score_le_bellman M 1 u s₀ ha
         rw [he]
         simp only [score, NNReal.coe_one, one_mul] at hle ⊢
-        rw [← FinDist.expect_sub]
+        rw [FinDist.expect_sub]
         linarith only [hle]
       exact h1.trans h2
     have hstep2 : (M.row s₀ a).expect (fun t => z t - u t)
         ≤ R * (C.potential s₀ - C.cost s₀) :=
-      (expect_mono _ _ _ hd_le).trans_eq (by
+      ((M.row s₀ a).expect_mono _ _ hd_le).trans (by
         rw [expect_const_mul]
         exact mul_le_mul_of_nonneg_left (C.drift s₀ hs₀exit a ha) hRpos.le)
     have hcost : 0 < R * C.cost s₀ := mul_pos hRpos (C.cost_pos s₀ hs₀exit)
@@ -317,14 +321,14 @@ theorem abs_sub_le {u v : S → ℝ} {ε : ℝ}
     fun t ht => (le_abs_self _).trans (hres t ht)
   have hres_ge : ∀ s ∉ C.exit, -(ε * C.cost s) ≤ bellman M 1 v s - v s :=
     fun t ht => (abs_le.mp (hres t ht)).1
-  have hup := C.le_of_bellman_le hu hu0
+  have hup := C.le_of_bellman_le (M := M) hu hu0
     (z := fun t => v t + ε * C.potential t)
-    (by intro t ht; show v t + ε * C.potential t = 0; rw [hv0 t ht, C.potential_exit t ht]; simp)
-    (fun t => C.bellman_shift_le hε hres_le t) s
-  have hlo := C.le_of_le_bellman hu hu0
+    (by intro t ht; rw [hv0 t ht, C.potential_exit t ht]; simp)
+    (fun t => C.bellman_shift_le (M := M) hε hres_le t) s
+  have hlo := C.le_of_le_bellman (M := M) hu hu0
     (z := fun t => v t - ε * C.potential t)
-    (by intro t ht; show v t - ε * C.potential t = 0; rw [hv0 t ht, C.potential_exit t ht]; simp)
-    (fun t => C.le_bellman_shift hε hres_ge t) s
+    (by intro t ht; rw [hv0 t ht, C.potential_exit t ht]; simp)
+    (fun t => C.le_bellman_shift (M := M) hε hres_ge t) s
   rw [abs_le]
   constructor <;> linarith only [hup, hlo]
 
@@ -336,10 +340,9 @@ theorem abs_sub_le_div {u v : S → ℝ} {ε : ℝ}
     {s : S} (hs : s ∉ C.exit) :
     |u s - v s| ≤ (ε * C.cost s) * (C.potential s / C.cost s) := by
   have hc : C.cost s ≠ 0 := (C.cost_pos s hs).ne'
-  have h := C.abs_sub_le hu hu0 hv0 hε hres s
+  have h := C.abs_sub_le (M := M) hu hu0 hv0 hε hres s
   refine h.trans (le_of_eq ?_)
   field_simp
-  ring
 
 /-- **Uniqueness.** The undiscounted Bellman equation has at most one
 solution pinned to zero on the exit set: the residual bound at `ε = 0`.
@@ -348,7 +351,7 @@ theorem eq_of_solves {u w : S → ℝ}
     (hu : bellman M 1 u = u) (hu0 : ∀ s ∈ C.exit, u s = 0)
     (hw : bellman M 1 w = w) (hw0 : ∀ s ∈ C.exit, w s = 0) : u = w := by
   funext s
-  have h := C.abs_sub_le hu hu0 hw0 (ε := 0) (by norm_num)
+  have h := C.abs_sub_le (M := M) hu hu0 hw0 (ε := 0) (by norm_num)
     (fun t _ => by
       have ht : bellman M 1 w t - w t = 0 := by rw [congrFun hw t]; simp
       rw [ht]; simp) s
@@ -409,7 +412,7 @@ def jobSearchCertificate (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
       · exact absurd (Finset.mem_singleton_self 0) hs
       · rfl
     rw [hs1]
-    simp only [if_pos rfl]
+    change 0 < p⁻¹
     exact inv_pos.mpr hp0
   cost_pos := by
     intro s hs
@@ -418,8 +421,8 @@ def jobSearchCertificate (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
       · exact absurd (Finset.mem_singleton_self 0) hs
       · rfl
     rw [hs1]
-    simp only [if_pos rfl]
-    norm_num
+    change (0 : ℝ) < 1
+    exact one_pos
   drift := by
     intro s hs a _
     have hs1 : s = 1 := by
@@ -427,14 +430,15 @@ def jobSearchCertificate (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
       · exact absurd (Finset.mem_singleton_self 0) hs
       · rfl
     rw [hs1]
-    show (FinDist.mixture ⟨p, hp0.le, hp1⟩ (FinDist.pure 0) (FinDist.pure 1)).expect
+    change (FinDist.mixture ⟨p, hp0.le, hp1⟩ (FinDist.pure 0) (FinDist.pure 1)).expect
         (fun s => if s = 1 then p⁻¹ else 0) ≤ p⁻¹ - 1
-    rw [FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
-    simp only [smul_eq_mul, if_neg (by decide : (0 : Fin 2) ≠ 1), if_pos rfl, mul_zero,
-      zero_add]
-    have hp : p ≠ 0 := hp0.ne'
-    field_simp
-    linarith only [le_refl ((1 - p) * p⁻¹)]
+    have h0 : (if (0 : Fin 2) = 1 then p⁻¹ else 0) = 0 := by simp
+    have h1 : (if (1 : Fin 2) = 1 then p⁻¹ else 0) = p⁻¹ := by simp
+    rw [FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure, h0, h1]
+    simp only [smul_eq_mul, mul_zero, zero_add]
+    have hfin : (1 - p) * p⁻¹ = p⁻¹ - 1 := by
+      rw [sub_mul, one_mul, mul_inv_cancel₀ hp0.ne']
+    exact le_of_eq hfin
 
 /-- The job-search value: no cost once exited, `-κ / p` while searching. -/
 def jobSearchValue (κ p : ℝ) : Fin 2 → ℝ := fun s => if s = 1 then -κ / p else 0
@@ -443,7 +447,11 @@ def jobSearchValue (κ p : ℝ) : Fin 2 → ℝ := fun s => if s = 1 then -κ / 
 theorem jobSearch_bellman (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
     bellman (jobSearch κ p hp0 hp1) 1 (jobSearchValue κ p) = jobSearchValue κ p := by
   funext s
-  fin_cases s
+  have h01 : s = 0 ∨ s = 1 := by
+    fin_cases s
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  rcases h01 with rfl | rfl
   · exact (jobSearchCertificate κ p hp0 hp1).bellman_apply_of_mem_exit
       (M := jobSearch κ p hp0 hp1) (Finset.mem_singleton_self 0)
   · obtain ⟨a, ha, he⟩ :=
@@ -456,9 +464,10 @@ theorem jobSearch_bellman (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
     rw [one_mul]
     change -κ + (FinDist.mixture ⟨p, hp0.le, hp1⟩ (FinDist.pure 0)
       (FinDist.pure 1)).expect (jobSearchValue κ p) = -κ / p
-    rw [FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
-    simp only [jobSearchValue, smul_eq_mul, if_neg (by decide : (0 : Fin 2) ≠ 1),
-      if_pos rfl, mul_zero, zero_add]
+    have hv0 : jobSearchValue κ p 0 = 0 := by simp [jobSearchValue]
+    have hv1 : jobSearchValue κ p 1 = -κ / p := by simp [jobSearchValue]
+    rw [FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure, hv0, hv1]
+    simp only [smul_eq_mul, mul_zero, zero_add]
     have hp : p ≠ 0 := hp0.ne'
     field_simp
     ring
@@ -469,7 +478,7 @@ theorem jobSearch_unique (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) {u : Fin 2 �
     (hu : bellman (jobSearch κ p hp0 hp1) 1 u = u)
     (hu0 : ∀ s ∈ (jobSearchCertificate κ p hp0 hp1).exit, u s = 0) :
     u = jobSearchValue κ p :=
-  (jobSearchCertificate κ p hp0 hp1).eq_of_solves hu hu0
+  (jobSearchCertificate κ p hp0 hp1).eq_of_solves (M := jobSearch κ p hp0 hp1) hu hu0
     (jobSearch_bellman κ p hp0 hp1)
     (by intro s hs; have hs0 : s = 0 := Finset.mem_singleton.mp hs; rw [hs0]; rfl)
 
@@ -479,7 +488,7 @@ theorem jobSearch_residual (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) {v : Fin 2
     (hv0 : ∀ s ∈ (jobSearchCertificate κ p hp0 hp1).exit, v s = 0) {ε : ℝ} (hε : 0 ≤ ε)
     (hres : |bellman (jobSearch κ p hp0 hp1) 1 v 1 - v 1| ≤ ε) :
     |jobSearchValue κ p 1 - v 1| ≤ ε * p⁻¹ := by
-  have key := (jobSearchCertificate κ p hp0 hp1).abs_sub_le
+  have key := (jobSearchCertificate κ p hp0 hp1).abs_sub_le (M := jobSearch κ p hp0 hp1)
     (u := jobSearchValue κ p) (v := v) (ε := ε) (jobSearch_bellman κ p hp0 hp1)
     (by intro s hs; have hs0 : s = 0 := Finset.mem_singleton.mp hs; rw [hs0]; rfl)
     hv0 hε
@@ -490,7 +499,10 @@ theorem jobSearch_residual (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) {v : Fin 2
         · exact absurd (Finset.mem_singleton_self 0) hs
         · rfl
       rw [hs1]
-      simpa using hres) 1
+      have hcost : (jobSearchCertificate κ p hp0 hp1).cost 1 = 1 := by
+        simp [jobSearchCertificate]
+      rw [hcost, mul_one]
+      exact hres) 1
   exact key
 
 /-- Sharpness: the zero trial table has residual exactly `κ` at the
