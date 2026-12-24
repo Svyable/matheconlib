@@ -40,7 +40,7 @@ theorem all_comparisons_iff_adjacent {n : ℕ} (earn adj : Fin (n+1) → ℝ)
     letI : IsTrans (Fin (n+1)) R := ⟨fun i j k hij hjk ↦ by
       refine ⟨hij.1.trans hjk.1,hij.2.1.trans hjk.2.1,?_⟩
       intro he
-      have h₁ : earn i = earn j := le_antisymm hij.1 (he ▸ hjk.1)
+      have h₁ : earn i = earn j := le_antisymm hij.1 (hjk.1.trans (le_of_eq he.symm))
       have h₂ : earn j = earn k := h₁.symm.trans he
       exact (hjk.2.2 h₂).trans (hij.2.2 h₁)⟩
     have hc : ∀ i j : Fin (n+1), i < j → R i j := by
