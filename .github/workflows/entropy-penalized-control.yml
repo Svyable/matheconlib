@@ -1,0 +1,48 @@
+name: Entropy-penalized control (distortion premium)
+on:
+  push:
+    paths:
+      - 'MathEconLib/DynamicProgramming/EntropyPenalizedControl.lean'
+      - 'MathEconLibTest/DynamicProgramming/EntropyPenalizedControl.lean'
+      - '.github/workflows/entropy-penalized-control.yml'
+  pull_request:
+    paths:
+      - 'MathEconLib/DynamicProgramming/EntropyPenalizedControl.lean'
+      - 'MathEconLibTest/DynamicProgramming/EntropyPenalizedControl.lean'
+      - '.github/workflows/entropy-penalized-control.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Kernel and public-import regression audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          target=MathEconLib/DynamicProgramming/EntropyPenalizedControl.lean
+          test=MathEconLibTest/DynamicProgramming/EntropyPenalizedControl.lean
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target" "$test"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.EntropyPenalizedControl MathEconLibTest.DynamicProgramming.EntropyPenalizedControl
+          lake env lean -DwarningAsError=true "$target"
+          lake env lean -DwarningAsError=true "$test" | tee audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.EntropyPenalizedControl
+          python3 - <<'PY'
+          import re
+          expected = {'robustStep_contractingWith','distortionValue_gibbsRow','robustValue_le_distortionValue','hasSum_distortionValue_sub','distortionValue_sub_le','distortionValue_eq_robustValue_iff','distortionPremium_eq_ofReal','distortionPremium_eq_top','gibbsPolicyIteration_spec','norm_gibbsPolicyIteration_sub_le'}
+          rows = re.findall(r"'MathEconLib\.DynamicProgramming\.EntropyPenalizedControl\.(\w+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+          PY

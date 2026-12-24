@@ -64,6 +64,7 @@ public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder
 public import MathEconLib.DynamicProgramming.BellmanOperator
+public import MathEconLib.DynamicProgramming.EntropyPenalizedControl
 public import MathEconLib.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 public import MathEconLib.DynamicProgramming.RectangularRobustEvaluation
 public import MathEconLib.DynamicProgramming.Shapley
