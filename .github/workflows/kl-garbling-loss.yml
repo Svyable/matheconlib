@@ -4,11 +4,13 @@ on:
     paths:
       - 'MathEconLib/Probability/FinDist/KullbackLeiblerGarbling.lean'
       - 'MathEconLibTest/Probability/FinDistKullbackLeiblerGarbling.lean'
+      - 'MathEconLibTest/Probability/FinDistKullbackLeiblerGarblingPublicImport.lean'
       - '.github/workflows/kl-garbling-loss.yml'
   pull_request:
     paths:
       - 'MathEconLib/Probability/FinDist/KullbackLeiblerGarbling.lean'
       - 'MathEconLibTest/Probability/FinDistKullbackLeiblerGarbling.lean'
+      - 'MathEconLibTest/Probability/FinDistKullbackLeiblerGarblingPublicImport.lean'
       - '.github/workflows/kl-garbling-loss.yml'
   workflow_dispatch:
 permissions:
@@ -37,6 +39,8 @@ jobs:
           lake build MathEconLib.Probability.FinDist.KullbackLeiblerGarbling MathEconLibTest.Probability.FinDistKullbackLeiblerGarbling
           lake env lean -DwarningAsError=true "$target"
           lake env lean -DwarningAsError=true "$test" | tee audit.log
+          lake build MathEconLibTest.Probability.FinDistKullbackLeiblerGarblingPublicImport
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistKullbackLeiblerGarblingPublicImport.lean
           lake env leanchecker -v MathEconLib.Probability.FinDist.KullbackLeiblerGarbling
           python3 - <<'PY'
           import re
