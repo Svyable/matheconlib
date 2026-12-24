@@ -12,6 +12,7 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Posterior-state Bellman recursion for finite partially observed control
@@ -258,7 +259,7 @@ theorem mass_policyValue_succ [Fintype A] (σ : List (A × Y) → FinDist A) (n 
         ∑ y, ∑ x', P.joint a y m x' * P.policyValue β σ n (h ++ [(a, y)]) x') := by
   have e : ∀ x, m x * P.policyValue β σ (n + 1) h x =
       ∑ a, m x * ((σ h).pmf a * (P.reward x a + (β : ℝ) * P.continuation β σ n h a x)) :=
-    fun x ↦ by rw [policyValue, Finset.mul_sum] <;> rfl
+    fun x ↦ by rw [policyValue, Finset.mul_sum]; rfl
   simp_rw [e]
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
@@ -278,9 +279,10 @@ theorem mass_policyValue_le [Fintype A] (σ : List (A × Y) → FinDist A) (hσ 
     rw [mass_policyValue_succ]
     have hG : ∀ a, (∑ x, m x * P.reward x a) + (β : ℝ) *
         ∑ y, ∑ x', P.joint a y m x' * P.policyValue β σ n (h ++ [(a, y)]) x' ≤
-          P.massQ β n m a := fun a ↦
-      add_le_add_left (mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun y _ ↦
-        ih _ _ (P.joint_nonneg a y hm)) β.coe_nonneg) _
+          P.massQ β n m a := fun a ↦ by
+      unfold massQ
+      exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun y _ ↦
+        ih _ _ (P.joint_nonneg a y hm)) β.coe_nonneg)
     calc _ ≤ ∑ a, (σ h).pmf a * P.massValue β (n + 1) m :=
           Finset.sum_le_sum fun a _ ↦ by
             by_cases ha : a ∈ P.menu
@@ -313,7 +315,7 @@ theorem mass_policyValue_pick [Fintype A] [DecidableEq A] (N : ℕ) (m₀ : X �
     intro h hl
     rw [mass_policyValue_succ, ← hpick h n hl]
     simp only [FinDist.pure_pmf, ite_mul, one_mul, zero_mul, Finset.sum_ite_eq,
-      Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, massQ]
+      Finset.mem_univ, ↓reduceIte, massQ]
     congr 2
     refine Finset.sum_congr rfl fun y _ ↦ ?_
     have hy := ih (h ++ [(pick h, y)]) (by rw [List.length_append, List.length_singleton]; omega)
@@ -470,10 +472,11 @@ theorem policyValue_posteriorPolicy [Fintype A] [DecidableEq A] (N : ℕ) (b₀ 
 
 /-- **Exact equivalence.** Over all feasible history-dependent behavior policies, the optimal
 expected discounted value from the prior is the posterior-state recursion. -/
-theorem isGreatest_beliefValue [Fintype A] [DecidableEq A] (N : ℕ) (b₀ : FinDist X) :
+theorem isGreatest_beliefValue [Fintype A] (N : ℕ) (b₀ : FinDist X) :
     IsGreatest {v | ∃ σ : List (A × Y) → FinDist A, P.Feasible σ ∧
-      v = b₀.expect (P.policyValue β σ N [])} (P.beliefValue β N b₀) :=
-  ⟨⟨P.posteriorPolicy β N b₀, P.posteriorPolicy_feasible β N b₀,
+      v = b₀.expect (P.policyValue β σ N [])} (P.beliefValue β N b₀) := by
+  classical
+  exact ⟨⟨P.posteriorPolicy β N b₀, P.posteriorPolicy_feasible β N b₀,
       (P.policyValue_posteriorPolicy β N b₀).symm⟩,
     fun v ⟨σ, hσ, hv⟩ ↦ by rw [hv]; exact P.policyValue_le_beliefValue β σ hσ N b₀⟩
 
@@ -618,28 +621,27 @@ theorem mergeLoss_nonneg (f u v : X → ℝ) : 0 ≤ mergeLoss f u v := by
     rw [← Finset.sum_add_distrib]
     exact Finset.sum_congr rfl fun x _ ↦ by rw [Pi.add_apply, add_mul]
   rw [h]
-  have := max_add_add_le_max_add_max (a := ∑ x, u x * f x) (b := (0 : ℝ))
-    (c := ∑ x, v x * f x) (d := 0)
-  rw [add_zero] at this
+  have : max (∑ x, u x * f x + ∑ x, v x * f x) 0 ≤
+      max (∑ x, u x * f x) 0 + max (∑ x, v x * f x) 0 :=
+    max_le (add_le_add (le_max_left _ _) (le_max_left _ _))
+      (add_nonneg (le_max_right _ _) (le_max_right _ _))
   linarith
 
 private theorem cross_sum (u v f : X → ℝ) (hc : ∀ x x', u x * v x' = u x' * v x) :
     (∑ x, u x * f x) * ∑ x', v x' = (∑ x, v x * f x) * ∑ x', u x' := by
-  simp only [Finset.sum_mul, Finset.mul_sum]
+  rw [Finset.sum_mul_sum, Finset.sum_mul_sum]
   refine Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun x' _ ↦ ?_
-  have := hc x x'
-  calc u x * f x * v x' = (u x * v x') * f x := by ring
-    _ = (u x' * v x) * f x := by rw [this]
-    _ = v x * f x * u x' := by ring
+  linear_combination f x * hc x x'
 
 /-- **Exact merge criterion.** Two nonnegative signal cells merge without loss for every
 two-action decision exactly when their joint masses have equal cross products, which is equality
 of their posteriors whenever both cells have positive mass. When the criterion fails at
 `x, x'`, the payoff `(u x' + v x') • 1_x − (u x + v x) • 1_{x'}` loses exactly the cross-product
 gap. -/
-theorem mergeLoss_eq_zero_iff [DecidableEq X] (u v : X → ℝ) (hu : ∀ x, 0 ≤ u x)
+theorem mergeLoss_eq_zero_iff (u v : X → ℝ) (hu : ∀ x, 0 ≤ u x)
     (hv : ∀ x, 0 ≤ v x) :
     (∀ f : X → ℝ, mergeLoss f u v = 0) ↔ ∀ x x', u x * v x' = u x' * v x := by
+  classical
   constructor
   · intro h x x'
     by_contra hne
@@ -650,11 +652,11 @@ theorem mergeLoss_eq_zero_iff [DecidableEq X] (u v : X → ℝ) (hu : ∀ x, 0 �
         (if z = x then u x' + v x' else 0) with hf
       have su : ∑ z, u z * f z = u x' * v x - u x * v x' := by
         simp only [hf, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_zero,
-          Finset.sum_ite_eq', Finset.mem_univ, if_true]
+          Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
         ring
       have sv : ∑ z, v z * f z = -(u x' * v x - u x * v x') := by
         simp only [hf, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_zero,
-          Finset.sum_ite_eq', Finset.mem_univ, if_true]
+          Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
         ring
       have suv : ∑ z, (u + v) z * f z = 0 := by
         have : ∑ z, (u + v) z * f z = ∑ z, u z * f z + ∑ z, v z * f z := by
@@ -671,11 +673,11 @@ theorem mergeLoss_eq_zero_iff [DecidableEq X] (u v : X → ℝ) (hu : ∀ x, 0 �
         (if z = x' then u x + v x else 0) with hf
       have su : ∑ z, u z * f z = u x * v x' - u x' * v x := by
         simp only [hf, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_zero,
-          Finset.sum_ite_eq', Finset.mem_univ, if_true]
+          Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
         ring
       have sv : ∑ z, v z * f z = -(u x * v x' - u x' * v x) := by
         simp only [hf, mul_sub, Finset.sum_sub_distrib, mul_ite, mul_zero,
-          Finset.sum_ite_eq', Finset.mem_univ, if_true]
+          Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
         ring
       have suv : ∑ z, (u + v) z * f z = 0 := by
         have : ∑ z, (u + v) z * f z = ∑ z, u z * f z + ∑ z, v z * f z := by
@@ -712,8 +714,8 @@ theorem mergeLoss_eq_zero_iff [DecidableEq X] (u v : X → ℝ) (hu : ∀ x, 0 �
         rw [this, mul_zero]
       have hq : q = p * (∑ x, v x) / ∑ x, u x := by
         rw [hcs, mul_div_assoc, div_self hU0.ne', mul_one]
-      rw [hq, ← mul_div_assoc, mul_assoc, ← sq]
-      positivity
+      rw [hq, ← mul_assoc]
+      exact div_nonneg (mul_nonneg (mul_self_nonneg p) hV) hU0.le
     rcases le_total 0 p with hp | hp
     · rcases le_total 0 q with hq | hq
       · rw [max_eq_left hp, max_eq_left hq, max_eq_left (add_nonneg hp hq)]; ring
@@ -721,13 +723,13 @@ theorem mergeLoss_eq_zero_iff [DecidableEq X] (u v : X → ℝ) (hu : ∀ x, 0 �
           rcases eq_or_lt_of_le hq with h | h
           · exact Or.inl h
           · right; nlinarith
-        rcases this with h | h <;> simp [h, max_eq_left hp, max_eq_left hq]
+        rcases this with h | h <;> simp [h, max_eq_left hp]
     · rcases le_total 0 q with hq | hq
       · have : p = 0 ∨ q = 0 := by
           rcases eq_or_lt_of_le hp with h | h
           · exact Or.inl h
           · right; nlinarith
-        rcases this with h | h <;> simp [h, max_eq_left hp, max_eq_left hq]
+        rcases this with h | h <;> simp [h, max_eq_left hq]
       · rw [max_eq_right hp, max_eq_right hq, max_eq_right (add_nonpos hp hq)]; ring
 
 /-! ### Load-bearing falsifier: dropping a perfectly informative signal -/
@@ -748,33 +750,34 @@ def blind : Model Bool Bool Unit := model.compress fun _ _ ↦ FinDist.pure ()
 /-- The uniform prior as a mass vector. -/
 def half : Bool → ℝ := fun _ ↦ 1 / 2
 
-theorem blind_joint (a : Bool) (m : Bool → ℝ) : blind.joint a () m = m := by
+theorem blind_joint (a : Bool) (u : Unit) (m : Bool → ℝ) : blind.joint a u m = m := by
   funext x'
-  simp only [blind, Model.joint, Model.compress, model, FinDist.finMixture_pmf]
-  rw [Fintype.sum_bool, Fintype.sum_bool, Fintype.sum_unique]
-  cases x' <;> simp [FinDist.pure_pmf]
+  have h1 : ∀ d : FinDist Unit, d.pmf u = 1 := fun d ↦ by
+    have := d.sum_one
+    rwa [Fintype.sum_unique] at this
+  rw [Model.joint, h1, mul_one, Fintype.sum_bool]
+  cases x' <;> simp [blind, Model.compress, model]
 
 theorem blind_massValue_half (n : ℕ) : blind.massValue 1 n half = 0 := by
   induction n with
   | zero => rfl
   | succ n ih =>
     rw [Model.massValue_succ]
-    refine le_antisymm (Finset.sup'_le _ _ fun a _ ↦ ?_) ?_
-    · simp only [Model.massQ, Fintype.sum_unique, blind_joint, ih, mul_zero, add_zero]
+    have hq : ∀ a, blind.massQ 1 n half a = ∑ x, half x * blind.reward x a := fun a ↦ by
+      rw [Model.massQ, Fintype.sum_unique, blind_joint, ih, mul_zero, add_zero]
+    have hr : ∀ a, ∑ x, half x * blind.reward x a = 0 := fun a ↦ by
       rw [Fintype.sum_bool]
       cases a <;> simp [blind, Model.compress, model, half]
-    · have := Finset.le_sup' (blind.massQ 1 n half) (Finset.mem_univ false)
-      refine le_trans ?_ this
-      simp only [Model.massQ, Fintype.sum_unique, blind_joint, ih, mul_zero, add_zero]
-      rw [Fintype.sum_bool]
-      simp [blind, Model.compress, model, half]
+    refine le_antisymm (Finset.sup'_le _ _ fun a _ ↦ by rw [hq, hr]) ?_
+    calc (0 : ℝ) = blind.massQ 1 n half false := by rw [hq, hr]
+      _ ≤ _ := Finset.le_sup' _ (Finset.mem_univ false)
 
 theorem model_joint (a y : Bool) (m : Bool → ℝ) :
     model.joint a y m = fun x' ↦ if x' = y then m x' else 0 := by
   funext x'
   simp only [Model.joint, model]
   rw [Fintype.sum_bool]
-  cases x' <;> cases y <;> simp [FinDist.pure_pmf]
+  cases x' <;> cases y <;> simp
 
 theorem model_massValue_nonneg (n : ℕ) (m : Bool → ℝ) (hm : ∀ x, 0 ≤ m x) :
     0 ≤ model.massValue 1 n m := by
