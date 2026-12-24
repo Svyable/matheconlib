@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Hardy Benson
 -/
 import MathEconLib.Probability.FinDist.KullbackLeiblerGarbling
-import Mathlib.Tactic.NormNum
 
 /-!
 # Exact finite garbling loss regressions
