@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Probability.FinDist.Poisson
+public import Mathlib.Data.Fin.VecNotation
 
 /-!
 # Frozen source tests for the definitions under the Poisson criterion

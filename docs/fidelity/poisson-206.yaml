@@ -1,0 +1,91 @@
+# Fidelity ledger: finite Poisson criterion (fork PR #206)
+#
+# Method: Golden Library verification architecture (Anthropic and David Jordan,
+# "Tools for a Golden Library", Dec 2026). Source-derived tests are frozen before
+# the definition is read, a planted wrong definition must fail them, and a
+# nondegenerate witness must exercise the definition. A theorem's trust is capped
+# by the weakest verified definition beneath it, and a changed definition voids
+# every entry above it.
+#
+# Levels: 0 unaudited, 1 meets frozen source tests, 2 = 1 + a planted wrong
+# definition fails the same tests, 3 = 2 + nondegenerate witness.
+# All checks are Lean theorems in MathEconLibTest/Fidelity/PoissonLedger.lean.
+
+theorem: MathEconLib.Probability.FinDist.exists_poisson_iff
+also_covers:
+  - MathEconLib.Probability.FinDist.exists_poisson_of_unique_stationary
+  - MathEconLib.Probability.FinDist.exists_stationary_payoff_comparison
+pinned_head: d687752602f5c3bd02703b346b80244c43aa4ea5   # #206 head; any change to an entry below voids it
+frozen_tests: MathEconLibTest/Fidelity/PoissonSourceSpec.lean
+frozen_commit: 59853672   # committed before the definition bodies were read
+sources:
+  N: Norris, Markov Chains, CUP 1997, sec. 1.1 and 1.7
+  P: Puterman, Markov Decision Processes, Wiley 1994, sec. 8.2
+  F: Feller, Probability Theory and Its Applications I, 3rd ed., 1968, ch. IX
+
+entries:
+  - definition: FinDist (Mathlib stdSimplex ℝ α, pmf = val)
+    source: "N 1.1: nonnegative masses summing to one"
+    tests: DistSpec (nonneg, total, determined, every_vector)
+    meets: findist_meets_source
+    planted:
+      - {wrong: "mass at most one", caught_by: total, proof: subProbability_caught}
+      - {wrong: "open simplex", caught_by: every_vector, proof: openSimplex_caught}
+    witness: skewLaw_nondegenerate   # masses (1/6, 1/3, 1/2)
+    level: 3
+  - definition: FinDist.pure
+    source: "N 1.1: unit mass"
+    tests: PointSpec (at_self, off_self)
+    meets: pure_meets_source
+    planted:
+      - {wrong: "off-by-one index", caught_by: at_self, proof: shiftedPoint_caught}
+    witness: pure_nondegenerate
+    level: 3
+  - definition: FinDist.expect
+    source: "F IX: sum of mass times value"
+    tests: ExpectSpec (const, indicator, add, smul, mono, value)
+    meets: expect_meets_source
+    planted:
+      - {wrong: "unweighted average (passes const, add, smul, mono)", caught_by: indicator,
+         proof: uniformAverage_caught}
+    witness: expect_witness   # skewLaw against (0, 6, 12) is 8; the planted average gives 6
+    level: 3
+  - definition: FinDist.finMixture
+    source: "N Thm 1.1.3: one-step law λP"
+    tests: StepSpec (formula, from_point)
+    meets: finMixture_meets_source
+    planted:
+      - {wrong: "law never moves", caught_by: from_point, proof: frozenStep_caught}
+      - {wrong: "lazy step (μ + μP)/2", caught_by: from_point, proof: lazyStep_caught}
+    witness: step_witness   # one cycle step rotates skewLaw
+    level: 3
+    note: >-
+      The lazy step has the same invariant laws (lazyStep_eq_self_iff), so the
+      criterion's statement is unchanged under it
+      (poisson_criterion_sees_only_invariant_laws). The theorem depends on
+      finMixture only through its fixed points; invariant-law tests alone would
+      not catch the lazy step.
+  - definition: "stationarity, inline: finMixture μ P = μ"
+    source: "N 1.7: invariant law λP = λ"
+    tests: InvariantSpec (formula, identity, cycle_uniform, cycle_point, absorb)
+    meets: invariant_meets_source
+    planted:
+      - {wrong: "harmonic Pμ = μ (columns)", caught_by: absorb, proof: harmonic_caught}
+    witness: invariant_witness   # uniform on the 3-cycle; two invariant laws in trainingChain
+    level: 3
+  - definition: "Poisson equation, inline: r i + ((P i).expect v - v i) = g"
+    source: "P 8.2: g + h(s) = r(s) + sum_j p(j|s) h(j)"
+    tests: EvalSpec (formula, constant, transient, wrong_gain)
+    meets: poissonEq_meets_source
+    planted:
+      - {wrong: "transposed kernel", caught_by: transient, proof: transposedPoisson_caught}
+    witness: poisson_witness   # gain 2, bias (3,0,0); one matching invariant law is not enough
+    level: 3
+    note: >-
+      A sign flip (v i - expect v) is not caught at the theorem's level and need
+      not be: it is v ↦ -v, so the existence statement is unchanged.
+
+out_of_scope: "Mathlib definitions (Finset.sum, ℝ, stdSimplex, LinearMap.range, Module.Dual) are trusted upstream"
+cap: 3   # weakest entry; every definition beneath #206 is at level 3
+verdict: THEOREM
+summary_theorems: [poisson_definitions_meet_sources, planted_definitions_caught]
