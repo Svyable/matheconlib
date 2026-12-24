@@ -121,9 +121,9 @@ constraint at this single point checks it on the whole box. -/
 noncomputable def adverseRewardCorner (d c r : I → ℝ) : I → ℝ :=
   fun i => c i + if 0 ≤ d i then -r i else r i
 
+omit [Fintype I] in
 /-- The adverse corner is an exact corner of the box: every coordinate
 is at distance exactly its radius from the centre. -/
-omit [Fintype I] in
 theorem adverseRewardCorner_abs (d c r : I → ℝ) (hr : ∀ i, 0 ≤ r i) (i : I) :
     |adverseRewardCorner d c r i - c i| = r i := by
   have h : adverseRewardCorner d c r i - c i = if 0 ≤ d i then -r i else r i := by
