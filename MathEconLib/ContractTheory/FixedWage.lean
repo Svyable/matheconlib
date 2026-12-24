@@ -20,7 +20,8 @@ fixed and does not select among tied best responses.
 
 * Mas-Colell, Whinston and Green (1995), *Microeconomic Theory*, §14.B, pp. 483–484.
 * Related result: KrepsFoundations contributors, LeanEconomics/LeanMicroeconomics,
-  MWGPrincipalAgent/RiskAverse.lean, `ha_implement_low`. This proof uses finite lotteries.
+  [MWGPrincipalAgent/RiskAverse.lean, `ha_implement_low`](https://github.com/LeanEconomics/LeanMicroeconomics/blob/50fcc8a3381b28b051d836e994c6ba13f73f8740/MicroeconomicTheory/14_PrincipalAgent/MWGPrincipalAgent/RiskAverse.lean#L59-L64)
+  at revision `50fcc8a3`. This proof uses finite lotteries.
 -/
 
 @[expose] public section
