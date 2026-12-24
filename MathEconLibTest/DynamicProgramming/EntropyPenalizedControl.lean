@@ -204,18 +204,18 @@ end MathEconLibTest.EntropyPenalizedControl
 
 /-! Public-import pins. -/
 
-#check @MathEconLib.DynamicProgramming.EntropyPenalizedControl.robustStep_contractingWith
-#check @MathEconLib.DynamicProgramming.EntropyPenalizedControl.rowStep_gibbsRow_eq_robustStep
-#check @MathEconLib.DynamicProgramming.EntropyPenalizedControl.hasSum_distortionValue_sub
-#check @MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionPremium_eq_top
+#check @robustStep_contractingWith
+#check @rowStep_gibbsRow_eq_robustStep
+#check @hasSum_distortionValue_sub
+#check @distortionPremium_eq_top
 
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.robustStep_contractingWith
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionValue_gibbsRow
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.robustValue_le_distortionValue
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.hasSum_distortionValue_sub
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionValue_sub_le
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionValue_eq_robustValue_iff
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionPremium_eq_ofReal
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.distortionPremium_eq_top
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.gibbsPolicyIteration_spec
-#print axioms MathEconLib.DynamicProgramming.EntropyPenalizedControl.norm_gibbsPolicyIteration_sub_le
+#print axioms robustStep_contractingWith
+#print axioms distortionValue_gibbsRow
+#print axioms robustValue_le_distortionValue
+#print axioms hasSum_distortionValue_sub
+#print axioms distortionValue_sub_le
+#print axioms distortionValue_eq_robustValue_iff
+#print axioms distortionPremium_eq_ofReal
+#print axioms distortionPremium_eq_top
+#print axioms gibbsPolicyIteration_spec
+#print axioms norm_gibbsPolicyIteration_sub_le
