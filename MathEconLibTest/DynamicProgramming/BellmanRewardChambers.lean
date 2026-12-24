@@ -116,4 +116,67 @@ example :
 #print axioms FiniteMarkovDecisionProblem.affineReward_optimalValue_convex
 #print axioms wait_optimal_iff
 
+
+/-- Wages and waiting benefits can change simultaneously. The base
+waiting reward is one, so the benefit instrument changes it to 1+b. -/
+private def twoInstruments (i : Fin 2) : Bool → Bool → ℝ :=
+  if i=0 then wageDirection else jobSearch.reward
+
+private def twoPrices (w b : ℝ) (i : Fin 2) : ℝ := if i=0 then w else b
+
+private theorem replace_own_reward : jobSearch.replaceReward jobSearch.reward = jobSearch := rfl
+
+private theorem wait_polyhedron_iff (w b : ℝ) :
+    (jobSearch.multiReward twoInstruments (twoPrices w b)).policyValue waitPolicy half half_lt_one =
+      (jobSearch.multiReward twoInstruments (twoPrices w b)).optimalValue half half_lt_one ↔
+    w ≤ 1+b := by
+  rw [jobSearch.multiReward_policy_optimal_iff twoInstruments (twoPrices w b)
+    wait_feasible half half_lt_one]
+  simp only [Fin.sum_univ_two]
+  have hg0 : twoInstruments 0 = wageDirection := by rfl
+  have hg1 : twoInstruments 1 = jobSearch.reward := by rfl
+  have hp0 : twoPrices w b 0 = w := by rfl
+  have hp1 : twoPrices w b 1 = b := by rfl
+  simp only [hg0,hg1,hp0,hp1,replace_own_reward]
+  unfold FiniteMarkovDecisionProblem.policyGap
+  rw [wait_base_value,wait_wage_value]
+  constructor
+  · intro h
+    have hh := h false true (Finset.mem_univ _)
+    norm_num [jobSearch, half, wageDirection, FiniteMarkovDecisionProblem.replaceReward,
+      FiniteMarkovDecisionProblem.objective, FiniteMarkovDecisionProblem.expectedContinuation] at hh
+    linarith
+  · intro h s a _
+    cases s <;> cases a <;> norm_num [jobSearch, half, wageDirection,
+      FiniteMarkovDecisionProblem.replaceReward, FiniteMarkovDecisionProblem.objective,
+      FiniteMarkovDecisionProblem.expectedContinuation]; linarith
+
+/-- Separate changes can each preserve a policy at the tie boundary,
+while their combination forces a switch. A rectangle of independent
+one-instrument certificates is not a valid joint certificate. -/
+private theorem wait_joint_switch :
+    (jobSearch.multiReward twoInstruments (twoPrices 1 0)).policyValue waitPolicy half half_lt_one =
+      (jobSearch.multiReward twoInstruments (twoPrices 1 0)).optimalValue half half_lt_one ∧
+    (jobSearch.multiReward twoInstruments (twoPrices 0 (-1))).policyValue waitPolicy half
+      half_lt_one =
+      (jobSearch.multiReward twoInstruments (twoPrices 0 (-1))).optimalValue half half_lt_one ∧
+    (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).policyValue waitPolicy half
+      half_lt_one ≠
+      (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).optimalValue half half_lt_one := by
+  refine ⟨(wait_polyhedron_iff 1 0).mpr (by norm_num),
+    (wait_polyhedron_iff 0 (-1)).mpr (by norm_num),?_⟩
+  intro h
+  have hh := (wait_polyhedron_iff 1 (-1)).mp h
+  norm_num at hh
+
+#print axioms FiniteMarkovDecisionProblem.expectedContinuation_instruments
+#print axioms FiniteMarkovDecisionProblem.multiReward_objective
+#print axioms FiniteMarkovDecisionProblem.policyValue_multiReward
+#print axioms FiniteMarkovDecisionProblem.policyGap_multiReward
+#print axioms FiniteMarkovDecisionProblem.multiReward_policy_optimal_iff
+#print axioms FiniteMarkovDecisionProblem.multiReward_policy_segment
+#print axioms wait_polyhedron_iff
+#print axioms wait_joint_switch
+
 end MathEconLibTest.BellmanRewardChambers
+
