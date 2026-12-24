@@ -4,6 +4,7 @@ on:
     paths:
       - MathEconLib/DynamicProgramming/BellmanRewardChambers.lean
       - MathEconLib/DynamicProgramming/BellmanInstrumentPolyhedra.lean
+      - MathEconLib/DynamicProgramming/BellmanRobustRewardBox.lean
       - MathEconLibTest/DynamicProgramming/BellmanRewardChambers.lean
       - .github/workflows/reward-chamber-replay.yml
   workflow_dispatch:
@@ -30,24 +31,27 @@ jobs:
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           lib=MathEconLib/DynamicProgramming/BellmanRewardChambers.lean
           lib2=MathEconLib/DynamicProgramming/BellmanInstrumentPolyhedra.lean
+          lib3=MathEconLib/DynamicProgramming/BellmanRobustRewardBox.lean
           client=MathEconLibTest/DynamicProgramming/BellmanRewardChambers.lean
-          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$lib2" "$client"; then exit 1; fi
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$lib2" "$lib3" "$client"; then exit 1; fi
           lake build MathEconLibTest.DynamicProgramming.BellmanRewardChambers
           lake env lean -DwarningAsError=true "$lib"
           lake env lean -DwarningAsError=true "$lib2"
+          lake env lean -DwarningAsError=true "$lib3"
           lake env lean -DwarningAsError=true "$client" | tee chamber-audit.log
           lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanRewardChambers
           lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanInstrumentPolyhedra
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanRobustRewardBox
           lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanRewardChambers
           python3 - <<'PY'
           import re
           text=open('chamber-audit.log').read()
-          names=['expectedContinuation_affine','affineReward_objective','policyValue_eq_optimalValue_iff_oneStep','policyValue_affineReward','affineReward_policy_optimal_iff','affineReward_nonneg_switch_iff','affineReward_policy_segment','affineReward_optimalValue_convex','wait_optimal_iff','expectedContinuation_instruments','multiReward_objective','policyValue_multiReward','policyGap_multiReward','multiReward_policy_optimal_iff','multiReward_policy_segment','wait_polyhedron_iff','wait_joint_switch']
+          names=['expectedContinuation_affine','affineReward_objective','policyValue_eq_optimalValue_iff_oneStep','policyValue_affineReward','affineReward_policy_optimal_iff','affineReward_nonneg_switch_iff','affineReward_policy_segment','affineReward_optimalValue_convex','wait_optimal_iff','expectedContinuation_instruments','multiReward_objective','policyValue_multiReward','policyGap_multiReward','multiReward_policy_optimal_iff','multiReward_policy_segment','wait_polyhedron_iff','wait_joint_switch','multiReward_robustBox_iff','exists_badRewardCorner_of_gap_lt','wait_robust_box_iff']
           for n in names:
               m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
               if not m: raise RuntimeError('missing axiom audit: '+n)
               axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
               if not axioms <= {'propext','Classical.choice','Quot.sound'}:
                   raise RuntimeError((n,axioms))
-          print('PASS: all seventeen named endpoints audited')
+          print('PASS: all twenty named endpoints audited')
           PY
