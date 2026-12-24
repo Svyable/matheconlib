@@ -54,7 +54,6 @@ theorem policyStatePrice_nonneg (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s 
 theorem one_le_policyStatePrice_self (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s : S) :
     1 ≤ D.policyStatePrice π β hβ s s := by
   rw [D.policyStatePrice_fixed]
-  simp only [if_pos rfl]
   exact le_add_of_nonneg_right (mul_nonneg β.coe_nonneg
     (Finset.sum_nonneg fun u _ ↦ mul_nonneg (D.transitionProb_nonneg s (π s) u)
       (D.policyStatePrice_nonneg π β hβ u s)))
@@ -111,7 +110,7 @@ theorem sum_policyStatePrice (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s : S
       (1 / (1 - (β : ℝ)))) = 1 / (1 - (β : ℝ))
     rw [← Finset.sum_mul, D.transitionProb_sum, one_mul]
     field_simp [hden]
-    <;> ring
+    ring
   have hs := congrFun (D.policyValue_stateReward_eq_sum π β hβ (fun _ ↦ 1)) s
   change R.policyValue π β hβ s = ∑ t, 1 * D.policyStatePrice π β hβ s t at hs
   simp only [one_mul] at hs
@@ -121,6 +120,7 @@ theorem sum_policyStatePrice (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s : S
 noncomputable def canonicalActionGap (β : ℝ≥0) (hβ : β < 1) (s : S) (a : A) : ℝ :=
   -D.canonicalResidualReward β hβ s a
 
+omit [DecidableEq S] in
 theorem canonicalActionGap_nonneg (β : ℝ≥0) (hβ : β < 1) (s : S)
     {a : A} (ha : a ∈ D.feasible s) : 0 ≤ D.canonicalActionGap β hβ s a :=
   neg_nonneg.mpr (D.canonicalResidualReward_nonpos β hβ s ha)
