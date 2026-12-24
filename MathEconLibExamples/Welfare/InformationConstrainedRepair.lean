@@ -55,13 +55,13 @@ instance (a b : Vertex label earn) : Nonempty (Quiver.Path a b) := by
   | anchor =>
     cases b with
     | anchor => exact ⟨.nil⟩
-    | group g => exact ⟨(Edge.lower (label := label) (earn := earn) g).toPath⟩
+    | group g => exact ⟨.cons .nil (Edge.lower (label := label) (earn := earn) g)⟩
   | group g =>
     cases b with
-    | anchor => exact ⟨(Edge.cap (label := label) (earn := earn) g).toPath⟩
+    | anchor => exact ⟨.cons .nil (Edge.cap (label := label) (earn := earn) g)⟩
     | group h =>
-      exact ⟨(Edge.cap (label := label) (earn := earn) g).toPath.comp
-        (Edge.lower (label := label) (earn := earn) h).toPath⟩
+      exact ⟨.cons (.cons .nil (Edge.cap (label := label) (earn := earn) g))
+        (Edge.lower (label := label) (earn := earn) h)⟩
 
 /-- Weights with the sign convention of the library's shortest-path potential. -/
 def edgeWeight (cap : G → ℝ) {a b : Vertex label earn} (e : a ⟶ b) : ℝ :=
@@ -170,7 +170,10 @@ theorem pathPayment_least {cap : G → ℝ}
   let q := fun g ↦ min (pay g) (p g)
   have hq : Feasible label earn net line rate q := feasible_min label earn net line rate hp hf
   have hqc : q ≤ cap := fun g ↦ (min_le_right _ _).trans (hc g)
-  have hv := paymentPotential_valid label earn net line rate hq hqc
+  have hv {a b : Vertex label earn} (e : a ⟶ b) :
+      paymentPotential label earn q b - paymentPotential label earn q a ≤
+        edgeWeight label earn net line rate cap e :=
+    paymentPotential_valid label earn net line rate hq hqc e
   intro g
   have hh := Quiver.le_pathPotential hv
     (a := (Vertex.anchor : Vertex label earn)) (t := Vertex.group g)
@@ -203,7 +206,8 @@ theorem budget_feasible_iff [Fintype I] (d : FinDist I) {cap : G → ℝ}
     d.expect (fun i ↦ pathPayment label earn net line rate cap (label i)) ≤ budget := by
   constructor
   · rintro ⟨pay,hp,hb⟩
-    exact (d.expect_mono _ _ (fun i ↦ pathPayment_least label earn net line rate h hp (label i))).trans hb
+    exact (d.expect_mono _ _
+      (fun i ↦ pathPayment_least label earn net line rate h hp (label i))).trans hb
   · intro hb
     exact ⟨_,(pathPayment_feasible label earn net line rate h).1,hb⟩
 
