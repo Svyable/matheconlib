@@ -178,5 +178,57 @@ private theorem wait_joint_switch :
 #print axioms wait_polyhedron_iff
 #print axioms wait_joint_switch
 
+
+/-- Exact robust rectangular certificate: the two independent radii
+share a single budget; there is no need to re-solve the Bellman system. -/
+private theorem wait_robust_box_iff (rw rb : ℝ) (hw : 0≤rw) (hb : 0≤rb) :
+    (∀ θ : Fin 2→ℝ, FiniteMarkovDecisionProblem.RewardBox (fun _=>0) (twoPrices rw rb) θ →
+      (jobSearch.multiReward twoInstruments θ).policyValue waitPolicy half half_lt_one =
+        (jobSearch.multiReward twoInstruments θ).optimalValue half half_lt_one) ↔
+    rw+rb≤1 := by
+  have hr (i : Fin 2) : 0≤twoPrices rw rb i := by
+    fin_cases i
+    · simpa [twoPrices] using hw
+    · simpa [twoPrices] using hb
+  rw [jobSearch.multiReward_robustBox_iff twoInstruments (fun _=>0) (twoPrices rw rb)
+    hr wait_feasible half half_lt_one]
+  simp only [Fin.sum_univ_two]
+  have hg0 : twoInstruments 0 = wageDirection := by rfl
+  have hg1 : twoInstruments 1 = jobSearch.reward := by rfl
+  have hp0 : twoPrices rw rb 0 = rw := by rfl
+  have hp1 : twoPrices rw rb 1 = rb := by rfl
+  simp only [hg0,hg1,hp0,hp1,replace_own_reward,zero_mul,add_zero]
+  unfold FiniteMarkovDecisionProblem.policyGap
+  rw [wait_base_value,wait_wage_value]
+  constructor
+  · intro h
+    have hh := h false true (by simp [jobSearch])
+    norm_num [jobSearch, half, wageDirection, FiniteMarkovDecisionProblem.replaceReward,
+      FiniteMarkovDecisionProblem.objective, FiniteMarkovDecisionProblem.expectedContinuation] at hh
+    linarith
+  · intro h s a _
+    cases s <;> cases a <;> norm_num [jobSearch, half, wageDirection,
+      FiniteMarkovDecisionProblem.replaceReward, FiniteMarkovDecisionProblem.objective,
+      FiniteMarkovDecisionProblem.expectedContinuation]; linarith
+
+example : ∀ θ : Fin 2→ℝ,
+    FiniteMarkovDecisionProblem.RewardBox (fun _=>0) (twoPrices (1/2) (1/2)) θ →
+      (jobSearch.multiReward twoInstruments θ).policyValue waitPolicy half half_lt_one =
+        (jobSearch.multiReward twoInstruments θ).optimalValue half half_lt_one :=
+  (wait_robust_box_iff (1/2) (1/2) (by norm_num) (by norm_num)).mpr (by norm_num)
+
+example : ¬ (∀ θ : Fin 2→ℝ,
+    FiniteMarkovDecisionProblem.RewardBox (fun _=>0) (twoPrices 1 1) θ →
+      (jobSearch.multiReward twoInstruments θ).policyValue waitPolicy half half_lt_one =
+        (jobSearch.multiReward twoInstruments θ).optimalValue half half_lt_one) := by
+  intro h
+  have := (wait_robust_box_iff 1 1 (by norm_num) (by norm_num)).mp h
+  norm_num at this
+
+#print axioms FiniteMarkovDecisionProblem.multiReward_robustBox_iff
+#print axioms FiniteMarkovDecisionProblem.exists_badRewardCorner_of_gap_lt
+#print axioms wait_robust_box_iff
+
 end MathEconLibTest.BellmanRewardChambers
+
 
