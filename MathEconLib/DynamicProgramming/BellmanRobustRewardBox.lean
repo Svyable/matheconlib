@@ -133,6 +133,7 @@ theorem adverseRewardCorner_abs (d c r : I → ℝ) (hr : ∀ i, 0 ≤ r i) (i :
   · rw [abs_neg, abs_of_nonneg (hr i)]
   · exact abs_of_nonneg (hr i)
 
+omit [Fintype I] in
 /-- The adverse corner lies in the reward box. -/
 theorem adverseRewardCorner_mem (d c r : I → ℝ) (hr : ∀ i, 0 ≤ r i) :
     RewardBox c r (adverseRewardCorner d c r) :=
