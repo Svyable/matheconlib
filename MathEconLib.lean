@@ -65,6 +65,7 @@ public import MathEconLib.Decision.Lottery
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.StochasticBellman
+public import MathEconLib.DynamicProgramming.ShortestPath
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.ApproximateSelection
 public import MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential
