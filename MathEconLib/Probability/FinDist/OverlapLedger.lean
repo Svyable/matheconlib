@@ -140,8 +140,8 @@ lemma eventCount_nonneg {E : ι → Set α} [∀ i, DecidablePred (· ∈ E i)] 
     0 ≤ eventCount E w a :=
   Finset.sum_nonneg fun i _ ↦ mul_nonneg (hw i) (setInd_nonneg _ _)
 
-/-- At an outcome in `E i`, the weighted count is at least `w i`. -/
 omit [Fintype α] in
+/-- At an outcome in `E i`, the weighted count is at least `w i`. -/
 lemma le_eventCount {E : ι → Set α} [∀ i, DecidablePred (· ∈ E i)] {w : ι → ℝ}
     (hw : ∀ i, 0 ≤ w i) (i : ι) {a : α} (ha : a ∈ E i) : w i ≤ eventCount E w a := by
   have hterm : w i * setInd (E i) a = w i := by rw [setInd_of_mem ha, mul_one]
