@@ -53,7 +53,7 @@ theorem policyStatePrice_nonneg (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s 
 /-- A state visited at date zero already has a full unit of its own price. -/
 theorem one_le_policyStatePrice_self (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s : S) :
     1 ≤ D.policyStatePrice π β hβ s s := by
-  rw [D.policyStatePrice_fixed]
+  rw [D.policyStatePrice_fixed, ite_eq_left rfl]
   exact le_add_of_nonneg_right (mul_nonneg β.coe_nonneg
     (Finset.sum_nonneg fun u _ ↦ mul_nonneg (D.transitionProb_nonneg s (π s) u)
       (D.policyStatePrice_nonneg π β hβ u s)))
@@ -143,7 +143,11 @@ theorem optimalValue_sub_policyValue_eq_gapLedger (π : S → A) (β : ℝ≥0) 
   calc
     _ = -(∑ t, D.canonicalResidualReward β hβ t (π t) *
       D.policyStatePrice π β hβ s t) := by dsimp [V] at hsum; linarith only [hsum]
-    _ = _ := by rw [← Finset.sum_neg_distrib]; apply Finset.sum_congr rfl; intro t _; simp [canonicalActionGap]
+    _ = _ := by
+      rw [← Finset.sum_neg_distrib]
+      apply Finset.sum_congr rfl
+      intro t _
+      simp [canonicalActionGap]
 
 /-- Zero regret at a particular start requires optimal actions only at states with positive
 discounted occupancy from that start. In particular zero discount ignores all later visits. -/
