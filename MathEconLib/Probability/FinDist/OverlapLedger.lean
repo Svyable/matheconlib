@@ -571,8 +571,8 @@ theorem twoCluster_reciprocalLedger :
     rw [Set.inter_comm]
     exact h01
   simp [reciprocalLedger, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10,
-    twoCluster_probEvent_zero, twoCluster_probEvent_one]
+    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
+  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one]
   norm_num
 
 open Classical in
@@ -586,8 +586,8 @@ theorem twoCluster_globalSecondMoment :
     rw [Set.inter_comm]
     exact h01
   simp [globalSecondMoment, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10,
-    twoCluster_probEvent_zero, twoCluster_probEvent_one]
+    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
+  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one]
   norm_num
 
 open Classical in
