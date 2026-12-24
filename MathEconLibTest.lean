@@ -153,6 +153,7 @@ import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistPoisson
 import MathEconLibTest.Probability.FinDistProductPure
 import MathEconLibTest.Probability.FinDistStationaryPayoff
+import MathEconLibTest.Probability.FinDistStationarySensitivity
 import MathEconLibTest.Probability.FinDistStochasticDominance
 import MathEconLibTest.Probability.FinDistWeightedConditional
 import MathEconLibTest.Probability.FiniteMixturePublicImport
