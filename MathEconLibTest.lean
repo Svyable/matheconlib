@@ -44,6 +44,8 @@ import MathEconLibTest.ContractTheory.HiddenAction
 import MathEconLibTest.ContractTheory.HiddenActionExamples
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.EntropicCertaintyEquivalent
+import MathEconLibTest.Decision.EntropyBudgetClients
+import MathEconLibTest.Decision.EntropyBudgetClientsAxioms
 import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.GibbsBudgetMonotone

@@ -61,6 +61,7 @@ public import MathEconLib.ContractTheory.HiddenAction
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.Continuity
 public import MathEconLib.Decision.EntropicCertaintyEquivalent
+public import MathEconLib.Decision.EntropyBudgetClients
 public import MathEconLib.Decision.ExpectedUtility
 public import MathEconLib.Decision.GibbsBudgetMonotone
 public import MathEconLib.Decision.GlobalBudgetOptimizer
