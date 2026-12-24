@@ -114,4 +114,88 @@ theorem exists_badRewardCorner_of_gap_lt (g : I → S → A → ℝ) (c r : I �
     change D.policyGap π β hβ s a+∑ i,c i*d i < ∑ i,r i*|d i| at hbad
     linarith
 
+/-- The adverse corner of a reward box for one deviation, whose
+directional gap coefficients are `d`: each coordinate sits at the
+endpoint of its interval that minimises the affine gap. Checking a
+constraint at this single point checks it on the whole box. -/
+def adverseRewardCorner (d c r : I → ℝ) : I → ℝ :=
+  fun i => c i + if 0 ≤ d i then -r i else r i
+
+/-- The adverse corner is an exact corner of the box: every coordinate
+is at distance exactly its radius from the centre. -/
+theorem adverseRewardCorner_abs (d c r : I → ℝ) (hr : ∀ i, 0 ≤ r i) (i : I) :
+    |adverseRewardCorner d c r i - c i| = r i := by
+  have h : adverseRewardCorner d c r i - c i = if 0 ≤ d i then -r i else r i := by
+    simp [adverseRewardCorner, add_sub_cancel_left]
+  rw [h]
+  split_ifs with hi
+  · rw [abs_neg, abs_of_nonneg (hr i)]
+  · exact abs_of_nonneg (hr i)
+
+/-- The adverse corner lies in the reward box. -/
+theorem adverseRewardCorner_mem (d c r : I → ℝ) (hr : ∀ i, 0 ≤ r i) :
+    RewardBox c r (adverseRewardCorner d c r) :=
+  fun i => le_of_eq (adverseRewardCorner_abs d c r hr i)
+
+/-- The gap of one deviation, evaluated at its adverse corner, equals
+the centre gap minus the radius-weighted absolute directional gaps:
+one exact corner evaluation carries the whole box. -/
+theorem multiReward_gap_adverseRewardCorner (g : I → S → A → ℝ) (c r : I → ℝ)
+    (π : S → A) (β : ℝ≥0) (hβ : β < 1) (s : S) (a : A) :
+    (D.multiReward g
+      (adverseRewardCorner
+        (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r)).policyGap
+        π β hβ s a =
+      D.policyGap π β hβ s a +
+        (∑ i, c i * (D.replaceReward (g i)).policyGap π β hβ s a) -
+          ∑ i, r i * |(D.replaceReward (g i)).policyGap π β hβ s a| := by
+  rw [D.policyGap_multiReward]
+  have he (i : I) : adverseRewardCorner
+        (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r i *
+        (D.replaceReward (g i)).policyGap π β hβ s a =
+      c i * (D.replaceReward (g i)).policyGap π β hβ s a -
+        r i * |(D.replaceReward (g i)).policyGap π β hβ s a| := by
+    by_cases hi : 0 ≤ (D.replaceReward (g i)).policyGap π β hβ s a
+    · have hθ : adverseRewardCorner
+          (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r i =
+          c i - r i := by
+        simp [adverseRewardCorner, hi]
+      rw [hθ, abs_of_nonneg hi]
+      ring
+    · have hθ : adverseRewardCorner
+          (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r i =
+          c i + r i := by
+        simp [adverseRewardCorner, hi]
+      rw [hθ, abs_of_nonpos (le_of_not_ge hi)]
+      ring
+  rw [Finset.sum_congr rfl (fun i _ => he i), Finset.sum_sub_distrib]
+
+/-- Robustness as finitely many exact corner evaluations: a policy is
+optimal at every point of a reward box iff, for every feasible one-step
+deviation, its gap is nonnegative at that deviation's adverse corner.
+This is the checkable certificate form of `multiReward_robustBox_iff`:
+one corner evaluation per deviation, and no re-solving of the dynamic
+program inside the box. -/
+theorem multiReward_robustBox_corner_iff (g : I → S → A → ℝ) (c r : I → ℝ)
+    (hr : ∀ i, 0 ≤ r i) {π : S → A} (hπ : D.IsFeasiblePolicy π)
+    (β : ℝ≥0) (hβ : β < 1) :
+    (∀ θ, RewardBox c r θ →
+      (D.multiReward g θ).policyValue π β hβ =
+        (D.multiReward g θ).optimalValue β hβ) ↔
+    ∀ s a, a ∈ D.feasible s →
+      0 ≤ (D.multiReward g
+        (adverseRewardCorner
+          (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r)).policyGap
+          π β hβ s a := by
+  rw [D.multiReward_robustBox_iff g c r hr hπ β hβ]
+  constructor
+  · intro h s a ha
+    rw [D.multiReward_gap_adverseRewardCorner g c r π β hβ s a]
+    have hm := h s a ha
+    linarith
+  · intro h s a ha
+    have hh := h s a ha
+    rw [D.multiReward_gap_adverseRewardCorner g c r π β hβ s a] at hh
+    linarith
+
 end MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem

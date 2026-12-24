@@ -46,12 +46,12 @@ jobs:
           python3 - <<'PY'
           import re
           text=open('chamber-audit.log').read()
-          names=['expectedContinuation_affine','affineReward_objective','policyValue_eq_optimalValue_iff_oneStep','policyValue_affineReward','affineReward_policy_optimal_iff','affineReward_nonneg_switch_iff','affineReward_policy_segment','affineReward_optimalValue_convex','wait_optimal_iff','expectedContinuation_instruments','multiReward_objective','policyValue_multiReward','policyGap_multiReward','multiReward_policy_optimal_iff','multiReward_policy_segment','wait_polyhedron_iff','wait_joint_switch','multiReward_robustBox_iff','exists_badRewardCorner_of_gap_lt','wait_robust_box_iff']
+          names=['expectedContinuation_affine','affineReward_objective','policyValue_eq_optimalValue_iff_oneStep','policyValue_affineReward','affineReward_policy_optimal_iff','affineReward_nonneg_switch_iff','affineReward_policy_segment','affineReward_optimalValue_convex','wait_optimal_iff','expectedContinuation_instruments','multiReward_objective','policyValue_multiReward','policyGap_multiReward','multiReward_policy_optimal_iff','multiReward_policy_segment','wait_polyhedron_iff','wait_joint_switch','multiReward_robustBox_iff','exists_badRewardCorner_of_gap_lt','wait_robust_box_iff','adverseRewardCorner_abs','multiReward_gap_adverseRewardCorner','multiReward_robustBox_corner_iff','wait_corner_gap','wait_bad_corner']
           for n in names:
               m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
               if not m: raise RuntimeError('missing axiom audit: '+n)
               axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
               if not axioms <= {'propext','Classical.choice','Quot.sound'}:
                   raise RuntimeError((n,axioms))
-          print('PASS: all twenty named endpoints audited')
+          print('PASS: all twenty-five named endpoints audited')
           PY
