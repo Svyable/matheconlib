@@ -181,7 +181,7 @@ private theorem wait_joint_switch :
 
 /-- Exact robust rectangular certificate: the two independent radii
 share a single budget; there is no need to re-solve the Bellman system. -/
-private theorem wait_robust_box_iff (rw rb : ℝ) (hw : 0≤rw) (hb : 0≤rb) :
+private theorem wait_robust_box_iff (rw rb : ℝ) (hw : 0 ≤ rw) (hb : 0 ≤ rb) :
     (∀ θ : Fin 2→ℝ, FiniteMarkovDecisionProblem.RewardBox (fun _=>0) (twoPrices rw rb) θ →
       (jobSearch.multiReward twoInstruments θ).policyValue waitPolicy half half_lt_one =
         (jobSearch.multiReward twoInstruments θ).optimalValue half half_lt_one) ↔

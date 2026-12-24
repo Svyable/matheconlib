@@ -37,7 +37,7 @@ def RewardBox (c r θ : I → ℝ) : Prop := ∀ i, |θ i-c i|≤r i
 /-- The exact robust optimality certificate for a fixed stationary policy.
 It has no regularity or unique-action premise and allows zero radii and ties. -/
 theorem multiReward_robustBox_iff (g : I → S → A → ℝ) (c r : I → ℝ)
-    (hr : ∀ i,0≤r i) {π : S → A} (hπ : D.IsFeasiblePolicy π)
+    (hr : ∀ i, 0 ≤ r i) {π : S → A} (hπ : D.IsFeasiblePolicy π)
     (β : ℝ≥0) (hβ : β < 1) :
     (∀ θ, RewardBox c r θ →
       (D.multiReward g θ).policyValue π β hβ = (D.multiReward g θ).optimalValue β hβ) ↔
@@ -86,11 +86,11 @@ theorem multiReward_robustBox_iff (g : I → S → A → ℝ) (c r : I → ℝ)
 /-- A failed gap certificate produces a specific admissible adversarial
 corner where the policy is not optimal. -/
 theorem exists_badRewardCorner_of_gap_lt (g : I → S → A → ℝ) (c r : I → ℝ)
-    (hr : ∀ i,0≤r i) {π : S → A} (hπ : D.IsFeasiblePolicy π)
-    (β : ℝ≥0) (hβ : β < 1) {s : S} {a : A} (ha : a∈D.feasible s)
-    (hbad : D.policyGap π β hβ s a+
-      ∑ i,c i*(D.replaceReward (g i)).policyGap π β hβ s a <
-        ∑ i,r i*|(D.replaceReward (g i)).policyGap π β hβ s a|) :
+    (hr : ∀ i, 0 ≤ r i) {π : S → A} (hπ : D.IsFeasiblePolicy π)
+    (β : ℝ≥0) (hβ : β < 1) {s : S} {a : A} (ha : a ∈ D.feasible s)
+    (hbad : D.policyGap π β hβ s a +
+      ∑ i, c i * (D.replaceReward (g i)).policyGap π β hβ s a <
+        ∑ i, r i * |(D.replaceReward (g i)).policyGap π β hβ s a|) :
     ∃ θ : I→ℝ, (∀ i, |θ i-c i|=r i) ∧
       (D.multiReward g θ).policyValue π β hβ ≠ (D.multiReward g θ).optimalValue β hβ := by
   let d : I → ℝ := fun i => (D.replaceReward (g i)).policyGap π β hβ s a
