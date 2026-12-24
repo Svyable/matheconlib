@@ -96,6 +96,7 @@ variable {α ι : Type*} [Fintype α] [Fintype ι]
 noncomputable def setInd (e : Set α) [DecidablePred (· ∈ e)] (a : α) : ℝ :=
   if a ∈ e then 1 else 0
 
+omit [Fintype α] in
 lemma setInd_apply (e : Set α) [DecidablePred (· ∈ e)] (a : α) :
     setInd e a = if a ∈ e then 1 else 0 := rfl
 
