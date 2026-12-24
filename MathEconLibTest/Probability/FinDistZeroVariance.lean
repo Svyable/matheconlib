@@ -20,15 +20,20 @@ open MathEconLib.Probability FinDist
 
 namespace ZeroVarianceTest
 
+@[expose] public noncomputable section
+
 /-- Every period a fair coin decides the next state. -/
-noncomputable def coin : Bool → FinDist Bool := fun _ ↦ FinDist.uniform
+def coin : Bool → FinDist Bool := fun _ ↦ FinDist.uniform
 
 /-- Pay one in state `true`. -/
-noncomputable def bit : Bool → ℝ := fun b ↦ if b then 1 else 0
+def bit : Bool → ℝ := fun b ↦ if b then 1 else 0
 
 theorem coin_stationary : finMixture FinDist.uniform coin = FinDist.uniform := by
-  ext j
-  norm_num [finMixture_pmf, coin, uniform_pmf, Fintype.sum_bool]
+  apply FinDist.ext
+  intro j
+  rw [finMixture_pmf]
+  simp only [coin, uniform_pmf, Fintype.sum_bool, Fintype.card_bool]
+  norm_num
 
 theorem coin_poisson : ∀ i, bit i + ((coin i).expect bit - bit i) = 1 / 2 := by
   intro i
@@ -47,11 +52,11 @@ theorem coin_longRunVariance : longRunVariance FinDist.uniform coin bit = 1 / 4 
   norm_num [coin, bit, uniform_pmf, Fintype.sum_bool]
 
 /-- Training (`true`) repeats with probability `1/2`; the permanent job (`false`) absorbs. -/
-noncomputable def train : Bool → FinDist Bool :=
+def train : Bool → FinDist Bool :=
   fun b ↦ if b then FinDist.uniform else FinDist.pure false
 
 /-- A Poisson potential for the training bonus with gain `0`. -/
-noncomputable def pot : Bool → ℝ := fun b ↦ if b then 2 else 0
+def pot : Bool → ℝ := fun b ↦ if b then 2 else 0
 
 theorem train_stationary : finMixture (FinDist.pure false) train = FinDist.pure false := by
   rw [finMixture_pure_left]
@@ -82,6 +87,8 @@ creates no variance. -/
 theorem flip_longRunVariance (μ : FinDist Bool) (v : Bool → ℝ) :
     longRunVariance μ (fun i ↦ FinDist.pure (!i)) v = 0 := by
   simp [longRunVariance, stepVariance, expect_pure, expect_const]
+
+end
 
 end ZeroVarianceTest
 

@@ -49,7 +49,7 @@ namespace MathEconLib.Probability.FinDist
 
 variable {α : Type*} [Fintype α]
 
-public section
+@[expose] public section
 
 /-- The variance of a potential `v` one step after leaving state `i`. -/
 noncomputable def stepVariance (P : α → FinDist α) (v : α → ℝ) (i : α) : ℝ :=
@@ -122,23 +122,25 @@ private theorem reach_back {μ : FinDist α} {P : α → FinDist α} (hμ : finM
     {i j : α} (hi : 0 < μ.pmf i) (hij : 0 < (P i).pmf j) : Reach P j i := by
   classical
   let f : α → ℝ := fun k ↦ if Reach P j k then 1 else 0
+  have hf1 (k : α) (hk : Reach P j k) : f k = 1 := by simp [f, hk]
+  have hf0' (k : α) (hk : ¬Reach P j k) : f k = 0 := by simp [f, hk]
   have hf0 (k : α) : 0 ≤ f k := by
-    show (0 : ℝ) ≤ if Reach P j k then 1 else 0
-    split_ifs <;> norm_num
+    by_cases hk : Reach P j k
+    · rw [hf1 k hk]; exact zero_le_one
+    · rw [hf0' k hk]
   have hle (k : α) : f k ≤ (P k).expect f := by
     by_cases hk : Reach P j k
     · have h1 : (P k).expect f = (P k).expect fun _ ↦ (1 : ℝ) :=
-        expect_congr_pos (P k) fun l hl ↦ if_pos (Relation.ReflTransGen.tail hk hl)
-      rw [h1, expect_const]
-      exact (if_pos hk).le
-    · rw [show f k = 0 from if_neg hk]
+        expect_congr_pos (P k) fun l hl ↦ hf1 l (Relation.ReflTransGen.tail hk hl)
+      rw [h1, expect_const, hf1 k hk]
+    · rw [hf0' k hk]
       exact expect_nonneg _ _ hf0
   have heq : μ.expect f = μ.expect fun k ↦ (P k).expect f := by
     rw [← expect_finMixture, hμ]
   have hfi := eq_of_expect_eq_of_le μ hle heq hi
   by_contra hn
-  have hfi0 : f i = 0 := if_neg hn
-  have hfj : f j = 1 := if_pos Relation.ReflTransGen.refl
+  have hfi0 : f i = 0 := hf0' i hn
+  have hfj : f j = 1 := hf1 j Relation.ReflTransGen.refl
   have hpj : (P i).pmf j ≤ (P i).expect f := by
     rw [expect_eq_sum]
     calc (P i).pmf j = (P i).pmf j • f j := by rw [hfj, smul_eq_mul, mul_one]
@@ -214,7 +216,7 @@ private theorem exists_potential {μ : FinDist α} {P : α → FinDist α} (hμ 
     walk_trans (SupportWalk.tail SupportWalk.refl hij) hjW
   have e : 0 + c i + W j (rep j) = W i (rep j) :=
     hwd hi hwalk (hW i (rep j) _ hwalk) (Relation.ReflTransGen.trans hmj hji)
-  show c i = W i (rep i) - W j (rep j)
+  change c i = W i (rep i) - W j (rep j)
   rw [hr]
   linarith
 
@@ -232,7 +234,7 @@ private theorem longRunVariance_eq_zero_of_potential {μ : FinDist α} {P : α �
       v j - (P i).expect v = ψ j - ψ i := by
     have h1 := hv i
     have h2 := hφ i j hi hij
-    show v j - (P i).expect v = (v j - φ j) - (v i - φ i)
+    change v j - (P i).expect v = (v j - φ j) - (v i - φ i)
     linarith
   have hharm (i : α) (hi : 0 < μ.pmf i) : ∑ j, (P i).pmf j * ψ j = ψ i := by
     have h0 : (P i).expect (fun j ↦ v j - (P i).expect v) = 0 := by
