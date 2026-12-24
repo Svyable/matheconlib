@@ -100,23 +100,28 @@ omit [Fintype α] in
 lemma setInd_apply (e : Set α) [DecidablePred (· ∈ e)] (a : α) :
     setInd e a = if a ∈ e then 1 else 0 := rfl
 
+omit [Fintype α] in
 lemma setInd_nonneg (e : Set α) [DecidablePred (· ∈ e)] (a : α) : 0 ≤ setInd e a := by
   rw [setInd_apply]
   split_ifs <;> norm_num
 
+omit [Fintype α] in
 lemma setInd_of_mem {e : Set α} [DecidablePred (· ∈ e)] {a : α} (h : a ∈ e) :
     setInd e a = 1 := by
   rw [setInd_apply, ite_eq_left h]
 
+omit [Fintype α] in
 lemma setInd_of_notMem {e : Set α} [DecidablePred (· ∈ e)] {a : α} (h : a ∉ e) :
     setInd e a = 0 := by
   rw [setInd_apply, ite_eq_right h]
 
+omit [Fintype α] in
 lemma setInd_sq (e : Set α) [DecidablePred (· ∈ e)] (a : α) :
     setInd e a ^ 2 = setInd e a := by
   rw [setInd_apply]
   split_ifs <;> norm_num
 
+omit [Fintype α] in
 lemma setInd_inter (e f : Set α) [DecidablePred (· ∈ e)] [DecidablePred (· ∈ f)]
     (a : α) :
     setInd (e ∩ f) a = setInd e a * setInd f a := by
@@ -129,12 +134,14 @@ noncomputable def eventCount (E : ι → Set α) [∀ i, DecidablePred (· ∈ E
     (w : ι → ℝ) (a : α) : ℝ :=
   ∑ i, w i * setInd (E i) a
 
+omit [Fintype α] in
 lemma eventCount_nonneg {E : ι → Set α} [∀ i, DecidablePred (· ∈ E i)] {w : ι → ℝ}
     (hw : ∀ i, 0 ≤ w i) (a : α) :
     0 ≤ eventCount E w a :=
   Finset.sum_nonneg fun i _ ↦ mul_nonneg (hw i) (setInd_nonneg _ _)
 
 /-- At an outcome in `E i`, the weighted count is at least `w i`. -/
+omit [Fintype α] in
 lemma le_eventCount {E : ι → Set α} [∀ i, DecidablePred (· ∈ E i)] {w : ι → ℝ}
     (hw : ∀ i, 0 ≤ w i) (i : ι) {a : α} (ha : a ∈ E i) : w i ≤ eventCount E w a := by
   have hterm : w i * setInd (E i) a = w i := by rw [setInd_of_mem ha, mul_one]
