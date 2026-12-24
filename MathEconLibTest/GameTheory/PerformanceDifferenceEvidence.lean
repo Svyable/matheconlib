@@ -190,7 +190,6 @@ theorem evidence_beta_lt_one :
   · rintro ⟨v, hv⟩
     have h := congrFun hv ()
     rw [step_unit] at h
-    simp only [Pi.zero_apply] at h
     simp at h
   · intro hf
     have h0 : Tendsto (fun _ : ℕ ↦ (1 : ℝ)) atTop (nhds 0) := by
