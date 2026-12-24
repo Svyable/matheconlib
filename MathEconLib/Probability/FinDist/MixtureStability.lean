@@ -10,9 +10,9 @@ public import MathEconLib.Probability.FinDist.Basic
 /-!
 # Sharp finite mixture stability
 
-The best nonnegative coefficient for the finite mixture map in L1 is half the maximum
-pairwise L1 distance of its rows. This works for rectangular transition families,
-with no positivity or stationarity assumption.
+For a nonempty finite source type, the best nonnegative coefficient for the finite mixture map
+in L1 is half the maximum pairwise L1 distance of its rows. This works for rectangular transition
+families, with no positivity or stationarity assumption.
 -/
 
 @[expose] public section
@@ -142,8 +142,8 @@ noncomputable def dobrushin [Nonempty S] (P : S → FinDist T) : ℝ :=
   ((Finset.univ : Finset (S × S)).sup' Finset.univ_nonempty
         (fun ij ↦ ∑ t, |(P ij.1).pmf t - (P ij.2).pmf t|) / 2)
 
-/-- The maximum half-L1 distance of a row pair is the least nonnegative Lipschitz
-coefficient for the finite mixture map, including singleton source types. -/
+/-- For a nonempty finite source type, the maximum half-L1 distance of a row pair is the least
+nonnegative Lipschitz coefficient for the finite mixture map, including singleton source types. -/
 theorem isLeast_finMixture_lipschitz_rowDiameter [Nonempty S] (P : S → FinDist T) :
     IsLeast {C : ℝ | 0 ≤ C ∧ ∀ μ ν : FinDist S,
       (∑ t, |(finMixture μ P).pmf t - (finMixture ν P).pmf t|) ≤

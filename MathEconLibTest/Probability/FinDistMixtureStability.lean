@@ -65,4 +65,20 @@ example {S T : Type*} [Fintype S] [Fintype T] [Nonempty S] [DecidableEq S]
         dobrushin P * ∑ s, |(pure i).pmf s - (pure j).pmf s| :=
   exists_pure_finMixture_eq_dobrushin P
 
+/-- Signature pin: the row-pair equivalence for arbitrary finite source and target types. -/
+example {S T : Type*} [Fintype S] [Fintype T] (P : S → FinDist T) {C : ℝ} (hC : 0 ≤ C) :
+    (∀ μ ν : FinDist S,
+      (∑ t, |(finMixture μ P).pmf t - (finMixture ν P).pmf t|) ≤
+        C * ∑ i, |μ.pmf i - ν.pmf i|) ↔
+    ∀ i j, (∑ t, |(P i).pmf t - (P j).pmf t|) ≤ 2 * C :=
+  sum_abs_finMixture_sub_le_iff_row_pair_bound P hC
+
+/-- Signature pin: the least-factor theorem for a nonempty finite source type. -/
+example {S T : Type*} [Fintype S] [Fintype T] [Nonempty S] (P : S → FinDist T) :
+    IsLeast {C : ℝ | 0 ≤ C ∧ ∀ μ ν : FinDist S,
+      (∑ t, |(finMixture μ P).pmf t - (finMixture ν P).pmf t|) ≤
+        C * ∑ i, |μ.pmf i - ν.pmf i|}
+      (dobrushin P) :=
+  isLeast_finMixture_lipschitz_rowDiameter P
+
 end MathEconLib.Probability.FinDist
