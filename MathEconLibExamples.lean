@@ -38,6 +38,7 @@ public import MathEconLibExamples.Labor.EmploymentStochasticOrder
 public import MathEconLibExamples.GameTheory.MatchingPennies
 public import MathEconLibExamples.GameTheory.MatchingPenniesBestResponses
 public import MathEconLibExamples.GameTheory.MatchingPenniesMinimax
+public import MathEconLibExamples.GameTheory.MatchingPenniesOneShot
 public import MathEconLibExamples.GameTheory.MatchingPenniesPayoffStream
 public import MathEconLibExamples.Matching.CountingFoundations
 public import MathEconLibExamples.Matching.DistributiveMarriage
