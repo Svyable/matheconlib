@@ -546,8 +546,9 @@ def distortionPremium (P q : S → FinDist S) (γ : ℝ) (β : ℝ≥0) (v : S �
 
 theorem gibbsGapE_eq_ofReal (hγ : 0 < γ) (q : S → FinDist S) (hq : IsSupported P q)
     (v : S → ℝ) (s : S) : gibbsGapE P q γ v s = ENNReal.ofReal (gibbsGap P q hq γ v s) := by
-  rw [gibbsGapE, gibbsGap, ENNReal.ofReal_div_of_pos hγ,
-    FinDist.klDiv_eq_ofReal (FinDist.support_subset_tilt (hq s) _)]
+  rw [gibbsGapE, gibbsGap, ENNReal.ofReal_div_of_pos hγ]
+  congr 1
+  exact FinDist.klDiv_eq_ofReal _
 
 /-- Off support, the extended Gibbs gap is infinite. -/
 theorem gibbsGapE_eq_top (q : S → FinDist S) (v : S → ℝ) {s : S}
