@@ -48,7 +48,7 @@ private def jobSearch : FiniteMarkovDecisionProblem Bool Bool where
 
 private def wageDirection (s a : Bool) : ℝ := if s || a then 1 else 0
 private def waitPolicy (s : Bool) : Bool := s
-private def half : ℝ≥0 := 1/2
+private noncomputable def half : ℝ≥0 := 1/2
 private theorem half_lt_one : half < 1 := by norm_num [half]
 
 private theorem wait_feasible : jobSearch.IsFeasiblePolicy waitPolicy := by
@@ -92,7 +92,7 @@ private theorem wait_optimal_iff (wage : ℝ) :
   · intro h s a _
     cases s <;> cases a <;> norm_num [jobSearch, half, wageDirection,
       FiniteMarkovDecisionProblem.replaceReward, FiniteMarkovDecisionProblem.objective,
-      FiniteMarkovDecisionProblem.expectedContinuation] <;> linarith
+      FiniteMarkovDecisionProblem.expectedContinuation]; linarith
 
 example :
     (jobSearch.affineReward wageDirection 1).policyValue waitPolicy half half_lt_one =
@@ -106,6 +106,9 @@ example :
   have := (wait_optimal_iff 2).mp h
   norm_num at this
 
+#print axioms FiniteMarkovDecisionProblem.expectedContinuation_affine
+#print axioms FiniteMarkovDecisionProblem.affineReward_objective
+#print axioms FiniteMarkovDecisionProblem.policyValue_eq_optimalValue_iff_oneStep
 #print axioms FiniteMarkovDecisionProblem.policyValue_affineReward
 #print axioms FiniteMarkovDecisionProblem.affineReward_policy_optimal_iff
 #print axioms FiniteMarkovDecisionProblem.affineReward_nonneg_switch_iff
