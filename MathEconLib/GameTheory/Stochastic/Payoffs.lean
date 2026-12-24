@@ -112,6 +112,7 @@ the general mixed transition row of Schiffner's UG1 feedback. -/
 noncomputable def jointLaw (A : S → I → Type*) [∀ s i, Fintype (A s i)] (σ : Profile A) (h : History A) (s : S) : FinDist (JointAction A s) :=
   FinDist.productD fun i ↦ σ i h s
 
+omit [Fintype I] [Fintype S] in
 /-- UG2 (Schiffner, #991): a profile differs from `σ` in at most player
 `i`'s coordinate exactly when it is a unilateral deviation of `σ` at `i`. -/
 theorem deviation_iff {σ τ : Profile A} {i : I} :
@@ -140,6 +141,7 @@ def Profile.after (A : S → I → Type*) [∀ s i, Fintype (A s i)] (σ : Profi
 def stationary (A : S → I → Type*) [∀ s i, Fintype (A s i)] (x : ∀ s, StrategicGame.FiniteMixedStrategy (A s)) : Profile A :=
   fun i _ s ↦ x s i
 
+omit [Fintype I] [DecidableEq I] [Fintype S] in
 /-- A stationary profile is its own continuation after any first stage. -/
 @[simp] theorem stationary_after (x : ∀ s, StrategicGame.FiniteMixedStrategy (A s))
     (h : History A) (s : S) (a : JointAction A s) :

@@ -77,6 +77,7 @@ import MathEconLibTest.GameTheory.OrderedPayoffs
 import MathEconLibTest.GameTheory.RockPaperScissors
 import MathEconLibTest.GameTheory.StateOutcomeEvaluation
 import MathEconLibTest.GameTheory.Stochastic.Basic
+import MathEconLibTest.GameTheory.Stochastic.OneShotDeviation
 import MathEconLibTest.GameTheory.Stochastic.Payoffs
 import MathEconLibTest.GameTheory.Strategic
 import MathEconLibTest.GameTheory.StrategicTransport
