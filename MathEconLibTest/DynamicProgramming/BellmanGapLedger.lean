@@ -93,7 +93,7 @@ private theorem unreachable_mistake :
     norm_num [absorbing, half, wait, optimum, FiniteMarkovDecisionProblem.recenter,
       FiniteMarkovDecisionProblem.replaceReward, FiniteMarkovDecisionProblem.objective,
       FiniteMarkovDecisionProblem.expectedContinuation]
-  · rw [prices_exact]; decide
+  · norm_num [prices_exact]
   · rw [optimum_exact, waitValue_zero]; norm_num [optimum]
   · rw [optimum_exact, waitValue_zero]; norm_num [optimum]
 
