@@ -544,50 +544,158 @@ def witnessEvents : Fin 3 → Set (Fin 2) := ![{0}, {0}, {1}]
 /-- The witness weights: all ones. -/
 def witnessWeights : Fin 3 → ℝ := fun _ ↦ 1
 
-/-- On the witness, each of the two outcomes has probability `1 / 2`.
-Stated for an arbitrary decidability instance, so it can rewrite the
-probabilities wherever they occur in the witness computations. -/
-theorem twoCluster_probEvent_zero [DecidablePred (· ∈ ({0} : Set (Fin 2)))] :
-    (FinDist.uniform : FinDist (Fin 2)).probEvent ({0} : Set (Fin 2)) = 1 / 2 := by
-  rw [probEvent_eq_sum_ite]
-  simp [Fin.sum_univ_two]
+/-- The first witness event is `{0}`. -/
+theorem twoCluster_events_zero : witnessEvents 0 = ({0} : Set (Fin 2)) := by
+  simp [witnessEvents]
 
-/-- On the witness, each of the two outcomes has probability `1 / 2`.
-Stated for an arbitrary decidability instance, so it can rewrite the
-probabilities wherever they occur in the witness computations. -/
-theorem twoCluster_probEvent_one [DecidablePred (· ∈ ({1} : Set (Fin 2)))] :
-    (FinDist.uniform : FinDist (Fin 2)).probEvent ({1} : Set (Fin 2)) = 1 / 2 := by
+/-- The second witness event is again `{0}` (the duplicated cluster). -/
+theorem twoCluster_events_one : witnessEvents 1 = ({0} : Set (Fin 2)) := by
+  simp [witnessEvents]
+
+/-- The third witness event is `{1}` (the disjoint cluster). -/
+theorem twoCluster_events_two : witnessEvents 2 = ({1} : Set (Fin 2)) := by
+  simp [witnessEvents]
+
+open Classical in
+/-- Each witness event has probability `1 / 2`: the first event. -/
+theorem twoCluster_probEvent_zero :
+    witnessDist.probEvent (witnessEvents 0) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 0)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by rw [twoCluster_events_zero])]
   rw [probEvent_eq_sum_ite]
-  simp [Fin.sum_univ_two]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Each witness event has probability `1 / 2`: the second event. -/
+theorem twoCluster_probEvent_one :
+    witnessDist.probEvent (witnessEvents 1) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 1)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by rw [twoCluster_events_one])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Each witness event has probability `1 / 2`: the third event. -/
+theorem twoCluster_probEvent_two :
+    witnessDist.probEvent (witnessEvents 2) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 2)
+    (t := ({1} : Set (Fin 2))) (fun x ↦ by rw [twoCluster_events_two])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(0, 0)`. -/
+theorem twoCluster_probEvent_inter_zero_zero :
+    witnessDist.probEvent (witnessEvents 0 ∩ witnessEvents 0) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 0 ∩ witnessEvents 0)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by simp [twoCluster_events_zero])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(0, 1)`. -/
+theorem twoCluster_probEvent_inter_zero_one :
+    witnessDist.probEvent (witnessEvents 0 ∩ witnessEvents 1) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 0 ∩ witnessEvents 1)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_zero, twoCluster_events_one])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(0, 2)`. -/
+theorem twoCluster_probEvent_inter_zero_two :
+    witnessDist.probEvent (witnessEvents 0 ∩ witnessEvents 2) = 0 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 0 ∩ witnessEvents 2)
+    (t := (∅ : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_zero, twoCluster_events_two])]
+  rw [probEvent_eq_sum_ite]
+  simp
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(1, 0)`. -/
+theorem twoCluster_probEvent_inter_one_zero :
+    witnessDist.probEvent (witnessEvents 1 ∩ witnessEvents 0) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 1 ∩ witnessEvents 0)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_one, twoCluster_events_zero])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(1, 1)`. -/
+theorem twoCluster_probEvent_inter_one_one :
+    witnessDist.probEvent (witnessEvents 1 ∩ witnessEvents 1) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 1 ∩ witnessEvents 1)
+    (t := ({0} : Set (Fin 2))) (fun x ↦ by simp [twoCluster_events_one])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(1, 2)`. -/
+theorem twoCluster_probEvent_inter_one_two :
+    witnessDist.probEvent (witnessEvents 1 ∩ witnessEvents 2) = 0 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 1 ∩ witnessEvents 2)
+    (t := (∅ : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_one, twoCluster_events_two])]
+  rw [probEvent_eq_sum_ite]
+  simp
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(2, 0)`. -/
+theorem twoCluster_probEvent_inter_two_zero :
+    witnessDist.probEvent (witnessEvents 2 ∩ witnessEvents 0) = 0 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 2 ∩ witnessEvents 0)
+    (t := (∅ : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_two, twoCluster_events_zero])]
+  rw [probEvent_eq_sum_ite]
+  simp
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(2, 1)`. -/
+theorem twoCluster_probEvent_inter_two_one :
+    witnessDist.probEvent (witnessEvents 2 ∩ witnessEvents 1) = 0 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 2 ∩ witnessEvents 1)
+    (t := (∅ : Set (Fin 2))) (fun x ↦ by
+      simp [twoCluster_events_two, twoCluster_events_one])]
+  rw [probEvent_eq_sum_ite]
+  simp
+
+open Classical in
+/-- Pairwise overlap of the witness events: `(2, 2)`. -/
+theorem twoCluster_probEvent_inter_two_two :
+    witnessDist.probEvent (witnessEvents 2 ∩ witnessEvents 2) = 1 / 2 := by
+  rw [probEvent_congr (d := witnessDist) (s := witnessEvents 2 ∩ witnessEvents 2)
+    (t := ({1} : Set (Fin 2))) (fun x ↦ by simp [twoCluster_events_two])]
+  rw [probEvent_eq_sum_ite]
+  simp [witnessDist, Fin.sum_univ_two]
 
 open Classical in
 /-- The ledger is exact on the witness: it evaluates to `1`. -/
 theorem twoCluster_reciprocalLedger :
     reciprocalLedger witnessDist witnessEvents witnessWeights = 1 := by
-  have h01 : ({0} ∩ {1} : Set (Fin 2)) = ∅ := by
-    rw [Set.singleton_inter_eq_empty]
-    simp
-  have h10 : ({1} ∩ {0} : Set (Fin 2)) = ∅ := by
-    rw [Set.inter_comm]
-    exact h01
-  simp [reciprocalLedger, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
-  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one]
+  unfold reciprocalLedger overlapRow
+  simp only [Fin.sum_univ_three, witnessWeights]
+  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one, twoCluster_probEvent_two,
+    twoCluster_probEvent_inter_zero_zero, twoCluster_probEvent_inter_zero_one,
+    twoCluster_probEvent_inter_zero_two, twoCluster_probEvent_inter_one_zero,
+    twoCluster_probEvent_inter_one_one, twoCluster_probEvent_inter_one_two,
+    twoCluster_probEvent_inter_two_zero, twoCluster_probEvent_inter_two_one,
+    twoCluster_probEvent_inter_two_two]
   norm_num
 
 open Classical in
 /-- The global bound on the witness: it evaluates to `9 / 10`. -/
 theorem twoCluster_globalSecondMoment :
     globalSecondMoment witnessDist witnessEvents witnessWeights = 9 / 10 := by
-  have h01 : ({0} ∩ {1} : Set (Fin 2)) = ∅ := by
-    rw [Set.singleton_inter_eq_empty]
-    simp
-  have h10 : ({1} ∩ {0} : Set (Fin 2)) = ∅ := by
-    rw [Set.inter_comm]
-    exact h01
-  simp [globalSecondMoment, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
-  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one]
+  unfold globalSecondMoment overlapRow
+  simp only [Fin.sum_univ_three, witnessWeights]
+  rw [twoCluster_probEvent_zero, twoCluster_probEvent_one, twoCluster_probEvent_two,
+    twoCluster_probEvent_inter_zero_zero, twoCluster_probEvent_inter_zero_one,
+    twoCluster_probEvent_inter_zero_two, twoCluster_probEvent_inter_one_zero,
+    twoCluster_probEvent_inter_one_one, twoCluster_probEvent_inter_one_two,
+    twoCluster_probEvent_inter_two_zero, twoCluster_probEvent_inter_two_one,
+    twoCluster_probEvent_inter_two_two]
   norm_num
 
 open Classical in
