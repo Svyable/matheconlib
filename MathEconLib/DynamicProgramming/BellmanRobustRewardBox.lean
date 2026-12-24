@@ -118,7 +118,7 @@ theorem exists_badRewardCorner_of_gap_lt (g : I → S → A → ℝ) (c r : I �
 directional gap coefficients are `d`: each coordinate sits at the
 endpoint of its interval that minimises the affine gap. Checking a
 constraint at this single point checks it on the whole box. -/
-def adverseRewardCorner (d c r : I → ℝ) : I → ℝ :=
+noncomputable def adverseRewardCorner (d c r : I → ℝ) : I → ℝ :=
   fun i => c i + if 0 ≤ d i then -r i else r i
 
 /-- The adverse corner is an exact corner of the box: every coordinate
@@ -159,16 +159,21 @@ theorem multiReward_gap_adverseRewardCorner (g : I → S → A → ℝ) (c r : I
     · have hθ : adverseRewardCorner
           (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r i =
           c i - r i := by
-        simp [adverseRewardCorner, hi]
+        show c i + (if 0 ≤ (D.replaceReward (g i)).policyGap π β hβ s a
+          then -r i else r i) = c i - r i
+        rw [if_pos hi, sub_eq_add_neg]
       rw [hθ, abs_of_nonneg hi]
       ring
     · have hθ : adverseRewardCorner
           (fun i => (D.replaceReward (g i)).policyGap π β hβ s a) c r i =
           c i + r i := by
-        simp [adverseRewardCorner, hi]
+        show c i + (if 0 ≤ (D.replaceReward (g i)).policyGap π β hβ s a
+          then -r i else r i) = c i + r i
+        rw [if_neg hi]
       rw [hθ, abs_of_nonpos (le_of_not_ge hi)]
       ring
   rw [Finset.sum_congr rfl (fun i _ => he i), Finset.sum_sub_distrib]
+  ring
 
 /-- Robustness as finitely many exact corner evaluations: a policy is
 optimal at every point of a reward box iff, for every feasible one-step
