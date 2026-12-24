@@ -46,7 +46,8 @@ lemma garblingPosterior_pmf_of_pos (μ : FinDist α) (K : α → FinDist β) (b 
     (h : 0 < (finMixture μ K).pmf b) (a : α) :
     (garblingPosterior μ K b).pmf a =
       μ.pmf a * (K a).pmf b / (finMixture μ K).pmf b := by
-  simp [garblingPosterior, h]
+  unfold garblingPosterior
+  rw [dif_pos h]
 
 /-- Multiplication by the output probability recovers the joint mass even for null outputs. -/
 lemma garblingPosterior_mass (μ : FinDist α) (K : α → FinDist β) (a : α) (b : β) :
@@ -64,24 +65,24 @@ lemma garblingPosterior_mass (μ : FinDist α) (K : α → FinDist β) (a : α) 
 
 /-- Coordinate interchange preserves support inclusion. -/
 lemma support_subset_swap_iff (A B : FinDist (α × β)) (C D : FinDist (β × α))
-    (hA : ∀ a b, A.pmf (a,b) = C.pmf (b,a))
-    (hB : ∀ a b, B.pmf (a,b) = D.pmf (b,a)) :
+    (hA : ∀ a b, A.pmf (a, b) = C.pmf (b, a))
+    (hB : ∀ a b, B.pmf (a, b) = D.pmf (b, a)) :
     A.support ⊆ B.support ↔ C.support ⊆ D.support := by
   rw [support_subset_iff, support_subset_iff]
   constructor
   · intro h x hx
     rcases x with ⟨b,a⟩
     rw [← hA]
-    exact h (a,b) (by rwa [hB])
+    exact h (a, b) (by rwa [hB])
   · intro h x hx
     rcases x with ⟨a,b⟩
     rw [hA]
-    exact h (b,a) (by rwa [← hB])
+    exact h (b, a) (by rwa [← hB])
 
 /-- Divergence is unaffected by swapping the two coordinates of both joint distributions. -/
 lemma klDiv_swap (A B : FinDist (α × β)) (C D : FinDist (β × α))
-    (hA : ∀ a b, A.pmf (a,b) = C.pmf (b,a))
-    (hB : ∀ a b, B.pmf (a,b) = D.pmf (b,a)) :
+    (hA : ∀ a b, A.pmf (a, b) = C.pmf (b, a))
+    (hB : ∀ a b, B.pmf (a, b) = D.pmf (b, a)) :
     klDiv A B = klDiv C D := by
   have hs := support_subset_swap_iff A B C D hA hB
   by_cases h : A.support ⊆ B.support
