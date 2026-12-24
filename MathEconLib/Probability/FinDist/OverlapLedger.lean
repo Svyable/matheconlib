@@ -105,11 +105,11 @@ lemma setInd_nonneg (e : Set α) [DecidablePred (· ∈ e)] (a : α) : 0 ≤ set
 
 lemma setInd_of_mem {e : Set α} [DecidablePred (· ∈ e)] {a : α} (h : a ∈ e) :
     setInd e a = 1 := by
-  rw [setInd_apply, if_pos h]
+  rw [setInd_apply, ite_eq_left h]
 
 lemma setInd_of_notMem {e : Set α} [DecidablePred (· ∈ e)] {a : α} (h : a ∉ e) :
     setInd e a = 0 := by
-  rw [setInd_apply, if_neg h]
+  rw [setInd_apply, ite_eq_right h]
 
 lemma setInd_sq (e : Set α) [DecidablePred (· ∈ e)] (a : α) :
     setInd e a ^ 2 = setInd e a := by
@@ -194,7 +194,7 @@ lemma probEvent_eq_sum_setInd (d : FinDist α) (e : Set α) [DecidablePred (· �
   rw [probEvent_eq_sum_ite]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
   rw [setInd_apply]
-  split_ifs with ha <;> simp [ha]
+  split_ifs with ha <;> simp
 
 lemma overlapRow_eq_sum {d : FinDist α} {E : ι → Set α}
     [∀ i, DecidablePred (· ∈ E i)]
@@ -206,6 +206,9 @@ lemma overlapRow_eq_sum {d : FinDist α} {E : ι → Set α}
         unfold overlapRow
         refine Finset.sum_congr rfl fun j _ ↦ ?_
         rw [probEvent_eq_sum_setInd]
+    _ = ∑ j, ∑ a, w j * (d.pmf a * setInd (E i ∩ E j) a) := by
+        refine Finset.sum_congr rfl fun j _ ↦ ?_
+        rw [Finset.mul_sum]
     _ = ∑ a, ∑ j, w j * (d.pmf a * setInd (E i ∩ E j) a) := Finset.sum_comm
     _ = ∑ a, d.pmf a * setInd (E i) a * eventCount E w a := by
         refine Finset.sum_congr rfl fun a _ ↦ ?_
@@ -224,7 +227,7 @@ lemma recipExpect_eq_sum {d : FinDist α} {E : ι → Set α}
   rw [expect_eq_sum]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
   rw [Set.indicator_apply, setInd_apply]
-  split_ifs with ha <;> simp [ha, smul_eq_mul]
+  split_ifs with ha <;> simp [smul_eq_mul]
 
 /-! ### (a) The identity -/
 
@@ -243,20 +246,25 @@ theorem probEvent_eventCount_pos_eq_sum {d : FinDist α} {E : ι → Set α} {w 
     calc (∑ i, w i * (d.pmf a * setInd (E i) a * (eventCount E w a)⁻¹))
         = ∑ i, (d.pmf a * (eventCount E w a)⁻¹) * (w i * setInd (E i) a) :=
           Finset.sum_congr rfl fun i _ ↦ by ring
-      _ = (d.pmf a * (eventCount E w a)⁻¹) * ∑ i, w i * setInd (E i) a :=
-          Finset.mul_sum.symm
+      _ = (d.pmf a * (eventCount E w a)⁻¹) * ∑ i, w i * setInd (E i) a := by
+          rw [Finset.mul_sum]
       _ = d.pmf a * setInd {a | 0 < eventCount E w a} a := by
           show (d.pmf a * (eventCount E w a)⁻¹) * eventCount E w a
             = d.pmf a * setInd {a | 0 < eventCount E w a} a
           by_cases hZ : eventCount E w a = 0
-          · rw [hZ, setInd_apply]
+          · have hnot : a ∉ {a | 0 < eventCount E w a} := by
+              show ¬ (0 < eventCount E w a)
+              rw [hZ]
+              exact lt_irrefl 0
+            rw [hZ, setInd_of_notMem hnot]
             simp
           · have hpos : 0 < eventCount E w a :=
               lt_of_le_of_ne (eventCount_nonneg hw a) (Ne.symm hZ)
-            rw [setInd_apply, if_pos (show a ∈ {a | 0 < eventCount E w a} from hpos),
+            rw [setInd_apply, ite_eq_left (show a ∈ {a | 0 < eventCount E w a} from hpos),
               mul_one, mul_assoc, inv_mul_cancel₀ hZ, mul_one]
   rw [probEvent_eq_sum_setInd]
-  simp_rw [recipExpect_eq_sum, Finset.mul_sum, Finset.sum_comm]
+  simp_rw [recipExpect_eq_sum, Finset.mul_sum]
+  rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun a _ ↦ (hterm a).symm
 
 /-! ### Per-index Cauchy–Schwarz -/
@@ -279,7 +287,7 @@ lemma prob_sq_le_overlapRow_mul_recipExpect {d : FinDist α} {E : ι → Set α}
     (fun a _ ↦ mul_nonneg (mul_nonneg (d.nonneg a) (setInd_nonneg _ _))
       (inv_nonneg.mpr (eventCount_nonneg hw a)))
     (fun a _ ↦ by
-      show (d.pmf a * setInd (E i) a) ^ 2
+      change (d.pmf a * setInd (E i) a) ^ 2
         ≤ (d.pmf a * setInd (E i) a * eventCount E w a)
           * (d.pmf a * setInd (E i) a * (eventCount E w a)⁻¹)
       by_cases ha : a ∈ E i
@@ -312,7 +320,9 @@ lemma reciprocalLedger_term_le {d : FinDist α} {E : ι → Set α}
   · have hwi' : 0 < w i := lt_of_le_of_ne (hw i) (Ne.symm hwi)
     by_cases hr : overlapRow d E w i = 0
     · have hp : d.probEvent (E i) = 0 := by
-        have h2 := prob_sq_le_overlapRow_mul_recipExpect hw hwi'
+        have h2 : (d.probEvent (E i)) ^ 2
+            ≤ overlapRow d E w i * recipExpect d E w i :=
+          prob_sq_le_overlapRow_mul_recipExpect hw hwi'
         rw [hr, zero_mul] at h2
         have h3 : (d.probEvent (E i)) ^ 2 = 0 := le_antisymm h2 (sq_nonneg _)
         exact (pow_eq_zero_iff (show (2 : ℕ) ≠ 0 by norm_num)).mp h3
@@ -321,7 +331,9 @@ lemma reciprocalLedger_term_le {d : FinDist α} {E : ι → Set α}
       simpa [hp, hr] using hq
     · have hr' : 0 < overlapRow d E w i :=
         lt_of_le_of_ne (overlapRow_nonneg hw i) (Ne.symm hr)
-      have hcs := prob_sq_le_overlapRow_mul_recipExpect hw hwi'
+      have hcs : (d.probEvent (E i)) ^ 2
+          ≤ overlapRow d E w i * recipExpect d E w i :=
+        prob_sq_le_overlapRow_mul_recipExpect hw hwi'
       have hdiv : (d.probEvent (E i)) ^ 2 / overlapRow d E w i
           ≤ recipExpect d E w i := by
         rw [div_le_iff₀ hr']
@@ -378,7 +390,9 @@ theorem globalSecondMoment_le_reciprocalLedger {d : FinDist α} {E : ι → Set 
     · by_cases hwi : w i = 0
       · simp [hwi]
       · have hwi' : 0 < w i := lt_of_le_of_ne (hw i) (Ne.symm hwi)
-        have h2 := prob_sq_le_overlapRow_mul_recipExpect hw hwi'
+        have h2 : (d.probEvent (E i)) ^ 2
+            ≤ overlapRow d E w i * recipExpect d E w i :=
+          prob_sq_le_overlapRow_mul_recipExpect hw hwi'
         rw [h, zero_mul] at h2
         have h3 : (d.probEvent (E i)) ^ 2 = 0 := le_antisymm h2 (sq_nonneg _)
         have hp : d.probEvent (E i) = 0 :=
@@ -398,7 +412,6 @@ theorem globalSecondMoment_le_reciprocalLedger {d : FinDist α} {E : ι → Set 
     have hwi : w i ≠ 0 := ne_of_gt ((hmem i).mp hi).1
     have hr : overlapRow d E w i ≠ 0 := ne_of_gt ((hmem i).mp hi).2
     field_simp
-    ring
   have hnum : (∑ i, w i * d.probEvent (E i))
       = ∑ i ∈ Finset.univ.filter (fun i ↦ 0 < w i ∧ 0 < overlapRow d E w i),
         w i * d.probEvent (E i) :=
@@ -484,7 +497,7 @@ theorem probEvent_iUnion_ge_sum_sq_div_overlap (d : FinDist α) (E : ι → Set 
       ≤ d.probEvent (⋃ i, E i) := by
   have hset : {a | 0 < eventCount E (fun _ ↦ (1 : ℝ)) a} = ⋃ i, E i := by
     ext a
-    simp only [Set.mem_setOf_eq, Set.mem_iUnion]
+    simp only [Set.mem_ofPred_eq, Set.mem_iUnion]
     have hZ : eventCount E (fun _ ↦ (1 : ℝ)) a = ∑ i, setInd (E i) a := by
       unfold eventCount
       exact Finset.sum_congr rfl fun i _ ↦ one_mul _
@@ -503,7 +516,7 @@ theorem probEvent_iUnion_ge_sum_sq_div_overlap (d : FinDist α) (E : ι → Set 
       rw [setInd_of_mem hi]
       norm_num
   have hb := reciprocalLedger_le_probEvent_eventCount_pos (d := d) (E := E)
-    (w := fun _ ↦ (1 : ℝ)) (fun _ ↦ le_refl (1 : ℝ))
+    (w := fun _ ↦ (1 : ℝ)) (fun _ ↦ zero_le_one)
   have hledger1 : reciprocalLedger d E (fun _ ↦ (1 : ℝ))
       = ∑ i, (d.probEvent (E i)) ^ 2 / (∑ j, d.probEvent (E i ∩ E j)) := by
     unfold reciprocalLedger overlapRow
@@ -531,6 +544,20 @@ def witnessEvents : Fin 3 → Set (Fin 2) := ![{0}, {0}, {1}]
 def witnessWeights : Fin 3 → ℝ := fun _ ↦ 1
 
 open Classical in
+/-- On the witness, each of the two outcomes has probability `1 / 2`. -/
+theorem twoCluster_probEvent_zero :
+    (FinDist.uniform : FinDist (Fin 2)).probEvent ({0} : Set (Fin 2)) = 1 / 2 := by
+  rw [probEvent_eq_sum_ite]
+  simp [Fin.sum_univ_two]
+
+open Classical in
+/-- On the witness, each of the two outcomes has probability `1 / 2`. -/
+theorem twoCluster_probEvent_one :
+    (FinDist.uniform : FinDist (Fin 2)).probEvent ({1} : Set (Fin 2)) = 1 / 2 := by
+  rw [probEvent_eq_sum_ite]
+  simp [Fin.sum_univ_two]
+
+open Classical in
 /-- The ledger is exact on the witness: it evaluates to `1`. -/
 theorem twoCluster_reciprocalLedger :
     reciprocalLedger witnessDist witnessEvents witnessWeights = 1 := by
@@ -541,7 +568,8 @@ theorem twoCluster_reciprocalLedger :
     rw [Set.inter_comm]
     exact h01
   simp [reciprocalLedger, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
+    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10,
+    twoCluster_probEvent_zero, twoCluster_probEvent_one]
   norm_num
 
 open Classical in
@@ -555,7 +583,8 @@ theorem twoCluster_globalSecondMoment :
     rw [Set.inter_comm]
     exact h01
   simp [globalSecondMoment, overlapRow, witnessDist, witnessEvents, witnessWeights,
-    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10]
+    Fin.sum_univ_three, Fin.sum_univ_two, probEvent_eq_sum_ite, h01, h10,
+    twoCluster_probEvent_zero, twoCluster_probEvent_one]
   norm_num
 
 open Classical in
@@ -583,19 +612,19 @@ The step that breaks is the pointwise identity `Z · Z⁻¹ = 1_{Z > 0}`: at
 it needs `rᵢ ≥ 0`.) -/
 theorem signedWeights_counterexample :
     (FinDist.uniform : FinDist (Fin 2)).probEvent
-        {a | 0 < eventCount (fun _ ↦ Set.univ) (fun _ ↦ (-1 : ℝ)) a} = 0
+        {a | 0 < eventCount (fun _ : Fin 1 ↦ Set.univ) (fun _ : Fin 1 ↦ (-1 : ℝ)) a} = 0
       ∧ reciprocalLedger (FinDist.uniform : FinDist (Fin 2))
-          (fun _ ↦ Set.univ) (fun _ ↦ (-1 : ℝ)) = 1
-      ∧ ∑ i, (fun _ ↦ (-1 : ℝ)) i
+          (fun _ : Fin 1 ↦ Set.univ) (fun _ : Fin 1 ↦ (-1 : ℝ)) = 1
+      ∧ ∑ i, (fun _ : Fin 1 ↦ (-1 : ℝ)) i
           * recipExpect (FinDist.uniform : FinDist (Fin 2))
-            (fun _ ↦ Set.univ) (fun _ ↦ (-1 : ℝ)) i = 1 := by
+            (fun _ : Fin 1 ↦ Set.univ) (fun _ : Fin 1 ↦ (-1 : ℝ)) i = 1 := by
   have hZ : ∀ a : Fin 2,
-      eventCount (fun _ ↦ Set.univ) (fun _ ↦ (-1 : ℝ)) a = -1 := by
+      eventCount (fun _ : Fin 1 ↦ Set.univ) (fun _ : Fin 1 ↦ (-1 : ℝ)) a = -1 := by
     intro a
     simp [eventCount, setInd, Fin.sum_univ_one]
   refine ⟨?_, ?_, ?_⟩
-  · have hempty : {a : Fin 2 | 0 < eventCount (fun _ ↦ Set.univ)
-        (fun _ ↦ (-1 : ℝ)) a} = ∅ := by
+  · have hempty : {a : Fin 2 | 0 < eventCount (fun _ : Fin 1 ↦ Set.univ)
+        (fun _ : Fin 1 ↦ (-1 : ℝ)) a} = ∅ := by
       ext a
       simp [hZ]
     rw [hempty]
