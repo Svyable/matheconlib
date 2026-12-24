@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Decision.DescriptionLength
 public import Mathlib.MeasureTheory.Measure.Real
+public import Mathlib.MeasureTheory.Measure.Dirac.Basic
 
 /-!
 # Finite model selection with a Kraft-budgeted confidence penalty
@@ -79,10 +80,10 @@ theorem kraftSum_prior {q : M → ℝ} (hq : ∀ j, 0 < q j) (hq1 : ∑ j, q j �
 
 /-! ### Regret on the confidence event -/
 
+omit [Fintype M] in
 /-- **Regret on the confidence event.** If every model's empirical risk is within its penalty of
 its true risk, a minimizer of empirical risk plus penalty has true risk at most
 `R(i) + 2 · pen(i)` for every model `i`. -/
-omit [Fintype M] in
 theorem risk_le_of_deviation {R Rhat pen : M → ℝ} (hdev : ∀ j, |Rhat j - R j| ≤ pen j)
     {k : M} (hsel : ∀ j, Rhat k + pen k ≤ Rhat j + pen j) (i : M) :
     R k ≤ R i + 2 * pen i := by
@@ -91,8 +92,9 @@ theorem risk_le_of_deviation {R Rhat pen : M → ℝ} (hdev : ∀ j, |Rhat j - R
   have h3 := hsel i
   linarith
 
+omit [Fintype M] in
 /-- A penalized empirical-risk minimizer exists over a finite nonempty model class. -/
-theorem exists_selection [Nonempty M] (Rhat pen : M → ℝ) :
+theorem exists_selection [Finite M] [Nonempty M] (Rhat pen : M → ℝ) :
     ∃ k, ∀ j, Rhat k + pen k ≤ Rhat j + pen j :=
   Finite.exists_min fun j ↦ Rhat j + pen j
 
@@ -125,25 +127,27 @@ theorem one_sub_le_regret_event (μ : Measure Ω) [IsProbabilityMeasure μ] {ℓ
   have hsub : Gᶜ ⊆ ⋃ j, {ω | pen j < |Rhat ω j - R j|} := by
     intro ω hω
     by_contra hnot
-    simp only [Set.mem_iUnion, Set.mem_setOf_eq, not_exists, not_lt] at hnot
+    simp only [Set.mem_iUnion, Set.mem_ofPred_eq, not_exists, not_lt] at hnot
     exact hω fun i ↦ risk_le_of_deviation hnot (hsel ω) i
   have h1 := measureReal_iUnion_le_of_kraft μ hℓ hδ _ htail
   have h2 : μ.real Gᶜ ≤ μ.real (⋃ j, {ω | pen j < |Rhat ω j - R j|}) := measureReal_mono hsub
   have h3 : μ.real (G ∪ Gᶜ) ≤ μ.real G + μ.real Gᶜ := measureReal_union_le _ _
-  rw [Set.union_compl_self, measureReal_univ_eq_one] at h3
+  rw [Set.union_compl_self, probReal_univ] at h3
   linarith
 
+omit [Fintype M] in
 /-- The regret guarantee with the literal codeword lengths of a uniquely decodable codebook for
 the models as description lengths. -/
-theorem one_sub_le_regret_event_literal (μ : Measure Ω) [IsProbabilityMeasure μ]
+theorem one_sub_le_regret_event_literal [Finite M] (μ : Measure Ω) [IsProbabilityMeasure μ]
     (c : M → List Bool) (hc : Function.Injective c)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) {δ : ℝ} (hδ : 0 ≤ δ)
     (R : M → ℝ) (Rhat : Ω → M → ℝ) (pen : M → ℝ)
     (htail : ∀ j, μ.real {ω | pen j < |Rhat ω j - R j|} ≤
       δ * (2 : ℝ) ^ (-((c j).length : ℝ)))
     (sel : Ω → M) (hsel : ∀ ω j, Rhat ω (sel ω) + pen (sel ω) ≤ Rhat ω j + pen j) :
-    1 - δ ≤ μ.real {ω | ∀ i, R (sel ω) ≤ R i + 2 * pen i} :=
-  one_sub_le_regret_event μ (kraftSum_literal c hc hdec) hδ R Rhat pen htail sel hsel
+    1 - δ ≤ μ.real {ω | ∀ i, R (sel ω) ≤ R i + 2 * pen i} := by
+  have := Fintype.ofFinite M
+  exact one_sub_le_regret_event μ (kraftSum_literal c hc hdec) hδ R Rhat pen htail sel hsel
 
 /-! ### Calibrating the radius -/
 
@@ -197,7 +201,7 @@ theorem kraft_needed :
   · have h : {ω : Unit | ∀ i : Bool, (if true then (1 : ℝ) else 0) ≤
         (if i then 1 else 0) + 2 * 0} = ∅ := by
       ext ω
-      simp only [Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false, not_forall]
+      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, not_forall]
       exact ⟨false, by norm_num⟩
     rw [h, measureReal_empty]
     norm_num

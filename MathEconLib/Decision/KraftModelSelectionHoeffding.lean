@@ -97,7 +97,7 @@ theorem measureReal_deviation_le (μ : Measure Ω) [IsProbabilityMeasure μ] {n 
       {ω | (n : ℝ) * s ≤ ∑ t ∈ range n, Y t ω} ∪
         {ω | (n : ℝ) * s ≤ ∑ t ∈ range n, -Y t ω} := by
     intro ω hω
-    simp only [Set.mem_setOf_eq] at hω
+    simp only [Set.mem_ofPred_eq] at hω
     have hω' : (n : ℝ) * s < |∑ t ∈ range n, Y t ω| := by
       rw [hsumY]
       have : (∑ t ∈ range n, X t ω) / n - r = ((∑ t ∈ range n, X t ω) - n * r) / n := by
@@ -107,7 +107,7 @@ theorem measureReal_deviation_le (μ : Measure Ω) [IsProbabilityMeasure μ] {n 
     rcases lt_abs.mp hω' with h | h
     · exact Or.inl h.le
     · right
-      simp only [Set.mem_setOf_eq, sum_neg_distrib]
+      simp only [Set.mem_ofPred_eq, sum_neg_distrib]
       exact h.le
   calc μ.real {ω | s < |(∑ t ∈ range n, X t ω) / n - r|}
       ≤ μ.real ({ω | (n : ℝ) * s ≤ ∑ t ∈ range n, Y t ω} ∪
