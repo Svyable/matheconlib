@@ -162,7 +162,7 @@ theorem multiReward_gap_adverseRewardCorner (g : I → S → A → ℝ) (c r : I
           c i - r i := by
         show c i + (if 0 ≤ (D.replaceReward (g i)).policyGap π β hβ s a
           then -r i else r i) = c i - r i
-        rw [if_pos hi, sub_eq_add_neg]
+        rw [ite_eq_left hi, sub_eq_add_neg]
       rw [hθ, abs_of_nonneg hi]
       ring
     · have hθ : adverseRewardCorner
@@ -170,7 +170,7 @@ theorem multiReward_gap_adverseRewardCorner (g : I → S → A → ℝ) (c r : I
           c i + r i := by
         show c i + (if 0 ≤ (D.replaceReward (g i)).policyGap π β hβ s a
           then -r i else r i) = c i + r i
-        rw [if_neg hi]
+        rw [ite_eq_right hi]
       rw [hθ, abs_of_nonpos (le_of_not_ge hi)]
       ring
   rw [Finset.sum_congr rfl (fun i _ => he i), Finset.sum_sub_distrib]
