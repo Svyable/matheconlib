@@ -42,6 +42,7 @@ import MathEconLibTest.Decision.BlackwellGarbling
 import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
+import MathEconLibTest.DynamicProgramming.BellmanFeasibleSignature
 import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
 import MathEconLibTest.DynamicProgramming.BellmanOperator
 import MathEconLibTest.DynamicProgramming.BellmanResidualControl
