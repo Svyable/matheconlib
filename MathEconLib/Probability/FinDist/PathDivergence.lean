@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Probability.FinDist.KullbackLeibler
+public import MathEconLib.Probability.FinDist.TotalVariation
 public import MathEconLib.Probability.ScoreRegretTotalVariation
 
 import Mathlib.Tactic.Linarith
@@ -55,6 +56,7 @@ the real-valued chain rule `klDivReal_pathLaw` holds as stated.
 * `FinDist.klDivReal_pathLaw`: Adaptive path chain rule in `ℝ` under the support condition.
 * `FinDist.two_mul_tvDist_sq_le_klDivReal`: Pinsker's inequality under support inclusion only,
   extending `two_mul_tvDist_sq_le_logRegret`, which needs an everywhere-positive reference law.
+* `FinDist.tvDist_eq_tv`: Compatibility with the shared total variation API (#804).
 * `FinDist.abs_expect_sub_le_mul_tvDist`: Payoffs in `[m, M]` move by at most
   `(M - m) * TV`.
 * `FinDist.abs_expect_pathLaw_sub_le`: **Trajectory payoff certificate.** A trajectory payoff in
@@ -288,42 +290,25 @@ theorem tvDist_le_sqrt_klDivReal_div_two (p q : FinDist α) (h : p.support ⊆ q
     tvDist p q ≤ Real.sqrt (klDivReal p q h / 2) :=
   tvDist_le_sqrt_of_regret_bound two_pos (two_mul_tvDist_sq_le_klDivReal p q h)
 
+/-- The historical score-regret distance and the shared total-variation API of #804 use
+the same half-L1 normalization. -/
+theorem tvDist_eq_tv (p q : FinDist α) : tvDist p q = p.tv q := by
+  unfold tvDist tv
+  ring
+
 /-- A payoff with values in `[m, M]` has expectations under `p` and `q` differing by at most
-`(M - m) * TV(p, q)`. -/
+`(M - m) * TV(p, q)`. This interval-form adapter uses the shared span bound from
+`FinDist.TotalVariation` rather than re-proving total-variation control. -/
 theorem abs_expect_sub_le_mul_tvDist (p q : FinDist α) {u : α → ℝ} {m M : ℝ}
     (hu : ∀ a, u a ∈ Set.Icc m M) :
     |p.expect u - q.expect u| ≤ (M - m) * tvDist p q := by
-  have hsum : ∑ a, (p.pmf a - q.pmf a) = 0 := by
-    rw [Finset.sum_sub_distrib, p.sum_one, q.sum_one, sub_self]
-  have hcenter : p.expect u - q.expect u =
-      ∑ a, (p.pmf a - q.pmf a) * (u a - (m + M) / 2) := by
-    rw [expect_eq_sum, expect_eq_sum]
-    simp only [smul_eq_mul]
-    rw [← Finset.sum_sub_distrib]
-    calc ∑ a, (p.pmf a * u a - q.pmf a * u a)
-        = ∑ a, ((p.pmf a - q.pmf a) * (u a - (m + M) / 2) +
-            (p.pmf a - q.pmf a) * ((m + M) / 2)) :=
-          Finset.sum_congr rfl fun a _ ↦ by ring
-      _ = ∑ a, (p.pmf a - q.pmf a) * (u a - (m + M) / 2) := by
-          rw [Finset.sum_add_distrib, ← Finset.sum_mul, hsum, zero_mul, add_zero]
-  rw [hcenter]
-  calc |∑ a, (p.pmf a - q.pmf a) * (u a - (m + M) / 2)|
-      ≤ ∑ a, |(p.pmf a - q.pmf a) * (u a - (m + M) / 2)| :=
-        Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ a, (M - m) / 2 * |p.pmf a - q.pmf a| := by
-        refine Finset.sum_le_sum fun a _ ↦ ?_
-        rw [abs_mul]
-        have h1 : |u a - (m + M) / 2| ≤ (M - m) / 2 := by
-          rw [abs_le]
-          constructor <;> linarith [(hu a).1, (hu a).2]
-        calc |p.pmf a - q.pmf a| * |u a - (m + M) / 2|
-            ≤ |p.pmf a - q.pmf a| * ((M - m) / 2) :=
-              mul_le_mul_of_nonneg_left h1 (abs_nonneg _)
-          _ = (M - m) / 2 * |p.pmf a - q.pmf a| := by ring
-    _ = (M - m) * tvDist p q := by
-        rw [← Finset.mul_sum]
-        unfold tvDist
-        ring
+  have hs : ∀ x y, u x - u y ≤ M - m := fun x y ↦ by
+    linarith [(hu x).2, (hu y).1]
+  have hpq := p.expect_sub_le_tv_mul_of_span_le q u hs
+  have hqp := q.expect_sub_le_tv_mul_of_span_le p u hs
+  rw [tv_comm q p] at hqp
+  rw [tvDist_eq_tv, mul_comm (M - m)]
+  exact abs_le.mpr ⟨by linarith only [hqp], hpq⟩
 
 end Pinsker
 
