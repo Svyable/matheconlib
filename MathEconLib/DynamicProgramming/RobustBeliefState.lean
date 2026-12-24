@@ -106,34 +106,35 @@ theorem gapWeight_nonneg (β : ℝ≥0) (n : ℕ) : 0 ≤ gapWeight β n := by
     exact mul_nonneg β.coe_nonneg (add_nonneg (horizonWeight_nonneg β n) ih)
 
 theorem horizonWeight_le (β : ℝ≥0) (hβ : (β : ℝ) < 1) (n : ℕ) :
-    horizonWeight β n ≤ (1 - β)⁻¹ := by
+    horizonWeight β n ≤ (1 - (β : ℝ))⁻¹ := by
   have hpos : 0 < 1 - (β : ℝ) := by linarith
   have hinv : (1 - (β : ℝ))⁻¹ * (1 - β) = 1 := inv_mul_cancel₀ hpos.ne'
   induction n with
   | zero => simp only [horizonWeight, Finset.sum_range_zero]; exact inv_nonneg.mpr hpos.le
   | succ n ih =>
     rw [horizonWeight_succ]
-    have e : 1 + (β : ℝ) * (1 - β)⁻¹ = (1 - β)⁻¹ := by
+    have e : 1 + (β : ℝ) * (1 - (β : ℝ))⁻¹ = (1 - (β : ℝ))⁻¹ := by
       linear_combination (-1 : ℝ) * hinv
     have := mul_le_mul_of_nonneg_left ih β.coe_nonneg
     linarith
 
 /-- For `β < 1`, the misspecification weight is at most `β / (1 - β)²` at every horizon. -/
 theorem gapWeight_le (β : ℝ≥0) (hβ : (β : ℝ) < 1) (n : ℕ) :
-    gapWeight β n ≤ β * ((1 - β)⁻¹) ^ 2 := by
+    gapWeight β n ≤ β * ((1 - (β : ℝ))⁻¹) ^ 2 := by
   have hpos : 0 < 1 - (β : ℝ) := by linarith
   have hinv : (1 - (β : ℝ))⁻¹ * (1 - β) = 1 := inv_mul_cancel₀ hpos.ne'
   induction n with
   | zero => simp only [gapWeight]; exact mul_nonneg β.coe_nonneg (sq_nonneg _)
   | succ n ih =>
     have hH := horizonWeight_le β hβ n
-    have e : (β : ℝ) * ((1 - β)⁻¹ + β * ((1 - β)⁻¹) ^ 2) = β * ((1 - β)⁻¹) ^ 2 := by
-      linear_combination (-(β : ℝ) * (1 - β)⁻¹) * hinv
+    have e : (β : ℝ) * ((1 - (β : ℝ))⁻¹ + β * ((1 - (β : ℝ))⁻¹) ^ 2) =
+        β * ((1 - (β : ℝ))⁻¹) ^ 2 := by
+      linear_combination (-(β : ℝ) * (1 - (β : ℝ))⁻¹) * hinv
     rw [gapWeight]
     calc (β : ℝ) * (horizonWeight β n + gapWeight β n)
-        ≤ β * ((1 - β)⁻¹ + β * ((1 - β)⁻¹) ^ 2) :=
+        ≤ β * ((1 - (β : ℝ))⁻¹ + β * ((1 - (β : ℝ))⁻¹) ^ 2) :=
           mul_le_mul_of_nonneg_left (add_le_add hH ih) β.coe_nonneg
-      _ = β * ((1 - β)⁻¹) ^ 2 := e
+      _ = β * ((1 - (β : ℝ))⁻¹) ^ 2 := e
 
 /-- Undiscounted, the misspecification weight is `n (n - 1) / 2`. -/
 theorem gapWeight_one (n : ℕ) : gapWeight 1 n = n * (n - 1) / 2 := by
@@ -250,7 +251,7 @@ theorem abs_policyValue_withSignal_sub_le [Fintype A] (Q : A → X → FinDist Y
         refine mul_le_mul_of_nonneg_left (abs_sum_pmf_mul_le _ fun x' ↦ ?_) β.coe_nonneg
         -- One cell: a value error plus a change of signal law.
         set f : Y → ℝ := fun y ↦ (P.withSignal Q).policyValue β σ n (h ++ [(a, y)]) x' with hf
-        show |∑ y, (P.signal a x').pmf y * P.policyValue β σ n (h ++ [(a, y)]) x' -
+        change |∑ y, (P.signal a x').pmf y * P.policyValue β σ n (h ++ [(a, y)]) x' -
             ∑ y, (Q a x').pmf y * f y| ≤ _
         have hsplit : ∑ y, (P.signal a x').pmf y * P.policyValue β σ n (h ++ [(a, y)]) x' -
             ∑ y, (Q a x').pmf y * f y =
@@ -334,7 +335,7 @@ theorem misspecifiedLoss_le_discounted [Fintype A] [DecidableEq A] (Q : A → X 
     (N : ℕ) (b₀ : FinDist X) :
     P.beliefValue β N b₀ -
         b₀.expect (P.policyValue β ((P.withSignal Q).posteriorPolicy β N b₀) N []) ≤
-      4 * R * Real.sqrt (ε / 2) * (β * ((1 - β)⁻¹) ^ 2) := by
+      4 * R * Real.sqrt (ε / 2) * (β * ((1 - (β : ℝ))⁻¹) ^ 2) := by
   obtain ⟨x, -⟩ := b₀.exists_pmf_pos
   obtain ⟨a₀, ha₀⟩ := P.available
   have hR0 : 0 ≤ R := (abs_nonneg _).trans (hR x a₀ ha₀)
@@ -363,7 +364,7 @@ def coin : FinDist Bool :=
 /-- The misspecified model: `Dropped.model` with the believed signal law. -/
 def misspecified : Model Bool Bool Bool := Dropped.model.withSignal believed
 
-private theorem sum_pure_mul {S : Type*} [Fintype S] (s : S) (f : S → ℝ) :
+private theorem sum_pure_mul {S : Type*} [Fintype S] [DecidableEq S] (s : S) (f : S → ℝ) :
     ∑ x, (FinDist.pure s).pmf x * f x = f s := by
   have := FinDist.expect_pure s f
   rwa [FinDist.expect_eq_sum] at this
@@ -375,7 +376,10 @@ theorem garblingPosterior_const {S T : Type*} [Fintype S] [Fintype T] (μ : FinD
     rw [FinDist.finMixture_pmf, ← Finset.sum_mul, μ.sum_one, one_mul]
   rcases eq_or_lt_of_le (κ.nonneg t) with h0 | hpos
   · unfold FinDist.garblingPosterior
-    rw [dif_neg (by rw [hmix, ← h0]; exact lt_irrefl 0)]
+    split_ifs with hc
+    · rw [hmix, ← h0] at hc
+      exact absurd hc (lt_irrefl 0)
+    · rfl
   · refine FinDist.ext _ _ fun s ↦ ?_
     have hm := FinDist.garblingPosterior_mass μ (fun _ ↦ κ) s t
     rw [hmix] at hm
@@ -386,9 +390,9 @@ theorem garblingPosterior_const {S T : Type*} [Fintype S] [Fintype T] (μ : FinD
 theorem predict_eq (b : FinDist Bool) (a : Bool) : misspecified.predict b a = b := by
   refine FinDist.ext _ _ fun x' ↦ ?_
   simp only [Model.predict, FinDist.finMixture_pmf]
-  show ∑ x, b.pmf x * (FinDist.pure x).pmf x' = b.pmf x'
+  change ∑ x, b.pmf x * (FinDist.pure x).pmf x' = b.pmf x'
   rw [Fintype.sum_bool]
-  cases x' <;> simp [FinDist.pure_pmf]
+  cases x' <;> simp
 
 theorem posterior_eq (b : FinDist Bool) (a y : Bool) : misspecified.posterior b a y = b := by
   rw [Model.posterior, predict_eq]
@@ -399,7 +403,7 @@ theorem beliefAlong_eq (b : FinDist Bool) (h : List (Bool × Bool)) :
   induction h generalizing b with
   | nil => rfl
   | cons e t ih =>
-    show misspecified.beliefAlong (misspecified.posterior b e.1 e.2) t = b
+    change misspecified.beliefAlong (misspecified.posterior b e.1 e.2) t = b
     rw [posterior_eq, ih]
 
 /-- A policy that reads only the length of the history earns nothing on average in
@@ -418,14 +422,14 @@ theorem openLoop_value (τ : ℕ → FinDist Bool) (n : ℕ) :
         ((Dropped.model).signal a x').pmf y *
           Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h ++ [(a, y)]) x' =
         Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h ++ [(a, true)]) true := by
-      show ∑ x', (FinDist.pure true).pmf x' * ∑ y, (FinDist.pure x').pmf y *
+      change ∑ x', (FinDist.pure true).pmf x' * ∑ y, (FinDist.pure x').pmf y *
           Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h ++ [(a, y)]) x' = _
       rw [sum_pure_mul true, sum_pure_mul true]
     have hf : ∑ x', ((Dropped.model).row false a).pmf x' * ∑ y,
         ((Dropped.model).signal a x').pmf y *
           Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h' ++ [(a, y)]) x' =
         Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h' ++ [(a, false)]) false := by
-      show ∑ x', (FinDist.pure false).pmf x' * ∑ y, (FinDist.pure x').pmf y *
+      change ∑ x', (FinDist.pure false).pmf x' * ∑ y, (FinDist.pure x').pmf y *
           Dropped.model.policyValue 1 (fun g ↦ τ g.length) n (h' ++ [(a, y)]) x' = _
       rw [sum_pure_mul false, sum_pure_mul false]
     have hrec := ih (h ++ [(a, true)]) (h' ++ [(a, false)]) (by simp [hl])
@@ -454,7 +458,7 @@ theorem missedSupport_loss :
   refine ⟨fun a hs ↦ ?_, fun a x' hs ↦ ?_, ?_⟩
   · have hmem : false ∈ (Dropped.model.signal a false).support := by
       rw [FinDist.mem_support]
-      show 0 < (FinDist.pure false).pmf false
+      change 0 < (FinDist.pure false).pmf false
       rw [FinDist.pure_pmf_self]
       exact one_pos
     have h2 := hs hmem
@@ -465,7 +469,7 @@ theorem missedSupport_loss :
     · exfalso
       have hmem : false ∈ (Dropped.model.signal a false).support := by
         rw [FinDist.mem_support]
-        show 0 < (FinDist.pure false).pmf false
+        change 0 < (FinDist.pure false).pmf false
         rw [FinDist.pure_pmf_self]
         exact one_pos
       have h2 := hs hmem
@@ -489,7 +493,7 @@ theorem missedSupport_loss :
               false = 0 := h2
       rw [hpol, FinDist.expect_eq_sum, Fintype.sum_bool]
       simp only [smul_eq_mul]
-      show (1 / 2 : ℝ) * _ + 1 / 2 * _ = 0
+      change (1 / 2 : ℝ) * _ + 1 / 2 * _ = 0
       linear_combination (1 / 2 : ℝ) * h2'
     have hv : 1 / 2 ≤ Dropped.model.beliefValue 1 2 coin := by
       rw [Model.beliefValue_eq_massValue, coin_pmf]
@@ -498,5 +502,93 @@ theorem missedSupport_loss :
     exact hv
 
 end MissedSupport
+
+/-! ### The dynamic converse fails at unreachable states -/
+
+namespace Unreachable
+
+open Model
+
+/-- Every action moves the hidden state to `true`, and the signal reveals the new state. The
+reward `r` is arbitrary and the menu has both actions. -/
+def model (r : Bool → Bool → ℝ) : Model Bool Bool Bool where
+  menu := Finset.univ
+  available := Finset.univ_nonempty
+  reward := r
+  row := fun _ _ ↦ FinDist.pure true
+  signal := fun _ x' ↦ FinDist.pure x'
+
+/-- Compression to no signal at all. -/
+def blindKernel : Bool → Bool → FinDist Unit := fun _ _ ↦ FinDist.pure ()
+
+theorem joint_true (r : Bool → Bool → ℝ) (a : Bool) (m : Bool → ℝ) :
+    (model r).joint a true m = (∑ x, m x) • (FinDist.pure true).pmf := by
+  funext x'
+  simp only [Model.joint, model, Pi.smul_apply, smul_eq_mul]
+  cases x' <;> simp [FinDist.pure_pmf]
+
+theorem joint_false (r : Bool → Bool → ℝ) (a : Bool) (m : Bool → ℝ) :
+    (model r).joint a false m = 0 := by
+  funext x'
+  simp only [Model.joint, model, Pi.zero_apply]
+  cases x' <;> simp [FinDist.pure_pmf]
+
+theorem joint_blind (r : Bool → Bool → ℝ) (a : Bool) (u : Unit) (m : Bool → ℝ) :
+    ((model r).compress blindKernel).joint a u m = (∑ x, m x) • (FinDist.pure true).pmf := by
+  cases u
+  rw [joint_compress, Fintype.sum_bool, joint_true, joint_false]
+  have h1 : (blindKernel a true).pmf u = 1 := FinDist.pure_pmf_self ()
+  rw [h1, one_smul, smul_zero, add_zero]
+
+/-- **Lossless for every reward.** Dropping the signal loses nothing, for every reward, discount,
+horizon and nonnegative mass. -/
+theorem lossless (r : Bool → Bool → ℝ) (β : ℝ≥0) (n : ℕ) (m : Bool → ℝ) :
+    ((model r).compress blindKernel).massValue β n m = (model r).massValue β n m := by
+  induction n generalizing m with
+  | zero => rfl
+  | succ n ih =>
+    rw [Model.massValue_succ, Model.massValue_succ]
+    refine Finset.sup'_congr _ rfl fun a _ ↦ ?_
+    simp only [Model.massQ, Fintype.sum_unique, Fintype.sum_bool, joint_blind, joint_true,
+      joint_false, Model.massValue_zero_mass, add_zero, ih]
+    rfl
+
+private theorem unit_eq (d e : FinDist Unit) : d = e :=
+  FinDist.ext _ _ fun u ↦ by
+    have h1 := d.sum_one
+    have h2 := e.sum_one
+    rw [Fintype.sum_unique] at h1 h2
+    cases u
+    exact h1.trans h2.symm
+
+/-- **Not Blackwell-sufficient.** No kernel recovers the original signal from the compressed
+one: the original signal separates the two hidden states. -/
+theorem not_sufficient (r : Bool → Bool → ℝ) :
+    ¬ ∃ ρ : Bool → Unit → FinDist Bool, ∀ a x',
+      FinDist.finMixture (FinDist.finMixture ((model r).signal a x') (blindKernel a)) (ρ a) =
+        (model r).signal a x' := by
+  rintro ⟨ρ, hρ⟩
+  have ht := hρ true true
+  have hf := hρ true false
+  rw [unit_eq (FinDist.finMixture ((model r).signal true true) (blindKernel true))
+    (FinDist.finMixture ((model r).signal true false) (blindKernel true))] at ht
+  have heq : (model r).signal true true = (model r).signal true false := ht.symm.trans hf
+  have h := congrArg (fun d : FinDist Bool ↦ d.pmf true) heq
+  simp [model, FinDist.pure_pmf] at h
+
+/-- **Counterexample to the dynamic converse.** A compression can be lossless for every reward,
+discount, horizon and prior without being Blackwell-sufficient, because the signal at a hidden
+state that no transition reaches never matters. Two actions are available. -/
+theorem lossless_not_sufficient :
+    (∀ (r : Bool → Bool → ℝ) (β : ℝ≥0) (n : ℕ) (b : FinDist Bool),
+      ((model r).compress blindKernel).beliefValue β n b = (model r).beliefValue β n b) ∧
+    ∀ r : Bool → Bool → ℝ, ¬ ∃ ρ : Bool → Unit → FinDist Bool, ∀ a x',
+      FinDist.finMixture (FinDist.finMixture ((model r).signal a x') (blindKernel a)) (ρ a) =
+        (model r).signal a x' := by
+  refine ⟨fun r β n b ↦ ?_, not_sufficient⟩
+  rw [beliefValue_eq_massValue, beliefValue_eq_massValue]
+  exact lossless r β n b.pmf
+
+end Unreachable
 
 end MathEconLib.DynamicProgramming.BeliefState

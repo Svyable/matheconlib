@@ -42,8 +42,14 @@ example : 1 / 2 ≤ Dropped.model.beliefValue 1 2 MissedSupport.coin -
       (MissedSupport.misspecified.posteriorPolicy 1 2 MissedSupport.coin) 2 []) :=
   MissedSupport.missedSupport_loss.2.2
 
+example (r : Bool → Bool → ℝ) (β : ℝ≥0) (n : ℕ) (b : FinDist Bool) :
+    ((Unreachable.model r).compress Unreachable.blindKernel).beliefValue β n b =
+      (Unreachable.model r).beliefValue β n b :=
+  Unreachable.lossless_not_sufficient.1 r β n b
+
 #print axioms Model.abs_policyValue_withSignal_sub_le
 #print axioms Model.misspecifiedLoss_le
 #print axioms Model.misspecifiedLoss_le_discounted
 #print axioms gapWeight_one
 #print axioms MissedSupport.missedSupport_loss
+#print axioms Unreachable.lossless_not_sufficient
