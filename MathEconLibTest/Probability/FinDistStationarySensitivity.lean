@@ -85,4 +85,29 @@ example {P : Bool → FinDist Bool} {μ : FinDist Bool} (hμ : finMixture μ P =
         (1 - dobrushin P) :=
   stationary_dist_le_weighted hμ (finMixture_pure_right ν) hq
 
+-- With job finding fixed at one half, raising retention from one half to one
+-- makes everyone employed at stationarity. The old weights predict at most 1/4.
+example :
+    let μ := law ⟨1 / 2, by norm_num⟩
+    let ν := FinDist.pure true
+    let P := fun _ : Bool ↦ μ
+    let Q := fun i : Bool ↦ if i then ν else μ
+    finMixture μ P = μ ∧ finMixture ν Q = ν ∧ dobrushin P = 0 ∧
+      μ.expect (fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2) / (1 - dobrushin P) <
+        (∑ i, |μ.pmf i - ν.pmf i|) / 2 := by
+  intro μ ν P Q
+  have hc : dobrushin P = 0 := by
+    have h := isLeast_finMixture_lipschitz_rowDiameter P
+    apply le_antisymm _ h.1.1
+    apply h.2
+    refine ⟨le_rfl, fun a b ↦ ?_⟩
+    simp [P, finMixture_const]
+  refine ⟨finMixture_const μ μ, ?_, hc, ?_⟩
+  · change finMixture (FinDist.pure true) Q = ν
+    rw [finMixture_pure_left]
+    rfl
+  · rw [hc]
+    norm_num [expect_eq_sum, μ, ν, P, Q, law, Fintype.sum_bool, mixture_pmf,
+      pure_pmf, -pmf_eq_coe]
+
 end MathEconLibTest.Retention
