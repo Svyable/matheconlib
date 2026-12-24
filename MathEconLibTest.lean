@@ -44,6 +44,7 @@ import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
 import MathEconLibTest.DynamicProgramming.BellmanOperator
+import MathEconLibTest.DynamicProgramming.BellmanResidualControl
 import MathEconLibTest.DynamicProgramming.BellmanRewardChambers
 import MathEconLibTest.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 import MathEconLibTest.DynamicProgramming.Shapley
