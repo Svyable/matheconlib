@@ -227,6 +227,85 @@ example : ¬ (∀ θ : Fin 2→ℝ,
 #print axioms FiniteMarkovDecisionProblem.exists_badRewardCorner_of_gap_lt
 #print axioms wait_robust_box_iff
 
+/-- The binding deviation's gap at the joint-switch corner: at
+(wage, benefit) = (1, -1), deviating from waiting at the unemployed
+state `false` to accepting (`true`) has gap exactly -2, so the waiting
+policy is strictly beaten there. -/
+private theorem wait_corner_gap :
+    (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).policyGap
+        waitPolicy half half_lt_one false true = -2 := by
+  rw [jobSearch.policyGap_multiReward]
+  simp only [Fin.sum_univ_two]
+  have hg0 : twoInstruments 0 = wageDirection := by rfl
+  have hg1 : twoInstruments 1 = jobSearch.reward := by rfl
+  have hp0 : twoPrices 1 (-1) 0 = 1 := by rfl
+  have hp1 : twoPrices 1 (-1) 1 = -1 := by rfl
+  simp only [hg0, hg1, hp0, hp1, replace_own_reward]
+  unfold FiniteMarkovDecisionProblem.policyGap
+  rw [wait_base_value, wait_wage_value]
+  norm_num [jobSearch, half, wageDirection, FiniteMarkovDecisionProblem.replaceReward,
+    FiniteMarkovDecisionProblem.objective, FiniteMarkovDecisionProblem.expectedContinuation]
+
+/-- Witness extraction on the consumer: for the unit box (both radii
+one) around the base prices, the extraction theorem returns a corner
+of the box at which waiting fails. The corner is forced to be exactly
+(wage, benefit) = (1, -1) — the joint-switch corner of
+`wait_joint_switch` — because the other three corners satisfy
+`w ≤ 1 + b` and keep the waiting policy optimal. The failing deviation
+is the one used in the extraction hypothesis: accepting at the
+unemployed state. -/
+private theorem wait_bad_corner :
+    ∃ θ : Fin 2 → ℝ, θ = twoPrices 1 (-1) ∧
+      (jobSearch.multiReward twoInstruments θ).policyValue waitPolicy half half_lt_one ≠
+        (jobSearch.multiReward twoInstruments θ).optimalValue half half_lt_one := by
+  have hr (i : Fin 2) : 0 ≤ twoPrices 1 1 i := by
+    fin_cases i <;> norm_num [twoPrices]
+  obtain ⟨θ, hcorner, hne⟩ := jobSearch.exists_badRewardCorner_of_gap_lt
+    twoInstruments (fun _ => 0) (twoPrices 1 1) hr wait_feasible half half_lt_one
+    (s := false) (a := true) (Finset.mem_univ _) (by
+      simp only [Fin.sum_univ_two]
+      have hg0 : twoInstruments 0 = wageDirection := by rfl
+      have hg1 : twoInstruments 1 = jobSearch.reward := by rfl
+      have hp0 : twoPrices 1 1 0 = 1 := by rfl
+      have hp1 : twoPrices 1 1 1 = 1 := by rfl
+      simp only [hg0, hg1, hp0, hp1, replace_own_reward, zero_mul, add_zero]
+      unfold FiniteMarkovDecisionProblem.policyGap
+      rw [wait_base_value, wait_wage_value]
+      norm_num [jobSearch, half, wageDirection, FiniteMarkovDecisionProblem.replaceReward,
+        FiniteMarkovDecisionProblem.objective, FiniteMarkovDecisionProblem.expectedContinuation])
+  refine ⟨θ, ?_, hne⟩
+  have htp : twoPrices 1 1 = fun _ => 1 := by
+    funext i
+    fin_cases i <;> norm_num [twoPrices]
+  have hsgn (i : Fin 2) : θ i = 1 ∨ θ i = -1 := by
+    have h := hcorner i
+    rw [htp] at h
+    simp only [sub_zero] at h
+    exact eq_or_eq_neg_of_abs_eq h
+  have hθ : θ = twoPrices (θ 0) (θ 1) := by
+    funext i
+    fin_cases i <;> simp [twoPrices]
+  rcases hsgn 0 with h0 | h0 <;> rcases hsgn 1 with h1 | h1
+  · exfalso
+    apply hne
+    rw [hθ, h0, h1]
+    exact (wait_polyhedron_iff 1 1).mpr (by norm_num)
+  · rw [hθ, h0, h1]
+  · exfalso
+    apply hne
+    rw [hθ, h0, h1]
+    exact (wait_polyhedron_iff (-1) 1).mpr (by norm_num)
+  · exfalso
+    apply hne
+    rw [hθ, h0, h1]
+    exact (wait_polyhedron_iff (-1) (-1)).mpr (by norm_num)
+
+#print axioms FiniteMarkovDecisionProblem.adverseRewardCorner_abs
+#print axioms FiniteMarkovDecisionProblem.multiReward_gap_adverseRewardCorner
+#print axioms FiniteMarkovDecisionProblem.multiReward_robustBox_corner_iff
+#print axioms wait_corner_gap
+#print axioms wait_bad_corner
+
 end MathEconLibTest.BellmanRewardChambers
 
 
