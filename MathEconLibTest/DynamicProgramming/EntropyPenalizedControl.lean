@@ -113,7 +113,10 @@ private theorem distortionValue_reference (s : Bool) :
 
 /-- Its Gibbs gap is `KL(μ ‖ q*) = log 2 / 3` at every state. -/
 private theorem gibbsGap_reference (s : Bool) : gibbsGap P P hq 1 V s = c := by
-  rw [gibbsGap, FinDist.klDivReal_eq_sum, Fintype.sum_bool, gibbs_true, gibbs_false, div_one]
+  unfold gibbsGap
+  rw [div_one]
+  change ∑ a, (P s).pmf a * Real.log ((P s).pmf a / (gibbsRow P 1 V s).pmf a) = c
+  rw [Fintype.sum_bool, gibbs_true, gibbs_false]
   simp only [P, μ_true, μ_false, c]
   have h1 : (1 / 3 : ℝ) / (2 / 3) = (2 : ℝ)⁻¹ := by norm_num
   have h2 : (2 / 3 : ℝ) / (1 / 3) = 2 := by norm_num
@@ -126,10 +129,10 @@ private theorem transport_pow_const (n : ℕ) (a : ℝ) :
   | zero => rfl
   | succ n ih =>
     rw [pow_succ']
-    change transport P ((transport P ^ n) (fun _ ↦ a)) = _
+    change transport P ((transport P ^ n) (fun _ : Bool ↦ a)) = fun _ : Bool ↦ a
     rw [ih]
     funext s
-    exact FinDist.expect_const _ a
+    exact FinDist.expect_const (P s) a
 
 /-- The exact distortion-premium identity, evaluated: `J_μ − V = Σₜ (1/2)ᵗ⁺¹ · log 2 / 3`. -/
 example (s : Bool) :
@@ -147,7 +150,7 @@ example : ∑' t : ℕ, (1 / 2 : ℝ) ^ (t + 1) * c = c := by
   have h := tsum_geometric_of_lt_one (r := (1 / 2 : ℝ)) (by norm_num) (by norm_num)
   calc ∑' t : ℕ, (1 / 2 : ℝ) ^ (t + 1) * c = (1 / 2 * c) * ∑' t : ℕ, (1 / 2 : ℝ) ^ t := by
         rw [← tsum_mul_left]; congr 1; funext t; ring
-    _ = c := by rw [h]; norm_num
+    _ = c := by rw [h]; ring
 
 /-- The upper certificate `β M / (1 - β)` is attained here, with `M = log 2 / 3`. -/
 example (s : Bool) :
@@ -184,9 +187,9 @@ private theorem not_supported (s : Bool) : ¬ (q₀ s).support ⊆ (P₀ s).supp
   intro h
   have hmem : true ∈ (q₀ s).support := by
     rw [FinDist.mem_support]
-    simp [q₀, FinDist.pure_pmf_self]
+    simp [q₀]
   have := (FinDist.mem_support _).1 (h hmem)
-  simp [P₀, FinDist.pure_pmf] at this
+  simp [P₀] at this
 
 example (v : Bool → ℝ) (s : Bool) : distortionPremium P₀ q₀ 1 β v s = ⊤ :=
   distortionPremium_eq_top_self P₀ β hβ0 q₀ v (not_supported s)
