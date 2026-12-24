@@ -46,6 +46,12 @@ import MathEconLibTest.Decision.Compatibility
 import MathEconLibTest.Decision.EntropicCertaintyEquivalent
 import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
+import MathEconLibTest.Decision.GibbsBudgetMonotone
+import MathEconLibTest.Decision.GibbsBudgetMonotoneAxioms
+import MathEconLibTest.Decision.GlobalBudgetOptimizer
+import MathEconLibTest.Decision.GlobalBudgetOptimizerAxioms
+import MathEconLibTest.Decision.GlobalEntropyBudget
+import MathEconLibTest.Decision.GlobalEntropyBudgetAxioms
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.DynamicGibbsTilt

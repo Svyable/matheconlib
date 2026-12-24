@@ -4,12 +4,24 @@ on:
     branches: ['claude/**']
     paths:
       - 'MathEconLib/DynamicProgramming/DynamicGibbsTilt.lean'
+      - 'MathEconLib/Decision/GlobalEntropyBudget.lean'
+      - 'MathEconLib/Decision/GibbsBudgetMonotone.lean'
+      - 'MathEconLib/Decision/GlobalBudgetOptimizer.lean'
       - 'MathEconLibTest/DynamicProgramming/DynamicGibbsTilt*.lean'
+      - 'MathEconLibTest/Decision/GlobalEntropyBudget*.lean'
+      - 'MathEconLibTest/Decision/GibbsBudgetMonotone*.lean'
+      - 'MathEconLibTest/Decision/GlobalBudgetOptimizer*.lean'
       - '.github/workflows/global-entropy-budget.yml'
   pull_request:
     paths:
       - 'MathEconLib/DynamicProgramming/DynamicGibbsTilt.lean'
+      - 'MathEconLib/Decision/GlobalEntropyBudget.lean'
+      - 'MathEconLib/Decision/GibbsBudgetMonotone.lean'
+      - 'MathEconLib/Decision/GlobalBudgetOptimizer.lean'
       - 'MathEconLibTest/DynamicProgramming/DynamicGibbsTilt*.lean'
+      - 'MathEconLibTest/Decision/GlobalEntropyBudget*.lean'
+      - 'MathEconLibTest/Decision/GibbsBudgetMonotone*.lean'
+      - 'MathEconLibTest/Decision/GlobalBudgetOptimizer*.lean'
       - '.github/workflows/global-entropy-budget.yml'
   workflow_dispatch:
 permissions:
@@ -34,11 +46,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           mods=""
           tests=""
-          for m in MathEconLib.DynamicProgramming.DynamicGibbsTilt; do
+          for m in MathEconLib.DynamicProgramming.DynamicGibbsTilt MathEconLib.Decision.GlobalEntropyBudget MathEconLib.Decision.GibbsBudgetMonotone MathEconLib.Decision.GlobalBudgetOptimizer; do
             f="$(echo "$m" | tr . /).lean"
             if [ -f "$f" ]; then mods="$mods $m"; fi
           done
-          for m in MathEconLibTest.DynamicProgramming.DynamicGibbsTilt; do
+          for m in MathEconLibTest.DynamicProgramming.DynamicGibbsTilt MathEconLibTest.Decision.GlobalEntropyBudget MathEconLibTest.Decision.GibbsBudgetMonotone MathEconLibTest.Decision.GlobalBudgetOptimizer; do
             f="$(echo "$m" | tr . /).lean"
             if [ -f "$f" ]; then tests="$tests $m"; fi
           done
