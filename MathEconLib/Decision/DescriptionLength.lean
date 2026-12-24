@@ -8,6 +8,7 @@ module
 public import Mathlib.InformationTheory.Coding.KraftMcMillan
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Algebra.BigOperators.Field
 
 /-!
 # Literal code lengths, ideal lengths, and Shannon's bound
@@ -74,14 +75,14 @@ namespace MathEconLib.Decision.DescriptionLength
 
 noncomputable section
 
-variable {α : Type*} [Fintype α]
+variable {α : Type*}
 
 /-- Shannon entropy of a finite distribution, in bits. -/
-def entropyBits (p : α → ℝ) : ℝ :=
+def entropyBits [Fintype α] (p : α → ℝ) : ℝ :=
   ∑ a, -(p a * logb 2 (p a))
 
 /-- Kraft sum `∑ₐ 2^{-ℓ(a)}` of real lengths `ℓ`. -/
-def kraftSum (ℓ : α → ℝ) : ℝ :=
+def kraftSum [Fintype α] (ℓ : α → ℝ) : ℝ :=
   ∑ a, (2 : ℝ) ^ (-ℓ a)
 
 /-! ### Shannon's bound for Kraft lengths -/
@@ -104,11 +105,12 @@ theorem mul_neg_logb_sub_le {p ℓ : ℝ} (hp : 0 ≤ p) :
     calc p * (log ((2 : ℝ) ^ (-ℓ) / p) / log 2)
         ≤ p * (((2 : ℝ) ^ (-ℓ) / p - 1) / log 2) := by gcongr
       _ = ((2 : ℝ) ^ (-ℓ) - p) / log 2 := by
-        rw [div_sub_one h.ne', mul_div_assoc', mul_div_assoc', mul_div_cancel₀ _ h.ne']
+        rw [div_sub_one h.ne', mul_div_assoc', mul_div_assoc', mul_div_cancel_left₀ _ h.ne']
 
 /-- **Shannon's source-coding bound.** If real lengths satisfy Kraft's inequality, their mean
 under any distribution is at least the entropy in bits. -/
-theorem entropyBits_le_mean_length {p ℓ : α → ℝ} (hp : ∀ a, 0 ≤ p a) (hp1 : ∑ a, p a = 1)
+theorem entropyBits_le_mean_length [Fintype α] {p ℓ : α → ℝ} (hp : ∀ a, 0 ≤ p a)
+    (hp1 : ∑ a, p a = 1)
     (hℓ : kraftSum ℓ ≤ 1) : entropyBits p ≤ ∑ a, p a * ℓ a := by
   have hl2 : 0 < log 2 := log_pos one_lt_two
   have hsum : ∑ a, p a * (-logb 2 (p a) - ℓ a) ≤ (kraftSum ℓ - 1) / log 2 := by
@@ -128,7 +130,7 @@ theorem entropyBits_le_mean_length {p ℓ : α → ℝ} (hp : ∀ a, 0 ≤ p a) 
 
 /-- **Kraft–McMillan for a literal codebook.** The lengths of an injective binary codebook whose
 codewords form a uniquely decodable code satisfy Kraft's inequality. -/
-theorem kraftSum_length_le_one (c : α → List Bool) (hc : Function.Injective c)
+theorem kraftSum_length_le_one [Fintype α] (c : α → List Bool) (hc : Function.Injective c)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) :
     kraftSum (fun a ↦ ((c a).length : ℝ)) ≤ 1 := by
   classical
@@ -182,7 +184,7 @@ variable [DecidableEq α]
 def typeOf (xs : List α) (a : α) : ℝ :=
   (xs.count a : ℝ) / xs.length
 
-theorem sum_map_eq_sum_count (f : α → ℝ) (xs : List α) :
+theorem sum_map_eq_sum_count [Fintype α] (f : α → ℝ) (xs : List α) :
     (xs.map f).sum = ∑ a, (xs.count a : ℝ) * f a := by
   rw [Finset.sum_list_map_count, ← Finset.sum_subset (subset_univ xs.toFinset)]
   · simp only [nsmul_eq_mul]
@@ -194,16 +196,17 @@ theorem typeOf_nonneg (xs : List α) (a : α) : 0 ≤ typeOf xs a := by
   unfold typeOf
   positivity
 
-theorem sum_typeOf {xs : List α} (hxs : xs ≠ []) : ∑ a, typeOf xs a = 1 := by
+theorem sum_typeOf [Fintype α] {xs : List α} (hxs : xs ≠ []) : ∑ a, typeOf xs a = 1 := by
   have hL : (xs.length : ℝ) ≠ 0 := by simpa using hxs
   have h := sum_map_eq_sum_count (fun _ ↦ (1 : ℝ)) xs
   simp only [List.map_const', List.sum_replicate, nsmul_eq_mul, mul_one] at h
-  rw [typeOf.eq_def, ← sum_div, ← h, div_self hL]
+  simp only [typeOf]
+  rw [← sum_div, ← h, div_self hL]
 
 /-- **Entropy floor for a literal message.** The literal length of a message is at least its
 number of symbols times the entropy of its empirical type (Shannon's bound applied to the
 type, with Kraft's inequality supplied by Kraft–McMillan). -/
-theorem length_mul_entropyBits_le_messageLength (c : α → List Bool)
+theorem length_mul_entropyBits_le_messageLength [Fintype α] (c : α → List Bool)
     (hc : Function.Injective c) (hdec : InformationTheory.IsUniquelyDecodable (Set.range c))
     (xs : List α) :
     (xs.length : ℝ) * entropyBits (typeOf xs) ≤ messageLength c xs := by
@@ -226,7 +229,7 @@ theorem length_mul_entropyBits_le_messageLength (c : α → List Bool)
 
 /-- **Literal description floor.** A message of `L` symbols through a uniquely decodable
 codebook costs at least `L · max 1 H(type)` bits. -/
-theorem length_mul_max_le_messageLength (c : α → List Bool) (hc : Function.Injective c)
+theorem length_mul_max_le_messageLength [Fintype α] (c : α → List Bool) (hc : Function.Injective c)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) (xs : List α) :
     (xs.length : ℝ) * max 1 (entropyBits (typeOf xs)) ≤ messageLength c xs := by
   rw [mul_max_of_nonneg _ _ (Nat.cast_nonneg _), mul_one]
@@ -249,8 +252,8 @@ theorem ideal_length_below_symbol_count :
 spends at least three bits on the three-symbol message. -/
 theorem three_le_messageLength_unit (c : Unit → List Bool)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) :
-    3 ≤ messageLength c [(), (), ()] :=
-  length_le_messageLength c hdec _
+    3 ≤ messageLength c [(), (), ()] := by
+  simpa using length_le_messageLength c hdec [(), (), ()]
 
 end
 

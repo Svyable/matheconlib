@@ -82,6 +82,7 @@ theorem kraftSum_prior {q : M → ℝ} (hq : ∀ j, 0 < q j) (hq1 : ∑ j, q j �
 /-- **Regret on the confidence event.** If every model's empirical risk is within its penalty of
 its true risk, a minimizer of empirical risk plus penalty has true risk at most
 `R(i) + 2 · pen(i)` for every model `i`. -/
+omit [Fintype M] in
 theorem risk_le_of_deviation {R Rhat pen : M → ℝ} (hdev : ∀ j, |Rhat j - R j| ≤ pen j)
     {k : M} (hsel : ∀ j, Rhat k + pen k ≤ Rhat j + pen j) (i : M) :
     R k ≤ R i + 2 * pen i := by

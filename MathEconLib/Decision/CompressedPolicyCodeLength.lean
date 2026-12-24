@@ -57,7 +57,7 @@ noncomputable section
 
 universe u v
 
-variable {ι : Type u} {n : ℕ} {R : Type v} [Fintype R]
+variable {ι : Type u} {n : ℕ} {R : Type v}
 
 /-- A short description in bits forces a short rule list. -/
 theorem short_of_messageLength (rule : R → Rule ι) (c : R → List Bool)
@@ -81,7 +81,8 @@ theorem coinFlip_le_welfareGap_of_messageLength (A : ι → Bits n) (offset : ι
     (short_of_messageLength rule c hdec xs hbudget) d
 
 /-- An entropy-scaled budget also forces a short rule list. -/
-theorem short_of_entropy_budget [DecidableEq R] (rule : R → Rule ι) (c : R → List Bool)
+theorem short_of_entropy_budget [Fintype R] [DecidableEq R] (rule : R → Rule ι)
+    (c : R → List Bool)
     (hc : Function.Injective c) (hdec : InformationTheory.IsUniquelyDecodable (Set.range c))
     {ρ : ℕ} (xs : List R)
     (hbudget : 65536 * (messageLength c xs : ℝ) < ρ ^ 2 * max 1 (entropyBits (typeOf xs))) :
@@ -100,8 +101,9 @@ theorem short_of_entropy_budget [DecidableEq R] (rule : R → Rule ι) (c : R �
 /-- **Entropy-scaled budget gap.** A covering rule list whose literal description costs fewer
 than `ρ² · max 1 H(type) / 65536` bits, with `type` the empirical frequency of its rules, loses at
 least `1727/4096` of welfare under the uniform distribution. -/
-theorem coinFlip_le_welfareGap_of_entropy_budget [DecidableEq R] (A : ι → Bits n)
-    (offset : ι → ZMod 2) {p : Bits n} (hp : p ≠ 0) {ρ : ℕ} (hρ : DistanceAtLeast A p ρ)
+theorem coinFlip_le_welfareGap_of_entropy_budget [Fintype R] [DecidableEq R]
+    (A : ι → Bits n) (offset : ι → ZMod 2) {p : Bits n} (hp : p ≠ 0) {ρ : ℕ}
+    (hρ : DistanceAtLeast A p ρ)
     (rule : R → Rule ι) (c : R → List Bool) (hc : Function.Injective c)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) (xs : List R)
     (hcov : Covers A offset (xs.map rule))
@@ -113,8 +115,9 @@ theorem coinFlip_le_welfareGap_of_entropy_budget [DecidableEq R] (A : ι → Bit
 
 /-- **Entropy-scaled budget gap, full-support client.** Under a state distribution whose atoms are
 all at least `m ≥ 0`, the same budget forces a welfare gap of at least `m · (1727/4096) · 2ⁿ`. -/
-theorem coinFlip_minAtom_le_welfareGap_of_entropy_budget [DecidableEq R] (A : ι → Bits n)
-    (offset : ι → ZMod 2) {p : Bits n} (hp : p ≠ 0) {ρ : ℕ} (hρ : DistanceAtLeast A p ρ)
+theorem coinFlip_minAtom_le_welfareGap_of_entropy_budget [Fintype R] [DecidableEq R]
+    (A : ι → Bits n) (offset : ι → ZMod 2) {p : Bits n} (hp : p ≠ 0) {ρ : ℕ}
+    (hρ : DistanceAtLeast A p ρ)
     (rule : R → Rule ι) (c : R → List Bool) (hc : Function.Injective c)
     (hdec : InformationTheory.IsUniquelyDecodable (Set.range c)) (xs : List R)
     (hcov : Covers A offset (xs.map rule))
