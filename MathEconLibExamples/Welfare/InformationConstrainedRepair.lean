@@ -6,7 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential
-public import MathEconLib.Probability.FinDist.Lorenz
+public import MathEconLib.Probability.FinDist.Expect
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
