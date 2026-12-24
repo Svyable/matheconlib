@@ -175,10 +175,12 @@ theorem klDiv_finMixture_eq_iff (μ ν : FinDist α) (K : α → FinDist β)
         (klDiv (garblingPosterior μ K b) (garblingPosterior ν K b)).toReal) = 0 := by
       linarith only [he', hd]
     intro b hb
+    have hnn : ∀ i ∈ (Finset.univ : Finset β), 0 ≤ (finMixture μ K).pmf i *
+        (klDiv (garblingPosterior μ K i) (garblingPosterior ν K i)).toReal :=
+      fun i _ ↦ mul_nonneg ((finMixture μ K).nonneg i) ENNReal.toReal_nonneg
     have hle : (finMixture μ K).pmf b *
         (klDiv (garblingPosterior μ K b) (garblingPosterior ν K b)).toReal ≤ 0 :=
-      (Finset.single_le_sum (fun i _ ↦ mul_nonneg ((finMixture μ K).nonneg i)
-        ENNReal.toReal_nonneg) (Finset.mem_univ b)).trans_eq hz
+      (Finset.single_le_sum hnn (Finset.mem_univ b)).trans_eq hz
     have hz' : (finMixture μ K).pmf b *
         (klDiv (garblingPosterior μ K b) (garblingPosterior ν K b)).toReal = 0 :=
       le_antisymm hle (mul_nonneg ((finMixture μ K).nonneg b) ENNReal.toReal_nonneg)
@@ -193,7 +195,9 @@ theorem klDiv_finMixture_eq_iff (μ ν : FinDist α) (K : α → FinDist β)
       by_cases hb : b ∈ (finMixture μ K).support
       · rw [he b hb, klDiv_self, mul_zero]
       · rw [(not_mem_support _).1 hb, ENNReal.ofReal_zero, zero_mul]
-    rw [klDiv_garbling_decomposition μ ν K]
-    simp [hz]
+    have hsum : (∑ b, ENNReal.ofReal ((finMixture μ K).pmf b) *
+        klDiv (garblingPosterior μ K b) (garblingPosterior ν K b)) = 0 :=
+      Finset.sum_eq_zero fun b _ ↦ hz b
+    rw [klDiv_garbling_decomposition μ ν K, hsum, add_zero]
 
 end MathEconLib.Probability.FinDist
