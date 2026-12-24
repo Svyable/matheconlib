@@ -281,7 +281,7 @@ private theorem wait_bad_corner :
     have h := hcorner i
     rw [htp] at h
     simp only [Pi.zero_apply, sub_zero] at h
-    exact (abs_eq (by norm_num)).mp h
+    exact eq_or_eq_neg_of_abs_eq h
   have hθ : θ = twoPrices (θ 0) (θ 1) := by
     funext i
     fin_cases i <;> simp [twoPrices]
