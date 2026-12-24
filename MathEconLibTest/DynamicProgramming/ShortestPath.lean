@@ -21,7 +21,7 @@ example {S A : Type*} [Fintype S] [DecidableEq S] {M : Model S A}
     (C : DriftCertificate M) {u w : S → ℝ} (hu : bellman M 1 u = u)
     (hu0 : ∀ s ∈ C.exit, u s = 0) (hw : bellman M 1 w = w)
     (hw0 : ∀ s ∈ C.exit, w s = 0) : u = w :=
-  C.eq_of_solves hu hu0 hw hw0
+  C.eq_of_solves (M := M) hu hu0 hw hw0
 
 /-- (2) The statewise residual bound, at the general signature: the error
 at `s` is at most the residual scale `ε` times the state's own potential. -/
@@ -31,7 +31,7 @@ example {S A : Type*} [Fintype S] [DecidableEq S] {M : Model S A}
     (hv0 : ∀ s ∈ C.exit, v s = 0) (hε : 0 ≤ ε)
     (hres : ∀ s ∉ C.exit, |bellman M 1 v s - v s| ≤ ε * C.cost s) (s : S) :
     |u s - v s| ≤ ε * C.potential s :=
-  C.abs_sub_le hu hu0 hv0 hε hres s
+  C.abs_sub_le (M := M) hu hu0 hv0 hε hres s
 
 /-- (2), ratio form: the potential/cost ratio plays the `(1 - β)⁻¹` role. -/
 example {S A : Type*} [Fintype S] [DecidableEq S] {M : Model S A}
@@ -41,7 +41,7 @@ example {S A : Type*} [Fintype S] [DecidableEq S] {M : Model S A}
     (hres : ∀ s ∉ C.exit, |bellman M 1 v s - v s| ≤ ε * C.cost s)
     {s : S} (hs : s ∉ C.exit) :
     |u s - v s| ≤ (ε * C.cost s) * (C.potential s / C.cost s) :=
-  C.abs_sub_le_div hu hu0 hv0 hε hres hs
+  C.abs_sub_le_div (M := M) hu hu0 hv0 hε hres hs
 
 /-- (3) Job search: the exhibited value solves the Bellman equation. -/
 example (κ p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
