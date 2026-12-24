@@ -5,10 +5,12 @@ Authors: Sven Hardy Benson
 -/
 module
 
+public import Mathlib.Algebra.BigOperators.Field
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.Real.Archimedean
 public import Mathlib.LinearAlgebra.Prod
-import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -83,11 +85,11 @@ theorem exists_nonneg_coeffs_of_forall_nonneg {ι : Type*} (T : Finset ι)
       · rw [Finset.sum_insert hj, Function.update_self, zero_mul, zero_add, hf x]
         refine Finset.sum_congr rfl fun i hi ↦ ?_
         rw [Function.update_of_ne (ne_of_mem_of_not_mem hi hj)]
-    · push_neg at H
+    · push Not at H
       obtain ⟨x₀, hx₀, hf₀⟩ := H
       have hα : g j x₀ < 0 := by
         by_contra hcon
-        push_neg at hcon
+        push Not at hcon
         have hall : ∀ i ∈ insert j T, 0 ≤ g i x₀ := by
           intro i hi
           rcases Finset.mem_insert.mp hi with rfl | hi
@@ -173,9 +175,36 @@ def dotL (a : n → ℝ) : (n → ℝ) →ₗ[ℝ] ℝ where
 
 theorem dotL_apply (a x : n → ℝ) : dotL a x = ∑ j, a j * x j := rfl
 
-theorem sum_mul_single [DecidableEq n] (a : n → ℝ) (j : n) :
-    ∑ j', a j' * Pi.single j (1 : ℝ) j' = a j := by
-  simp [Pi.single_apply]
+open Classical in
+/-- The negated unit vector: `negUnit a b = -1` if `a = b` and `0` otherwise. -/
+def negUnit {ι : Type*} (a b : ι) : ℝ := if a = b then -1 else 0
+
+theorem negUnit_self {ι : Type*} (a : ι) : negUnit a a = -1 := by
+  simp [negUnit]
+
+theorem negUnit_of_ne {ι : Type*} {a b : ι} (h : a ≠ b) : negUnit a b = 0 := by
+  simp [negUnit, h]
+
+theorem sum_negUnit_mul {ι : Type*} [Fintype ι] (x : ι → ℝ) (a : ι) :
+    ∑ b, negUnit a b * x b = -x a := by
+  rw [Finset.sum_eq_single a (fun b _ hb ↦ by rw [negUnit_of_ne (Ne.symm hb), zero_mul])
+    (fun h ↦ absurd (Finset.mem_univ a) h), negUnit_self, neg_one_mul]
+
+theorem sum_mul_negUnit {ι : Type*} [Fintype ι] (y : ι → ℝ) (b : ι) :
+    ∑ a, y a * negUnit a b = -y b := by
+  rw [Finset.sum_eq_single b (fun a _ ha ↦ by rw [negUnit_of_ne ha, mul_zero])
+    (fun h ↦ absurd (Finset.mem_univ b) h), negUnit_self, mul_neg_one]
+
+theorem negUnit_inr_inr {α β : Type*} (k' k : β) :
+    negUnit (Sum.inr k' : α ⊕ β) (Sum.inr k) = negUnit k' k := by
+  by_cases h : k' = k
+  · subst h
+    rw [negUnit_self, negUnit_self]
+  · rw [negUnit_of_ne h, negUnit_of_ne fun h' ↦ h (Sum.inr_injective h')]
+
+theorem negUnit_inr_inl {α β : Type*} (k : β) (i : α) :
+    negUnit (Sum.inr k : α ⊕ β) (Sum.inl i) = 0 :=
+  negUnit_of_ne (by simp)
 
 theorem sum_mul_zero (a : n → ℝ) : ∑ j, a j * (0 : n → ℝ) j = 0 := by
   simp
@@ -206,10 +235,9 @@ theorem exists_nonneg_coeffs_of_homogeneous (G : m → n → ℝ) (d : m → ℝ
     rw [hf]
     linarith [h x t ht hi])
   refine ⟨fun i ↦ Y (some i), fun i ↦ hY _, fun j ↦ ?_, ?_⟩
-  · have hj := hfY (Pi.single j 1, 0)
+  · have hj := hfY (fun j' ↦ negUnit j' j, 0)
     rw [hf, Fintype.sum_option, hgnone] at hj
-    simp only [hgsome, mul_zero, zero_sub, sum_mul_single, zero_add, mul_neg,
-      Finset.sum_neg_distrib, neg_inj] at hj
+    simp only [hgsome, mul_zero, zero_sub, sum_mul_negUnit, neg_neg, zero_add] at hj
     exact hj
   · have he := hfY (0, 1)
     rw [hf, Fintype.sum_option, hgnone] at he
@@ -243,19 +271,21 @@ theorem exists_nonneg_coeffs_of_forall_le (G : m → n → ℝ) (d : m → ℝ) 
     exact this
   · rw [mul_zero]
     by_contra hpos
-    push_neg at hpos
+    push Not at hpos
     set s := ∑ j, c j * x j
-    have hλ : 0 ≤ |e - ∑ j, c j * x₀ j| / s + 1 := by positivity
+    have hlam : 0 ≤ |e - ∑ j, c j * x₀ j| / s + 1 :=
+      add_nonneg (div_nonneg (abs_nonneg _) hpos.le) zero_le_one
     have hw : ∀ i, ∑ j, G i j * (x₀ j + (|e - ∑ j, c j * x₀ j| / s + 1) * x j) ≤ d i := by
       intro i
       rw [sum_mul_add_mul]
       have hxi := hx i
       rw [mul_zero] at hxi
-      nlinarith [hx₀ i]
+      have hprod := mul_nonpos_of_nonneg_of_nonpos hlam hxi
+      linarith [hx₀ i]
     have hbound := h _ hw
     rw [sum_mul_add_mul] at hbound
     have hs : (|e - ∑ j, c j * x₀ j| / s + 1) * s = |e - ∑ j, c j * x₀ j| + s := by
-      field_simp
+      rw [add_mul, div_mul_cancel₀ _ hpos.ne', one_mul]
     rw [hs] at hbound
     have := le_abs_self (e - ∑ j, c j * x₀ j)
     linarith
@@ -324,34 +354,27 @@ theorem objective_le_dualObjective {x : J → ℝ} (hx : PrimalFeasible A e C b 
   rw [dualObjective]
   linarith
 
-open scoped Classical in
 /-- The primal constraints as one system `G x ≤ d`: `-x ≤ 0`, `A x ≤ e`, `-A x ≤ -e`,
 `C x ≤ b`. -/
 def primalSystem (A : R → J → ℝ) (C : K → J → ℝ) : J ⊕ R ⊕ R ⊕ K → J → ℝ :=
-  Sum.elim (fun j' j ↦ -Pi.single j' (1 : ℝ) j)
+  Sum.elim (fun j' j ↦ negUnit j' j)
     (Sum.elim A (Sum.elim (fun i j ↦ -A i j) C))
 
 /-- The right-hand side of `primalSystem`. -/
 def primalRhs (e : R → ℝ) (b : K → ℝ) : J ⊕ R ⊕ R ⊕ K → ℝ :=
   Sum.elim (fun _ ↦ 0) (Sum.elim e (Sum.elim (fun i ↦ -e i) b))
 
-theorem sum_neg_single_mul (x : J → ℝ) (j' : J) :
-    ∑ j, (-Pi.single j' (1 : ℝ) j) * x j = -x j' := by
-  classical
-  simp [Pi.single_apply]
-
 theorem sum_neg_mul (a x : J → ℝ) : ∑ j, (-a j) * x j = -∑ j, a j * x j := by
   simp only [neg_mul, Finset.sum_neg_distrib]
 
 theorem primalSystem_iff (x : J → ℝ) :
     (∀ o, ∑ j, primalSystem A C o j * x j ≤ primalRhs e b o) ↔ PrimalFeasible A e C b x := by
-  classical
   simp only [Sum.forall, primalSystem, primalRhs, Sum.elim_inl, Sum.elim_inr]
   constructor
   · rintro ⟨hn, hA, hA', hC⟩
     refine ⟨fun j ↦ ?_, fun i ↦ ?_, hC⟩
     · have := hn j
-      rw [sum_neg_single_mul] at this
+      rw [sum_negUnit_mul] at this
       linarith
     · have h1 := hA i
       have h2 := hA' i
@@ -359,9 +382,9 @@ theorem primalSystem_iff (x : J → ℝ) :
       linarith
   · rintro ⟨hn, hA, hC⟩
     refine ⟨fun j ↦ ?_, fun i ↦ (hA i).le, fun i ↦ ?_, hC⟩
-    · rw [sum_neg_single_mul]
+    · rw [sum_negUnit_mul]
       linarith [hn j]
-    · rw [sum_neg_mul, hA i]
+    · linarith [sum_neg_mul (A i) x, hA i]
 
 /-- Reading a dual point off multipliers of `primalSystem`: the equality multipliers net out
 to `v`, the budget multipliers are `p`. -/
@@ -369,12 +392,22 @@ theorem primalSystem_coeffs (y : J ⊕ R ⊕ R ⊕ K → ℝ) (j : J) :
     ∑ o, y o * primalSystem A C o j =
       -y (Sum.inl j) + (∑ i, (y (Sum.inr (Sum.inl i)) - y (Sum.inr (Sum.inr (Sum.inl i)))) *
         A i j + ∑ k, y (Sum.inr (Sum.inr (Sum.inr k))) * C k j) := by
-  classical
-  simp only [Fintype.sum_sum_type, primalSystem, Sum.elim_inl, Sum.elim_inr, sub_mul,
-    Finset.sum_sub_distrib, mul_neg, Finset.sum_neg_distrib]
-  have h0 : ∑ j', y (Sum.inl j') * Pi.single j' (1 : ℝ) j = y (Sum.inl j) := by
-    simp [Pi.single_apply]
-  rw [h0]
+  have h0 : ∑ j', y (Sum.inl j') * primalSystem A C (Sum.inl j') j = -y (Sum.inl j) :=
+    sum_mul_negUnit (fun j' ↦ y (Sum.inl j')) j
+  have h1 : ∑ i, y (Sum.inr (Sum.inl i)) * primalSystem A C (Sum.inr (Sum.inl i)) j =
+      ∑ i, y (Sum.inr (Sum.inl i)) * A i j := rfl
+  have h2 : ∑ i, y (Sum.inr (Sum.inr (Sum.inl i))) *
+      primalSystem A C (Sum.inr (Sum.inr (Sum.inl i))) j =
+      -∑ i, y (Sum.inr (Sum.inr (Sum.inl i))) * A i j := by
+    rw [← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun i _ ↦ by
+      change y (Sum.inr (Sum.inr (Sum.inl i))) * -A i j = _
+      ring
+  have h3 : ∑ k, y (Sum.inr (Sum.inr (Sum.inr k))) *
+      primalSystem A C (Sum.inr (Sum.inr (Sum.inr k))) j =
+      ∑ k, y (Sum.inr (Sum.inr (Sum.inr k))) * C k j := rfl
+  rw [Fintype.sum_sum_type, Fintype.sum_sum_type, Fintype.sum_sum_type, h0, h1, h2, h3]
+  simp only [sub_mul, Finset.sum_sub_distrib]
   ring
 
 theorem primalRhs_coeffs (y : J ⊕ R ⊕ R ⊕ K → ℝ) :
@@ -386,11 +419,10 @@ theorem primalRhs_coeffs (y : J ⊕ R ⊕ R ⊕ K → ℝ) :
     Finset.sum_neg_distrib]
   ring
 
-open scoped Classical in
 /-- The dual constraints as one system in the variable `w = (v, p)`: `-p ≤ 0` and
 `-(vᵀ A + pᵀ C) ≤ -r`. -/
 def dualSystem (A : R → J → ℝ) (C : K → J → ℝ) : K ⊕ J → R ⊕ K → ℝ :=
-  Sum.elim (fun k ω ↦ -Pi.single (Sum.inr k) (1 : ℝ) ω)
+  Sum.elim (fun k ω ↦ negUnit (Sum.inr k) ω)
     (fun j ↦ Sum.elim (fun i ↦ -A i j) (fun k ↦ -C k j))
 
 /-- The right-hand side of `dualSystem`. -/
@@ -400,17 +432,27 @@ def dualRhs (r : J → ℝ) : K ⊕ J → ℝ :=
 theorem dualSystem_iff (w : R ⊕ K → ℝ) :
     (∀ o, ∑ ω, dualSystem A C o ω * w ω ≤ dualRhs r o) ↔
       DualFeasible A C r (fun i ↦ w (Sum.inl i)) (fun k ↦ w (Sum.inr k)) := by
-  classical
-  have hsingle : ∀ k, ∑ ω, (-Pi.single (Sum.inr k) (1 : ℝ) ω) * w ω = -w (Sum.inr k) := by
-    intro k
-    simp [Pi.single_apply]
-  have hrow : ∀ j, ∑ ω, Sum.elim (fun i ↦ -A i j) (fun k ↦ -C k j) ω * w ω =
+  have hsingle : ∀ k, ∑ ω, dualSystem A C (Sum.inl k) ω * w ω = -w (Sum.inr k) :=
+    fun k ↦ sum_negUnit_mul w (Sum.inr k)
+  have hrow : ∀ j, ∑ ω, dualSystem A C (Sum.inr j) ω * w ω =
       -(∑ i, w (Sum.inl i) * A i j + ∑ k, w (Sum.inr k) * C k j) := by
     intro j
-    simp only [Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, neg_mul,
-      Finset.sum_neg_distrib, neg_add]
-    congr 1 <;> exact congrArg _ (Finset.sum_congr rfl fun _ _ ↦ mul_comm _ _)
-  simp only [Sum.forall, dualSystem, dualRhs, Sum.elim_inl, Sum.elim_inr, hsingle, hrow]
+    rw [Fintype.sum_sum_type]
+    have h1 : ∑ i, dualSystem A C (Sum.inr j) (Sum.inl i) * w (Sum.inl i) =
+        -∑ i, w (Sum.inl i) * A i j := by
+      rw [← Finset.sum_neg_distrib]
+      exact Finset.sum_congr rfl fun i _ ↦ by
+        change -A i j * w (Sum.inl i) = _
+        ring
+    have h2 : ∑ k, dualSystem A C (Sum.inr j) (Sum.inr k) * w (Sum.inr k) =
+        -∑ k, w (Sum.inr k) * C k j := by
+      rw [← Finset.sum_neg_distrib]
+      exact Finset.sum_congr rfl fun k _ ↦ by
+        change -C k j * w (Sum.inr k) = _
+        ring
+    rw [h1, h2]
+    ring
+  simp only [Sum.forall, dualRhs, Sum.elim_inl, Sum.elim_inr, hsingle, hrow]
   constructor
   · rintro ⟨hp, hr⟩
     exact ⟨fun k ↦ by linarith [hp k], fun j ↦ by linarith [hr j]⟩
@@ -471,23 +513,38 @@ theorem exists_optimal_of_feasible (hp : ∃ x, PrimalFeasible A e C b x)
   have hcolA : ∀ i, ∑ j, A i j * x j = e i := by
     intro i
     have := hzcoef (Sum.inl i)
-    simp only [Fintype.sum_sum_type, dualSystem, Sum.elim_inl, Sum.elim_inr, Pi.single_apply,
-      Sum.inl.injEq, reduceCtorEq, if_false, neg_zero, mul_zero, Finset.sum_const_zero,
-      zero_add, mul_neg, Finset.sum_neg_distrib, neg_inj] at this
-    rw [this]
-    exact Finset.sum_congr rfl fun _ _ ↦ mul_comm _ _
+    rw [Fintype.sum_sum_type] at this
+    have h0 : ∑ k, z (Sum.inl k) * dualSystem A C (Sum.inl k) (Sum.inl i) = 0 :=
+      Finset.sum_eq_zero fun k _ ↦ by
+        change z (Sum.inl k) * negUnit (Sum.inr k : R ⊕ K) (Sum.inl i) = 0
+        rw [negUnit_inr_inl, mul_zero]
+    have h1 : ∑ j, z (Sum.inr j) * dualSystem A C (Sum.inr j) (Sum.inl i) =
+        -∑ j, A i j * x j := by
+      rw [← Finset.sum_neg_distrib]
+      exact Finset.sum_congr rfl fun j _ ↦ by
+        change z (Sum.inr j) * -A i j = -(A i j * z (Sum.inr j))
+        ring
+    rw [h0, h1] at this
+    change -e i = 0 + -∑ j, A i j * x j at this
+    linarith
   have hcolC : ∀ k, ∑ j, C k j * x j ≤ b k := by
     intro k
     have := hzcoef (Sum.inr k)
-    have h0 : ∑ k', z (Sum.inl k') * -Pi.single (Sum.inr k' : R ⊕ K) (1 : ℝ) (Sum.inr k) =
+    rw [Fintype.sum_sum_type] at this
+    have h0 : ∑ k', z (Sum.inl k') * dualSystem A C (Sum.inl k') (Sum.inr k) =
         -z (Sum.inl k) := by
-      simp [Pi.single_apply]
-    simp only [Fintype.sum_sum_type, dualSystem, Sum.elim_inl, Sum.elim_inr] at this
-    rw [h0] at this
-    have h1 : ∑ j, z (Sum.inr j) * -C k j = -∑ j, C k j * x j := by
+      have : ∀ k', dualSystem A C (Sum.inl k') (Sum.inr k) = negUnit k' k := fun k' ↦
+        negUnit_inr_inr (α := R) k' k
+      simp only [this]
+      exact sum_mul_negUnit (fun k' ↦ z (Sum.inl k')) k
+    have h1 : ∑ j, z (Sum.inr j) * dualSystem A C (Sum.inr j) (Sum.inr k) =
+        -∑ j, C k j * x j := by
       rw [← Finset.sum_neg_distrib]
-      exact Finset.sum_congr rfl fun _ _ ↦ by ring
-    rw [h1] at this
+      exact Finset.sum_congr rfl fun j _ ↦ by
+        change z (Sum.inr j) * -C k j = -(C k j * z (Sum.inr j))
+        ring
+    rw [h0, h1] at this
+    change -b k = -z (Sum.inl k) + -∑ j, C k j * x j at this
     linarith [hz (Sum.inl k)]
   have hxfeas : PrimalFeasible A e C b x := ⟨fun j ↦ hz _, hcolA, hcolC⟩
   have hxobj : M ≤ ∑ j, r j * x j := by
@@ -535,7 +592,8 @@ theorem dualFeasible_add_ray {v p v' p'} (hd : DualFeasible A C r v p)
   rw [h1]
   have h2 := hray.2 j
   simp only [Pi.zero_apply] at h2
-  nlinarith [hd.2 j]
+  have h3 := mul_nonneg hτ h2
+  linarith [hd.2 j]
 
 /-- The dual objective is affine along a ray. -/
 theorem dualObjective_add_ray (v v' : R → ℝ) (p p' : K → ℝ) (τ : ℝ) :
