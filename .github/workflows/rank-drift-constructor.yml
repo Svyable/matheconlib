@@ -1,0 +1,48 @@
+name: Exit rank drift construction
+on:
+  push:
+    branches: ['research/rank-drift-constructor']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build, replay, audit
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLib.DynamicProgramming.RankDrift
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/RankDrift.lean
+          lake env leanchecker --verbose MathEconLib.DynamicProgramming.RankDrift
+          cat > RankDriftAudit.lean <<'EOF'
+          import MathEconLib.DynamicProgramming.RankDrift
+          open MathEconLib.DynamicProgramming.StochasticBellman
+          #print axioms rankPotential_zero
+          #print axioms rankPotential_mono
+          #print axioms rankPotential_pos
+          #print axioms rankPotential_succ
+          #print axioms rankPotential_reset
+          #print axioms ExitRankCertificate.toDriftCertificate
+          #print axioms no_drift_on_trap
+          #print axioms rankPotential_half_two
+          EOF
+          lake env lean RankDriftAudit.lean | tee rank-audit.log
+          python3 - <<'PY'
+          import re
+          s=open("rank-audit.log").read()
+          rows=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)+s.count("does not depend on any axioms")==8,rows
+          for row in rows:
+              assert {x.strip() for x in row.split(",")} <= {"propext","Classical.choice","Quot.sound"},row
+          print("AXIOM AUDIT PASS",len(rows))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/DynamicProgramming/RankDrift.lean
