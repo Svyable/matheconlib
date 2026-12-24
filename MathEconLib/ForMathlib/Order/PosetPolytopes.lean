@@ -6,10 +6,11 @@ Authors: Sven Benson
 module
 
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Analysis.Convex.Function
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Fintype.Card
 public import Mathlib.Data.Fintype.Powerset
-public import Mathlib.Data.Real.Basic
 public import Mathlib.LinearAlgebra.AffineSpace.AffineMap
 public import Mathlib.Order.Filter.Extr
 public import Mathlib.Order.Preorder.Chain
@@ -104,12 +105,12 @@ noncomputable def chainToOrder (y : P → ℝ) (p : P) : ℝ :=
 theorem lowerMax_nonneg (x : P → ℝ) (p : P) : 0 ≤ lowerMax x p := by
   classical
   unfold lowerMax
-  exact le_fold_max.2 (Or.inl le_rfl)
+  exact (le_fold_max _).2 (Or.inl le_rfl)
 
 theorem le_lowerMax (x : P → ℝ) {p q : P} (hqp : q < p) : x q ≤ lowerMax x p := by
   classical
   unfold lowerMax
-  exact le_fold_max.2 (Or.inr ⟨q, by simpa using hqp, le_rfl⟩)
+  exact (le_fold_max _).2 (Or.inr ⟨q, by simpa using hqp, le_rfl⟩)
 
 theorem lowerMax_le_iff (x : P → ℝ) (p : P) (c : ℝ) :
     lowerMax x p ≤ c ↔ 0 ≤ c ∧ ∀ q, q < p → x q ≤ c := by
@@ -127,22 +128,23 @@ theorem mem_chainsBelow {p : P} {s : Finset P} :
 theorem chainToOrder_nonneg (y : P → ℝ) (p : P) : 0 ≤ chainToOrder y p := by
   classical
   unfold chainToOrder
-  exact le_fold_max.2 (Or.inl le_rfl)
+  exact (le_fold_max _).2 (Or.inl le_rfl)
 
 theorem sum_le_chainToOrder (y : P → ℝ) {p : P} {s : Finset P}
     (hs : s ∈ chainsBelow p) : ∑ q ∈ s, y q ≤ chainToOrder y p := by
   classical
   unfold chainToOrder
-  exact le_fold_max.2 (Or.inr ⟨s, hs, le_rfl⟩)
+  exact (le_fold_max _).2 (Or.inr ⟨s, hs, le_rfl⟩)
 
 theorem chainToOrder_le_iff (y : P → ℝ) (p : P) (c : ℝ) :
     chainToOrder y p ≤ c ↔ 0 ≤ c ∧ ∀ s ∈ chainsBelow p, ∑ q ∈ s, y q ≤ c := by
   classical
   unfold chainToOrder
-  exact fold_max_le
+  exact fold_max_le _
 
+omit [Fintype P] in
 /-- In a finite chain, a maximal element lies above every other element. -/
-theorem lt_of_mem_erase_maximal {s : Finset P} (hs : IsChain (· ≤ ·) (s : Set P))
+theorem lt_of_mem_erase_maximal [DecidableEq P] {s : Finset P} (hs : IsChain (· ≤ ·) (s : Set P))
     {a : P} (ha : Maximal (· ∈ s) a) {q : P} (hq : q ∈ s.erase a) : q < a := by
   obtain ⟨hqa, hqs⟩ := mem_erase.1 hq
   have hle : q ≤ a := by
@@ -392,12 +394,17 @@ noncomputable def chamberLinearMap (σ : P → Option P) : (P → ℝ) →ₗ[�
   map_add' x y := by
     funext p
     simp only [chamberTransfer, Pi.add_apply]
-    cases σ p <;> simp <;> ring
+    cases σ p with
+    | none => simp only [Option.elim_none]; ring
+    | some q => simp only [Option.elim_some, Pi.add_apply]; ring
   map_smul' c x := by
     funext p
     simp only [chamberTransfer, Pi.smul_apply, smul_eq_mul, RingHom.id_apply]
-    cases σ p <;> simp <;> ring
+    cases σ p with
+    | none => simp only [Option.elim_none]; ring
+    | some q => simp only [Option.elim_some, Pi.smul_apply, smul_eq_mul]; ring
 
+omit [PartialOrder P] [Fintype P] in
 @[simp]
 theorem chamberLinearMap_apply (σ : P → Option P) (x : P → ℝ) :
     chamberLinearMap σ x = chamberTransfer σ x := rfl
@@ -427,11 +434,11 @@ theorem lowerMax_eq_zero_or_attained (x : P → ℝ) (p : P) :
   by_cases h : ∃ q, q < p ∧ lowerMax x p ≤ x q
   · obtain ⟨q, hq, hle⟩ := h
     exact Or.inr ⟨q, hq, le_antisymm (le_lowerMax x hq) hle⟩
-  · push_neg at h
+  · simp only [not_exists, not_and, not_le] at h
     left
     have hle : lowerMax x p ≤ lowerMax x p := le_rfl
     unfold lowerMax at hle
-    rcases le_fold_max.1 hle with h0 | ⟨q, hq, hq'⟩
+    rcases (le_fold_max _).1 hle with h0 | ⟨q, hq, hq'⟩
     · exact le_antisymm h0 (lowerMax_nonneg x p)
     · exact absurd hq' (not_le.2 (h q (by simpa using hq)))
 
@@ -443,16 +450,17 @@ theorem exists_exact_chamber (x : P → ℝ) :
     fun p q hp => ?_, ?_⟩
   · dsimp only at hp
     by_cases h : ∃ q, q < p ∧ x q = lowerMax x p
-    · rw [dif_pos h] at hp
+    · rw [dite_eq_left h] at hp
       rw [← Option.some.inj hp]
       exact h.choose_spec.1
-    · rw [dif_neg h] at hp
-      exact Option.noConfusion hp
+    · rw [dite_eq_right h] at hp
+      cases hp
   · funext p
     unfold chamberTransfer orderToChain
+    dsimp only
     by_cases h : ∃ q, q < p ∧ x q = lowerMax x p
-    · rw [dif_pos h, Option.elim_some, h.choose_spec.2]
-    · rw [dif_neg h, Option.elim_none]
+    · rw [dite_eq_left h, Option.elim_some, h.choose_spec.2]
+    · rw [dite_eq_right h, Option.elim_none]
       rcases lowerMax_eq_zero_or_attained x p with h0 | h1
       · rw [h0]
       · exact absurd h1 h
@@ -464,6 +472,7 @@ open Classical in
 noncomputable def upIndicator (a : P) (r : P) : ℝ :=
   if a ≤ r then 1 else 0
 
+omit [Fintype P] in
 theorem upIndicator_mem_orderPolytope (a : P) : upIndicator a ∈ orderPolytope P := by
   classical
   refine ⟨fun p => ?_, fun q r hqr => ?_⟩
@@ -472,18 +481,20 @@ theorem upIndicator_mem_orderPolytope (a : P) : upIndicator a ∈ orderPolytope 
   · unfold upIndicator
     by_cases hq : a ≤ q
     · simp [hq, hq.trans hqr]
-    · rw [if_neg hq]
+    · rw [ite_eq_right hq]
       split_ifs <;> norm_num
 
+omit [Fintype P] in
 theorem upIndicator_apply_of_le {a r : P} (h : a ≤ r) : upIndicator a r = 1 := by
   classical
   unfold upIndicator
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
+omit [Fintype P] in
 theorem upIndicator_apply_of_not_le {a r : P} (h : ¬ a ≤ r) : upIndicator a r = 0 := by
   classical
   unfold upIndicator
-  rw [if_neg h]
+  rw [ite_eq_right h]
 
 theorem lowerMax_upIndicator_self (b : P) : lowerMax (upIndicator b) b = 0 := by
   refine le_antisymm ((lowerMax_le_iff _ _ _).2 ⟨le_rfl, fun q hq => ?_⟩)

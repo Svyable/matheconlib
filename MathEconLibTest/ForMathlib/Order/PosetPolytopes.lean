@@ -79,19 +79,19 @@ theorem bowtieChamber_isChamber : IsChamber bowtieChamber := by
   intro p q hp
   unfold bowtieChamber at hp
   by_cases h1 : p = Bowtie.c
-  · rw [if_pos h1] at hp
+  · rw [ite_eq_left h1] at hp
     cases Option.some.inj hp
     rw [h1]
     exact Bowtie.a_lt_c
-  · rw [if_neg h1] at hp
+  · rw [ite_eq_right h1] at hp
     by_cases h2 : p = Bowtie.g ∨ p = Bowtie.h
-    · rw [if_pos h2] at hp
+    · rw [ite_eq_left h2] at hp
       cases Option.some.inj hp
       rcases h2 with rfl | rfl
       · exact Bowtie.c_lt_g
       · exact Bowtie.c_lt_h
-    · rw [if_neg h2] at hp
-      exact Option.noConfusion hp
+    · rw [ite_eq_right h2] at hp
+      cases hp
 
 theorem bowtieChamber_c : bowtieChamber Bowtie.c = some Bowtie.a := by
   simp [bowtieChamber]
