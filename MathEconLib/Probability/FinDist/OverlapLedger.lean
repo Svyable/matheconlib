@@ -338,6 +338,7 @@ lemma reciprocalLedger_term_le {d : FinDist α} {E : ι → Set α}
           ≤ recipExpect d E w i := by
         rw [div_le_iff₀ hr']
         exact le_trans hcs (le_of_eq (mul_comm _ _))
+      rw [mul_div_assoc]
       exact mul_le_mul_of_nonneg_left hdiv (hw i)
 
 /-! ### (b) The reciprocal-ledger bound -/
@@ -543,16 +544,18 @@ def witnessEvents : Fin 3 → Set (Fin 2) := ![{0}, {0}, {1}]
 /-- The witness weights: all ones. -/
 def witnessWeights : Fin 3 → ℝ := fun _ ↦ 1
 
-open Classical in
-/-- On the witness, each of the two outcomes has probability `1 / 2`. -/
-theorem twoCluster_probEvent_zero :
+/-- On the witness, each of the two outcomes has probability `1 / 2`.
+Stated for an arbitrary decidability instance, so it can rewrite the
+probabilities wherever they occur in the witness computations. -/
+theorem twoCluster_probEvent_zero [DecidablePred (· ∈ ({0} : Set (Fin 2)))] :
     (FinDist.uniform : FinDist (Fin 2)).probEvent ({0} : Set (Fin 2)) = 1 / 2 := by
   rw [probEvent_eq_sum_ite]
   simp [Fin.sum_univ_two]
 
-open Classical in
-/-- On the witness, each of the two outcomes has probability `1 / 2`. -/
-theorem twoCluster_probEvent_one :
+/-- On the witness, each of the two outcomes has probability `1 / 2`.
+Stated for an arbitrary decidability instance, so it can rewrite the
+probabilities wherever they occur in the witness computations. -/
+theorem twoCluster_probEvent_one [DecidablePred (· ∈ ({1} : Set (Fin 2)))] :
     (FinDist.uniform : FinDist (Fin 2)).probEvent ({1} : Set (Fin 2)) = 1 / 2 := by
   rw [probEvent_eq_sum_ite]
   simp [Fin.sum_univ_two]
@@ -623,17 +626,16 @@ theorem signedWeights_counterexample :
     intro a
     simp [eventCount, setInd, Fin.sum_univ_one]
   refine ⟨?_, ?_, ?_⟩
-  · have hempty : {a : Fin 2 | 0 < eventCount (fun _ : Fin 1 ↦ Set.univ)
-        (fun _ : Fin 1 ↦ (-1 : ℝ)) a} = ∅ := by
-      ext a
-      simp [hZ]
-    rw [hempty]
-    simp [probEvent_eq_sum_ite]
+  · have hnot : ∀ x : Fin 2, ¬ (0 : ℝ) < eventCount (fun _ : Fin 1 ↦ Set.univ)
+        (fun _ : Fin 1 ↦ (-1 : ℝ)) x := by
+      intro x
+      rw [hZ]
+      norm_num
+    rw [probEvent_eq_sum_ite]
+    exact Finset.sum_eq_zero fun x _ ↦ if_neg (fun hx ↦ hnot x hx)
   · simp [reciprocalLedger, overlapRow, Fin.sum_univ_one, Fin.sum_univ_two,
       probEvent_eq_sum_ite]
-    norm_num
   · simp [recipExpect, expect_eq_sum, Fin.sum_univ_one, Fin.sum_univ_two, hZ]
-    norm_num
 
 end FinDist
 
