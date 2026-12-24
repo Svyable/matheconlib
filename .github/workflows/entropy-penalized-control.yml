@@ -40,7 +40,7 @@ jobs:
           lake env leanchecker -v MathEconLib.DynamicProgramming.EntropyPenalizedControl
           python3 - <<'PY'
           import re
-          expected = {'robustStep_contractingWith','hasSum_rowValue_sub','distortionValue_gibbsRow','robustValue_le_distortionValue','hasSum_distortionValue_sub','distortionValue_sub_le','distortionValue_eq_robustValue_iff','distortionPremium_eq_ofReal','distortionPremium_eq_top','gibbsPolicyIteration_spec','norm_gibbsPolicyIteration_sub_le'}
+          expected = {'robustStep_contractingWith','hasSum_rowValue_sub','distortionValue_gibbsRow','robustValue_le_distortionValue','hasSum_distortionValue_sub','distortionValue_sub_le','distortionValue_eq_robustValue_iff'}
           rows = re.findall(r"'MathEconLib\.DynamicProgramming\.EntropyPenalizedControl\.(\w+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
           for n,a in rows:

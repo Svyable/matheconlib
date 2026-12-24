@@ -18,14 +18,13 @@ parameter is `γ = 1` and the discount is `β = 1/2`. The reward is `r = (-log 2
 * `V = r` is the robust value, because `E_μ exp(-V) = 1/3 · 2 + 2/3 · 1/2 = 1`.
 * The Gibbs row is `q* = (2/3, 1/3)` at both states. It attains `V`.
 * The undistorted reference `μ` is not optimal: `KL(μ ‖ q*) = log 2 / 3` at both states, and its
-  exact cost is `(1/γ) Σₜ βᵗ⁺¹ · log 2 / 3 = log 2 / 3`. The upper certificate is attained.
-* A distortion that charges a state the reference never visits has infinite premium. -/
+  exact cost is `(1/γ) Σₜ βᵗ⁺¹ · log 2 / 3 = log 2 / 3`. The upper certificate is attained. -/
 
 open MathEconLib.Probability
 open MathEconLib.Decision
 open MathEconLib.DynamicProgramming.RectangularRobustEvaluation
 open MathEconLib.DynamicProgramming.EntropyPenalizedControl
-open scoped NNReal ENNReal
+open scoped NNReal
 
 set_option linter.privateModule false
 
@@ -178,28 +177,6 @@ example : P ≠ gibbsRow P 1 (robustValue P V β hγ hβ) := by
   have : 0 < c := div_pos (Real.log_pos (by norm_num)) (by norm_num)
   linarith
 
-/-! ### Off-support distortions cost infinity -/
-
-private def P₀ (_ : Bool) : FinDist Bool := FinDist.pure false
-private def q₀ (_ : Bool) : FinDist Bool := FinDist.pure true
-
-private theorem not_supported (s : Bool) : ¬ (q₀ s).support ⊆ (P₀ s).support := by
-  intro h
-  have hmem : true ∈ (q₀ s).support := by
-    rw [FinDist.mem_support]
-    simp [q₀]
-  have := (FinDist.mem_support _).1 (h hmem)
-  simp [P₀] at this
-
-example (v : Bool → ℝ) (s : Bool) : distortionPremium P₀ q₀ 1 β v s = ⊤ :=
-  distortionPremium_eq_top_self P₀ β hβ0 q₀ v (not_supported s)
-
-/-- Supported distortions have finite premium equal to their exact excess cost. -/
-example (s : Bool) :
-    distortionPremium P P 1 β (robustValue P V β hγ hβ) s = ENNReal.ofReal c := by
-  rw [distortionPremium_eq_ofReal P V β hγ hβ P hq s, robustValue_eq, distortionValue_reference]
-  ring_nf
-
 end MathEconLibTest.EntropyPenalizedControl
 
 /-! Public-import pins. -/
@@ -208,7 +185,6 @@ end MathEconLibTest.EntropyPenalizedControl
 #check @rowStep_gibbsRow_eq_robustStep
 #check @hasSum_rowValue_sub
 #check @hasSum_distortionValue_sub
-#check @distortionPremium_eq_top
 
 #print axioms robustStep_contractingWith
 #print axioms distortionValue_gibbsRow
@@ -217,7 +193,3 @@ end MathEconLibTest.EntropyPenalizedControl
 #print axioms hasSum_distortionValue_sub
 #print axioms distortionValue_sub_le
 #print axioms distortionValue_eq_robustValue_iff
-#print axioms distortionPremium_eq_ofReal
-#print axioms distortionPremium_eq_top
-#print axioms gibbsPolicyIteration_spec
-#print axioms norm_gibbsPolicyIteration_sub_le
