@@ -1,0 +1,53 @@
+name: Description budget replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/Decision/DescriptionLength.lean
+      - MathEconLib/Decision/CompressedPolicyCodeLength.lean
+      - MathEconLib/Decision/KraftModelSelection.lean
+      - MathEconLib/Decision/KraftModelSelectionHoeffding.lean
+      - MathEconLibTest/Decision/DescriptionBudget.lean
+      - .github/workflows/description-budget-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build, replay with warnings fatal, and audit axioms
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          libs="MathEconLib/Decision/DescriptionLength.lean MathEconLib/Decision/CompressedPolicyCodeLength.lean MathEconLib/Decision/KraftModelSelection.lean MathEconLib/Decision/KraftModelSelectionHoeffding.lean"
+          client=MathEconLibTest/Decision/DescriptionBudget.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' $libs "$client"; then exit 1; fi
+          lake build MathEconLibTest.Decision.DescriptionBudget
+          for f in $libs; do lake env lean -DwarningAsError=true "$f"; done
+          lake env lean -DwarningAsError=true "$client" | tee budget-audit.log
+          for m in MathEconLib.Decision.DescriptionLength MathEconLib.Decision.CompressedPolicyCodeLength MathEconLib.Decision.KraftModelSelection MathEconLib.Decision.KraftModelSelectionHoeffding MathEconLibTest.Decision.DescriptionBudget; do
+            lake env leanchecker -v "$m"
+          done
+          python3 - <<'PY'
+          import re
+          text=open('budget-audit.log').read()
+          names=['entropyBits_le_mean_length','kraftSum_length_le_one','messageCode_injective','length_le_messageLength','length_mul_entropyBits_le_messageLength','length_mul_max_le_messageLength','ideal_length_below_symbol_count','coinFlip_le_welfareGap_of_messageLength','coinFlip_le_welfareGap_of_entropy_budget','coinFlip_minAtom_le_welfareGap_of_entropy_budget','decodability_needed','risk_le_of_deviation','measureReal_iUnion_le_of_kraft','one_sub_le_regret_event','one_sub_le_regret_event_literal','two_mul_exp_neg_radius','kraft_needed','measureReal_deviation_le','one_sub_le_regret_event_hoeffding']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
