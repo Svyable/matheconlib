@@ -111,4 +111,49 @@ example : (∀ k : Fin 1, (k.castSucc.val : ℝ) ≤ (k.succ.val : ℝ)) ∧
     have hh := h 1 0 (by norm_num)
     norm_num at hh
 
+
+/-- A balanced collection of household comparisons cancels all group payments.
+The witness can represent a cycle with repeated labels or comparisons, indexed by positions. -/
+theorem comparison_cycle_budget_independent {I G K : Type*} (label : I → G)
+    (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
+    (s t : K → I) (C : Finset K)
+    (hC : ∀ k ∈ C, earn (s k) ≤ earn (t k))
+    (balanced : ∀ p : G → ℝ,
+      (∑ k ∈ C, p (label (s k))) = ∑ k ∈ C, p (label (t k)))
+    (hp : Feasible label earn net line rate pay) :
+    rate*(∑ k ∈ C, (earn (t k)-earn (s k))) ≤
+      ∑ k ∈ C, (net (t k)-net (s k)) := by
+  have h := Finset.sum_le_sum (fun k hk ↦ hp.2.2 (s k) (t k) (hC k hk))
+  simp only [Finset.sum_add_distrib,←Finset.mul_sum] at h
+  rw [Finset.sum_sub_distrib]
+  linarith only [h,balanced pay]
+
+/-- Positive gross span certificates bound every enforceable retention rate. -/
+theorem comparison_cycle_rate_le {I G K : Type*} (label : I → G)
+    (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
+    (s t : K → I) (C : Finset K)
+    (hC : ∀ k ∈ C, earn (s k) ≤ earn (t k))
+    (balanced : ∀ p : G → ℝ,
+      (∑ k ∈ C, p (label (s k))) = ∑ k ∈ C, p (label (t k)))
+    (hspan : 0 < ∑ k ∈ C, (earn (t k)-earn (s k)))
+    (hp : Feasible label earn net line rate pay) :
+    rate ≤ (∑ k ∈ C, (net (t k)-net (s k))) /
+      (∑ k ∈ C, (earn (t k)-earn (s k))) :=
+  (le_div_iff₀ hspan).2
+    (comparison_cycle_budget_independent label earn net line rate pay s t C hC balanced hp)
+
+/-- A zero-span negative-net comparison cycle precludes every rate and every budget. -/
+theorem comparison_zero_span_infeasible {I G K : Type*} (label : I → G)
+    (earn net : I → ℝ) (line rate : ℝ) (s t : K → I) (C : Finset K)
+    (hC : ∀ k ∈ C, earn (s k) ≤ earn (t k))
+    (balanced : ∀ p : G → ℝ,
+      (∑ k ∈ C, p (label (s k))) = ∑ k ∈ C, p (label (t k)))
+    (hspan : (∑ k ∈ C, (earn (t k)-earn (s k))) = 0)
+    (hnet : (∑ k ∈ C, (net (t k)-net (s k))) < 0) :
+    ¬ ∃ pay, Feasible label earn net line rate pay := by
+  rintro ⟨pay,hp⟩
+  have h := comparison_cycle_budget_independent label earn net line rate pay s t C hC balanced hp
+  rw [hspan,mul_zero] at h
+  exact (not_lt_of_ge h) hnet
+
 end MathEconLib.Probability.FinDist.Examples.InformationRepair
