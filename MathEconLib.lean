@@ -217,6 +217,7 @@ public import MathEconLib.Probability.FinDist.IncreasingConcave
 public import MathEconLib.Probability.FinDist.Kernel
 public import MathEconLib.Probability.FinDist.KullbackLeibler
 public import MathEconLib.Probability.FinDist.KullbackLeiblerChainRule
+public import MathEconLib.Probability.FinDist.KullbackLeiblerGarbling
 public import MathEconLib.Probability.FinDist.Lorenz
 public import MathEconLib.Probability.FinDist.Map
 public import MathEconLib.Probability.FinDist.Measure
