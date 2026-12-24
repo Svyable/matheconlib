@@ -56,6 +56,13 @@ example (p q : FinDist α) {u : α → ℝ} {m M : ℝ} (hu : ∀ a, u a ∈ Set
     |p.expect u - q.expect u| ≤ (M - m) * tvDist p q :=
   FinDist.abs_expect_sub_le_mul_tvDist p q hu
 
+example (p q : FinDist α) : tvDist p q = p.tv q :=
+  FinDist.tvDist_eq_tv p q
+
+example (p q : FinDist α) (u : α → ℝ) {d : ℝ} (h : ∀ x y, u x - u y ≤ d) :
+    p.expect u - q.expect u ≤ p.tv q * d :=
+  p.expect_sub_le_tv_mul_of_span_le q u h
+
 end Pins
 
 section PathPins
