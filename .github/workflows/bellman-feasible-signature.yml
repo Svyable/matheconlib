@@ -1,0 +1,52 @@
+name: Feasible policy regret signature replay
+on:
+  push:
+    branches:
+      - research/bellman-feasible-signature
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanFeasibleSignature.lean
+      - MathEconLibTest/DynamicProgramming/BellmanFeasibleSignature.lean
+      - .github/workflows/bellman-feasible-signature.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay feasible signature and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanFeasibleSignature.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanFeasibleSignature.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.DynamicProgramming.BellmanFeasibleSignature
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanFeasibleSignature
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanFeasibleSignature
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['bellman_replaceReward_eq_of_feasible','optimalValue_replaceReward_eq_of_feasible','policyValue_replaceReward_eq_of_feasible','feasibleSignature_eq_iff','feasibleSignature_eq_iff_policyRegret','policyRegret_eq_iff_feasiblePotential','invisible_offMenu']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all seven named endpoints audited')
+          PY
