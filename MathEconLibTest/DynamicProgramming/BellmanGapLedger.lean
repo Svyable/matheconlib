@@ -72,8 +72,10 @@ private theorem waitValue_zero : absorbing.policyValue wait half half_lt_one = 0
 private theorem prices_exact (s t : Bool) :
     absorbing.policyStatePrice wait half half_lt_one s t = if s = t then 2 else 0 := by
   have h : (fun u : Bool ↦ if u = t then (2 : ℝ) else 0) =
-      (absorbing.replaceReward (fun u _ ↦ if u = t then 1 else 0)).policyValue wait half half_lt_one := by
-    apply (absorbing.replaceReward (fun u _ ↦ if u = t then 1 else 0)).eq_policyValue wait half half_lt_one
+      (absorbing.replaceReward (fun u _ ↦ if u = t then 1 else 0)).policyValue
+        wait half half_lt_one := by
+    apply (absorbing.replaceReward (fun u _ ↦ if u = t then 1 else 0)).eq_policyValue
+      wait half half_lt_one
     funext u
     cases u <;> cases t <;> norm_num [absorbing, half, wait,
       FiniteMarkovDecisionProblem.replaceReward, FiniteMarkovDecisionProblem.policyOperator,
@@ -84,8 +86,10 @@ private theorem prices_exact (s t : Bool) :
 private theorem unreachable_mistake :
     absorbing.canonicalActionGap half half_lt_one true (wait true) = 1 ∧
       absorbing.policyStatePrice wait half half_lt_one false true = 0 ∧
-      absorbing.optimalValue half half_lt_one false - absorbing.policyValue wait half half_lt_one false = 0 ∧
-      absorbing.optimalValue half half_lt_one true - absorbing.policyValue wait half half_lt_one true = 2 := by
+      absorbing.optimalValue half half_lt_one false -
+        absorbing.policyValue wait half half_lt_one false = 0 ∧
+      absorbing.optimalValue half half_lt_one true -
+        absorbing.policyValue wait half half_lt_one true = 2 := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · unfold FiniteMarkovDecisionProblem.canonicalActionGap
       FiniteMarkovDecisionProblem.canonicalResidualReward
