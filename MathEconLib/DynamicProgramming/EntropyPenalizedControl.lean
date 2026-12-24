@@ -37,7 +37,7 @@ This file composes three ingredients that were developed separately: the multipl
 built on the entropic certainty equivalent and the support-safe KL divergence, the row
 evaluation and comparison certificates of
 `MathEconLib.DynamicProgramming.RectangularRobustEvaluation`, and a Neumann-series performance
-difference argument for a fixed transition row.
+difference argument for a fixed transition row, proved once at row level and then instantiated.
 
 ## The distortion premium
 
@@ -71,7 +71,8 @@ premium is `+∞` at every state that reaches that row (for `β > 0`), reflectin
 * `penalized_objective_eq`: The one-period Gibbs decomposition of the penalized objective.
 * `rowStep_gibbsRow_eq_robustStep`: The Gibbs row attains the multiplier operator.
 * `distortionValue_gibbsRow`: Evaluating the Gibbs row of `V` returns `V`.
-* `hasSum_distortionValue_sub`: The exact distortion-premium identity.
+* `hasSum_rowValue_sub`: Row performance difference, `J_q - v = ∑ₜ βᵗ Qᵗ (T_q v - v)`.
+* `hasSum_distortionValue_sub`: The exact distortion-premium identity, its instance at `V`.
 * `distortionPremium_eq_ofReal`: For a supported distortion the extended premium is `J_q - V`.
 * `distortionPremium_eq_top`: Off support, the premium is infinite on every state that
   reaches the offending row.
