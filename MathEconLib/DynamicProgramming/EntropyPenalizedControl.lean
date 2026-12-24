@@ -396,30 +396,72 @@ theorem summable_transport_series (hβ : β < 1) (q : S → FinDist S) (w : S �
     exact mul_le_mul_of_nonneg_right (abs_transport_pow_apply_le q t w s)
       (pow_nonneg β.coe_nonneg _)
 
-/-- Finite unrolling of the gap recursion. -/
-theorem distortionValue_sub_eq_partial (hγ : 0 < γ) (hβ : β < 1) (q : S → FinDist S)
-    (hq : IsSupported P q) (n : ℕ) (s : S) :
-    distortionValue P q hq r γ β hβ s - robustValue P r β hγ hβ s =
-      ∑ t ∈ Finset.range n, (β : ℝ) ^ (t + 1) *
-          (transport q ^ t) (gibbsGap P q hq γ (robustValue P r β hγ hβ)) s +
-        (β : ℝ) ^ n * (transport q ^ n)
-          (distortionValue P q hq r γ β hβ - robustValue P r β hγ hβ) s := by
-  set D := distortionValue P q hq r γ β hβ - robustValue P r β hγ hβ with hDdef
-  set g := gibbsGap P q hq γ (robustValue P r β hγ hβ)
-  have hD : D = (β : ℝ) • (transport q D + g) := by
+/-- Summability of the undelayed transported series. -/
+theorem summable_transport_series_zero (hβ : β < 1) (q : S → FinDist S) (w : S → ℝ) (s : S) :
+    Summable fun t : ℕ ↦ (β : ℝ) ^ t * (transport q ^ t) w s := by
+  refine Summable.of_norm_bounded (g := fun t : ℕ ↦ ‖w‖ * (β : ℝ) ^ t) ?_ ?_
+  · exact (summable_geometric_of_lt_one β.coe_nonneg (by exact_mod_cast hβ)).mul_left ‖w‖
+  · intro t
+    rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_of_nonneg β.coe_nonneg, mul_comm]
+    exact mul_le_mul_of_nonneg_right (abs_transport_pow_apply_le q t w s)
+      (pow_nonneg β.coe_nonneg _)
+
+/-- Finite unrolling of the row performance-difference recursion. -/
+theorem rowValue_sub_eq_partial (q : S → FinDist S) (ρ : S → ℝ) (hβ : β < 1) (v : S → ℝ)
+    (n : ℕ) (s : S) :
+    rowValue β q ρ hβ s - v s =
+      ∑ t ∈ Finset.range n, (β : ℝ) ^ t *
+          (transport q ^ t) (fun u ↦ rowStep q ρ (β : ℝ) v u - v u) s +
+        (β : ℝ) ^ n * (transport q ^ n) (rowValue β q ρ hβ - v) s := by
+  set D := rowValue β q ρ hβ - v with hDdef
+  set δ : S → ℝ := fun u ↦ rowStep q ρ (β : ℝ) v u - v u
+  have hD : D = (β : ℝ) • transport q D + δ := by
     funext t
-    simp only [Pi.smul_apply, Pi.add_apply, smul_eq_mul, transport_apply]
-    exact distortionValue_sub_eq P r β hγ hβ q hq t
+    simp only [Pi.smul_apply, Pi.add_apply, smul_eq_mul, transport_apply, D, δ, Pi.sub_apply]
+    have hJ := rowStep_rowValue β q ρ hβ t
+    have hlin := congrFun (map_sub (transport q) (rowValue β q ρ hβ) v) t
+    simp only [transport_apply, Pi.sub_apply] at hlin
+    simp only [rowStep] at hJ ⊢
+    rw [hlin]
+    linarith
   induction n with
   | zero => simp [hDdef]
   | succ n ih =>
     have hstep : (transport q ^ n) D s =
-        (β : ℝ) * ((transport q ^ (n + 1)) D s + (transport q ^ n) g s) := by
+        (β : ℝ) * (transport q ^ (n + 1)) D s + (transport q ^ n) δ s := by
       conv_lhs => rw [hD]
-      rw [map_smul, map_add, pow_succ, end_mul_apply]
+      rw [map_add, map_smul, pow_succ, end_mul_apply]
       simp only [Pi.smul_apply, Pi.add_apply, smul_eq_mul]
-    rw [ih, Finset.sum_range_succ, hstep]
+    rw [ih, Finset.sum_range_succ, hstep, pow_succ]
     ring
+
+/-- **Row performance difference.** For any table `v`, the value of a row system exceeds `v` by
+the one-step residual `T_q v - v` transported along the rows:
+`J_q s - v s = ∑ₜ βᵗ · (Qᵗ (T_q v - v)) s`. This is the row-level form of the performance
+difference identity; the distortion premium below is its instance at the robust value. -/
+theorem hasSum_rowValue_sub (q : S → FinDist S) (ρ : S → ℝ) (hβ : β < 1) (v : S → ℝ) (s : S) :
+    HasSum (fun t : ℕ ↦ (β : ℝ) ^ t *
+        (transport q ^ t) (fun u ↦ rowStep q ρ (β : ℝ) v u - v u) s)
+      (rowValue β q ρ hβ s - v s) := by
+  set D := rowValue β q ρ hβ - v
+  apply (Summable.hasSum_iff_tendsto_nat (summable_transport_series_zero β hβ q _ s)).mpr
+  have hβ1 : (β : ℝ) < 1 := by exact_mod_cast hβ
+  have hrem : Tendsto (fun n : ℕ ↦ (β : ℝ) ^ n * (transport q ^ n) D s) atTop (nhds 0) := by
+    have hgeo : Tendsto (fun n : ℕ ↦ (β : ℝ) ^ n * ‖D‖) atTop (nhds 0) := by
+      simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one β.coe_nonneg hβ1).mul_const ‖D‖
+    refine squeeze_zero_norm (fun n ↦ ?_) hgeo
+    rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_of_nonneg β.coe_nonneg]
+    exact mul_le_mul_of_nonneg_left (abs_transport_pow_apply_le q n D s)
+      (pow_nonneg β.coe_nonneg _)
+  have hpartial : (fun n : ℕ ↦ ∑ t ∈ Finset.range n, (β : ℝ) ^ t *
+      (transport q ^ t) (fun u ↦ rowStep q ρ (β : ℝ) v u - v u) s) =
+      fun n : ℕ ↦ D s - (β : ℝ) ^ n * (transport q ^ n) D s := by
+    funext n
+    have h := rowValue_sub_eq_partial β q ρ hβ v n s
+    simp only [D, Pi.sub_apply] at h ⊢
+    linarith
+  rw [hpartial]
+  simpa [D] using (tendsto_const_nhds (x := D s)).sub hrem
 
 /-- **The exact distortion-premium identity.** The value of a supported distortion exceeds the
 robust value by the discounted Gibbs gap, transported along the distortion's own rows:
@@ -430,25 +472,21 @@ theorem hasSum_distortionValue_sub (hγ : 0 < γ) (hβ : β < 1) (q : S → FinD
     HasSum (fun t : ℕ ↦ (β : ℝ) ^ (t + 1) *
         (transport q ^ t) (gibbsGap P q hq γ (robustValue P r β hγ hβ)) s)
       (distortionValue P q hq r γ β hβ s - robustValue P r β hγ hβ s) := by
-  set D := distortionValue P q hq r γ β hβ - robustValue P r β hγ hβ
-  apply (Summable.hasSum_iff_tendsto_nat (summable_transport_series β hβ q _ s)).mpr
-  have hβ1 : (β : ℝ) < 1 := by exact_mod_cast hβ
-  have hrem : Tendsto (fun n : ℕ ↦ (β : ℝ) ^ n * (transport q ^ n) D s) atTop (nhds 0) := by
-    have hgeo : Tendsto (fun n : ℕ ↦ (β : ℝ) ^ n * ‖D‖) atTop (nhds 0) := by
-      simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one β.coe_nonneg hβ1).mul_const ‖D‖
-    refine squeeze_zero_norm (fun n ↦ ?_) hgeo
-    rw [Real.norm_eq_abs, abs_mul, abs_pow, abs_of_nonneg β.coe_nonneg]
-    exact mul_le_mul_of_nonneg_left (abs_transport_pow_apply_le q n D s)
-      (pow_nonneg β.coe_nonneg _)
-  have hpartial : (fun n : ℕ ↦ ∑ t ∈ Finset.range n, (β : ℝ) ^ (t + 1) *
-      (transport q ^ t) (gibbsGap P q hq γ (robustValue P r β hγ hβ)) s) =
-      fun n : ℕ ↦ D s - (β : ℝ) ^ n * (transport q ^ n) D s := by
-    funext n
-    have h := distortionValue_sub_eq_partial P r β hγ hβ q hq n s
-    simp only [D, Pi.sub_apply] at h ⊢
-    linarith
-  rw [hpartial]
-  simpa [D] using (tendsto_const_nhds (x := D s)).sub hrem
+  set V := robustValue P r β hγ hβ
+  set g := gibbsGap P q hq γ V
+  have h := hasSum_rowValue_sub β q (penalizedReward P q hq r γ β) hβ V s
+  have hδ : (fun u ↦ rowStep q (penalizedReward P q hq r γ β) (β : ℝ) V u - V u) =
+      (β : ℝ) • g := by
+    funext u
+    have hu := rowStep_sub_robustStep P r β hγ q hq V u
+    rw [congrFun (robustStep_robustValue P r β hγ hβ) u] at hu
+    simpa only [Pi.smul_apply, smul_eq_mul] using hu
+  rw [hδ] at h
+  convert h using 1
+  · funext t
+    rw [map_smul, Pi.smul_apply, smul_eq_mul, pow_succ]
+    ring
+  · rfl
 
 theorem distortionValue_sub_eq_tsum (hγ : 0 < γ) (hβ : β < 1) (q : S → FinDist S)
     (hq : IsSupported P q) (s : S) :

@@ -206,12 +206,14 @@ end MathEconLibTest.EntropyPenalizedControl
 
 #check @robustStep_contractingWith
 #check @rowStep_gibbsRow_eq_robustStep
+#check @hasSum_rowValue_sub
 #check @hasSum_distortionValue_sub
 #check @distortionPremium_eq_top
 
 #print axioms robustStep_contractingWith
 #print axioms distortionValue_gibbsRow
 #print axioms robustValue_le_distortionValue
+#print axioms hasSum_rowValue_sub
 #print axioms hasSum_distortionValue_sub
 #print axioms distortionValue_sub_le
 #print axioms distortionValue_eq_robustValue_iff
