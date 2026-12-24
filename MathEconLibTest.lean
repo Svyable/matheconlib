@@ -47,6 +47,7 @@ import MathEconLibTest.Decision.EntropicCertaintyEquivalent
 import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.RiskAversionExamples
+import MathEconLibTest.DynamicProgramming.BeliefState
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
