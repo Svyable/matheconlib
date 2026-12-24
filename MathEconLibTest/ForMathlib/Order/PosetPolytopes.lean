@@ -142,7 +142,6 @@ example : ConcaveOn ℝ Set.univ
     (weightedTransfer (fun p : Bowtie => if p = Bowtie.c then (1 : ℝ) else 0)) :=
   concaveOn_weightedTransfer _ (by
     intro p
-    dsimp only
     split_ifs <;> norm_num)
 
 end MathEconLibTest.Order.PosetPolytopes
