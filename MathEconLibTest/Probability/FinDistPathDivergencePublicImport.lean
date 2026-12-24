@@ -121,8 +121,10 @@ example :
     FinDist.klDiv (FinDist.compProd (FinDist.pure true) fun _ : Bool ↦ FinDist.pure true)
       (FinDist.compProd (FinDist.pure true) fun a : Bool ↦ FinDist.pure a) = 0 := by
   rw [FinDist.klDiv_eq_zero_iff]
-  ext ⟨a, b⟩
-  cases a <;> cases b <;> simp [FinDist.compProd_pmf, FinDist.pure_pmf]
+  refine FinDist.ext _ _ fun x ↦ ?_
+  rcases x with ⟨a, b⟩
+  rw [FinDist.compProd_pmf, FinDist.compProd_pmf]
+  cases a <;> cases b <;> simp [FinDist.pure_pmf]
 
 /-- **Reachable-history falsifier.** If the support failure happens at a history the first law
 reaches, the joint divergence is `⊤`, and no finite payoff certificate follows. -/
