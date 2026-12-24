@@ -347,7 +347,8 @@ def transport (q : S → FinDist S) : (S → ℝ) →ₗ[ℝ] (S → ℝ) where
   map_add' u w := funext fun s ↦ FinDist.expect_add (q s) u w
   map_smul' c w := funext fun s ↦ FinDist.expect_smul (q s) c w
 
-private theorem end_mul_apply (f g : Module.End ℝ (S → ℝ)) (w : S → ℝ) :
+private theorem end_mul_apply {M : Type*} [AddCommMonoid M] [Module ℝ M]
+    (f g : Module.End ℝ M) (w : M) :
     (f * g) w = f (g w) :=
   rfl
 
@@ -518,7 +519,8 @@ theorem distortionValue_eq_robustValue_iff (hγ : 0 < γ) (hβ : β < 1) (hβ0 :
     funext s
     have hgap := distortionValue_sub_eq P r β hγ hβ q hq s
     rw [h, sub_self, sub_self] at hgap
-    simp only [FinDist.expect_const] at hgap
+    have he : (q s).expect (0 : S → ℝ) = 0 := FinDist.expect_const (q s) 0
+    rw [he, zero_add] at hgap
     have hβr : (β : ℝ) ≠ 0 := by exact_mod_cast hβ0.ne'
     have h0 : gibbsGap P q hq γ (robustValue P r β hγ hβ) s = 0 := by
       have := (mul_eq_zero.mp hgap.symm).resolve_left hβr
@@ -544,10 +546,11 @@ def distortionPremium (P q : S → FinDist S) (γ : ℝ) (β : ℝ≥0) (v : S �
 
 theorem gibbsGapE_eq_ofReal (hγ : 0 < γ) (q : S → FinDist S) (hq : IsSupported P q)
     (v : S → ℝ) (s : S) : gibbsGapE P q γ v s = ENNReal.ofReal (gibbsGap P q hq γ v s) := by
-  rw [gibbsGapE, gibbsGap, ENNReal.ofReal_div_of_pos hγ, FinDist.klDiv_eq_ofReal]
+  rw [gibbsGapE, gibbsGap, ENNReal.ofReal_div_of_pos hγ,
+    FinDist.klDiv_eq_ofReal (FinDist.support_subset_tilt (hq s) _)]
 
 /-- Off support, the extended Gibbs gap is infinite. -/
-theorem gibbsGapE_eq_top (hγ : 0 < γ) (q : S → FinDist S) (v : S → ℝ) {s : S}
+theorem gibbsGapE_eq_top (q : S → FinDist S) (v : S → ℝ) {s : S}
     (hs : ¬ (q s).support ⊆ (P s).support) : gibbsGapE P q γ v s = ⊤ := by
   have hs' : ¬ (q s).support ⊆ (gibbsRow P γ v s).support := by
     rwa [gibbsRow, FinDist.support_tilt]
@@ -604,20 +607,20 @@ theorem exists_iterate_transportE_eq_top (q : S → FinDist S) {f : S → ℝ≥
 
 /-- **Off-support distortions cost infinity.** For `β > 0`, if the distortion reaches a state
 whose row charges an outcome the reference row does not, the premium is `⊤`, for every table. -/
-theorem distortionPremium_eq_top (hγ : 0 < γ) (hβ0 : 0 < β) (q : S → FinDist S) (v : S → ℝ)
+theorem distortionPremium_eq_top (hβ0 : 0 < β) (q : S → FinDist S) (v : S → ℝ)
     {s s₀ : S} (hreach : Relation.ReflTransGen (fun a b ↦ 0 < (q a).pmf b) s s₀)
     (hs₀ : ¬ (q s₀).support ⊆ (P s₀).support) :
     distortionPremium P q γ β v s = ⊤ := by
-  obtain ⟨t, ht⟩ := exists_iterate_transportE_eq_top q hreach (gibbsGapE_eq_top P hγ q v hs₀)
-  refine ENNReal.tsum_eq_top_of_eq_top ⟨t, ?_⟩
+  obtain ⟨t, ht⟩ := exists_iterate_transportE_eq_top q hreach (gibbsGapE_eq_top P q v hs₀)
+  refine tsum_eq_top_of_eq_top ⟨t, ?_⟩
   rw [ht]
   exact ENNReal.mul_top (pow_ne_zero _ (by exact_mod_cast hβ0.ne'))
 
 /-- In particular an unsupported row is infinitely costly at its own state. -/
-theorem distortionPremium_eq_top_self (hγ : 0 < γ) (hβ0 : 0 < β) (q : S → FinDist S)
+theorem distortionPremium_eq_top_self (hβ0 : 0 < β) (q : S → FinDist S)
     (v : S → ℝ) {s : S} (hs : ¬ (q s).support ⊆ (P s).support) :
     distortionPremium P q γ β v s = ⊤ :=
-  distortionPremium_eq_top P β hγ hβ0 q v Relation.ReflTransGen.refl hs
+  distortionPremium_eq_top P β hβ0 q v Relation.ReflTransGen.refl hs
 
 /-! ### Policy improvement -/
 

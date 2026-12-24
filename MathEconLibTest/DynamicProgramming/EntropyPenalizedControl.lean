@@ -189,7 +189,7 @@ private theorem not_supported (s : Bool) : ¬ (q₀ s).support ⊆ (P₀ s).supp
   simp [P₀, FinDist.pure_pmf] at this
 
 example (v : Bool → ℝ) (s : Bool) : distortionPremium P₀ q₀ 1 β v s = ⊤ :=
-  distortionPremium_eq_top_self P₀ β hγ hβ0 q₀ v (not_supported s)
+  distortionPremium_eq_top_self P₀ β hβ0 q₀ v (not_supported s)
 
 /-- Supported distortions have finite premium equal to their exact excess cost. -/
 example (s : Bool) :
