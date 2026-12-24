@@ -150,7 +150,7 @@ theorem evaluate_oneBitRule (x : Bits 1) :
       some (target oneBitTarget x) := by
   have hmap : [true, false].map oneBitRule = [oneBitAct, oneBitDefault] := rfl
   rw [hmap]
-  show (if affineTestHolds oneBitFeature 0 oneBitAct x then some true
+  change (if affineTestHolds oneBitFeature 0 oneBitAct x then some true
       else if affineTestHolds oneBitFeature 0 oneBitDefault x then some false else none) =
     some (target oneBitTarget x)
   have h2 : affineTestHolds oneBitFeature 0 oneBitDefault x := fun l hl ↦
@@ -163,9 +163,9 @@ theorem evaluate_oneBitRule (x : Bits 1) :
   · have hn : ¬ affineTestHolds oneBitFeature 0 oneBitAct x := by
       rw [key, h]
       decide
-    rw [if_neg hn, if_pos h2, ht, h]
+    rw [ite_eq_right hn, ite_eq_left h2, ht, h]
     rfl
-  · rw [if_pos (key.mpr h), ht, h]
+  · rw [ite_eq_left (key.mpr h), ht, h]
     rfl
 
 /-- **Decodability is needed.** A codebook that spends zero bits on every rule (and so is not
@@ -194,7 +194,7 @@ theorem decodability_needed :
   · rw [welfareGap_eq_sum]
     refine Finset.sum_eq_zero fun x hx ↦ ?_
     simp only [misclassified, Finset.mem_filter, Finset.mem_univ, true_and] at hx
-    exact hx (by rw [ruleListAction, evaluate_oneBitRule]; rfl)
+    exact (hx (by rw [ruleListAction, evaluate_oneBitRule]; rfl)).elim
 
 end
 

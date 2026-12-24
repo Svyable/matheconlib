@@ -58,7 +58,7 @@ variable {Ω : Type*} [MeasurableSpace Ω]
 /-- The Hoeffding parameter of a variable in `[0, 1]`. -/
 theorem hoeffding_param : ((‖(1 : ℝ) - 0‖₊ / 2) ^ 2 : ℝ≥0) = ((1 / 4 : ℝ≥0)) := by
   ext
-  first | (norm_num; done) | (simp; done) | (simp; norm_num; done)
+  norm_num
 
 /-- **Two-sided Hoeffding tail for a sample mean.** For independent variables in `[0, 1]` with
 common mean `r`, the sample mean of `n > 0` of them is more than `s ≥ 0` away from `r` with
@@ -80,16 +80,16 @@ theorem measureReal_deviation_le (μ : Measure Ω) [IsProbabilityMeasure μ] {n 
   have hNind : iIndepFun (fun t ω ↦ -Y t ω) μ :=
     hYind.comp (fun _ x ↦ -x) fun _ ↦ measurable_neg
   have hε : 0 ≤ (n : ℝ) * s := by positivity
-  have hup := HasSubgaussianMGF.measure_sum_range_ge_le_of_iIndepFun hYind
+  have hup := HasSubgaussianMGF.measure_sum_range_ge_le_of_iIndepFun (n := n) hYind
     (fun t _ ↦ hYsub t) hε
-  have hdown := HasSubgaussianMGF.measure_sum_range_ge_le_of_iIndepFun hNind
+  have hdown := HasSubgaussianMGF.measure_sum_range_ge_le_of_iIndepFun (n := n) hNind
     (fun t _ ↦ (hYsub t).neg) hε
   have hexp : exp (-((n : ℝ) * s) ^ 2 / (2 * n * ((1 / 4 : ℝ≥0) : ℝ))) =
       exp (-(2 * n * s ^ 2)) := by
     congr 1
     push_cast
     field_simp
-    try ring
+    ring
   rw [hexp] at hup hdown
   have hsumY : ∀ ω, ∑ t ∈ range n, Y t ω = (∑ t ∈ range n, X t ω) - n * r := fun ω ↦ by
     simp [hY, sum_sub_distrib]
