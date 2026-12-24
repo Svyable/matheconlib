@@ -1,0 +1,39 @@
+name: Undiscounted drift clean upstream replay
+on:
+  push:
+    branches: ['research/ssp-upstream-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile exact source and public import, replay and audit
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.DynamicProgramming.ShortestPath
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/ShortestPath.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/DynamicProgramming/ShortestPath.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/ShortestPath.lean | tee ssp-audit.log
+          lake env leanchecker --verbose MathEconLib.DynamicProgramming.ShortestPath
+          lake env leanchecker --verbose MathEconLibExamples.DynamicProgramming.ShortestPath
+          python3 - <<'PY'
+          import re
+          s=open("ssp-audit.log").read()
+          rows=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)==13,rows
+          for row in rows:
+              assert {x.strip() for x in row.split(",")} <= {"propext","Classical.choice","Quot.sound"},row
+          print("AXIOM AUDIT PASS",len(rows))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/DynamicProgramming/ShortestPath.lean MathEconLibExamples/DynamicProgramming/ShortestPath.lean
