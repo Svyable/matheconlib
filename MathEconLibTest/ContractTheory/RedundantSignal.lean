@@ -67,6 +67,31 @@ example : ∀ {A : Type uA} {X : Type uX} {Y : Type uY} [Fintype X] [Fintype Y]
         (P a).expect t ≤ (jointSignal P Q a).expect w :=
   @exists_redundantSignal_replacement.{uA, uX, uY}
 
+example {A X : Type*} [Fintype X] (P : A → FinDist X) (u : ℝ → ℝ) (c : A → ℝ)
+    (outside : ℝ) (r t : X → ℝ) (floor : ℝ) :
+    GuaranteesProfit P u c outside r t floor ↔
+      (∃ a, EffortIC P u c t a ∧ Participates P u c outside t a) ∧
+        ∀ a, EffortIC P u c t a → floor ≤ principalPayoff P r t a :=
+  Iff.rfl
+
+example {A X Y : Type*} [Fintype X] [Fintype Y] {P : A → FinDist X} {S : A → FinDist Y}
+    {u : ℝ → ℝ} {c : A → ℝ} {outside floor : ℝ} {r t : X → ℝ} {s w : Y → ℝ}
+    (h : GuaranteesProfit P u c outside r t floor)
+    (hu : agentUtility S u c w = agentUtility P u c t)
+    (hp : ∀ a, principalPayoff P r t a ≤ principalPayoff S s w a) :
+    GuaranteesProfit S u c outside s w floor :=
+  h.transfer hu hp
+
+example {A X Y : Type*} [Fintype X] [Fintype Y] [DecidableEq X] [DecidableEq Y]
+    {u : ℝ → ℝ} (P : A → FinDist X) (Q : X → FinDist Y) (R : X × Y → ℝ) (c : A → ℝ)
+    (outside floor : ℝ) {I : Set ℝ} (hI : Convex ℝ I) (hu : ContinuousOn u I)
+    (hr : LotteryRiskAverse u I) (hm : StrictMonoOn u I) :
+    (∃ w : X × Y → ℝ, (∀ x y, 0 < (Q x).pmf y → w (x, y) ∈ I) ∧
+      GuaranteesProfit (jointSignal P Q) u c outside R w floor) ↔
+    ∃ t : X → ℝ, (∀ x, t x ∈ I) ∧
+      GuaranteesProfit P u c outside (fun x ↦ (Q x).expect (R ∘ Prod.mk x)) t floor :=
+  exists_guaranteesProfit_jointSignal_iff P Q R c outside floor hI hu hr hm
+
 namespace RedundantSignalTest
 
 private noncomputable def output (a : Bool) : FinDist Bool := FinDist.pure a
@@ -122,5 +147,54 @@ example (a : Bool) :
       refine ⟨true, ?_, ?_⟩
       · norm_num [output, FinDist.pure_pmf_self]
       · norm_num [rowWage]
+
+/-- With pay 4 both efforts tie. Revenue 10 at one effort does not guarantee profit 6
+when the other effort earns only 7. The exact guaranteed profit is 3. -/
+example (p : ℝ) :
+    GuaranteesProfit output id (fun _ ↦ 0) 4 (fun x ↦ if x then 10 else 7)
+      (fun _ ↦ 4) p ↔ p ≤ 3 := by
+  have hic (a : Bool) : EffortIC output id (fun _ ↦ 0) (fun _ ↦ 4) a := by
+    rw [effortIC_iff]
+    intro b
+    simp [agentUtility, output, FinDist.expect_pure]
+  constructor
+  · intro h
+    have hp := h.2 false (hic false)
+    norm_num [principalPayoff, output, FinDist.expect_pure] at hp
+    exact hp
+  · intro hp
+    refine ⟨⟨false, hic false, ?_⟩, fun a _ ↦ hp.trans ?_⟩
+    · norm_num [Participates, agentUtility, output, FinDist.expect_pure]
+    · cases a <;> norm_num [principalPayoff, output, FinDist.expect_pure]
+
+/-- Gross revenue that depends on the fair signal: 12 or 8 at high output, 6 at low output. -/
+private noncomputable def revenue (z : Bool × Bool) : ℝ :=
+  if z.1 then (if z.2 then 12 else 8) else 6
+
+private theorem rowRevenue (x : Bool) :
+    (signal x).expect (revenue ∘ Prod.mk x) = if x then 10 else 6 := by
+  cases x <;> norm_num [signal, revenue, FinDist.expect_eq_sum, Fintype.sum_bool,
+    FinDist.uniform_pmf]
+
+/-- With signal-dependent revenue, square-root utility admits exactly the profit floors that
+output-only pay admits against conditional mean revenue 10 or 6. -/
+private theorem revenue_floor_iff (c : Bool → ℝ) (outside floor : ℝ) :
+    (∃ w : Bool × Bool → ℝ, (∀ x y, 0 < (signal x).pmf y → w (x, y) ∈ Set.Ici 0) ∧
+      GuaranteesProfit (jointSignal output signal) Real.sqrt c outside revenue w floor) ↔
+    ∃ t : Bool → ℝ, (∀ x, t x ∈ Set.Ici 0) ∧
+      GuaranteesProfit output Real.sqrt c outside (fun x ↦ if x then 10 else 6) t floor := by
+  have h := exists_guaranteesProfit_jointSignal_iff output signal revenue c outside floor
+    (convex_Ici 0) Real.continuous_sqrt.continuousOn
+    (lotteryRiskAverse_of_concaveOn Real.strictConcaveOn_sqrt.concaveOn) Real.strictMonoOn_sqrt
+  simpa only [rowRevenue] using h
+
+/-- Any floor that the fair-signal wage 1, 9 or 4 guarantees is also guaranteed by output-only
+pay. -/
+example (c : Bool → ℝ) (outside floor : ℝ)
+    (h : GuaranteesProfit (jointSignal output signal) Real.sqrt c outside revenue wage floor) :
+    ∃ t : Bool → ℝ, (∀ x, t x ∈ Set.Ici 0) ∧
+      GuaranteesProfit output Real.sqrt c outside (fun x ↦ if x then 10 else 6) t floor :=
+  (revenue_floor_iff c outside floor).mp
+    ⟨wage, fun x y _ ↦ by cases x <;> cases y <;> norm_num [wage], h⟩
 
 end RedundantSignalTest
