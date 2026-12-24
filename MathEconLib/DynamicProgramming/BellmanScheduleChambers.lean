@@ -299,8 +299,8 @@ theorem adoption_scheduleChamber_not_convex [DecidableEq P] {a b c : P} (hba : �
     norm_num
   refine ⟨hA, hB, hM, fun hconv => ?_,
     convex_chainPolytope.inter (adoptionProblem.convex_incrementChamber _ _ _ _)⟩
-  exact hM (hconv hA hB (show (0 : ℝ) ≤ 1 / 2 by norm_num) (show (0 : ℝ) ≤ 1 / 2 by norm_num)
-    (show (1 / 2 : ℝ) + 1 / 2 = 1 by norm_num)).2
+  have hh : (0 : ℝ) ≤ 1 / 2 := by norm_num
+  exact hM (hconv hA hB hh hh (by norm_num)).2
 
 end Adoption
 
