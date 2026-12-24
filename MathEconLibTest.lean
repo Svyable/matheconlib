@@ -47,6 +47,7 @@ import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
+import MathEconLibTest.DynamicProgramming.ConstrainedOccupancy
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.Fidelity.PoissonLedger
@@ -67,6 +68,7 @@ import MathEconLibTest.GameTheory.BayesCorrelatedPublicImport
 import MathEconLibTest.GameTheory.BestResponseEncoding
 import MathEconLibTest.GameTheory.CandidateValidity
 import MathEconLibTest.GameTheory.Choice
+import MathEconLibTest.GameTheory.ComputabilityBoundary
 import MathEconLibTest.GameTheory.ConditionalBeliefs
 import MathEconLibTest.GameTheory.ExplicitComparisonValidity
 import MathEconLibTest.GameTheory.ExplicitComparisons
@@ -79,11 +81,17 @@ import MathEconLibTest.GameTheory.MeasurableBayesian
 import MathEconLibTest.GameTheory.Minimax
 import MathEconLibTest.GameTheory.MinimaxPublicImport
 import MathEconLibTest.GameTheory.MixedDeviationIntegrability
+import MathEconLibTest.GameTheory.OccupancyCertificate
 import MathEconLibTest.GameTheory.OrderedPayoffs
+import MathEconLibTest.GameTheory.PerformanceDifference
+import MathEconLibTest.GameTheory.PerformanceDifferenceEvidence
 import MathEconLibTest.GameTheory.PointwiseInterim
 import MathEconLibTest.GameTheory.PointwiseInterimNonintegrability
 import MathEconLibTest.GameTheory.RockPaperScissors
 import MathEconLibTest.GameTheory.StateOutcomeEvaluation
+import MathEconLibTest.GameTheory.StationaryEvaluation
+import MathEconLibTest.GameTheory.StationaryEvaluationPublicImport
+import MathEconLibTest.GameTheory.StochasticContinuation
 import MathEconLibTest.GameTheory.Strategic
 import MathEconLibTest.GameTheory.StrategicTransport
 import MathEconLibTest.GameTheory.TicTacToe
@@ -148,6 +156,7 @@ import MathEconLibTest.Probability.FinDistIncreasingConcave
 import MathEconLibTest.Probability.FinDistKernelCompatibility
 import MathEconLibTest.Probability.FinDistLorenz
 import MathEconLibTest.Probability.FinDistMapPublicImport
+import MathEconLibTest.Probability.FinDistMinEntropy
 import MathEconLibTest.Probability.FinDistMixtureComposition
 import MathEconLibTest.Probability.FinDistMonotoneTransition
 import MathEconLibTest.Probability.FinDistPMFCompatibility

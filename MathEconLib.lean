@@ -65,6 +65,10 @@ public import MathEconLib.Decision.Independence
 public import MathEconLib.Decision.Lottery
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
+public import MathEconLib.DynamicProgramming.BellmanOperator
+public import MathEconLib.DynamicProgramming.BellmanResidualControl
+public import MathEconLib.DynamicProgramming.BellmanRewardChambers
+public import MathEconLib.DynamicProgramming.ConstrainedOccupancy
 public import MathEconLib.DynamicProgramming.StochasticBellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.Analysis.Convex.Hinge
@@ -113,12 +117,17 @@ public import MathEconLib.GameTheory.Strategic.Bayesian.Measurable.InterimConver
 public import MathEconLib.GameTheory.Strategic.Bayesian.Measurable.PureBNE
 public import MathEconLib.GameTheory.Strategic.Bayesian.Outcome
 public import MathEconLib.GameTheory.Strategic.BestResponse
+public import MathEconLib.GameTheory.Strategic.ComputabilityBoundary
 public import MathEconLib.GameTheory.Strategic.Existence
 public import MathEconLib.GameTheory.Strategic.Mixed
 public import MathEconLib.GameTheory.Strategic.Mixed.Finite
 public import MathEconLib.GameTheory.Strategic.Mixed.Minimax
+public import MathEconLib.GameTheory.Strategic.OccupancyCertificate
 public import MathEconLib.GameTheory.Strategic.Outcome
 public import MathEconLib.GameTheory.Strategic.OutcomeIncentives
+public import MathEconLib.GameTheory.Strategic.PerformanceDifference
+public import MathEconLib.GameTheory.Strategic.StationaryEvaluation
+public import MathEconLib.GameTheory.Strategic.StochasticContinuation
 public import MathEconLib.GeneralEquilibrium.PureExchange
 public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
 public import MathEconLib.GeneralEquilibrium.PureExchange.Demand
@@ -214,6 +223,7 @@ public import MathEconLib.Probability.FinDist.Kernel
 public import MathEconLib.Probability.FinDist.Lorenz
 public import MathEconLib.Probability.FinDist.Map
 public import MathEconLib.Probability.FinDist.Measure
+public import MathEconLib.Probability.FinDist.MinEntropy
 public import MathEconLib.Probability.FinDist.MonotoneTransition
 public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.Poisson
