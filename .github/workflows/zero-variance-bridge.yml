@@ -1,0 +1,51 @@
+name: Zero variance donor bridge
+on:
+  push:
+    paths:
+      - 'research/markov-zero-variance-bridge/**'
+      - '.github/workflows/zero-variance-bridge.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: research/markov-zero-variance-bridge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          bash elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: research/markov-zero-variance-bridge/.lake
+          key: zv-bridge-${{ hashFiles('research/markov-zero-variance-bridge/lakefile.toml', 'research/markov-zero-variance-bridge/lean-toolchain') }}
+      - name: Resolve pinned donor and mathlib cache
+        run: |
+          set -euo pipefail
+          lake update
+          git -C .lake/packages/MarkovChains rev-parse HEAD
+          test "$(git -C .lake/packages/MarkovChains rev-parse HEAD)" = a8cde343249f928b975edb21c0261b37fd58e277
+          lake exe cache get
+      - name: Build donor CLT and bridge from source, audit axioms
+        run: |
+          set -euo pipefail
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' ZeroVarianceBridge.lean; then exit 1; fi
+          lake build
+          lake env lean ZeroVarianceBridgeAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows = re.findall(r"'([\w.]+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
+          assert len(rows) == 6, rows
+          for n, a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, (n, a)
+          print('axioms ok', len(rows))
+          PY

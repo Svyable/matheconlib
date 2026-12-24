@@ -1,0 +1,42 @@
+name: Zero long-run variance
+on:
+  push:
+    paths:
+      - 'MathEconLib/Probability/FinDist/ZeroVariance.lean'
+      - 'MathEconLibTest/Probability/FinDistZeroVariance.lean'
+      - '.github/workflows/zero-variance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Kernel and boundary regression audit
+        run: |
+          set -euo pipefail
+          echo "head $(git rev-parse HEAD)"
+          target=MathEconLib/Probability/FinDist/ZeroVariance.lean
+          test=MathEconLibTest/Probability/FinDistZeroVariance.lean
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target" "$test"; then exit 1; fi
+          lake build MathEconLib.Probability.FinDist.ZeroVariance MathEconLibTest.Probability.FinDistZeroVariance
+          lake env lean -DwarningAsError=true "$target"
+          lake env lean -DwarningAsError=true "$test" | tee audit.log
+          lake env leanchecker -v MathEconLib.Probability.FinDist.ZeroVariance
+          python3 - <<'PY'
+          import re
+          rows = re.findall(r"'([\w.]+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
+          assert len(rows) == 10, rows
+          for n, a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, (n, a)
+          print("axioms ok:", sorted(n for n, _ in rows))
+          PY

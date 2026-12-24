@@ -156,6 +156,7 @@ import MathEconLibTest.Probability.FinDistProductPure
 import MathEconLibTest.Probability.FinDistStationaryPayoff
 import MathEconLibTest.Probability.FinDistStochasticDominance
 import MathEconLibTest.Probability.FinDistWeightedConditional
+import MathEconLibTest.Probability.FinDistZeroVariance
 import MathEconLibTest.Probability.FiniteMixturePublicImport
 import MathEconLibTest.Probability.Uniform
 import MathEconLibTest.RevealedPreference.Compatibility
