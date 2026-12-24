@@ -1,0 +1,38 @@
+name: Tilted variance clean upstream base replay
+on:
+  push:
+    branches: ['research/tilted-variance-upstream-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile exact source, public import and audit
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.Probability.TiltedVarianceUpdate MathEconLibTest.Probability.TiltedVarianceUpdateAxioms
+          lake env lean -DwarningAsError=true MathEconLib/Probability/TiltedVarianceUpdate.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/TiltedVarianceUpdate.lean
+          lake env leanchecker --verbose MathEconLib.Probability.TiltedVarianceUpdate
+          lake env lean MathEconLibTest/Probability/TiltedVarianceUpdateAxioms.lean | tee tilt-audit.log
+          python3 - <<'PY'
+          import re
+          s=open("tilt-audit.log").read()
+          rows=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)==20,rows
+          for row in rows:
+              assert {x.strip() for x in row.split(",")} <= {"propext","Classical.choice","Quot.sound"},row
+          print("AXIOM AUDIT PASS",len(rows))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/Probability/TiltedVarianceUpdate.lean
