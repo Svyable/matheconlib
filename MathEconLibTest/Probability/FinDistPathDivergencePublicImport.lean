@@ -124,7 +124,7 @@ example :
   refine FinDist.ext _ _ fun x ↦ ?_
   rcases x with ⟨a, b⟩
   rw [FinDist.compProd_pmf, FinDist.compProd_pmf]
-  cases a <;> cases b <;> simp [FinDist.pure_pmf]
+  cases a <;> cases b <;> simp
 
 /-- **Reachable-history falsifier.** If the support failure happens at a history the first law
 reaches, the joint divergence is `⊤`, and no finite payoff certificate follows. -/
