@@ -24,7 +24,7 @@ namespace MathEconLib.Probability.FinDist.Examples.InformationRepair
 
 /-- Consecutive sorted comparisons suffice for every earnings comparison,
 provided tied consecutive points also satisfy the reverse inequality. -/
-theorem all_comparisons_iff_adjacent {n : ℕ} (earn adj : Fin (n+1) → ℝ)
+theorem all_comparisons_iff_adjacent {n : ℕ} (earn adj : Fin (n + 1) → ℝ)
     (hs : Monotone earn) :
     (∀ i j, earn i ≤ earn j → adj i ≤ adj j) ↔
     ∀ k : Fin n, adj k.castSucc ≤ adj k.succ ∧
@@ -35,15 +35,15 @@ theorem all_comparisons_iff_adjacent {n : ℕ} (earn adj : Fin (n+1) → ℝ)
     intro he
     exact h _ _ he.ge
   · intro h
-    let R : Fin (n+1) → Fin (n+1) → Prop := fun i j ↦
+    let R : Fin (n + 1) → Fin (n + 1) → Prop := fun i j ↦
       earn i ≤ earn j ∧ adj i ≤ adj j ∧ (earn i = earn j → adj j ≤ adj i)
-    let _ : IsTrans (Fin (n+1)) R := ⟨fun i j k hij hjk ↦ by
+    let _ : IsTrans (Fin (n + 1)) R := ⟨fun i j k hij hjk ↦ by
       refine ⟨hij.1.trans hjk.1,hij.2.1.trans hjk.2.1,?_⟩
       intro he
       have h₁ : earn i = earn j := le_antisymm hij.1 (hjk.1.trans (le_of_eq he.symm))
       have h₂ : earn j = earn k := h₁.symm.trans he
       exact (hjk.2.2 h₂).trans (hij.2.2 h₁)⟩
-    have hc : ∀ i j : Fin (n+1), i < j → R i j := by
+    have hc : ∀ i j : Fin (n + 1), i < j → R i j := by
       apply (Fin.liftFun_iff_succ R (f := fun i ↦ i)).2
       intro k
       exact ⟨hs k.castSucc_lt_succ.le,(h k).1,(h k).2⟩
@@ -55,8 +55,8 @@ theorem all_comparisons_iff_adjacent {n : ℕ} (earn adj : Fin (n+1) → ℝ)
     · exact (hc j i hgt).2.2 (le_antisymm (hs hgt.le) hij)
 
 /-- The exact group repair feasible set is preserved by the sparse sorted certificate. -/
-theorem feasible_iff_adjacent {n : ℕ} {G : Type*} (label : Fin (n+1) → G)
-    (earn net : Fin (n+1) → ℝ) (line rate : ℝ) (pay : G → ℝ)
+theorem feasible_iff_adjacent {n : ℕ} {G : Type*} (label : Fin (n + 1) → G)
+    (earn net : Fin (n + 1) → ℝ) (line rate : ℝ) (pay : G → ℝ)
     (hs : Monotone earn) :
     Feasible label earn net line rate pay ↔
       (∀ g, 0 ≤ pay g) ∧ (∀ i, line ≤ net i + pay (label i)) ∧
