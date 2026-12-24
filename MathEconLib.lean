@@ -62,6 +62,7 @@ public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder
+public import MathEconLib.DynamicProgramming.BellmanInstrumentPolyhedra
 public import MathEconLib.DynamicProgramming.BellmanOperator
 public import MathEconLib.DynamicProgramming.BellmanRewardChambers
 public import MathEconLib.DynamicProgramming.MonotoneMeasurableOptimalPolicy
