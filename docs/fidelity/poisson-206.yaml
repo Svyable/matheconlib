@@ -18,6 +18,7 @@ also_covers:
 pinned_head: d687752602f5c3bd02703b346b80244c43aa4ea5   # #206 head; any change to an entry below voids it
 frozen_tests: MathEconLibTest/Fidelity/PoissonSourceSpec.lean
 frozen_commit: 59853672   # committed before the definition bodies were read
+post_freeze_edits: "one import line (Mathlib.Data.Fin.VecNotation); no test changed"
 sources:
   N: Norris, Markov Chains, CUP 1997, sec. 1.1 and 1.7
   P: Puterman, Markov Decision Processes, Wiley 1994, sec. 8.2

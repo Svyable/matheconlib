@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLibTest.Fidelity.PoissonSourceSpec
+public import MathEconLibTest.Fidelity.PoissonSourceSpec
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.DefEqTransformations
 import Mathlib.Tactic.FinCases
@@ -36,6 +36,8 @@ sees the invariant laws. The one-step tests catch the lazy version; a test suite
 built only from invariant laws would not.
 -/
 
+@[expose] public section
+
 namespace MathEconLib.Probability.FinDist.Fidelity
 
 /-! ### Distributions -/
@@ -61,7 +63,7 @@ abbrev OpenSimplex : Type := {p : S → ℝ // (∀ i, 0 < p i) ∧ ∑ i, p i =
 /-- The completeness test catches the open simplex (it has no unit mass). -/
 theorem openSimplex_caught : ¬ DistSpec OpenSimplex (fun μ ↦ μ.val) := fun h ↦ by
   obtain ⟨μ, hμ⟩ := h.every_vector (fun i ↦ if i = 0 then 1 else 0)
-    (fun i ↦ by beta_reduce; split_ifs <;> norm_num) (by simp)
+    (fun i ↦ by split_ifs <;> norm_num) (by simp)
   have h1 := μ.2.1 1
   rw [hμ] at h1
   have h10 : (1 : S) ≠ 0 := by decide
@@ -106,14 +108,12 @@ theorem pure_nondegenerate : FinDist.pure (0 : S) ≠ FinDist.pure 2 := fun h �
 theorem expect_meets_source : ExpectSpec (fun μ f ↦ μ.expect f) where
   const μ c := μ.expect_const c
   indicator μ j := by
-    beta_reduce
     rw [expect_eq_sum]
     simp
   add μ f g := μ.expect_add f g
   smul μ c f := (μ.expect_smul c f).trans (smul_eq_mul _ _)
   mono μ f g h := μ.expect_mono f g h
   value μ h0 h1 h2 := by
-    beta_reduce
     rw [expect_eq_sum, Fin.sum_univ_three, h0, h1, h2]
     norm_num
 
@@ -127,7 +127,7 @@ theorem uniformAverage_caught : ¬ ExpectSpec (fun _ f ↦ (∑ i, f i) / 3) := 
 
 /-- Witness: the skewed law against a nonconstant payoff. The planted average gives
 `6` and an unweighted sum gives `18`. -/
-theorem expect_witness : skewLaw.expect ![0, 6, 12] = 8 := by
+theorem expect_witness : skewLaw.expect (![0, 6, 12] : S → ℝ) = 8 := by
   apply expect_meets_source.value skewLaw <;> rw [skewLaw_pmf] <;> norm_num
 
 /-! ### The one-step law -/
@@ -136,7 +136,6 @@ theorem expect_witness : skewLaw.expect ![0, 6, 12] = 8 := by
 theorem finMixture_meets_source : StepSpec (fun μ P ↦ finMixture μ P) where
   formula μ P j := finMixture_pmf μ P j
   from_point μ P i h := by
-    beta_reduce
     rw [eq_pure_of_pmf_eq_one h, finMixture_pure_left]
 
 /-- Planted: the law never moves. -/
@@ -162,12 +161,12 @@ theorem lazyStep_eq_self_iff {α : Type*} [Fintype α] (μ : FinDist α) (P : α
   have hh : (half : ℝ) = 1 / 2 := rfl
   constructor
   · intro h
-    ext j
+    refine FinDist.ext _ _ fun j ↦ ?_
     have hj := congrArg (fun d : FinDist α ↦ d.pmf j) h
     simp only [lazyStep, mixture_pmf, hh] at hj
     linarith
   · intro h
-    ext j
+    refine FinDist.ext _ _ fun j ↦ ?_
     simp only [lazyStep, mixture_pmf, h]
     ring
 
@@ -198,7 +197,7 @@ theorem step_witness : (finMixture skewLaw cycleChain).pmf = ![1 / 2, 1 / 6, 1 /
   funext j
   rw [finMixture_pmf, Fin.sum_univ_three, skewLaw_pmf]
   simp only [cycleChain, pure_pmf]
-  fin_cases j <;> simp <;> norm_num
+  fin_cases j <;> simp
 
 /-! ### Invariant laws (inline in #206 as `finMixture μ P = μ`) -/
 
@@ -206,27 +205,23 @@ theorem step_witness : (finMixture skewLaw cycleChain).pmf = ![1 / 2, 1 / 6, 1 /
 invariant law. -/
 theorem invariant_meets_source : InvariantSpec (fun P μ ↦ finMixture μ P = μ) where
   formula P μ := by
-    beta_reduce
     constructor
     · intro h j
       rw [← finMixture_pmf μ P j, h]
     · intro h
-      ext j
+      refine FinDist.ext _ _ fun j ↦ ?_
       rw [finMixture_pmf, h]
   identity P hP μ := by
-    beta_reduce
     have hP' : P = FinDist.pure := funext fun i ↦ eq_pure_of_pmf_eq_one (hP i)
     rw [hP', finMixture_pure_right]
   cycle_uniform P hP μ hμ := by
-    beta_reduce
     have hP' : P = fun i ↦ FinDist.pure (i + 1) := funext fun i ↦ eq_pure_of_pmf_eq_one (hP i)
     subst hP'
-    ext j
+    refine FinDist.ext _ _ fun j ↦ ?_
     rw [finMixture_pmf, Fin.sum_univ_three]
     simp only [hμ, pure_pmf]
-    fin_cases j <;> simp <;> norm_num
+    fin_cases j <;> simp
   cycle_point P hP μ hμ hinv := by
-    beta_reduce at hinv
     have hP1 : (P 0).pmf 1 = 1 := by simpa using hP 0
     rw [eq_pure_of_pmf_eq_one hμ, finMixture_pure_left] at hinv
     have h1 := congrArg (fun d : FinDist S ↦ d.pmf 1) hinv
@@ -234,7 +229,6 @@ theorem invariant_meets_source : InvariantSpec (fun P μ ↦ finMixture μ P = �
     rw [hP1, pure_pmf_of_ne (a := (0 : S)) (b := 1) (by decide)] at h1
     exact one_ne_zero h1
   absorb P hP μ := by
-    beta_reduce
     have hP' : P = fun _ ↦ FinDist.pure 2 := funext fun i ↦ eq_pure_of_pmf_eq_one (hP i)
     rw [hP', finMixture_const]
     constructor
@@ -249,7 +243,7 @@ theorem harmonic_caught :
     ¬ InvariantSpec (fun P μ ↦ ∀ j, ∑ i, (P j).pmf i * μ.pmf i = μ.pmf j) := fun h ↦ by
   have h2 := (h.absorb (fun _ ↦ FinDist.pure 2) (fun _ ↦ pure_pmf_self 2)
     (FinDist.pure 2)).mpr (pure_pmf_self 2) 0
-  simp [Fin.sum_univ_three] at h2
+  simp at h2
 
 /-- Training state `0` moves to job `1`; jobs `1` and `2` are absorbing. -/
 noncomputable def trainingChain : S → FinDist S :=
@@ -278,23 +272,18 @@ description of the average-reward evaluation equation. -/
 theorem poissonEq_meets_source :
     EvalSpec (fun P r g v ↦ ∀ i, r i + ((P i).expect v - v i) = g) where
   formula P r g h := by
-    beta_reduce
     refine forall_congr' fun s ↦ ?_
     rw [expect_eq_sum]
     simp only [smul_eq_mul]
     constructor <;> intro e <;> linarith
   constant P c i := by
-    beta_reduce
     rw [expect_const]
     ring
   transient P h0 h1 h2 := by
-    beta_reduce
     intro i
     fin_cases i <;>
-      simp [expect_of_pmf_eq_one h0, expect_of_pmf_eq_one h1, expect_of_pmf_eq_one h2] <;>
-      norm_num
+      norm_num [expect_of_pmf_eq_one h0, expect_of_pmf_eq_one h1, expect_of_pmf_eq_one h2]
   wrong_gain P _ _ h2 v hv := by
-    beta_reduce at hv
     have e := hv 2
     rw [expect_of_pmf_eq_one h2] at e
     norm_num at e
@@ -311,7 +300,7 @@ matches gain `2` on the invariant law at job `1` yet has no solution, because th
 other invariant law disagrees. -/
 theorem poisson_witness :
     (∃ v : S → ℝ, ∀ i, ![5, 2, 2] i + ((trainingChain i).expect v - v i) = 2) ∧
-      (FinDist.pure (1 : S)).expect ![0, 2, 3] = 2 ∧
+      (FinDist.pure (1 : S)).expect (![0, 2, 3] : S → ℝ) = 2 ∧
       ¬ ∃ v : S → ℝ, ∀ i, ![0, 2, 3] i + ((trainingChain i).expect v - v i) = 2 := by
   refine ⟨⟨![3, 0, 0], poissonEq_meets_source.transient trainingChain trainingChain_zero
     trainingChain_one trainingChain_two⟩, by simp [expect_pure], fun hv ↦ ?_⟩
@@ -343,3 +332,5 @@ theorem planted_definitions_caught :
     frozenStep_caught, lazyStep_caught, harmonic_caught, transposedPoisson_caught⟩
 
 end MathEconLib.Probability.FinDist.Fidelity
+
+end
