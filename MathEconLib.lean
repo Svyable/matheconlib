@@ -211,6 +211,7 @@ public import MathEconLib.Probability.FinDist.Expect
 public import MathEconLib.Probability.FinDist.KullbackLeibler
 public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.ObservableMixture
+public import MathEconLib.Probability.FinDist.PathDivergence
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
 public import MathEconLib.Probability.ScoreRegretTotalVariation
