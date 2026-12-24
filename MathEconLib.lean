@@ -220,6 +220,7 @@ public import MathEconLib.Probability.FinDist.Poisson
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StationaryPayoff
 public import MathEconLib.Probability.FinDist.StochasticDominance
+public import MathEconLib.Probability.FinDist.ZeroVariance
 public import MathEconLib.RevealedPreference
 public import MathEconLib.RevealedPreference.Afriat
 public import MathEconLib.RevealedPreference.AfriatGeometry

@@ -1,0 +1,15 @@
+name = "ZeroVarianceBridge"
+version = "0.1.0"
+defaultTargets = ["ZeroVarianceBridge"]
+
+[leanOptions]
+autoImplicit = false
+
+# The finite Markov chain library of vltanh, Apache-2.0, pinned to the inspected commit.
+[[require]]
+name = "MarkovChains"
+git = "https://github.com/vltanh/lean4-markov-chains"
+rev = "a8cde343249f928b975edb21c0261b37fd58e277"
+
+[[lean_lib]]
+name = "ZeroVarianceBridge"

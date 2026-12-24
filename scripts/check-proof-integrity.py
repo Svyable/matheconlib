@@ -18,8 +18,9 @@ import tempfile
 REPO = Path(__file__).resolve().parents[1]
 BACKEND = Path(__file__).with_name("CheckProofIntegrity.lean")
 EXCLUDED_DIRS = {".git", ".lake", "node_modules", ".venv"}
-# Test fixtures are inputs to other tools, never project modules.
-EXCLUDED_PATHS = {Path("scripts/tests/fixtures")}
+# Test fixtures are inputs to other tools, never project modules. A research directory with its
+# own lakefile and toolchain is a separate Lake project, built and audited by its own workflow.
+EXCLUDED_PATHS = {Path("scripts/tests/fixtures"), Path("research/markov-zero-variance-bridge")}
 FORBIDDEN_TOKENS = {"sorry", "admit", "native_decide"}
 RAW_STRING = re.compile(r'r(#+)?"')
 CHARACTER = re.compile(r"'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\])'")
