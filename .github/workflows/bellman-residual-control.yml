@@ -1,0 +1,52 @@
+name: Canonical Bellman residual replay
+on:
+  push:
+    branches:
+      - research/bellman-canonical-residual
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanResidualControl.lean
+      - MathEconLibTest/DynamicProgramming/BellmanResidualControl.lean
+      - .github/workflows/bellman-residual-control.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay residual operator and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanResidualControl.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanResidualControl.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.DynamicProgramming.BellmanResidualControl
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanResidualControl
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanResidualControl
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['recenter_objective','recenter_bellman','recenter_actionGap','recenter_reward_eq_residual_sub_gap','recenter_optimalValue','recenter_policyValue','recenter_policyOptimal_iff','recenter_error_le_of_action_upper','recenter_error_ge_of_action_lower','recenter_compose_reward','canonicalResidualReward_nonpos','canonicalResidualReward_zero_iff','canonicalResidualReward_exists_zero','canonicalResidual_optimalValue','canonicalResidualReward_recenter','canonicalResidualReward_eq_iff','error_exact']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all seventeen named endpoints audited')
+          PY
