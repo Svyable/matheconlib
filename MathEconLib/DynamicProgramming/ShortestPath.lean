@@ -69,6 +69,7 @@ namespace MathEconLib.DynamicProgramming.StochasticBellman
 
 variable {S A : Type*} [Fintype S] [DecidableEq S] (M : Model S A)
 
+omit [DecidableEq S] in
 /-- Expectation of an affine combination, in the lambda form used below. -/
 private theorem expect_add_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
     d.expect (fun t => f t + c * g t) = d.expect f + c * d.expect g := by
@@ -77,6 +78,7 @@ private theorem expect_add_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
     simp [smul_eq_mul]
   rw [h, FinDist.expect_add, FinDist.expect_smul, smul_eq_mul]
 
+omit [DecidableEq S] in
 /-- Expectation of an affine difference, in the lambda form used below. -/
 private theorem expect_sub_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
     d.expect (fun t => f t - c * g t) = d.expect f - c * d.expect g := by
@@ -85,6 +87,7 @@ private theorem expect_sub_mul (d : FinDist S) (f g : S → ℝ) (c : ℝ) :
     simp [smul_eq_mul]
   rw [FinDist.expect_sub, h, FinDist.expect_smul, smul_eq_mul]
 
+omit [DecidableEq S] in
 /-- Expectation of a constant multiple, in the lambda form used below. -/
 private theorem expect_const_mul (d : FinDist S) (c : ℝ) (f : S → ℝ) :
     d.expect (fun t => c * f t) = c * d.expect f := by
