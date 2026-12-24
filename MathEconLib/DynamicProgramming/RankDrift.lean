@@ -49,7 +49,7 @@ theorem rankPotential_pos {q : ℝ} (hq : 0 < q) (L : ℕ) {r : ℕ} (hr : 0 < r
   apply div_pos _ (by positivity)
   have h : q^0 ≤ ∑ j ∈ Finset.range r, q^j :=
     Finset.single_le_sum (fun _ _ => by positivity) (Finset.mem_range.mpr hr)
-  simpa using (zero_lt_one.trans_le (by simpa using h) : (0:ℝ) < ∑ j ∈ Finset.range r, q^j)
+  exact zero_lt_one.trans_le (by simpa using h)
 
 theorem rankPotential_succ (q : ℝ) (L r : ℕ) :
     rankPotential q L (r+1) = q*rankPotential q L r + 1/q^L := by
