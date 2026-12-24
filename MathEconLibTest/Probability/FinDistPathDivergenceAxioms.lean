@@ -36,3 +36,8 @@ open MathEconLib.Probability in
 #print axioms FinDist.abs_expect_pathLaw_sub_le
 open MathEconLib.Probability in
 #print axioms FinDist.abs_expect_pathLaw_sub_le_of_forall_klDiv_le
+
+open MathEconLib.Probability in
+#print axioms FinDist.tvDist_eq_tv
+open MathEconLib.Probability in
+#print axioms FinDist.expect_sub_le_tv_mul_of_span_le
