@@ -106,7 +106,7 @@ example : (∀ k : Fin 1, (k.castSucc.val : ℝ) ≤ (k.succ.val : ℝ)) ∧
     ¬ (∀ i j : Fin 2, (0:ℝ) ≤ 0 → (i.val:ℝ) ≤ j.val) := by
   constructor
   · intro k
-    exact_mod_cast (show k.castSucc.val ≤ k.succ.val by omega)
+    exact_mod_cast (show k.castSucc.val ≤ k.succ.val from k.castSucc_lt_succ.le)
   · intro h
     have hh := h 1 0 (by norm_num)
     norm_num at hh
