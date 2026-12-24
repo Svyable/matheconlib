@@ -113,6 +113,7 @@ public import MathEconLib.GameTheory.Strategic.Existence
 public import MathEconLib.GameTheory.Strategic.Mixed
 public import MathEconLib.GameTheory.Strategic.Mixed.Finite
 public import MathEconLib.GameTheory.Strategic.Mixed.Minimax
+public import MathEconLib.GameTheory.Strategic.OccupancyCertificate
 public import MathEconLib.GameTheory.Strategic.Outcome
 public import MathEconLib.GameTheory.Strategic.OutcomeIncentives
 public import MathEconLib.GameTheory.Strategic.PerformanceDifference
