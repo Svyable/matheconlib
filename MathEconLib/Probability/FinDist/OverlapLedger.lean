@@ -756,4 +756,3 @@ theorem signedWeights_counterexample :
 end FinDist
 
 end MathEconLib.Probability
-
