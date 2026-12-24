@@ -288,7 +288,9 @@ theorem mass_policyValue_le [Fintype A] (σ : List (A × Y) → FinDist A) (hσ 
             by_cases ha : a ∈ P.menu
             · exact mul_le_mul_of_nonneg_left
                 ((hG a).trans (P.massQ_le_massValue β n m ha)) ((σ h).nonneg a)
-            · simp [hσ h a ha]
+            · refine le_of_eq ?_
+              change (σ h).pmf a * _ = (σ h).pmf a * _
+              rw [hσ h a ha, zero_mul, zero_mul]
       _ = P.massValue β (n + 1) m := by rw [← Finset.sum_mul, (σ h).sum_one, one_mul]
 
 /-- Joint mass carried forward along a history. -/
@@ -714,7 +716,7 @@ theorem mergeLoss_eq_zero_iff (u v : X → ℝ) (hu : ∀ x, 0 ≤ u x)
         rw [this, mul_zero]
       have hq : q = p * (∑ x, v x) / ∑ x, u x := by
         rw [hcs, mul_div_assoc, div_self hU0.ne', mul_one]
-      rw [hq, ← mul_assoc]
+      rw [hq, mul_div_assoc', ← mul_assoc]
       exact div_nonneg (mul_nonneg (mul_self_nonneg p) hV) hU0.le
     rcases le_total 0 p with hp | hp
     · rcases le_total 0 q with hq | hq
@@ -764,7 +766,7 @@ theorem blind_massValue_half (n : ℕ) : blind.massValue 1 n half = 0 := by
   | succ n ih =>
     rw [Model.massValue_succ]
     have hq : ∀ a, blind.massQ 1 n half a = ∑ x, half x * blind.reward x a := fun a ↦ by
-      rw [Model.massQ, Fintype.sum_unique, blind_joint, ih, mul_zero, add_zero]
+      rw [Model.massQ, Fintype.sum_unique (α := Unit), blind_joint, ih, mul_zero, add_zero]
     have hr : ∀ a, ∑ x, half x * blind.reward x a = 0 := fun a ↦ by
       rw [Fintype.sum_bool]
       cases a <;> simp [blind, Model.compress, model, half]
