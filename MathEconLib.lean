@@ -61,11 +61,16 @@ public import MathEconLib.ContractTheory.HiddenAction
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.Continuity
 public import MathEconLib.Decision.EntropicCertaintyEquivalent
+public import MathEconLib.Decision.EntropyBudgetClients
 public import MathEconLib.Decision.ExpectedUtility
+public import MathEconLib.Decision.GibbsBudgetMonotone
+public import MathEconLib.Decision.GlobalBudgetOptimizer
+public import MathEconLib.Decision.GlobalEntropyBudget
 public import MathEconLib.Decision.Independence
 public import MathEconLib.Decision.Lottery
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
+public import MathEconLib.DynamicProgramming.DynamicGibbsTilt
 public import MathEconLib.DynamicProgramming.StochasticBellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.Analysis.Convex.Hinge
