@@ -525,19 +525,19 @@ theorem joint_true (r : Bool → Bool → ℝ) (a : Bool) (m : Bool → ℝ) :
     (model r).joint a true m = (∑ x, m x) • (FinDist.pure true).pmf := by
   funext x'
   simp only [Model.joint, model, Pi.smul_apply, smul_eq_mul]
-  cases x' <;> simp [FinDist.pure_pmf]
+  cases x' <;> simp
 
 theorem joint_false (r : Bool → Bool → ℝ) (a : Bool) (m : Bool → ℝ) :
     (model r).joint a false m = 0 := by
   funext x'
   simp only [Model.joint, model, Pi.zero_apply]
-  cases x' <;> simp [FinDist.pure_pmf]
+  cases x' <;> simp
 
 theorem joint_blind (r : Bool → Bool → ℝ) (a : Bool) (u : Unit) (m : Bool → ℝ) :
     ((model r).compress blindKernel).joint a u m = (∑ x, m x) • (FinDist.pure true).pmf := by
   cases u
   rw [joint_compress, Fintype.sum_bool, joint_true, joint_false]
-  have h1 : (blindKernel a true).pmf u = 1 := FinDist.pure_pmf_self ()
+  have h1 : (blindKernel a true).pmf () = 1 := FinDist.pure_pmf_self ()
   rw [h1, one_smul, smul_zero, add_zero]
 
 /-- **Lossless for every reward.** Dropping the signal loses nothing, for every reward, discount,
@@ -574,7 +574,7 @@ theorem not_sufficient (r : Bool → Bool → ℝ) :
     (FinDist.finMixture ((model r).signal true false) (blindKernel true))] at ht
   have heq : (model r).signal true true = (model r).signal true false := ht.symm.trans hf
   have h := congrArg (fun d : FinDist Bool ↦ d.pmf true) heq
-  simp [model, FinDist.pure_pmf] at h
+  simp [model] at h
 
 /-- **Counterexample to the dynamic converse.** A compression can be lossless for every reward,
 discount, horizon and prior without being Blackwell-sufficient, because the signal at a hidden
