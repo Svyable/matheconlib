@@ -104,7 +104,7 @@ variable {Ω : Type*} [MeasurableSpace Ω]
 
 /-- **Kraft-budgeted union bound.** If event `j` has probability at most `δ · 2^{-ℓ(j)}` and the
 lengths satisfy Kraft, the union has probability at most `δ`. -/
-theorem measureReal_iUnion_le_of_kraft (μ : Measure Ω) [IsFiniteMeasure μ] {ℓ : M → ℝ}
+theorem measureReal_iUnion_le_of_kraft (μ : Measure Ω) {ℓ : M → ℝ}
     (hℓ : kraftSum ℓ ≤ 1) {δ : ℝ} (hδ : 0 ≤ δ) (bad : M → Set Ω)
     (hbad : ∀ j, μ.real (bad j) ≤ δ * (2 : ℝ) ^ (-ℓ j)) :
     μ.real (⋃ j, bad j) ≤ δ :=
