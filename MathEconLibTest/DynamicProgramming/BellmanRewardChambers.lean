@@ -157,9 +157,11 @@ one-instrument certificates is not a valid joint certificate. -/
 private theorem wait_joint_switch :
     (jobSearch.multiReward twoInstruments (twoPrices 1 0)).policyValue waitPolicy half half_lt_one =
       (jobSearch.multiReward twoInstruments (twoPrices 1 0)).optimalValue half half_lt_one ∧
-    (jobSearch.multiReward twoInstruments (twoPrices 0 (-1))).policyValue waitPolicy half half_lt_one =
+    (jobSearch.multiReward twoInstruments (twoPrices 0 (-1))).policyValue waitPolicy half
+      half_lt_one =
       (jobSearch.multiReward twoInstruments (twoPrices 0 (-1))).optimalValue half half_lt_one ∧
-    (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).policyValue waitPolicy half half_lt_one ≠
+    (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).policyValue waitPolicy half
+      half_lt_one ≠
       (jobSearch.multiReward twoInstruments (twoPrices 1 (-1))).optimalValue half half_lt_one := by
   refine ⟨(wait_polyhedron_iff 1 0).mpr (by norm_num),
     (wait_polyhedron_iff 0 (-1)).mpr (by norm_num),?_⟩
