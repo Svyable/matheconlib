@@ -104,7 +104,7 @@ convex. -/
 theorem convex_incrementChamber (g : P → S → A → ℝ) (π : S → A) (β : ℝ≥0)
     (hβ : β < 1) : Convex ℝ (D.incrementChamber g π β hβ) := by
   intro y hy z hz a b ha hb hab
-  simp only [incrementChamber, Set.mem_setOf_eq] at hy hz ⊢
+  simp only [incrementChamber, Set.mem_ofPred_eq] at hy hz ⊢
   intro s c hc
   have he : (∑ i, (a • y + b • z) i * (D.replaceReward (g i)).policyGap π β hβ s c) =
       a * (∑ i, y i * (D.replaceReward (g i)).policyGap π β hβ s c) +
@@ -161,7 +161,7 @@ theorem scheduleChamber_eq_iUnion (g : P → S → A → ℝ) {π : S → A}
       {θ | chamberTransfer σ.1 θ = orderToChain θ} ∩
         chamberLinearMap σ.1 ⁻¹' D.incrementChamber g π β hβ := by
   ext θ
-  simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_setOf_eq, Set.mem_preimage]
+  simp only [Set.mem_iUnion, Set.mem_inter_iff, Set.mem_ofPred_eq, Set.mem_preimage]
   constructor
   · intro h
     obtain ⟨σ, hσ, hσθ⟩ := exists_exact_chamber θ
