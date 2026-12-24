@@ -125,7 +125,7 @@ theorem comparison_cycle_budget_independent {I G K : Type*} (label : I → G)
       ∑ k ∈ C, (net (t k)-net (s k)) := by
   have h := Finset.sum_le_sum (fun k hk ↦ hp.2.2 (s k) (t k) (hC k hk))
   simp only [Finset.sum_add_distrib,←Finset.mul_sum] at h
-  rw [Finset.sum_sub_distrib]
+  simp only [Finset.sum_sub_distrib] at h ⊢
   linarith only [h,balanced pay]
 
 /-- Positive gross span certificates bound every enforceable retention rate. -/
