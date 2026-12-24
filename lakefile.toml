@@ -16,6 +16,15 @@ weak.linter.mathlibStandardSet = true
 maxSynthPendingDepth = 3
 linter.style.longLine = true
 
+# Bo Cowgill's affine decision-list lower bound (Apache-2.0), pinned to the
+# registered commit and consumed unchanged; see
+# MathEconLib/Decision/CompressedPolicy.lean. Mathlib stays last so its
+# pins take precedence over the donor's transitive requirements.
+[[require]]
+name = "affine-decision-lists"
+git = "https://github.com/bocowgill/affine-decision-lists.git"
+rev = "8e305682ea27b9af4a6241888948a2c79ad6e393"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
