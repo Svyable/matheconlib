@@ -1,0 +1,49 @@
+name: Robust belief-state control
+on:
+  push:
+    paths:
+      - 'MathEconLib/DynamicProgramming/RobustBeliefState.lean'
+      - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
+      - '.github/workflows/robust-belief-state.yml'
+  pull_request:
+    paths:
+      - 'MathEconLib/DynamicProgramming/RobustBeliefState.lean'
+      - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
+      - '.github/workflows/robust-belief-state.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Kernel and boundary regression audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          target=MathEconLib/DynamicProgramming/RobustBeliefState.lean
+          test=MathEconLibTest/DynamicProgramming/RobustBeliefState.lean
+          if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$target" "$test"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.RobustBeliefState MathEconLibTest.DynamicProgramming.RobustBeliefState
+          lake env lean -DwarningAsError=true "$target"
+          lake env lean -DwarningAsError=true "$test" | tee audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.RobustBeliefState
+          python3 - <<'PY'
+          import re
+          expected = {'Model.abs_policyValue_withSignal_sub_le','Model.misspecifiedLoss_le','Model.misspecifiedLoss_le_discounted','gapWeight_one','MissedSupport.missedSupport_loss'}
+          rows = re.findall(r"'MathEconLib\.DynamicProgramming\.BeliefState\.([\w.]+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+          print("axioms ok:", sorted(n for n,_ in rows))
+          PY
