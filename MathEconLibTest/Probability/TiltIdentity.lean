@@ -12,7 +12,7 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 # Controls for the tilt identity (note 000133)
 
 Evidence-style controls for `MathEconLib.Probability.TiltIdentity`, after
-anthropics/crypto-notes note 000133 (CC0-1.0).
+anthropics/crypto-notes note 000133 (dual MIT/CC0).
 
 * Positive: the coin pair (distance `0.6`) and the erasure pair (distance
   `0.4`) of the note, with total variation computed exactly, and the four
@@ -44,14 +44,14 @@ probability `4/5`. -/
 noncomputable def coinHi : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 4 / 5 else 1 / 5, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Coin pair, bit-`1` side. -/
 noncomputable def coinLo : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 1 / 5 else 4 / 5, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Noisy-copy coin pair, noisy-bit-`0` side: the sample agrees with the
@@ -60,14 +60,14 @@ noisy copy (the bit flipped a quarter of the time) with probability
 noncomputable def coinHiN : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 13 / 20 else 7 / 20, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Noisy-copy coin pair, noisy-bit-`1` side. -/
 noncomputable def coinLoN : FinDist (Fin 2) :=
   ⟨fun a => if a = 0 then 7 / 20 else 13 / 20, by
     refine ⟨fun a => ?_, ?_⟩
-    · by_cases ha : a = 0 <;> simp [ha] <;> norm_num
+    · by_cases ha : a = 0 <;> norm_num [ha]
     · rw [Fin.sum_univ_two]; simp; norm_num⟩
 
 /-- Erasure pair, bit-`1` side: the sample is the bit itself with
@@ -181,14 +181,14 @@ theorem boundary_self (p : FinDist (Fin 2)) :
 theorem tvDist_pure_pure :
     tvDist (FinDist.pure 0 : FinDist (Fin 2)) (FinDist.pure 1) = 1 := by
   refine tvDist_eq_one_of_disjoint _ _ (fun a => ?_)
-  fin_cases a <;> simp [FinDist.pure_pmf]
+  fin_cases a <;> simp
 
 /-- Boundary: opposite point masses have `|θ| = 1` on the mixture support. -/
 theorem abs_tilt_pure_pure :
     |tilt (FinDist.pure 0 : FinDist (Fin 2)) (FinDist.pure 1) 0| = 1 := by
   refine abs_tilt_eq_one_of_disjoint (fun a => ?_) 0 (by
-    simp [FinDist.pure_pmf])
-  fin_cases a <;> simp [FinDist.pure_pmf]
+    simp)
+  fin_cases a <;> simp
 
 /-! ## The four informations of the note's table, in closed form -/
 
