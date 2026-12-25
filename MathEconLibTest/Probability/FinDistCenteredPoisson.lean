@@ -47,7 +47,7 @@ public theorem periodic_stationary : finMixture fair flip = fair := by
 public theorem periodic_reversible :
     ∀ i j, fair.pmf i * (flip i).pmf j = fair.pmf j * (flip j).pmf i := by
   intro i j
-  cases i <;> cases j <;> simp [fair, flip, pure_pmf]
+  cases i <;> cases j <;> simp [fair_pmf, flip]
 
 public theorem periodic_unique_gain (r : Bool → ℝ) :
     ∃ v : Bool → ℝ, fair.expect v = 0 ∧
