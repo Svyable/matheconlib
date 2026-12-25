@@ -202,6 +202,7 @@ public import MathEconLib.Preferences.Profile
 public import MathEconLib.Preferences.Refinement
 public import MathEconLib.Preferences.Representation.Basic
 public import MathEconLib.Preferences.Representation.Finite
+public import MathEconLib.Probability.AdaptiveVoteBuying
 public import MathEconLib.Probability.ControlBudget
 public import MathEconLib.Probability.FinDist.AdaptiveReversal
 public import MathEconLib.Probability.FinDist.AffineObservation
