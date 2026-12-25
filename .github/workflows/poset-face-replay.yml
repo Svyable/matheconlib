@@ -1,0 +1,64 @@
+name: Poset face kernel replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/ForMathlib/Order/PosetPolytopeFaces.lean
+      - MathEconLibTest/ForMathlib/Order/PosetPolytopeFaces.lean
+      - .github/workflows/poset-face-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build, replay and audit the face criterion module and its client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/ForMathlib/Order/PosetPolytopeFaces.lean
+          client=MathEconLibTest/ForMathlib/Order/PosetPolytopeFaces.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.ForMathlib.Order.PosetPolytopeFaces
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          ns=MathEconLib.Order
+          names="$ns.convex_orderPolytope $ns.convex_chainPolytope $ns.idealSumMap_apply
+            $ns.chainToOrder_eq_idealSumMap $ns.isExposed_image_orderToChain
+            $ns.orderToChain_upIndicator $ns.mem_capFace_iff $ns.isExposed_capFace
+            $ns.not_convex_image_capFace $ns.isExposed_image_orderToChain_iff
+            $ns.orderToChain_convexCombination"
+          {
+            echo "import MathEconLibTest.ForMathlib.Order.PosetPolytopeFaces"
+            for n in $names; do echo "#print axioms $n"; done
+          } > /tmp/FaceAudit.lean
+          lake env lean /tmp/FaceAudit.lean | tee face-audit.log
+          lake env leanchecker -v MathEconLib.ForMathlib.Order.PosetPolytopeFaces
+          lake env leanchecker -v MathEconLibTest.ForMathlib.Order.PosetPolytopeFaces
+          NAMES="$names" python3 - <<'PY'
+          import os, re
+          text = open('face-audit.log').read()
+          names = os.environ['NAMES'].split()
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
