@@ -1,0 +1,39 @@
+name: Stochastic reward recentering clean-base replay
+on:
+  push:
+    branches: ['research/stochastic-recenter-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Exact source and two-state client
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.DynamicProgramming.StochasticRecenter
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/StochasticRecenter.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/StochasticRecenter.lean | tee recenter-audit.log
+          lake env leanchecker --verbose MathEconLib.DynamicProgramming.StochasticRecenter
+          lake env leanchecker --verbose MathEconLibTest.DynamicProgramming.StochasticRecenter
+          python3 - <<'PY'
+          import re
+          text=open("recenter-audit.log").read()
+          names=["MathEconLib.DynamicProgramming.StochasticBellman.score_recenter","MathEconLib.DynamicProgramming.StochasticBellman.bellman_recenter","MathEconLib.DynamicProgramming.StochasticBellman.gap_recenter","MathEconLib.DynamicProgramming.StochasticBellman.valueFunction_recenter","MathEconLib.DynamicProgramming.StochasticBellman.recenter_optimum_reward_nonpos","MathEconLib.DynamicProgramming.StochasticBellman.recenter_optimum_reward_zero_iff","MathEconLibTest.recenterBonus_value","MathEconLibTest.recenterBonus_shifted_value","MathEconLibTest.recenterBonus_gap"]
+          for name in names:
+              match=re.search(r"'"+re.escape(name)+r"' depends on axioms: \[([^\]]*)\]",text,re.S)
+              if not match or not {x.strip() for x in match[1].split(",")} <= {"propext","Classical.choice","Quot.sound"}:
+                  if "'"+name+"' does not depend on any axioms" not in text:
+                      raise SystemExit("AXIOM AUDIT FAIL "+name)
+          print("AXIOM AUDIT PASS",len(names))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/DynamicProgramming/StochasticRecenter.lean
