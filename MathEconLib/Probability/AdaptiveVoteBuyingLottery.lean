@@ -63,7 +63,17 @@ def advanceContracts (n : ℕ) (q : Fin (n + 2) → unitInterval) :
 theorem advanceContracts_tails (n : ℕ) (q : Fin (n + 2) → unitInterval) :
     attackExpect (leaderLottery n) (advanceContracts n q) (fun b _ => if b then 0 else 1) =
       ∑ i, ((n : ℝ) + 2)⁻¹ * (q i : ℝ) := by
-  simp [attackExpect, leaderLottery, advanceContracts, FinDist.uniform_pmf]
+  have h0 : ∑ a : Fin (n + 2), (if a = 0 then (0 : ℝ) else if 0 = a then 1 else 0) = 0 :=
+    Finset.sum_eq_zero fun a _ => by
+      split_ifs with ha hb
+      · rfl
+      · exact absurd hb.symm ha
+      · rfl
+  have h1 : ∑ a : Fin (n + 2), (if a = 0 then (0 : ℝ) else if 1 = a then 1 else 0) = 1 := by
+    rw [Finset.sum_eq_single 1 (fun b _ hb => by simp [Ne.symm hb])
+      (fun h => absurd (Finset.mem_univ _) h)]
+    simp
+  simp [attackExpect, leaderLottery, advanceContracts, h0, h1]
 
 /-- **Advance contracts cost `(n + 2) · (1 - ε)`.** If contracts signed before the lottery get
 tails with probability at least `1 - ε`, the expected number of contracts (each paid `1`,
