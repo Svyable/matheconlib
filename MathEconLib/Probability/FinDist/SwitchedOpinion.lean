@@ -134,8 +134,11 @@ private theorem move_le_spread (μ : FinDist I) (P : I → FinDist I) (x : I →
       (Finset.mem_univ i)
   have h' := (mul_le_mul_of_nonneg_right (ha i) (sq_nonneg (x i-(P i).expect x))).trans h
   calc
-    _ = μ.pmf i*(a*(x i-(P i).expect x)^2) := by ring
-    _ ≤ _ := mul_le_mul_of_nonneg_left h' (μ.nonneg i)
+    _ = μ.pmf i*(a*(x i-(P i).expect x)^2) := by
+      simp only [expect_eq_sum,smul_eq_mul]
+      ring
+    _ ≤ _ := by
+      simpa only [expect_eq_sum,smul_eq_mul] using mul_le_mul_of_nonneg_left h' (μ.nonneg i)
 
 private theorem trace_diff (P : ℕ → I → FinDist I) (x : I → ℝ) (t : ℕ) (i : I) :
     opinionTrace P x t i - x i =

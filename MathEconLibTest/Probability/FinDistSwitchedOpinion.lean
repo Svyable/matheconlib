@@ -125,4 +125,43 @@ public theorem sharp_attained :
       opinionMoment fair3 (opinionTrace rows x 2)=(1/4)*opinionMoment fair3 x := by
   norm_num [opinionMoment,fair_expect,trace2]
 
+/-- Deterministic swap transports a locally constant opinion into the
+next locally constant direction; there is no diagonal mass on two rows. -/
+public noncomputable def swap02 (i : Fin 3) : FinDist (Fin 3) :=
+  pure (if i=0 then 2 else if i=2 then 0 else 1)
+
+public noncomputable def noDiagonal (t : ℕ) (i : Fin 3) : FinDist (Fin 3) :=
+  if t=1 then swap02 i else rows t i
+
+public theorem noDiagonal_stationary (t : ℕ) :
+    finMixture fair3 (noDiagonal t) = fair3 := by
+  by_cases ht : t=1
+  · apply FinDist.ext
+    intro i
+    fin_cases i <;> norm_num [noDiagonal,ht,swap02,finMixture_pmf,
+      Fin.sum_univ_succ,fair_pmf,pure_pmf]
+  · simpa [noDiagonal,ht] using stationary_rows t
+
+private theorem swapSpread (x : Fin 3 → ℝ) : opinionSpread fair3 swap02 x=0 := by
+  simp [opinionSpread,swap02,expect_pure,expect_const]
+
+/-- Even with aggregate excitation and a common stationary law, the block
+may do no work if the positive diagonal hypothesis is dropped. -/
+public theorem noDiagonal_gap (x : Fin 3 → ℝ) (hx : fair3.expect x=0) :
+    (1/2)*opinionMoment fair3 x ≤
+      ∑ t ∈ Finset.range 3, opinionSpread fair3 (noDiagonal t) x := by
+  have h1 : rows 2 = rows 1 := by funext i; simp [rows]
+  simpa [Finset.sum_range_succ,noDiagonal,swapSpread,h1] using aggregate_gap x hx
+
+
+public theorem noDiagonal_zero_self : (noDiagonal 1 0).pmf 0=0 := by
+  norm_num [noDiagonal,swap02,pure_pmf]
+
+public theorem noDiagonal_failure :
+    let x : Fin 3 → ℝ := ![1,1,-2]
+    fair3.expect x=0 ∧ 0<opinionMoment fair3 x ∧
+      opinionMoment fair3 (opinionTrace noDiagonal x 3)=opinionMoment fair3 x := by
+  norm_num [opinionMoment,fair_expect,opinionTrace,noDiagonal,rows,swap02,
+    ab_expect,bc_expect,expect_pure]
+
 end MathEconLibTest.SwitchedOpinion

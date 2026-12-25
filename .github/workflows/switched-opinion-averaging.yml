@@ -50,15 +50,19 @@ jobs:
           #print axioms MathEconLibTest.SwitchedOpinion.portable_bound
           #print axioms MathEconLibTest.SwitchedOpinion.sharp_bound
           #print axioms MathEconLibTest.SwitchedOpinion.sharp_attained
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_stationary
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_zero_self
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_failure
           LEAN
           lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
           python3 - <<'PY'
           import re
           rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open('audit.log').read())
-          assert len(rows)==12,rows
+          assert len(rows)==16,rows
           for name,ax in rows:
               assert set(filter(None,map(str.strip,ax.split(',')))) <= {'propext','Classical.choice','Quot.sound'}, (name,ax)
-          print("12 named standard-only audits")
+          print("16 named standard-only audits")
           PY
           python3 - <<'PY'
           from random import Random
