@@ -68,7 +68,8 @@ theorem exists_cap_min_expect (d : FinDist α) (f : α → ℝ) {p : ℝ}
   obtain ⟨w, hw, hopt⟩ := d.exists_mem_partialWeights_bottomMass_eq f ⟨hp.le, hp1⟩
   obtain ⟨hw0, hwd, hws⟩ := mem_partialWeights.1 hw
   let q : FinDist α := ⟨fun x ↦ w x / p, fun x ↦ div_nonneg (hw0 x) hp.le, by
-    rw [Finset.sum_div, hws, div_self hp.ne']⟩
+    change (∑ x, w x / p) = 1
+    rw [← Finset.sum_div, hws, div_self hp.ne']⟩
   have heq : q.expect f = d.bottomMass f p / p := by
     rw [expect_eq_sum, hopt, Finset.sum_div]
     refine Finset.sum_congr rfl fun x _ ↦ ?_
@@ -102,6 +103,17 @@ private theorem event_compl_mass (d : FinDist α) (e : Set α)
       _ = 1 := d.sum_one
   linarith
 
+private theorem probEvent_eq_of_set_eq (d : FinDist α) {A B : Set α}
+    [DecidablePred (· ∈ A)] [DecidablePred (· ∈ B)] (h : A = B) :
+    d.probEvent A = d.probEvent B := by
+  rw [probEvent_eq_sum_ite, probEvent_eq_sum_ite]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  by_cases hx : x ∈ A
+  · have hb : x ∈ B := h ▸ hx
+    simp [hx,hb]
+  · have hb : x ∉ B := fun hh ↦ hx (h.symm ▸ hh)
+    simp [hx,hb]
+
 /-- Bottom mass of a binary payoff: first spend the entire available
 good-event weight, then pay one per unit of residual mass. -/
 theorem bottomMass_indicator_eq (d : FinDist α) (e : Set α)
@@ -127,11 +139,11 @@ theorem bottomMass_indicator_eq (d : FinDist α) (e : Set α)
     simp [probEvent_eq_sum_ite]
   have hu : d.probEvent (Set.univ : Set α) = 1 := by
     rw [probEvent_eq_sum_ite]
-    simpa using d.sum_one
+    simp
   have hc := event_compl_mass d e
   by_cases hsmall : p ≤ 1 - d.probEvent e
-  · have hlo : d.probEvent {x | f x < 0} ≤ p := by rw [hlt0, he]; exact hp
-    have hup : p ≤ d.probEvent {x | f x ≤ 0} := by rw [hle0, hc]; exact hsmall
+  · have hlo : d.probEvent {x | f x < 0} ≤ p := by rw [probEvent_eq_of_set_eq d hlt0, he]; exact hp
+    have hup : p ≤ d.probEvent {x | f x ≤ 0} := by rw [probEvent_eq_of_set_eq d hle0, hc]; exact hsmall
     have h := d.bottomMass_cutoff_eq f hlo hup
     have hf : (fun x ↦ max (0 - f x) 0) = (fun _ ↦ 0) := by
       funext x
@@ -140,9 +152,9 @@ theorem bottomMass_indicator_eq (d : FinDist α) (e : Set α)
     rw [max_eq_left (sub_nonpos.mpr hsmall)]
     simpa using h
   · have hlo : d.probEvent {x | f x < 1} ≤ p := by
-      rw [hlt1, hc]
+      rw [probEvent_eq_of_set_eq d hlt1, hc]
       exact le_of_lt (lt_of_not_ge hsmall)
-    have hup : p ≤ d.probEvent {x | f x ≤ 1} := by rw [hle1, hu]; exact hp1
+    have hup : p ≤ d.probEvent {x | f x ≤ 1} := by rw [probEvent_eq_of_set_eq d hle1, hu]; exact hp1
     have h := d.bottomMass_cutoff_eq f hlo hup
     have hf : (fun x ↦ max (1 - f x) 0) = (fun x ↦ if x ∈ eᶜ then 1 else 0) := by
       funext x
@@ -184,7 +196,9 @@ theorem capped_residual_le_quadratic {δ α : ℝ}
     calc
       _ ≤ (α ^ 2 / (4 * δ)) / (1 - δ) :=
         div_le_div_of_nonneg_right h (sub_nonneg.mpr hδ1.le)
-      _ = _ := by ring
+      _ = _ := by
+        field_simp [hδ0.ne', sub_ne_zero.mpr hδ1.ne.symm]
+        ring
   · rw [cappedEventCoefficient, ite_eq_right hδ, one_mul, div_le_iff₀ (sub_pos.mpr hδ1)]
     apply max_le
     · positivity
@@ -201,8 +215,8 @@ theorem capped_residual_quadratic_attains {δ : ℝ} (hδ0 : 0 < δ) (hδ1 : δ 
   by_cases hδ : δ ≤ 1 / 2
   · refine ⟨2 * δ, by positivity, by linarith, ?_⟩
     rw [cappedEventCoefficient, ite_eq_left hδ, max_eq_right (by linarith : 0 ≤ 2 * δ - δ)]
-    field_simp
-    <;> ring
+    field_simp [hδ0.ne', sub_ne_zero.mpr hδ1.ne.symm]
+    ring
   · refine ⟨1, by norm_num, le_rfl, ?_⟩
     rw [cappedEventCoefficient, ite_eq_right hδ, max_eq_right (sub_nonneg.mpr hδ1.le),
       div_self (sub_ne_zero.mpr hδ1.ne.symm)]
