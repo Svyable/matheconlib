@@ -269,12 +269,6 @@ theorem dictationPlan_shift (rate L price : ℝ) (p : FinDist α) (next : α →
   funext h
   simp only [dictationPlan]
 
-theorem sum_pure_mul (w : α) (f : α → ℝ) : ∑ a, (FinDist.pure w).pmf a * f a = f w := by
-  rw [Finset.sum_eq_single w
-      (fun b _ hb => by rw [FinDist.pure_pmf_of_ne (Ne.symm hb), zero_mul])
-      (fun h => absurd (Finset.mem_univ w) h),
-    FinDist.pure_pmf_self, one_mul]
-
 /-- **The dictating buyer attains the pessimistic value.** Its expected loss, `1` for heads and
 `L` for tails, times `exp (rate · total price paid)`, equals `pessimistValue rate L T`. -/
 theorem dictation_loss_eq (rate L : ℝ) : ∀ T : VoteTree α,
@@ -303,7 +297,7 @@ theorem dictation_loss_eq (rate L : ℝ) : ∀ T : VoteTree α,
       simp only [pessimistValue, dictationPlan]
       split_ifs with hc
       · rw [min_eq_right hc.le]
-        simp [sum_pure_mul, worstNext_eq]
+        simp [worstNext_eq]
       · rw [min_eq_left (not_lt.1 hc)]
         simp
 
@@ -318,14 +312,11 @@ theorem dictation_forces_tails {rate L K : ℝ} (hrate : 0 ≤ rate) (hL : 0 ≤
   have he : 1 ≤ Real.exp (rate * c) := Real.one_le_exp (mul_nonneg hrate hc)
   rcases b with _ | _
   · by_cases hKc : K ≤ c
-    · rw [if_pos (Or.inr hKc), if_neg Bool.false_ne_true]
-      calc (1 : ℝ) ≤ L * Real.exp (rate * K) := hK
-        _ ≤ L * Real.exp (rate * c) := mul_le_mul_of_nonneg_left
-            (Real.exp_le_exp.2 (mul_le_mul_of_nonneg_left hKc hrate)) hL
-    · rw [if_neg (by simp [hKc]), if_neg Bool.false_ne_true]
-      exact mul_nonneg hL (Real.exp_pos _).le
-  · rw [if_pos (Or.inl rfl), if_pos rfl, one_mul]
-    exact he
+    · have h1 : (1 : ℝ) ≤ L * Real.exp (rate * c) := hK.trans (mul_le_mul_of_nonneg_left
+        (Real.exp_le_exp.2 (mul_le_mul_of_nonneg_left hKc hrate)) hL)
+      simpa [hKc] using h1
+    · simpa [hKc] using mul_nonneg hL (Real.exp_pos (rate * c)).le
+  · simpa using he
 
 end Dictation
 
@@ -346,10 +337,10 @@ theorem coe_shareOf {x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ 1) : (shareOf x : ℝ) 
 def ofWeightsOr (w : α → ℝ) (d : FinDist α) : FinDist α :=
   if h : (∀ a, 0 ≤ w a) ∧ ∑ a, w a = 1 then ⟨w, h⟩ else d
 
+omit [Nonempty α] in
 theorem ofWeightsOr_pmf {w : α → ℝ} {d : FinDist α} (h0 : ∀ a, 0 ≤ w a) (h1 : ∑ a, w a = 1)
     (a : α) : (ofWeightsOr w d).pmf a = w a := by
-  unfold ofWeightsOr
-  rw [dif_pos (show (∀ a, 0 ≤ w a) ∧ ∑ a, w a = 1 from ⟨h0, h1⟩)]
+  simp [ofWeightsOr, h0, h1]
 
 /-- The ballot law of a bought voter in the tilt: it moves the shaved-off share `1 - t` of each
 honest probability onto ballots in proportion to how much they raise the value `v` above `t · V`.
@@ -382,11 +373,14 @@ theorem tilt_weight_le {p : FinDist α} {v : α → ℝ} {V t : ℝ} (hV : 0 < V
     have hw0 : ∀ b, 0 ≤ p.pmf b * (v b / V - t) / ((∑ c, p.pmf c * v c) / V - t) := fun b =>
       div_nonneg (mul_nonneg (p.nonneg b) (hgap b)) hD.le
     have hw1 : ∑ b, p.pmf b * (v b / V - t) / ((∑ c, p.pmf c * v c) / V - t) = 1 := by
-      rw [← Finset.sum_div, div_eq_one_iff_eq hD.ne']
+      have hdiv : ∀ (f : α → ℝ) (c : ℝ), ∑ b, f b / c = (∑ b, f b) / c := fun f c => by
+        rw [div_eq_mul_inv, Finset.sum_mul]
+        exact Finset.sum_congr rfl fun b _ => div_eq_mul_inv _ _
+      rw [hdiv, div_eq_one_iff_eq hD.ne']
       calc ∑ b, p.pmf b * (v b / V - t) = ∑ b, (p.pmf b * v b / V - t * p.pmf b) :=
             Finset.sum_congr rfl fun b _ => by ring
         _ = (∑ b, p.pmf b * v b) / V - t * ∑ b, p.pmf b := by
-            rw [Finset.sum_sub_distrib, Finset.sum_div, Finset.mul_sum]
+            rw [Finset.sum_sub_distrib, hdiv, Finset.mul_sum]
         _ = (∑ b, p.pmf b * v b) / V - t := by rw [p.sum_one, mul_one]
     simp only [tiltBallot, ofWeightsOr_pmf hw0 hw1]
     have hk : (1 - t) / ((∑ c, p.pmf c * v c) / V - t) ≤ 1 := (div_le_one hD).2 (by linarith)
@@ -521,18 +515,20 @@ vote with nonnegative prices, for every `ε ∈ (0, 1)` and budget `K > 0`, eith
 gets tails while paying less than `K`, except with probability `ε`, or a buying plan gets heads
 except with probability `ε` and pays at most `2 · ln(1/ε) · W / K` in expectation, where `W` is
 the largest sum of squared prices along a ballot path. -/
-theorem adaptive_buying_dichotomy [Nonempty α] [DecidableEq α] (T : VoteTree α)
+theorem adaptive_buying_dichotomy [Nonempty α] (T : VoteTree α)
     (hT : T.PricesNonneg) {ε K : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) (hK : 0 < K) :
     (∃ β : List α → Purchase α,
         attackExpect T β (fun b c => if b = true ∨ K ≤ c then 1 else 0) ≤ ε) ∨
       (∃ β : List α → Purchase α,
         attackExpect T β (fun b _ => if b then 0 else 1) ≤ ε ∧
           attackExpect T β (fun _ c => c) ≤ 2 * Real.log (1 / ε) * T.sqPriceDepth / K) := by
+  classical
   have hε0' := hε0.ne'
   have hlog : 0 ≤ Real.log (1 / ε) :=
     Real.log_nonneg (by rw [le_div_iff₀ hε0]; linarith)
-  have hexp : Real.exp (Real.log (1 / ε)) = 1 / ε := Real.exp_log (one_div_pos.2 hε0)
-  generalize Real.log (1 / ε) = l at hlog hexp ⊢
+  obtain ⟨l, hl⟩ : ∃ l : ℝ, l = Real.log (1 / ε) := ⟨_, rfl⟩
+  have hexp : Real.exp l = 1 / ε := by rw [hl]; exact Real.exp_log (one_div_pos.2 hε0)
+  rw [← hl] at hlog
   obtain ⟨rate, hrate_def⟩ : ∃ r : ℝ, r = 2 * l / K := ⟨_, rfl⟩
   have hrate : 0 ≤ rate := by
     rw [hrate_def]
@@ -556,14 +552,14 @@ theorem adaptive_buying_dichotomy [Nonempty α] [DecidableEq α] (T : VoteTree �
         _ = ε := by rw [sq, mul_div_assoc, div_self hε0', mul_one]
     · calc _ ≤ rate * T.sqPriceDepth := tilt_cost_le hrate T hT
         _ = 2 * Real.log (1 / ε) * T.sqPriceDepth / K := by
-          rw [hrate_def]
+          rw [hrate_def, hl]
           ring
 
 /-- **Forcing at an `ℓ²` price.** With `K = √(2 · ln(1/ε) · W)`, where `W` is the largest sum of
 squared prices along a ballot path, either a buyer gets tails while paying less than `K` except
 with probability `ε`, or a buyer gets heads except with probability `ε` while paying at most `K`
 in expectation. With unit prices and `n` voters this is `√(2 n ln(1/ε))`. -/
-theorem forcing_at_l2_price [Nonempty α] [DecidableEq α] (T : VoteTree α) (hT : T.PricesNonneg)
+theorem forcing_at_l2_price [Nonempty α] (T : VoteTree α) (hT : T.PricesNonneg)
     {ε : ℝ} (hε0 : 0 < ε) (hε1 : ε < 1) (hW : 0 < T.sqPriceDepth) :
     (∃ β : List α → Purchase α, attackExpect T β
         (fun b c => if b = true ∨ Real.sqrt (2 * Real.log (1 / ε) * T.sqPriceDepth) ≤ c
