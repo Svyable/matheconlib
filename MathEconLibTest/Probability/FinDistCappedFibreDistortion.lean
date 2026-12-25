@@ -44,7 +44,9 @@ theorem sharp_binary_cap :
         1 / 3 ≤ r.probEvent bad := by
   obtain ⟨q, hq, heq, hmin⟩ := fair.exists_cap_min_event bad (δ := 1 / 4)
     (by norm_num) (by norm_num)
-  norm_num [bad_mass] at hq heq hmin
+  have hc : (1 : ℝ) - 1 / 4 = 3 / 4 := by norm_num
+  rw [hc] at hq hmin
+  norm_num [bad_mass] at heq
   refine ⟨q, hq, heq, ?_⟩
   intro r hr
   rw [← heq]
@@ -70,7 +72,9 @@ theorem fibre_example :
       (FinDist.compProd fair q).probEvent {x | x.2 ∈ bad} = 1 / 3 := by
   obtain ⟨q, hq, hfst, heq, _⟩ := fair.exists_capped_fibre_extension
     (fun _ : Fin 2 ↦ fair) (fun _ : Fin 2 ↦ bad) (δ := 1/4) (by norm_num) (by norm_num)
-  norm_num [bad_mass, FinDist.expect_const] at hq heq
+  have hc : (1 : ℝ) - 1 / 4 = 3 / 4 := by norm_num
+  rw [hc] at hq
+  norm_num [bad_mass, FinDist.expect_const] at heq
   exact ⟨q,hq,hfst,heq⟩
 
 end MathEconLibTest.CappedFibreDistortion

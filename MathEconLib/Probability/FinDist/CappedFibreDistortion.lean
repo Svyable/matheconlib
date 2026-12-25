@@ -186,7 +186,7 @@ noncomputable def cappedEventCoefficient (δ : ℝ) : ℝ :=
   if δ ≤ 1 / 2 then 1 / (4 * δ * (1 - δ)) else 1
 
 theorem capped_residual_le_quadratic {δ α : ℝ}
-    (hδ0 : 0 < δ) (hδ1 : δ < 1) (hα0 : 0 ≤ α) (hα1 : α ≤ 1) :
+    (hδ0 : 0 < δ) (hδ1 : δ < 1) (hα1 : α ≤ 1) :
     max 0 (α - δ) / (1 - δ) ≤ cappedEventCoefficient δ * α ^ 2 := by
   by_cases hδ : δ ≤ 1 / 2
   · rw [cappedEventCoefficient, ite_eq_left hδ]
@@ -270,8 +270,7 @@ theorem exists_capped_fibre_extension [DecidableEq α] (μ : FinDist α)
         μ.expect (fun a ↦ cappedEventCoefficient δ * ((κ a).probEvent (E a)) ^ 2) :=
       μ.expect_mono _ _ (fun a ↦ by
         rw [heq a]
-        exact capped_residual_le_quadratic hδ0 hδ1
-          ((κ a).probEvent_nonneg (E a)) ((κ a).probEvent_le_one (E a)))
+        exact capped_residual_le_quadratic hδ0 hδ1 ((κ a).probEvent_le_one (E a)))
     have hs : μ.expect (fun a ↦ cappedEventCoefficient δ * ((κ a).probEvent (E a)) ^ 2) =
         cappedEventCoefficient δ * μ.expect (fun a ↦ ((κ a).probEvent (E a)) ^ 2) := by
       change μ.expect (cappedEventCoefficient δ •
