@@ -1,0 +1,37 @@
+name: EFX finite reduction clean-base replay
+on:
+  push:
+    branches: ['research/efx-clean-base-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Exact source and public-import audit
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.FairDivision.EFX
+          lake env lean -DwarningAsError=true MathEconLib/FairDivision/EFX.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/FairDivision/EFX.lean | tee efx-audit.log
+          lake env leanchecker --verbose MathEconLib.FairDivision.EFX
+          python3 - <<'PY'
+          import re
+          text=open("efx-audit.log").read()
+          names=["MathEconLib.FairDivision.tickets_bounds","MathEconLib.FairDivision.tickets_lt","MathEconLib.FairDivision.eventually_strict","MathEconLib.FairDivision.IsEFX.of_refinement","MathEconLib.FairDivision.exists_ticket_profile","MathEconLib.FairDivision.completeEFX_iff_positive_nat","MathEconLib.FairDivision.exists_uniform_bound","MathEconLib.FairDivision.completeEFX_finite_test"]
+          for name in names:
+              match=re.search(r"'"+re.escape(name)+r"' depends on axioms: \[([^\]]*)\]",text,re.S)
+              if not match or not {x.strip() for x in match[1].split(",")} <= {"propext","Classical.choice","Quot.sound"}:
+                  raise SystemExit("AXIOM AUDIT FAIL "+name)
+          print("AXIOM AUDIT PASS",len(names))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/FairDivision/EFX.lean
