@@ -112,7 +112,8 @@ theorem towerLaw_map_key (d : FinDist α) (key : α → γ) (κ : γ → FinDist
   | succ k ih =>
     change (compProd (d.towerLaw key κ k) (fun x ↦ κ (key (CopyTower.root k x)))).map
       (fun x ↦ key (CopyTower.root k x.1)) = _
-    rw [compProd_map_base, ih]
+    exact (compProd_map_base (d.towerLaw key κ k)
+      (fun x ↦ κ (key (CopyTower.root k x))) (fun x ↦ key (CopyTower.root k x))).trans ih
 
 /-- Each copy adds the same mean row entropy, without a horizon loss. -/
 theorem shannon_towerLaw (d : FinDist α) (key : α → γ) (κ : γ → FinDist β)
@@ -142,7 +143,7 @@ theorem towerLaw_map_root [DecidableEq α] (d : FinDist α) (key : α → γ)
   | zero =>
     ext x
     rw [map_apply, Finset.sum_filter]
-    simp [towerLaw, CopyTower.root]
+    simp [towerLaw, CopyTower.root, Finset.sum_ite_eq']
   | succ k ih =>
     change (compProd (d.towerLaw key κ k) (fun x ↦ κ (key (CopyTower.root k x)))).map
       (fun x ↦ CopyTower.root k x.1) = _
@@ -170,7 +171,9 @@ theorem towerLaw_map_project (d : FinDist α) (key : α → γ) (κ : γ → Fin
         fun x ↦ κ (key' (CopyTower.root k (CopyTower.project f k x))) := by
       funext x
       rw [CopyTower.root_project, hkey]
-    rw [hrow, compProd_map_key, ih]
+    rw [hrow]
+    exact (compProd_map_key (d.towerLaw key κ k) (CopyTower.project f k)
+      (fun x ↦ κ (key' (CopyTower.root k x)))).trans (by rw [ih])
 
 end Project
 
