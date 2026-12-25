@@ -28,7 +28,7 @@ namespace MathEconLib.Probability.FinDist.Examples.InformationRepair
 variable {I G : Type*} (label : I → G) (earn net : I → ℝ) (line rate : ℝ)
 
 /-- A nonnegative group payment guarantees the income floor and each required earnings gain. -/
-def Feasible (pay : G → ℝ) : Prop :=
+@[expose] def Feasible (pay : G → ℝ) : Prop :=
   (∀ g, 0 ≤ pay g) ∧ (∀ i, line ≤ net i + pay (label i)) ∧
     ∀ i j, earn i ≤ earn j →
       net i + pay (label i) + rate * (earn j - earn i) ≤ net j + pay (label j)
