@@ -72,6 +72,7 @@ public import MathEconLib.FairDivision.Indivisible.Fairness
 public import MathEconLib.FairDivision.Indivisible.PickingSequence
 public import MathEconLib.FairDivision.Indivisible.PrefixResidual
 public import MathEconLib.FairDivision.Indivisible.RoundRobin
+public import MathEconLib.FairDivision.Indivisible.WeightedPrefixResidual
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.Analysis.Convex.Hinge
 public import MathEconLib.ForMathlib.ApproximateSelection
