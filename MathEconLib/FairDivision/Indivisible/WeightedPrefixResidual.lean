@@ -32,13 +32,18 @@ private def finitePrefix {m : ℕ} (p : Fin m → Prop) [DecidablePred p] (n : �
     Finset (Fin m) :=
   Finset.univ.filter fun t ↦ (t : ℕ) < n ∧ p t
 
+private theorem mem_finitePrefix {m : ℕ} (p : Fin m → Prop) [DecidablePred p]
+    (n : ℕ) (t : Fin m) : t ∈ finitePrefix p n ↔ (t : ℕ) < n ∧ p t := by
+  change t ∈ Finset.univ.filter (fun u : Fin m ↦ (u : ℕ) < n ∧ p u) ↔ _
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+
 private theorem finitePrefix_succ {m : ℕ} (p : Fin m → Prop) [DecidablePred p]
     (n : ℕ) (hn : n < m) :
     finitePrefix p (n + 1) =
       if p ⟨n, hn⟩ then insert ⟨n, hn⟩ (finitePrefix p n) else finitePrefix p n := by
   let t : Fin m := ⟨n, hn⟩
   by_cases h : p t
-  · rw [show p ⟨n,hn⟩ from h, ite_true] -- replaced below
+  · rw [ite_eq_left h]
     ext u
     simp only [finitePrefix, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert]
     constructor
@@ -54,7 +59,10 @@ private theorem finitePrefix_succ {m : ℕ} (p : Fin m → Prop) [DecidablePred 
     simp only [finitePrefix, Finset.mem_filter, Finset.mem_univ, true_and]
     constructor
     · intro hu
-      have hne : (u : ℕ) ≠ n := fun he ↦ h (Fin.ext he ▸ hu.2)
+      have hne : (u : ℕ) ≠ n := by
+        intro he
+        have heq : u = t := Fin.ext he
+        exact h (heq ▸ hu.2)
       exact ⟨by omega, hu.2⟩
     · intro hu
       exact ⟨by omega, hu.2⟩
@@ -85,7 +93,7 @@ private def earlyDrop {m : ℕ} {I : Type*} [DecidableEq I]
 private theorem mem_earlyDrop {m : ℕ} {I : Type*} [DecidableEq I]
     (turn : Fin m → I) (j : I) (k : ℕ) (t : Fin m) :
     t ∈ earlyDrop turn j k ↔ dropPred turn j k t := by
-  simp [earlyDrop, finitePrefix, t.isLt]
+  simp [earlyDrop, finitePrefix]
 
 private theorem dropPrefix_card {m : ℕ} {I : Type*} [DecidableEq I]
     (turn : Fin m → I) (j : I) (k : ℕ) (n : ℕ) (hn : n ≤ m) :
@@ -126,8 +134,7 @@ private theorem keepPrefix_card {m : ℕ} {I : Type*} [DecidableEq I]
   have hEq : finitePrefix (fun t ↦ turn t = j ∧ t ∉ earlyDrop turn j k) n =
       finitePrefix (fun t ↦ turn t = j) n \ finitePrefix (dropPred turn j k) n := by
     ext t
-    simp only [finitePrefix, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_sdiff,
-      mem_earlyDrop, dropPred]
+    rw [mem_finitePrefix, Finset.mem_sdiff, mem_finitePrefix, mem_finitePrefix, mem_earlyDrop]
     constructor
     · rintro ⟨ht, hj, hnD⟩
       exact ⟨⟨ht, hj⟩, fun hd ↦ hnD hd.2⟩
@@ -135,8 +142,8 @@ private theorem keepPrefix_card {m : ℕ} {I : Type*} [DecidableEq I]
       exact ⟨ht, hj, fun hd ↦ hnD ⟨ht, hd⟩⟩
   have hSub : finitePrefix (dropPred turn j k) n ⊆ finitePrefix (fun t ↦ turn t = j) n := by
     intro t ht
-    simp only [finitePrefix, Finset.mem_filter, Finset.mem_univ, true_and, dropPred] at ht ⊢
-    exact ⟨ht.1, ht.2.1⟩
+    have ht' := (mem_finitePrefix _ _ _).mp ht
+    exact (mem_finitePrefix _ _ _).mpr ⟨ht'.1, ht'.2.1⟩
   rw [hEq, Finset.card_sdiff_of_subset hSub, dropPrefix_card turn j k n hn]
   change prefixTurnCount turn j n - min k (prefixTurnCount turn j n) =
     prefixTurnCount turn j n - k
@@ -183,8 +190,242 @@ theorem sum_mul_le_of_signedPrefix {m : ℕ} (c y : Fin m → ℝ) {M B : ℝ}
         linarith
     rw [Fin.sum_univ_succ]
     calc
-      _ ≤ c 0 * y 0 + (M - c 0) * y 0 := add_le_add_left ht _
+      _ ≤ c 0 * y 0 + (M - c 0) * y 0 := add_le_add le_rfl ht
       _ = M * y 0 := by ring
       _ ≤ M * B := mul_le_mul_of_nonneg_left (hBound 0).2 hM
+
+
+variable {I Good : Type*} [DecidableEq I] [DecidableEq Good]
+variable {G : Finset Good} {w : I → Good → ℝ} {turn : Fin G.card → I}
+
+/-- Weighted prefix excess after the first k turns of j are removed. -/
+noncomputable def weightedPrefixGap {m : ℕ} (turn : Fin m → I) (i j : I) (wi wj : ℝ)
+    (k n : ℕ) : ℝ :=
+  max 0 ((↑(prefixTurnCount turn j n - k) : ℝ) / wj - prefixTurnCount turn i n / wi)
+
+/-- The maximum positive weighted prefix excess, including the empty prefix. -/
+noncomputable def weightedPrefixResidual {m : ℕ} (turn : Fin m → I) (i j : I) (wi wj : ℝ)
+    (k : ℕ) : ℝ := by
+  classical
+  exact ((Finset.range (m + 1)).image (weightedPrefixGap turn i j wi wj k)).max'
+    (by exact ⟨_, Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (Nat.zero_lt_succ m), rfl⟩⟩)
+
+/-- Each prefix excess is bounded by the maximal positive excess. -/
+theorem weightedPrefixGap_le_residual {m : ℕ} (turn : Fin m → I) (i j : I) (wi wj : ℝ)
+    (k n : ℕ) (hn : n ≤ m) : weightedPrefixGap turn i j wi wj k n ≤
+      weightedPrefixResidual turn i j wi wj k := by
+  classical
+  unfold weightedPrefixResidual
+  exact Finset.le_max' _ _ (Finset.mem_image.mpr ⟨n, Finset.mem_range.mpr (by omega), rfl⟩)
+
+/-- A prefix attaining the maximum exists. -/
+theorem exists_weightedPrefixResidual_eq {m : ℕ} (turn : Fin m → I) (i j : I) (wi wj : ℝ)
+    (k : ℕ) : ∃ n ≤ m, weightedPrefixGap turn i j wi wj k n =
+      weightedPrefixResidual turn i j wi wj k := by
+  classical
+  have hmem : weightedPrefixResidual turn i j wi wj k ∈
+      (Finset.range (m + 1)).image (weightedPrefixGap turn i j wi wj k) := by
+    unfold weightedPrefixResidual
+    exact Finset.max'_mem _ _
+  obtain ⟨n, hn, he⟩ := Finset.mem_image.mp hmem
+  exact ⟨n, by have := Finset.mem_range.mp hn; omega, he⟩
+
+/-- Nonnegativity holds even when no goods have been picked. -/
+theorem weightedPrefixResidual_nonneg {m : ℕ} (turn : Fin m → I) (i j : I) (wi wj : ℝ)
+    (k : ℕ) : 0 ≤ weightedPrefixResidual turn i j wi wj k :=
+  (le_max_left _ _).trans (weightedPrefixGap_le_residual turn i j wi wj k 0 (Nat.zero_le _))
+
+/-- The weighted prefix residual bounds normalized envy for all greedy tie policies.
+Delete the earliest k turns of j. The suffix envelope is exact at i-turns and dominates
+the chosen goods' values at j-turns. Its nonincreasing values price the signed prefix ledger. -/
+theorem GreedyTrace.exists_weighted_removal_residual_le (τ : GreedyTrace G w turn)
+    (hw : NonnegOn G w) (hu : ∀ a g, g ∈ G → w a g ≤ 1)
+    (i j : I) {wi wj : ℝ} (hwj : 0 < wj) (k : ℕ) :
+    ∃ R ⊆ bundle τ.alloc j, R.card ≤ k ∧
+      max 0 (bundleValue w i (bundle τ.alloc j \ R) / wj -
+        bundleValue w i (bundle τ.alloc i) / wi) ≤ weightedPrefixResidual turn i j wi wj k := by
+  classical
+  let D := earlyDrop turn j k
+  let picks (a : I) := Finset.univ.filter fun t ↦ turn t = a
+  let J := picks j \ D
+  let v := τ.pick.toEmbedding.trans (Function.Embedding.subtype (· ∈ G))
+  let z (t : Fin G.card) := w i (τ.pick t)
+  have hD : D ⊆ picks j := by
+    intro t ht
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, ((mem_earlyDrop turn j k t).mp ht).1⟩
+  have hDcard : D.card ≤ k := earlyDrop_card_le turn j k
+  have hR : D.map v ⊆ bundle τ.alloc j := by
+    rw [τ.bundle_alloc]
+    exact Finset.map_subset_map.mpr hD
+  have hMap : bundle τ.alloc j \ D.map v = J.map v := by
+    rw [τ.bundle_alloc]
+    ext g
+    simp only [Finset.mem_sdiff, Finset.mem_map]
+    constructor
+    · rintro ⟨⟨t, ht, rfl⟩, hn⟩
+      exact ⟨t, Finset.mem_sdiff.mpr ⟨ht, fun h ↦ hn ⟨t, h, rfl⟩⟩, rfl⟩
+    · rintro ⟨t, ht, rfl⟩
+      have ht' := Finset.mem_sdiff.mp ht
+      refine ⟨⟨t, ht'.1, rfl⟩, ?_⟩
+      rintro ⟨u, hu, he⟩
+      exact ht'.2 ((v.injective he) ▸ hu)
+  let later (t : Fin G.card) := (Finset.univ.filter fun u ↦ t ≤ u).image z
+  have laterNonempty (t : Fin G.card) : (later t).Nonempty :=
+    ⟨z t, Finset.mem_image.mpr ⟨t, Finset.mem_filter.mpr ⟨Finset.mem_univ _, le_rfl⟩, rfl⟩⟩
+  let y (t : Fin G.card) := (later t).max' (laterNonempty t)
+  have yMem (t : Fin G.card) : y t ∈ later t := Finset.max'_mem _ _
+  have zLe (t : Fin G.card) : z t ≤ y t :=
+    Finset.le_max' _ _ (Finset.mem_image.mpr ⟨t, Finset.mem_filter.mpr
+      ⟨Finset.mem_univ _, le_rfl⟩, rfl⟩)
+  have yMono : Antitone y := by
+    intro a b hab
+    obtain ⟨u, hu, he⟩ := Finset.mem_image.mp (yMem b)
+    exact Finset.le_max' _ _ (Finset.mem_image.mpr ⟨u,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, hab.trans (Finset.mem_filter.mp hu).2⟩, he⟩)
+  have yBound (t : Fin G.card) : 0 ≤ y t ∧ y t ≤ 1 := by
+    obtain ⟨u, _, he⟩ := Finset.mem_image.mp (yMem t)
+    exact ⟨(hw i _ (τ.pick t).2).trans (zLe t), he ▸ hu i _ (τ.pick u).2⟩
+  have iExact (t : Fin G.card) (ht : turn t = i) : z t = y t := by
+    obtain ⟨u, hu, he⟩ := Finset.mem_image.mp (yMem t)
+    apply le_antisymm (zLe t)
+    rw [← he]
+    exact ht ▸ τ.greedy (Finset.mem_filter.mp hu).2
+  let c (t : Fin G.card) :=
+    (if turn t = j ∧ t ∉ D then 1 / wj else 0) -
+      (if turn t = i then 1 / wi else 0)
+  have hc (n : ℕ) (hn : n ≤ G.card) :
+      signedPrefix c n ≤ weightedPrefixResidual turn i j wi wj k := by
+    let A := Finset.univ.filter fun t : Fin G.card ↦ (t : ℕ) < n
+    have hJsum : (∑ t ∈ A, if turn t = j ∧ t ∉ D then 1 / wj else 0) =
+        (↑(prefixTurnCount turn j n - k) : ℝ) / wj := by
+      rw [← Finset.sum_filter]
+      have he : A.filter (fun t ↦ turn t = j ∧ t ∉ D) =
+          finitePrefix (fun t ↦ turn t = j ∧ t ∉ earlyDrop turn j k) n := by
+        ext t
+        simp [A, D, finitePrefix, and_assoc]
+      rw [he, Finset.sum_const, keepPrefix_card turn j k n hn]
+      simp [nsmul_eq_mul, div_eq_mul_inv]
+    have hIsum : (∑ t ∈ A, if turn t = i then 1 / wi else 0) =
+        (↑(prefixTurnCount turn i n) : ℝ) / wi := by
+      rw [← Finset.sum_filter, Finset.sum_const]
+      rw [show (A.filter (fun t ↦ turn t = i)).card = prefixTurnCount turn i n by
+        simp [A, prefixTurnCount, Finset.filter_filter]]
+      simp [nsmul_eq_mul, div_eq_mul_inv]
+    change (∑ t ∈ A, c t) ≤ _
+    simp only [c, Finset.sum_sub_distrib]
+    rw [hJsum, hIsum]
+    exact (le_max_right _ _).trans (weightedPrefixGap_le_residual turn i j wi wj k n hn)
+  have hM := weightedPrefixResidual_nonneg turn i j wi wj k
+  have hSum := sum_mul_le_of_signedPrefix c y hM zero_le_one yMono yBound hc
+  rw [mul_one] at hSum
+  have hJVal : bundleValue w i (bundle τ.alloc j \ D.map v) ≤ ∑ t ∈ J, y t := by
+    rw [hMap, bundleValue, Finset.sum_map]
+    exact Finset.sum_le_sum fun t _ ↦ zLe t
+  have hIVal : bundleValue w i (bundle τ.alloc i) = ∑ t ∈ picks i, y t := by
+    rw [τ.bundle_alloc, bundleValue, Finset.sum_map]
+    exact Finset.sum_congr rfl (fun t ht ↦ iExact t (Finset.mem_filter.mp ht).2)
+  have hCoeffJ : (∑ t : Fin G.card, (if turn t = j ∧ t ∉ D then 1 / wj else 0) * y t) =
+      (∑ t ∈ J, y t) / wj := by
+    simp only [ite_mul, zero_mul]
+    rw [← Finset.sum_filter]
+    have he : (Finset.univ.filter fun t ↦ turn t = j ∧ t ∉ D) = J := by
+      ext t
+      simp [J, picks]
+    rw [he, ← Finset.mul_sum]
+    ring
+  have hCoeffI : (∑ t : Fin G.card, (if turn t = i then 1 / wi else 0) * y t) =
+      (∑ t ∈ picks i, y t) / wi := by
+    simp only [ite_mul, zero_mul]
+    rw [← Finset.sum_filter, ← Finset.mul_sum]
+    change 1 / wi * (∑ t ∈ picks i, y t) = _
+    ring
+  simp only [c, sub_mul, Finset.sum_sub_distrib] at hSum
+  rw [hCoeffJ, hCoeffI] at hSum
+  refine ⟨D.map v, hR, by simpa using hDcard, max_le hM ?_⟩
+  rw [hIVal]
+  exact (sub_le_sub_right (div_le_div_of_nonneg_right hJVal hwj.le) _).trans hSum
+
+/-- At a common binary valuation, every removal on every greedy trace retains at least
+the weighted prefix excess at the chosen cutoff. -/
+theorem GreedyTrace.marked_weighted_residual_ge (i j : I) {wi wj : ℝ}
+    (hwj : 0 < wj) (k : ℕ) {H : Finset Good} (hH : H ⊆ G)
+    (τ : GreedyTrace G (markedWeight (I := I) H) turn) {R : Finset Good}
+    (hR : R ⊆ bundle τ.alloc j) (hk : R.card ≤ k) :
+    weightedPrefixGap turn i j wi wj k H.card ≤
+      max 0 (bundleValue (markedWeight H) i (bundle τ.alloc j \ R) / wj -
+        bundleValue (markedWeight H) i (bundle τ.alloc i) / wi) := by
+  have hs : bundleValue (markedWeight H) i (bundle τ.alloc j \ R) +
+      bundleValue (markedWeight H) i R =
+      bundleValue (markedWeight H) i (bundle τ.alloc j) := by
+    unfold bundleValue
+    exact Finset.sum_sdiff hR
+  have hb : bundleValue (markedWeight H) i R ≤ (R.card : ℝ) := by
+    unfold bundleValue
+    calc
+      _ ≤ ∑ _ ∈ R, (1 : ℝ) := Finset.sum_le_sum (fun g _ ↦ by
+        simp only [markedWeight]
+        split <;> norm_num)
+      _ = _ := by simp
+  have hk' : (R.card : ℝ) ≤ k := by exact_mod_cast hk
+  rw [τ.bundleValue_marked_eq_prefixTurnCount hH i j] at hs
+  have hRemain : (↑(prefixTurnCount turn j H.card - k) : ℝ) ≤
+      bundleValue (markedWeight H) i (bundle τ.alloc j \ R) := by
+    by_cases h : prefixTurnCount turn j H.card ≤ k
+    · rw [Nat.sub_eq_zero_of_le h, Nat.cast_zero]
+      unfold bundleValue
+      exact Finset.sum_nonneg fun g _ ↦ by
+        simp only [markedWeight]
+        split <;> norm_num
+    · rw [Nat.cast_sub (le_of_lt (lt_of_not_ge h))]
+      linarith
+  unfold weightedPrefixGap
+  rw [τ.bundleValue_marked_eq_prefixTurnCount hH i i]
+  exact max_le_max le_rfl (sub_le_sub_right (div_le_div_of_nonneg_right hRemain hwj.le) _)
+
+/-- Exact weighted universal positive envy threshold for any deletion budget.
+The upper certificate and common binary attaining valuations both quantify over
+arbitrary greedy tie policies. The two entitlements are strictly positive. -/
+theorem weightedPrefixResidual_le_iff_universal (i j : I) {wi wj : ℝ}
+    (_hwi : 0 < wi) (hwj : 0 < wj) (k : ℕ) {q : ℝ} :
+    weightedPrefixResidual turn i j wi wj k ≤ q ↔
+      ∀ w : I → Good → ℝ, NonnegOn G w → (∀ a g, g ∈ G → w a g ≤ 1) →
+        ∀ τ : GreedyTrace G w turn, ∃ R ⊆ bundle τ.alloc j, R.card ≤ k ∧
+          max 0 (bundleValue w i (bundle τ.alloc j \ R) / wj -
+            bundleValue w i (bundle τ.alloc i) / wi) ≤ q := by
+  constructor
+  · intro h w hw hu τ
+    obtain ⟨R, hR, hk, hV⟩ := τ.exists_weighted_removal_residual_le hw hu i j hwj k
+    exact ⟨R, hR, hk, hV.trans h⟩
+  · intro h
+    obtain ⟨t, ht, hmax⟩ := exists_weightedPrefixResidual_eq turn i j wi wj k
+    obtain ⟨H, hHG, hHcard⟩ := Finset.exists_subset_card_eq ht
+    have hNonneg : NonnegOn G (markedWeight (I := I) H) := by
+      intro a g hg
+      simp only [markedWeight]
+      split <;> norm_num
+    have hUpper : ∀ (a : I) g, g ∈ G → markedWeight H a g ≤ 1 := by
+      intro a g hg
+      simp only [markedWeight]
+      split <;> norm_num
+    obtain ⟨τ⟩ := nonempty_greedyTrace G (markedWeight (I := I) H) turn
+    obtain ⟨R, hR, hk, hV⟩ := h _ hNonneg hUpper τ
+    have hge := GreedyTrace.marked_weighted_residual_ge (wi := wi) i j hwj k hHG τ hR hk
+    rw [hHcard, hmax] at hge
+    exact hge.trans hV
+
+/-- Equal unit entitlements recover the previously certified unweighted residual.
+This is a composition of the two universal guarantees, not a new counting proof. -/
+theorem weightedPrefixResidual_one (i j : I) (k : ℕ) :
+    weightedPrefixResidual turn i j 1 1 k = (↑(prefixDeficit turn i j - k) : ℝ) := by
+  apply le_antisymm
+  · apply (weightedPrefixResidual_le_iff_universal (turn := turn) i j zero_lt_one zero_lt_one k).mpr
+    intro w hw hu τ
+    obtain ⟨R, hR, hk, hV⟩ := τ.exists_removal_residual_le hw hu i j k
+    exact ⟨R, hR, hk, by simpa only [div_one] using hV⟩
+  · apply (prefixResidual_le_iff_universal (turn := turn) i j k).mpr
+    intro w hw hu τ
+    obtain ⟨R, hR, hk, hV⟩ := τ.exists_weighted_removal_residual_le
+      hw hu i j (wi := 1) (wj := 1) zero_lt_one k
+    exact ⟨R, hR, hk, by simpa only [div_one] using hV⟩
 
 end MathEconLib.FairDivision
