@@ -48,7 +48,9 @@ import MathEconLibTest.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 import MathEconLibTest.DynamicProgramming.Shapley
 import MathEconLibTest.DynamicProgramming.ShapleyMatchingPennies
 import MathEconLibTest.Econometrics.BoundedExclusion
+import MathEconLibTest.FairDivision.Compression
 import MathEconLibTest.FairDivision.EFX
+import MathEconLibTest.FairDivision.ExactRanking
 import MathEconLibTest.Finance.FTAPConditionalSelectionAxioms
 import MathEconLibTest.ForMathlib.Berge
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential

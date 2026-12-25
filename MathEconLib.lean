@@ -65,7 +65,9 @@ public import MathEconLib.DynamicProgramming.BellmanInformationOrder
 public import MathEconLib.DynamicProgramming.BellmanOperator
 public import MathEconLib.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 public import MathEconLib.DynamicProgramming.Shapley
+public import MathEconLib.FairDivision.Compression
 public import MathEconLib.FairDivision.EFX
+public import MathEconLib.FairDivision.ExactRanking
 public import MathEconLib.Finance.FTAPConditionalSelection
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
 public import MathEconLib.ForMathlib.ApproximateSelection
