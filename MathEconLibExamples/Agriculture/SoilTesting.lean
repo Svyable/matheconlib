@@ -63,16 +63,16 @@ private theorem best (f : Bool → ℝ) :
   · exact max_le (Finset.le_sup' f (Finset.mem_univ false))
       (Finset.le_sup' f (Finset.mem_univ true))
 
-/-- The best uniform plan uses the higher rate, earning twenty dollars per acre. -/
+/-- The best uniform plan uses the higher rate, earning sixteen dollars per acre. -/
 theorem uniform_value :
-    decisionValue FinDist.uniform (fun _ => FinDist.pure ()) profit = 20 := by
+    decisionValue FinDist.uniform (fun _ => FinDist.pure ()) profit = 16 := by
   rw [decisionValue, Fintype.sum_unique, best]
   norm_num [signalPayoff, Fintype.sum_bool, FinDist.uniform_pmf, Fintype.card_bool,
     FinDist.pure_pmf, profit, Fertilizer.net, max_def]
 
 private theorem score (q : unitInterval) (y a : Bool) :
     signalPayoff FinDist.uniform (test q) profit y a =
-      if a then (if y then 6 + 8 * (q : ℝ) else 14 - 8 * (q : ℝ)) else 6 := by
+      if a then (if y then 4 + 8 * (q : ℝ) else 12 - 8 * (q : ℝ)) else 6 := by
   cases y <;> cases a <;>
     simp only [signalPayoff, Fintype.sum_bool, FinDist.uniform_pmf, Fintype.card_bool,
       test, FinDist.mixture_pmf, FinDist.pure_pmf, profit, Fertilizer.net] <;>
@@ -83,12 +83,12 @@ theorem premium_eq (q : unitInterval) (hq : 1 / 2 ≤ (q : ℝ)) :
     premium FinDist.uniform (test q) profit = max 0 (8 * (q : ℝ) - 6) := by
   rw [premium, uniform_value]
   simp only [decisionValue, Fintype.sum_bool, best, score, ↓reduceIte, Bool.false_eq_true]
-  rw [max_eq_right (show (6 : ℝ) ≤ 6 + 8 * (q : ℝ) by linarith)]
+  rw [max_eq_right (show (6 : ℝ) ≤ 4 + 8 * (q : ℝ) by linarith)]
   rcases le_total (q : ℝ) (3 / 4) with h | h
-  · rw [max_eq_right (show (6 : ℝ) ≤ 14 - 8 * (q : ℝ) by linarith),
+  · rw [max_eq_right (show (6 : ℝ) ≤ 12 - 8 * (q : ℝ) by linarith),
       max_eq_left (show 8 * (q : ℝ) - 6 ≤ 0 by linarith)]
     ring
-  · rw [max_eq_left (show 14 - 8 * (q : ℝ) ≤ 6 by linarith),
+  · rw [max_eq_left (show 12 - 8 * (q : ℝ) ≤ 6 by linarith),
       max_eq_right (show 0 ≤ 8 * (q : ℝ) - 6 by linarith)]
     ring
 
@@ -153,5 +153,27 @@ theorem map_comparison :
     norm_num [lab, max_def]
   · rw [premium_eq coarse (by norm_num [coarse])]
     norm_num [coarse, max_def]
+
+/-- Even perfect classification cannot justify spending more than two dollars
+per acre under this soil mix and response table. -/
+theorem perfect_ceiling {Y : Type*} [Fintype Y] (P : Bool → FinDist Y) :
+    premium FinDist.uniform P profit ≤ 2 := by
+  have h := decisionValue_le_perfect FinDist.uniform P profit
+  have hp : decisionValue FinDist.uniform (fun θ => FinDist.pure θ) profit = 18 := by
+    simp only [decisionValue, Fintype.sum_bool, best]
+    norm_num [signalPayoff, Fintype.sum_bool, FinDist.uniform_pmf, Fintype.card_bool,
+      FinDist.pure_pmf, profit, Fertilizer.net, max_def]
+  rw [premium, uniform_value]
+  linarith only [h, hp]
+
+/-- When three quarters of acres are deficient, the same lab report is worth
+nothing. Even after a negative report, applying two increments still pays. -/
+theorem prevalence_matters :
+    premium (FinDist.mixture coarse (FinDist.pure true) (FinDist.pure false))
+      (test lab) profit = 0 := by
+  unfold premium
+  simp only [decisionValue, Fintype.sum_bool, Fintype.sum_unique, best]
+  norm_num [signalPayoff, Fintype.sum_bool, FinDist.mixture_pmf, FinDist.pure_pmf,
+    test, lab, coarse, profit, Fertilizer.net, max_def]
 
 end MathEconLib.Examples.SoilTesting
