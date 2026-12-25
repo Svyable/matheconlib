@@ -190,7 +190,8 @@ theorem exists_drop_injOn_turn_le {m : ℕ} {I : Type*} [DecidableEq I]
     unfold prefixTurnCount
     congr 1
     ext s
-    rw [memThrough, Finset.mem_filter, Finset.mem_univ, true_and]
+    rw [memThrough, Finset.mem_filter]
+    simp only [Finset.mem_univ, true_and]
     exact and_congr (by change (s : ℕ) ≤ (t : ℕ) ↔ _; omega) Iff.rfl
   let rank (t : Fin m) := (through j t).card
   have posRank {t : Fin m} (ht : turn t = j) : 0 < rank t :=
