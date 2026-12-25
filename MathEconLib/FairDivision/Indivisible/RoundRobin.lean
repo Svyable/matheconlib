@@ -300,7 +300,7 @@ theorem marked_pick_iff {H : Finset Good} (hH : H ⊆ G)
     by_contra ha
     have ha' : (τ.pick a : Good) ∉ H := fun hh ↦ ha (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hh⟩)
     have hg := τ.greedy hab
-    simp only [markedWeight, if_pos hb', if_neg ha'] at hg
+    simp only [markedWeight, ite_eq_left hb', ite_eq_right ha'] at hg
     exact (not_le_of_gt (zero_lt_one : (0 : ℝ) < 1)) hg
   have hmem : s ∈ P ↔ (τ.pick s : Good) ∈ H := by simp [P]
   rw [← hmem]
