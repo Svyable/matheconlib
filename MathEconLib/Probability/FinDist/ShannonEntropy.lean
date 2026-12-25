@@ -247,7 +247,6 @@ theorem shannon_map_lt_of_merge (d : FinDist α) (f : α → β) {a₁ a₂ : α
       Finset.mem_erase.2 ⟨hne.symm, Finset.mem_filter.2 ⟨Finset.mem_univ _, hf.symm⟩⟩
     rw [← Finset.add_sum_erase s (fun a ↦ d a) ha₁,
       ← Finset.add_sum_erase s (fun a ↦ Real.negMulLog (d a)) ha₁]
-    try dsimp only
     have hp₁ : 0 < d a₁ := (mem_support d).1 h₁
     have hrest : 0 < ∑ a ∈ s.erase a₁, d a :=
       lt_of_lt_of_le ((mem_support d).1 h₂)
