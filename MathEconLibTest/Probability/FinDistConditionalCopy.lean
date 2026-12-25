@@ -61,7 +61,7 @@ theorem entropy_copy_no_gain : FinDist.shannon reports = FinDist.shannon fair :=
   rw [reports, FinDist.shannon_copyGiven]
   have h₁ : fair.map id = fair := by
     ext x
-    rw [FinDist.map_apply]
+    rw [FinDist.map_apply, Finset.sum_filter]
     simp
   have h₂ : FinDist.shannon (fair.map (fun x ↦ (id x, id x))) = FinDist.shannon fair :=
     FinDist.shannon_map_of_injOn fair (fun x ↦ (id x,id x))

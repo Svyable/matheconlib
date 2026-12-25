@@ -59,7 +59,7 @@ theorem map_key_mul_conditionalValue (d : FinDist α) (key : α → γ) (value :
     d.map key k * d.conditionalValue key value k z =
       d.map (fun x ↦ (key x, value x)) (k, z) := by
   rw [← probEvent_key_eq_map, conditionalValue, map_apply, map_apply, Finset.mul_sum]
-  simp only [Finset.sum_filter, Set.mem_setOf_eq, Prod.mk.injEq]
+  simp only [Finset.sum_filter, Prod.mk.injEq]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   by_cases hx : key x = k <;> by_cases hz : value x = z
   · simp only [hx, hz, and_self, ↓reduceIte]
@@ -83,6 +83,7 @@ theorem map_key_value_eq_compProd (d : FinDist α) (key : α → γ) (value : α
 
 /-- Marginal transport for any two-stage finite law. The map observes only
 the first-stage record, so the second-stage row normalizes away. -/
+omit [DecidableEq β] in
 theorem compProd_map_base (d : FinDist α) (κ : α → FinDist β) (key : α → γ) :
     (compProd d κ).map (fun x ↦ key x.1) = d.map key := by
   ext k
@@ -125,13 +126,14 @@ theorem copyGiven_map_key (d : FinDist α) (key : α → γ) (value : α → β)
   d.compProd_map_base _ key
 
 /-- The original record itself has exactly its original law. -/
+omit [Fintype γ] in
 theorem copyGiven_map_fst [DecidableEq α] (d : FinDist α) (key : α → γ)
     (value : α → β) : (d.copyGiven key value).map Prod.fst = d := by
   have h := d.compProd_map_base (fun x ↦ d.conditionalValue key value (key x)) id
   change (d.copyGiven key value).map Prod.fst = d.map id at h
   rw [h]
   ext x
-  rw [map_apply]
+  rw [map_apply, Finset.sum_filter]
   simp
 
 /-- The copied value paired with the key has exactly the same law as
@@ -156,6 +158,7 @@ theorem copyGiven_joint_factorization (d : FinDist α) (key : α → γ)
   rw [h]
   change d.map (fun x ↦ (key x, value x)) (k,z) * _ = _
   rw [← d.map_key_mul_conditionalValue key value k z]
+  rfl
 
 /-- **Exact entropy price of a conditional copy.** The increase in entropy
 is the conditional entropy of value given key, expressed using the already
