@@ -286,9 +286,10 @@ theorem three_cycle_rate_zero_infeasible :
   norm_num [threeCycleLabel, threeCycleNet] at hAB hBC hCA
   linarith only [hAB, hBC, hCA]
 
-private theorem finite_positive_floor {A : Type*} [Fintype A] (f : A → ℝ)
+private theorem finite_positive_floor {A : Type*} [Finite A] (f : A → ℝ)
     (hf : ∀ a, 0 < f a) : ∃ ε : ℝ, 0 < ε ∧ ∀ a, ε ≤ f a := by
   classical
+  letI := Fintype.ofFinite A
   let f' : Option A → ℝ := fun a ↦ a.elim 1 f
   obtain ⟨i, _, hi⟩ := Finset.exists_min_image Finset.univ f'
     ⟨none, Finset.mem_univ _⟩
@@ -307,7 +308,7 @@ private def tightReachIn {G : Type*} (root : G → Prop) (edge : G → G → Pro
 population and finite label set, a least feasible payment cannot have a
 group disconnected from every tight floor or zero-payment root:
 one could otherwise lower all unreachable payments together. -/
-theorem exists_tightPaymentCertificate_of_least {I G : Type*} [Fintype I] [Fintype G]
+theorem exists_tightPaymentCertificate_of_least {I G : Type*} [Finite I] [Finite G]
     (label : I → G) (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
     (hp : Feasible label earn net line rate pay)
     (hleast : ∀ q, Feasible label earn net line rate q → pay ≤ q) :
@@ -422,13 +423,13 @@ theorem exists_tightPaymentCertificate_of_least {I G : Type*} [Fintype I] [Finty
     · have hmin : rank u ≤ n := Nat.find_min' (hall u) hu
       obtain ⟨i, j, hi, hj, hij, hEq⟩ := he
       refine Or.inr (Or.inr ⟨i, j, hj, hij, ?_, ?_⟩)
-      · rw [hi, hr]
+      · rw [hi]
         omega
       · simpa only [hi, hj] using hEq
 
 /-- For a feasible payment in a finite economy, ranked tight reasons are
 exactly a certificate of global componentwise minimality. -/
-theorem least_iff_exists_tightPaymentCertificate {I G : Type*} [Fintype I] [Fintype G]
+theorem least_iff_exists_tightPaymentCertificate {I G : Type*} [Finite I] [Finite G]
     (label : I → G) (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
     (hp : Feasible label earn net line rate pay) :
     (∀ q, Feasible label earn net line rate q → pay ≤ q) ↔
