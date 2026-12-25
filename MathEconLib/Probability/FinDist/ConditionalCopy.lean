@@ -81,9 +81,9 @@ theorem map_key_value_eq_compProd (d : FinDist α) (key : α → γ) (value : α
   obtain ⟨k,z⟩ := x
   exact (d.map_key_mul_conditionalValue key value k z).symm
 
+omit [DecidableEq β] in
 /-- Marginal transport for any two-stage finite law. The map observes only
 the first-stage record, so the second-stage row normalizes away. -/
-omit [DecidableEq β] in
 theorem compProd_map_base (d : FinDist α) (κ : α → FinDist β) (key : α → γ) :
     (compProd d κ).map (fun x ↦ key x.1) = d.map key := by
   ext k
@@ -125,8 +125,8 @@ theorem copyGiven_map_key (d : FinDist α) (key : α → γ) (value : α → β)
     (d.copyGiven key value).map (fun x ↦ key x.1) = d.map key :=
   d.compProd_map_base _ key
 
-/-- The original record itself has exactly its original law. -/
 omit [Fintype γ] in
+/-- The original record itself has exactly its original law. -/
 theorem copyGiven_map_fst [DecidableEq α] (d : FinDist α) (key : α → γ)
     (value : α → β) : (d.copyGiven key value).map Prod.fst = d := by
   have h := d.compProd_map_base (fun x ↦ d.conditionalValue key value (key x)) id
