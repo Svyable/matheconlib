@@ -28,7 +28,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           lake exe cache get
-          lake --wfail build MathEconLib.Probability.FinDist.SelectionBias MathEconLibTest.Probability.FinDistSelectionBias
+          lake build MathEconLib.Probability.FinDist.SelectionBias MathEconLibTest.Probability.FinDistSelectionBias
+          # Old upstream Basic.lean has deprecated aliases. Keep the new files warning-fatal.
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/SelectionBias.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistSelectionBias.lean
           if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/SelectionBias.lean MathEconLibTest/Probability/FinDistSelectionBias.lean; then exit 1; fi
           lake env leanchecker MathEconLib.Probability.FinDist.SelectionBias
           lake env leanchecker MathEconLibTest.Probability.FinDistSelectionBias
@@ -41,18 +44,20 @@ jobs:
           #print axioms FinDist.covariance_conditionalOn_nonpos_of_baseline
           #print axioms FinDist.covariance_conditionalOn_eq_zero_iff_of_baseline
           #print axioms FinDist.covariance_conditionalOn_lt_zero_of_baseline
+          #print axioms FinDist.covariance_eq_of_full_baseline
           #print axioms FinDist.covariance_eq_zero_of_null_baseline
           #print axioms FinDist.expect_pair_mul_of_factorized
           #print axioms FinDist.expect_pair_mul_eq_mul_expect_of_factorized
           #print axioms MathEconLibTest.SelectionBias.fair_selected_covariance
           #print axioms MathEconLibTest.SelectionBias.dependent_falsifier
+          #print axioms MathEconLibTest.SelectionBias.diagonal_falsifier
           LEAN
           lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
           python3 - <<'PY'
           import re
           s=open('audit.log').read()
           entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
-          assert len(entries)==11,entries
+          assert len(entries)==13,entries
           for name,axioms in entries:
               assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
           from fractions import Fraction as F

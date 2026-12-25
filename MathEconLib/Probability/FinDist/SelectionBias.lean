@@ -35,7 +35,8 @@ variable {α : Type*} [Fintype α]
 
 private theorem expect_mul_shift_left (d : FinDist α) (c : ℝ) (f : α → ℝ) :
     d.expect (fun x ↦ c * f x) = c * d.expect f := by
-  simpa only [Pi.smul_apply, smul_eq_mul] using d.expect_smul c f
+  change d.expect (c • f) = c • d.expect f
+  exact d.expect_smul c f
 
 private theorem covariance_shift (d : FinDist α) (f g : α → ℝ) (a b : ℝ) :
     d.expect (fun x ↦ (f x - a) * (g x - b)) -
@@ -45,8 +46,12 @@ private theorem covariance_shift (d : FinDist α) (f g : α → ℝ) (a b : ℝ)
       fun x ↦ f x * g x - a * g x - b * f x + a * b := by
     funext x
     ring
-  rw [hprod]
-  simp only [expect_add, expect_sub, expect_const, expect_mul_shift_left]
+  have hsum : d.expect (fun x ↦ f x * g x - a * g x - b * f x + a * b) =
+      d.expect (fun x ↦ f x * g x - a * g x - b * f x) + a * b := by
+    change d.expect ((fun x ↦ f x * g x - a * g x - b * f x) + (fun _ ↦ a * b)) = _
+    rw [expect_add, expect_const]
+  rw [hprod, hsum]
+  simp only [expect_sub, expect_const, expect_mul_shift_left]
   ring
 
 /-- Selection does not alter an expectation weighted by its event probability
@@ -165,6 +170,18 @@ theorem covariance_conditionalOn_lt_zero_of_baseline (d : FinDist α)
   dsimp only
   rw [covariance_conditionalOn_eq_of_baseline d e hpos f g a b hf hg hzero]
   exact neg_neg_of_pos (mul_pos (mul_pos (sub_pos.mpr hm) hF) hG)
+
+/-- Full-mass selection leaves covariance unchanged under the baseline model,
+without any uncorrelated-payoff premise. -/
+theorem covariance_eq_of_full_baseline (d : FinDist α)
+    (e : Set α) [DecidablePred (· ∈ e)] (hfull : d.probEvent e = 1)
+    (f g : α → ℝ) (a b : ℝ) (hf : ∀ x ∉ e, f x = a) (hg : ∀ x ∉ e, g x = b) :
+    let c := d.conditionalOnOrSelf e
+    c.expect (fun x ↦ f x * g x) - c.expect f * c.expect g =
+      d.expect (fun x ↦ f x * g x) - d.expect f * d.expect g := by
+  have h := d.probEvent_mul_covariance_conditionalOnOrSelf_of_baseline e f g a b hf hg
+  dsimp only at h ⊢
+  simpa [hfull] using h
 
 /-- A null selected event forces the payoffs to be constant almost surely,
 and in particular the original covariance is zero. -/

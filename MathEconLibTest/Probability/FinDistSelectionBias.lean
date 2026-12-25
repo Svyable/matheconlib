@@ -148,4 +148,38 @@ theorem dependent_falsifier :
   rw [f1, g1, fg1, common_mass]
   norm_num
 
+
+/-- The selection event which keeps equal indicators. Removing the off-diagonal
+rows does not remove only joint baseline rows. This has the same independent
+prior as the fair example but raises, rather than lowers, covariance. -/
+def diagonal : Set (Fin 2 × Fin 2) := {x | x.1 = x.2}
+
+instance : DecidablePred (· ∈ diagonal) := fun x ↦
+  inferInstanceAs (Decidable (x.1 = x.2))
+
+theorem diagonal_mass : fair.probEvent diagonal = 1 / 2 := by
+  rw [FinDist.probEvent_eq_sum_ite, Fintype.sum_prod_type]
+  norm_num [Fin.sum_univ_two, fair, diagonal, FinDist.uniform_apply]
+
+theorem diagonal_pos : 0 < fair.probEvent diagonal := by rw [diagonal_mass]; norm_num
+
+theorem diagonal_falsifier :
+    let c := fair.conditionalOn diagonal diagonal_pos
+    c.expect (fun x ↦ leftGain x * rightGain x) - c.expect leftGain * c.expect rightGain =
+      1 / 4 := by
+  dsimp only
+  have hF : (fair.conditionalOn diagonal diagonal_pos).expect leftGain = 1 / 2 := by
+    rw [FinDist.expect_conditionalOn, Finset.sum_filter, Fintype.sum_prod_type, diagonal_mass]
+    norm_num [Fin.sum_univ_two, fair, diagonal, leftGain, FinDist.uniform_apply, smul_eq_mul]
+  have hG : (fair.conditionalOn diagonal diagonal_pos).expect rightGain = 1 / 2 := by
+    rw [FinDist.expect_conditionalOn, Finset.sum_filter, Fintype.sum_prod_type, diagonal_mass]
+    norm_num [Fin.sum_univ_two, fair, diagonal, rightGain, FinDist.uniform_apply, smul_eq_mul]
+  have hFG : (fair.conditionalOn diagonal diagonal_pos).expect
+      (fun x ↦ leftGain x * rightGain x) = 1 / 2 := by
+    rw [FinDist.expect_conditionalOn, Finset.sum_filter, Fintype.sum_prod_type, diagonal_mass]
+    norm_num [Fin.sum_univ_two, fair, diagonal, leftGain, rightGain, FinDist.uniform_apply,
+      smul_eq_mul]
+  rw [hF, hG, hFG]
+  norm_num
+
 end MathEconLibTest.SelectionBias
