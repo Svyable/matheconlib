@@ -1,0 +1,43 @@
+name: Shannon entropy seam
+on:
+  push:
+    branches: ['claude/katz-tao-entropy-seam']
+    paths:
+      - 'MathEconLib/Probability/FinDist/ShannonEntropy.lean'
+      - '.github/workflows/shannon-entropy-seam.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the module
+        run: |
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.ShannonEntropy
+      - name: Axiom audit
+        run: |
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          import MathEconLib.Probability.FinDist.ShannonEntropy
+          open MathEconLib.Probability.FinDist
+          #print axioms shannon_compProd
+          #print axioms shannon_le_log_card
+          #print axioms shannon_map_le
+          #print axioms shannon_map_lt_of_merge
+          #print axioms shannon_map_eq_iff_injOn
+          #print axioms shannon_diff_eq_iff
+          #print axioms diff_entropy_drop_fin_two
+          LEAN
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.out"
+          if grep -n sorryAx "$RUNNER_TEMP/audit.out"; then exit 1; fi
+          if grep -n "depends on axioms" "$RUNNER_TEMP/audit.out" | grep -v "\[propext, Classical.choice, Quot.sound\]"; then exit 1; fi
