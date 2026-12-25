@@ -1,0 +1,99 @@
+# Fidelity ledger: zero long-run variance of a finite Markov reward (fork PR #213)
+#
+# Method: Golden Library verification architecture (Anthropic and David Jordan,
+# "Tools for a Golden Library", Dec 2026). Source-derived tests are frozen before
+# the definition is read, a planted wrong definition must fail them, and a
+# nondegenerate witness must exercise the definition. A theorem's trust is capped
+# by the weakest verified definition beneath it, and a changed definition voids
+# every entry above it.
+#
+# Levels: 0 unaudited, 1 meets frozen source tests, 2 = 1 + a planted wrong
+# definition fails the same tests, 3 = 2 + nondegenerate witness.
+# All checks are Lean theorems in MathEconLibTest/Fidelity/ZeroVarianceLedger.lean.
+
+theorem: MathEconLib.Probability.FinDist.longRunVariance_eq_zero_iff_zeroCirculation
+also_covers:
+  - MathEconLib.Probability.FinDist.longRunVariance_eq_zero_iff_coboundary
+  - MathEconLib.Probability.FinDist.longRunVariance_pos_of_walk
+  - MathEconLib.Probability.FinDist.longRunVariance_eq_sum
+pinned_head: 516b3a764910729755edb83685247043e7d10ba0   # #213 head; any change to an entry below voids it
+frozen_tests: MathEconLibTest/Fidelity/ZeroVarianceSourceSpec.lean
+frozen_commit: [7ef5153b, 8c451474]
+read_before_freeze: >-
+  Declaration signatures. The first freeze commit (7ef5153b) was truncated by a
+  write error and held only the helpers Step, srcEnd and srcCharge, no tests.
+  Before the tests were completed in 8c451474, the statements and proofs of the
+  ZeroVariance theorems had been read; they show that ZeroCirculation binds a
+  charged start state and a SupportWalk, and that stepVariance is an expectation
+  of squares. No definition body had been read. All four entries are marked
+  frozen_after_statements_seen; their tests restate Meyn-Tweedie and Berge.
+post_freeze_edits: "none"
+reused_entries:
+  ledger: docs/fidelity/poisson-206.yaml
+  definitions: [FinDist, FinDist.pure, FinDist.expect, FinDist.finMixture,
+    "stationarity, inline", "Poisson equation, inline"]
+  unchanged_check: >-
+    git diff d687752..516b3a76 -- MathEconLib/Probability touches only the new
+    ZeroVariance.lean, so the #206 entries stand at level 3.
+sources:
+  MT: "Meyn and Tweedie, Markov Chains and Stochastic Stability, 2nd ed., sec. 17.4-17.5"
+  Go: "Gordin, Soviet Math. Dokl. 10 (1969) 1174-1176"
+  Bg: "Berge, Graphs and Hypergraphs, North-Holland 1973 (tensions and cycles)"
+
+entries:
+  - definition: FinDist.stepVariance
+    source: "MT 17.4: conditional variance of the increment v(X1) - Pv(X0)"
+    tests: StepVarianceSpec (formula, moments, shift, witness)
+    meets: stepVariance_meets_source
+    planted:
+      - {wrong: "uncentred second moment", caught_by: witness, proof: uncentred_caught}
+    witness: "StepVarianceSpec.witness: 1/4 from the half law against (0, 1, 7)"
+    level: 3
+    frozen_after_statements_seen: true
+  - definition: FinDist.longRunVariance
+    source: "MT 17.4-17.5: gamma^2 = pi of the increment variance"
+    tests: LongRunVarianceSpec (formula, absorbing, witness)
+    meets: longRunVariance_meets_source
+    planted:
+      - {wrong: "stationary variance of the potential, mu(v^2) - (mu v)^2", caught_by: absorbing,
+         proof: stationaryVariance_caught}
+    witness: "LongRunVarianceSpec.witness: 1/4 for the i.i.d. half chain"
+    level: 3
+    frozen_after_statements_seen: true
+    note: >-
+      Finding about the frozen tests: the witness chain is i.i.d., where the increment
+      variance equals the stationary variance, so the witness passes the planted
+      definition (stationaryVariance_passes_witness). The absorbing clause catches it.
+  - definition: FinDist.SupportWalk
+    source: "Bg: walks through positive-probability steps, charged at the states left"
+    tests: SupportWalkSpec (formula, stay, witness)
+    meets: supportWalk_meets_source   # via supportWalk_iff: inductive walk = list walk
+    planted:
+      - {wrong: "charged at the states entered", caught_by: formula, proof: arrivalWalk_caught}
+    witness: "SupportWalkSpec.witness: round trip 0 -> 1 -> 2 -> 0 charged 6"
+    level: 3
+    frozen_after_statements_seen: true
+    note: >-
+      Finding about the frozen tests: on closed walks the two charging conventions
+      agree, so the closed witness passes the arrival-charged walk
+      (arrivalWalk_passes_witness). The formula clause catches it on the open walk
+      0 -> 1 of a chain where 0 drops into the absorbing state 1. Every theorem that
+      uses SupportWalk uses only closed walks, so the convention cannot change a
+      theorem's meaning; it is a convention, not a falsifier.
+  - definition: FinDist.ZeroCirculation
+    source: "Bg: zero sum around every cycle, restricted to closed walks from charged states"
+    tests: ZeroCirculationSpec (formula, cycle_balanced, cycle_charged, off_support)
+    meets: zeroCirculation_meets_source
+    planted:
+      - {wrong: "every closed walk, support ignored", caught_by: off_support, proof: allWalks_caught}
+    witness: "cycle_balanced (tension (1, -1, 0) of potential (0, -1, 0)) and cycle_charged ((1, 0, 0) circulates 1)"
+    level: 3
+    frozen_after_statements_seen: true
+
+out_of_scope: >-
+  Reach is private and appears only inside proofs. The coboundary condition in
+  longRunVariance_eq_zero_iff_coboundary is stated inline.
+cap: 3   # weakest entry; every definition beneath #213 is at level 3, with the freeze note above
+verdict: THEOREM
+summary_theorems: [zeroVariance_definitions_meet_sources, zeroVariance_planted_definitions_caught,
+  supportWalk_iff]

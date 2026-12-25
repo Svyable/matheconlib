@@ -59,6 +59,7 @@ import MathEconLibTest.Fidelity.OccupancyLedger
 import MathEconLibTest.Fidelity.OccupancySourceSpec
 import MathEconLibTest.Fidelity.PoissonLedger
 import MathEconLibTest.Fidelity.PoissonSourceSpec
+import MathEconLibTest.Fidelity.ZeroVarianceLedger
 import MathEconLibTest.Fidelity.ZeroVarianceSourceSpec
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
