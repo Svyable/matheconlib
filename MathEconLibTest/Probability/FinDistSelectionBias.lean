@@ -75,13 +75,15 @@ theorem fair_uncorrelated :
 
 theorem fair_selected_left : (fair.conditionalOn selected fair_pos).expect leftGain = 2 / 3 := by
   have h := fair.probEvent_mul_expect_conditionalOnOrSelf_of_zero_off selected leftGain left_off
-  rw [fair_mass, fair_left, ← FinDist.conditionalOn_eq_conditionalOnOrSelf fair selected fair_pos] at h
+  rw [fair_mass, fair_left,
+    ← FinDist.conditionalOn_eq_conditionalOnOrSelf fair selected fair_pos] at h
   linarith
 
 theorem fair_selected_right :
     (fair.conditionalOn selected fair_pos).expect rightGain = 2 / 3 := by
   have h := fair.probEvent_mul_expect_conditionalOnOrSelf_of_zero_off selected rightGain right_off
-  rw [fair_mass, fair_right, ← FinDist.conditionalOn_eq_conditionalOnOrSelf fair selected fair_pos] at h
+  rw [fair_mass, fair_right,
+    ← FinDist.conditionalOn_eq_conditionalOnOrSelf fair selected fair_pos] at h
   linarith
 
 /-- Exact negative covariance of two fair independent indicators once the
@@ -103,7 +105,11 @@ noncomputable def commonShock : FinDist (Fin 2 × Fin 2) :=
 
 theorem common_mass : commonShock.probEvent selected = 1 / 2 := by
   rw [FinDist.probEvent_eq_sum_ite, Fintype.sum_prod_type]
-  norm_num [Fin.sum_univ_two, commonShock, selected, FinDist.mixture_pmf, FinDist.pure_pmf]
+  norm_num [Fin.sum_univ_two, selected]
+  change commonShock.pmf (0, 1) + (commonShock.pmf (1, 0) + commonShock.pmf (1, 1)) = 1 / 2
+  unfold commonShock
+  simp only [FinDist.mixture_pmf, FinDist.pure_pmf]
+  norm_num
 
 theorem common_pos : 0 < commonShock.probEvent selected := by rw [common_mass]; norm_num
 
@@ -124,7 +130,8 @@ here has covariance zero, whereas the zero-covariance formula predicts minus one
 theorem dependent_falsifier :
     let c := commonShock.conditionalOn selected common_pos
     c.expect (fun x ↦ leftGain x * rightGain x) - c.expect leftGain * c.expect rightGain = 0 ∧
-      -((1 - commonShock.probEvent selected) * c.expect leftGain * c.expect rightGain) = -(1 / 2) := by
+      -((1 - commonShock.probEvent selected) * c.expect leftGain * c.expect rightGain) =
+        -(1 / 2) := by
   dsimp only
   have hF := commonShock.probEvent_mul_expect_conditionalOnOrSelf_of_zero_off
     selected leftGain left_off
