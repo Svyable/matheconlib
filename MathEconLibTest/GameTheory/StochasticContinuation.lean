@@ -72,12 +72,8 @@ private lemma immediate :
 private lemma continuation :
     (StrategicGame.mixedTransitionRow (A := fun _ _ ↦ Fin 2) rows profile 0).expect value =
       10 / 9 := by
-  rw [FinDist.expect_eq_sum, Fin.sum_univ_two]
-  change (StrategicGame.mixedTransitionRow (A := fun _ _ ↦ Fin 2) rows profile 0).pmf 0 *
-    value 0 + (StrategicGame.mixedTransitionRow (A := fun _ _ ↦ Fin 2) rows profile 0).pmf 1 *
-    value 1 = _
-  rw [retention]
-  norm_num [value]
+  rw [FinDist.expect_eq_sum, Fin.sum_univ_two, retention]
+  norm_num [value, smul_eq_mul]
 
 /-- The actual agreed two-state example applies the named continuation theorem. -/
 example :
