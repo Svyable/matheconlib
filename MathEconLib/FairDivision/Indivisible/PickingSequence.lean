@@ -6,6 +6,7 @@ Authors: Bo Cowgill, Sven Hardy Benson
 module
 
 public import Mathlib.Data.Finset.Card
+public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Fintype.Basic
 
 import Mathlib.Data.Finset.Sort
@@ -122,7 +123,7 @@ theorem IsPrefixBalanced.exists_injOn_turn_le {m : ℕ} {I : Type*} [DecidableEq
 In particular the empty prefix has count zero. -/
 def prefixTurnCount {m : ℕ} {I : Type*} [DecidableEq I] (turn : Fin m → I)
     (a : I) (t : ℕ) : ℕ :=
-  (Finset.univ.filter fun s ↦ (s : ℕ) < t ∧ turn s = a).card
+  (Finset.univ.filter fun s : Fin m ↦ (s : ℕ) < t ∧ turn s = a).card
 
 /-- The largest excess of `j`'s turn count over `i`'s through any prefix, including the empty
 prefix. The subtraction is truncated at zero. -/
@@ -152,8 +153,10 @@ theorem prefixDeficit_le_iff {m : ℕ} {I : Type*} [DecidableEq I] (turn : Fin m
       rw [hS]
       exact ⟨_, Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (Nat.zero_lt_succ m), rfl⟩⟩
     have hmem : S.max' hne ∈ S := Finset.max'_mem _ _
-    rw [hS] at hmem
+    change S.max' hne ∈ (Finset.range (m+1)).image
+      (fun t ↦ prefixTurnCount turn j t - prefixTurnCount turn i t) at hmem
     obtain ⟨t, ht, he⟩ := Finset.mem_image.mp hmem
+    change S.max' hne ≤ k
     have h' := h t (by have := Finset.mem_range.mp ht; omega)
     omega
 
@@ -162,7 +165,9 @@ theorem exists_prefixDeficit_eq {m : ℕ} {I : Type*} [DecidableEq I] (turn : Fi
     (i j : I) :
     ∃ t ≤ m, prefixTurnCount turn j t - prefixTurnCount turn i t = prefixDeficit turn i j := by
   have hmem : prefixDeficit turn i j ∈ (Finset.range (m+1)).image
-      (fun t ↦ prefixTurnCount turn j t - prefixTurnCount turn i t) := Finset.max'_mem _ _
+      (fun t ↦ prefixTurnCount turn j t - prefixTurnCount turn i t) := by
+    unfold prefixDeficit
+    exact Finset.max'_mem _ _
   obtain ⟨t, ht, he⟩ := Finset.mem_image.mp hmem
   exact ⟨t, by have := Finset.mem_range.mp ht; omega, he⟩
 
@@ -208,15 +213,25 @@ theorem exists_drop_injOn_turn_le {m : ℕ} {I : Type*} [DecidableEq I]
         (fun t ht ↦ ?_) (fun a ha b hb he ↦ ?_)
       · have ht' := Finset.mem_filter.mp ht
         have hp := posRank ((memPicks j t).mp ht'.1)
-        exact Finset.mem_range.mpr (by omega)
+        apply Finset.mem_range.mpr
+        change rank t - 1 < k
+        omega
       · have ha' := (memPicks j a).mp (Finset.mem_filter.mp ha).1
         have hb' := (memPicks j b).mp (Finset.mem_filter.mp hb).1
         have hpa := posRank ha'
         have hpb := posRank hb'
+        change rank a - 1 = rank b - 1 at he
         exact rankMono.injOn ha' hb' (by omega)
     simpa using hh
   have memKeep (t : Fin m) : t ∈ picks j \ R ↔ turn t = j ∧ k < rank t := by
-    simp [R, memPicks] <;> omega
+    constructor
+    · intro ht
+      obtain ⟨hp, hn⟩ := Finset.mem_sdiff.mp ht
+      refine ⟨(memPicks j t).mp hp, ?_⟩
+      exact lt_of_not_ge (fun hle ↦ hn (Finset.mem_filter.mpr ⟨hp, hle⟩))
+    · rintro ⟨ht, hlt⟩
+      exact Finset.mem_sdiff.mpr ⟨(memPicks j t).mpr ht,
+        fun hR' ↦ hlt.not_ge (Finset.mem_filter.mp hR').2⟩
   have hrank {t : Fin m} (ht : t ∈ picks j \ R) :
       rank t - (k+1) < (through i t).card := by
     have hb := (prefixDeficit_le_iff turn i j k).mp h ((t:ℕ)+1) (by omega)
@@ -231,14 +246,14 @@ theorem exists_drop_injOn_turn_le {m : ℕ} {I : Type*} [DecidableEq I]
   refine ⟨R, hR, hRcard, f, ?_, ?_⟩
   · intro t ht
     change t ∈ picks j \ R at ht
-    simp only [f, dif_pos ht]
+    simp only [f, dite_eq_left ht]
     exact ⟨(memPicks i _).mp (Finset.orderEmbOfFin_mem _ _ _),
       orderEmbOfFin_le_of_lt_card_filter _ _ _ (hrank ht)⟩
   · intro s hs t ht he
     change s ∈ picks j \ R at hs
     change t ∈ picks j \ R at ht
     have he' : e (idx s hs) = e (idx t ht) := by
-      simpa only [f, dif_pos hs, dif_pos ht] using he
+      simpa only [f, dite_eq_left hs, dite_eq_left ht] using he
     have he'' := congrArg Fin.val (e.injective he')
     have hs' := (memKeep s).mp hs
     have ht' := (memKeep t).mp ht
