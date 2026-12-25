@@ -1,0 +1,63 @@
+name: Katz-Tao donor replay
+on:
+  push:
+    branches: ['claude/project-thread-e5wk51']
+    paths:
+      - 'research/katz-tao-donor-replay/**'
+      - '.github/workflows/katz-tao-donor-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DONOR_REPO: https://github.com/TomaszHoogendijk/palomar-proofs
+      DONOR_SHA: ed6bd12a940099963b3dc7a924ae1a6b58b6a321
+      DONOR_DIR: katz-tao-four-slopes-palomar
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: fork
+      - name: Fetch donor at the pinned commit
+        run: |
+          git clone "$DONOR_REPO" donor
+          git -C donor checkout --detach "$DONOR_SHA"
+          test "$(git -C donor rev-parse HEAD)" = "$DONOR_SHA"
+          cd donor/$DONOR_DIR
+          cat lean-toolchain
+          head -3 LICENSE
+          sha256sum scripts/certificate-391.json KatzTaoFourSlopes/*.lean Solution.lean Challenge.lean
+      - name: Source audit (no sorry outside Challenge, no native_decide, no axioms)
+        run: |
+          cd donor/$DONOR_DIR
+          if grep -rnE '\bsorry\b|\badmit\b|native_decide|^\s*axiom |implemented_by|@\[extern' --include=*.lean KatzTaoFourSlopes Solution.lean KatzTaoFourSlopes.lean; then exit 1; fi
+          python3 -I -c "import json;d=json.load(open('scripts/certificate-391.json'));print('rows',len(d['rows']),'weights',d['weights'])"
+      - name: Regenerate certificate files byte for byte
+        run: |
+          mkdir -p "$RUNNER_TEMP/regen" && cp -r donor/$DONOR_DIR/scripts "$RUNNER_TEMP/regen/"
+          python3 "$RUNNER_TEMP/regen/scripts/gen_cert.py" "$RUNNER_TEMP/regen/scripts/certificate-391.json" "$RUNNER_TEMP/regen/Cert391.lean"
+          python3 "$RUNNER_TEMP/regen/scripts/gen_names.py" "$RUNNER_TEMP/regen/Names.lean"
+          cmp "$RUNNER_TEMP/regen/Cert391.lean" donor/$DONOR_DIR/KatzTaoFourSlopes/Cert391.lean
+          cmp "$RUNNER_TEMP/regen/Names.lean" donor/$DONOR_DIR/KatzTaoFourSlopes/Names.lean
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build donor at its own toolchain (v4.37.1)
+        run: |
+          cd donor/$DONOR_DIR
+          lake exe cache get
+          lake build KatzTaoFourSlopes Solution 2>&1 | tail -40
+          test "${PIPESTATUS[0]}" = 0
+      - name: Statement, hypothesis and axiom check
+        run: |
+          cd donor/$DONOR_DIR
+          cp ../../fork/research/katz-tao-donor-replay/ReplayCheck.lean ./ReplayCheck.lean
+          lake env lean ReplayCheck.lean 2>&1 | tee "$RUNNER_TEMP/check.out"
+          test "${PIPESTATUS[0]}" = 0
+          if grep -n 'sorryAx\|error' "$RUNNER_TEMP/check.out"; then exit 1; fi
+          test "$(grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" "$RUNNER_TEMP/check.out")" = 4
