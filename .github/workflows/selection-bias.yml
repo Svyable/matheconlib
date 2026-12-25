@@ -1,0 +1,73 @@
+name: Selection-bias focused replay
+on:
+  push:
+    branches: [research/selection-bias-certificate]
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/SelectionBias.lean
+      - MathEconLibTest/Probability/FinDistSelectionBias.lean
+      - .github/workflows/selection-bias.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal build and kernel replays
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake --wfail build MathEconLib.Probability.FinDist.SelectionBias MathEconLibTest.Probability.FinDistSelectionBias
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/SelectionBias.lean MathEconLibTest/Probability/FinDistSelectionBias.lean; then exit 1; fi
+          lake env leanchecker MathEconLib.Probability.FinDist.SelectionBias
+          lake env leanchecker MathEconLibTest.Probability.FinDistSelectionBias
+          cat > AuditSelection.lean <<'LEAN'
+          import MathEconLibTest.Probability.FinDistSelectionBias
+          open MathEconLib.Probability
+          #print axioms FinDist.probEvent_mul_expect_conditionalOnOrSelf_of_zero_off
+          #print axioms FinDist.probEvent_mul_covariance_conditionalOnOrSelf_of_baseline
+          #print axioms FinDist.covariance_conditionalOn_eq_of_baseline
+          #print axioms FinDist.covariance_conditionalOn_nonpos_of_baseline
+          #print axioms FinDist.covariance_conditionalOn_eq_zero_iff_of_baseline
+          #print axioms FinDist.covariance_conditionalOn_lt_zero_of_baseline
+          #print axioms FinDist.covariance_eq_zero_of_null_baseline
+          #print axioms FinDist.expect_pair_mul_of_factorized
+          #print axioms FinDist.expect_pair_mul_eq_mul_expect_of_factorized
+          #print axioms MathEconLibTest.SelectionBias.fair_selected_covariance
+          #print axioms MathEconLibTest.SelectionBias.dependent_falsifier
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          s=open('audit.log').read()
+          entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
+          assert len(entries)==11,entries
+          for name,axioms in entries:
+              assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
+          from fractions import Fraction as F
+          from itertools import product
+          for mass in product(range(5),repeat=4):
+              total=sum(mass)
+              if total==0: continue
+              weights=[F(w,total) for w in mass]
+              for a,b in product(range(-2,3),repeat=2):
+                  f=[a,a,a+1,a+1]
+                  g=[b,b+1,b,b+1]
+                  m=sum(weights[1:])
+                  c=[F(0),*(w/m for w in weights[1:])] if m else weights
+                  ex=lambda w,x:sum(wi*xi for wi,xi in zip(w,x))
+                  cov=lambda w:ex(w,[x*y for x,y in zip(f,g)])-ex(w,f)*ex(w,g)
+                  assert m*cov(c)==cov(weights)-m*(1-m)*(ex(c,f)-a)*(ex(c,g)-b)
+          print("Independent signed/boundary selection-defect checks passed")
+          PY
