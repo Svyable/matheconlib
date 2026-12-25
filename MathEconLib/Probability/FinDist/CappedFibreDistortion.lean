@@ -143,7 +143,9 @@ theorem bottomMass_indicator_eq (d : FinDist α) (e : Set α)
   have hc := event_compl_mass d e
   by_cases hsmall : p ≤ 1 - d.probEvent e
   · have hlo : d.probEvent {x | f x < 0} ≤ p := by rw [probEvent_eq_of_set_eq d hlt0, he]; exact hp
-    have hup : p ≤ d.probEvent {x | f x ≤ 0} := by rw [probEvent_eq_of_set_eq d hle0, hc]; exact hsmall
+    have hup : p ≤ d.probEvent {x | f x ≤ 0} := by
+      rw [probEvent_eq_of_set_eq d hle0, hc]
+      exact hsmall
     have h := d.bottomMass_cutoff_eq f hlo hup
     have hf : (fun x ↦ max (0 - f x) 0) = (fun _ ↦ 0) := by
       funext x
@@ -198,7 +200,6 @@ theorem capped_residual_le_quadratic {δ α : ℝ}
         div_le_div_of_nonneg_right h (sub_nonneg.mpr hδ1.le)
       _ = _ := by
         field_simp [hδ0.ne', sub_ne_zero.mpr hδ1.ne.symm]
-        ring
   · rw [cappedEventCoefficient, ite_eq_right hδ, one_mul, div_le_iff₀ (sub_pos.mpr hδ1)]
     apply max_le
     · positivity
