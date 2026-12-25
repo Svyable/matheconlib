@@ -1,0 +1,109 @@
+name: Conditional-copy focused replay
+on:
+  push:
+    branches: [research/conditional-copy-contract]
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/ConditionalCopy.lean
+      - MathEconLib/Probability/FinDist/ConditionalCopyTower.lean
+      - MathEconLibTest/Probability/FinDistConditionalCopy.lean
+      - MathEconLibTest/Probability/FinDistConditionalCopyTower.lean
+      - .github/workflows/conditional-copy.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal build and kernel replays
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.ConditionalCopyTower MathEconLibTest.Probability.FinDistConditionalCopyTower
+          # Old upstream Basic.lean has deprecated aliases. Keep the new files warning-fatal.
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/ConditionalCopy.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistConditionalCopy.lean
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/ConditionalCopyTower.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistConditionalCopyTower.lean
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/ConditionalCopy.lean MathEconLibTest/Probability/FinDistConditionalCopy.lean MathEconLib/Probability/FinDist/ConditionalCopyTower.lean MathEconLibTest/Probability/FinDistConditionalCopyTower.lean; then exit 1; fi
+          lake env leanchecker MathEconLib.Probability.FinDist.ConditionalCopy
+          lake env leanchecker MathEconLibTest.Probability.FinDistConditionalCopy
+          lake env leanchecker MathEconLib.Probability.FinDist.ConditionalCopyTower
+          lake env leanchecker MathEconLibTest.Probability.FinDistConditionalCopyTower
+          cat > AuditSelection.lean <<'LEAN'
+          import MathEconLibTest.Probability.FinDistConditionalCopyTower
+          open MathEconLib.Probability
+          #print axioms FinDist.probEvent_key_eq_map
+          #print axioms FinDist.map_key_mul_conditionalValue
+          #print axioms FinDist.map_key_value_eq_compProd
+          #print axioms FinDist.compProd_map_base
+          #print axioms FinDist.compProd_map_key
+          #print axioms FinDist.copyGiven_map_key
+          #print axioms FinDist.copyGiven_map_fst
+          #print axioms FinDist.copyGiven_map_key_new
+          #print axioms FinDist.copyGiven_joint_factorization
+          #print axioms FinDist.shannon_copyGiven
+          #print axioms MathEconLibTest.ConditionalCopy.common_state_falsifier
+          #print axioms MathEconLibTest.ConditionalCopy.entropy_copy_no_gain
+          #print axioms MathEconLibTest.ConditionalCopy.null_key_copy
+          #print axioms FinDist.towerLaw_mass
+          #print axioms FinDist.towerLaw_map_key
+          #print axioms FinDist.shannon_towerLaw
+          #print axioms FinDist.towerLaw_map_root
+          #print axioms FinDist.towerLaw_map_project
+          #print axioms FinDist.copyN_map_root
+          #print axioms FinDist.copyN_project_factorization
+          #print axioms FinDist.copyN_project_zero_key
+          #print axioms FinDist.shannon_copyN
+          #print axioms MathEconLibTest.ConditionalCopy.tower_common_entropy
+          #print axioms MathEconLibTest.ConditionalCopy.tower_common_joint
+          #print axioms MathEconLibTest.ConditionalCopy.tower_null_key
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          s=open('audit.log').read()
+          entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
+          assert len(entries)==25,entries
+          for name,axioms in entries:
+              assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
+          from fractions import Fraction as F
+          from itertools import product
+          # Rational finite record law on key×value×latent bit. Verify
+          # every output law and the exact key-fiber product including null keys.
+          for weights in product(range(3),repeat=4):
+              if not sum(weights): continue
+              d=[F(w,sum(weights)) for w in weights]
+              K=[0,0,1,1]; V=[0,1,0,1]
+              mass=[sum(d[x] for x in range(4) if K[x]==k) for k in range(2)]
+              joint=[[sum(d[x] for x in range(4) if K[x]==k and V[x]==z) for z in range(2)] for k in range(2)]
+              row=[[joint[k][z]/mass[k] if mass[k] else sum(d[x] for x in range(4) if V[x]==z) for z in range(2)] for k in range(2)]
+              law=[[d[x]*row[K[x]][z] for z in range(2)] for x in range(4)]
+              assert [sum(xs) for xs in law]==d
+              assert all(sum(law[x][z] for x in range(4) if K[x]==k)==joint[k][z] for k,z in product(range(2),repeat=2))
+              assert all(sum(law[x][w] for x in range(4) if K[x]==k and V[x]==z)==mass[k]*row[k][z]*row[k][w] for k,z,w in product(range(2),repeat=3))
+              for n in range(5):
+                  seq=list(product(range(2),repeat=n))
+                  def weight(x,zs):
+                      w=d[x]
+                      for z in zs: w*=row[K[x]][z]
+                      return w
+                  assert all(sum(weight(x,zs) for zs in seq)==d[x] for x in range(4))
+                  for k,z in product(range(2),repeat=2):
+                      for zs in seq:
+                          factor=mass[k]*row[k][z]
+                          for a in zs: factor*=row[k][a]
+                          assert sum(weight(x,zs) for x in range(4) if K[x]==k and V[x]==z)==factor
+          print("Independent finite conditional-copy, null-key and arbitrary-count controls passed")
+          PY
