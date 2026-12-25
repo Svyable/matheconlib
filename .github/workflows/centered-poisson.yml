@@ -1,0 +1,77 @@
+name: Centered Poisson focused replay
+on:
+  push:
+    branches: [research/centered-poisson]
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/CenteredPoisson.lean
+      - MathEconLibTest/Probability/FinDistCenteredPoisson.lean
+      - .github/workflows/centered-poisson.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal build and kernel replays
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.CenteredPoisson MathEconLibTest.Probability.FinDistCenteredPoisson
+          # Old upstream Basic.lean has deprecated aliases. Keep the new files warning-fatal.
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/CenteredPoisson.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistCenteredPoisson.lean
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/CenteredPoisson.lean MathEconLibTest/Probability/FinDistCenteredPoisson.lean; then exit 1; fi
+          lake env leanchecker MathEconLib.Probability.FinDist.CenteredPoisson
+          lake env leanchecker MathEconLibTest.Probability.FinDistCenteredPoisson
+          cat > AuditSelection.lean <<'LEAN'
+          import MathEconLibTest.Probability.FinDistCenteredPoisson
+          open MathEconLib.Probability
+          #print axioms FinDist.expect_centerPayoff
+          #print axioms FinDist.centerPayoff_drift
+          #print axioms FinDist.centered_residual_sq_le
+          #print axioms FinDist.poisson_centered_residual_sq_le
+          #print axioms FinDist.poisson_centered_residual_le
+          #print axioms FinDist.centered_harmonic_eq_zero
+          #print axioms FinDist.poisson_potentials_differ_by_constant
+          #print axioms FinDist.stationary_density_harmonic
+          #print axioms FinDist.stationary_eq_of_centeredCoercive
+          #print axioms FinDist.exists_centered_poisson_of_coercive
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_coercive
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_stationary
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_reversible
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_unique_gain
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_sharp
+          #print axioms MathEconLibTest.CenteredPoisson.zero_coercivity_control
+          #print axioms MathEconLibTest.CenteredPoisson.noncentered_control
+          #print axioms MathEconLibTest.CenteredPoisson.periodic_law_control
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          s=open('audit.log').read()
+          entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
+          assert len(entries)==18,entries
+          for name,axioms in entries:
+              assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
+          from fractions import Fraction as F
+          for k in range(1,101):
+              a=F(k,100)
+              gamma=2*a
+              for x in range(-10,11):
+                  f=(F(x),-F(x))
+                  r=(a*(f[1]-f[0]),a*(f[0]-f[1]))
+                  assert gamma**2*sum(y*y for y in f)/2==sum(y*y for y in r)/2
+          print("Independent symmetric-chain exact sharp residual controls passed (2100 cases)")
+          PY
