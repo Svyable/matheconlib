@@ -143,7 +143,12 @@ theorem towerLaw_map_root [DecidableEq α] (d : FinDist α) (key : α → γ)
   | zero =>
     ext x
     rw [map_apply, Finset.sum_filter]
-    simp [towerLaw, CopyTower.root, Finset.sum_ite_eq']
+    change (∑ a : α, if a = x then d a else 0) = d x
+    rw [Finset.sum_eq_single x]
+    · simp
+    · intro b _ hne
+      simp [hne]
+    · simp
   | succ k ih =>
     change (compProd (d.towerLaw key κ k) (fun x ↦ κ (key (CopyTower.root k x)))).map
       (fun x ↦ CopyTower.root k x.1) = _
