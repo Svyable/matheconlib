@@ -117,7 +117,7 @@ theorem fee_iff {R : ℕ → ℝ} {N k : ℕ} {p : ℝ} (fee : ℝ)
     linarith
   · intro h
     refine ⟨⟨Nat.zero_le _, hk.1.2⟩, fun j hj => ?_⟩
-    rw [afterFee, afterFee, if_neg hpos]
+    rw [afterFee, afterFee, ite_eq_right hpos]
     split
     · linarith
     · rename_i hj0
@@ -140,7 +140,8 @@ theorem tied_rates :
 
 /-- A fixed fee can make the first increment lose money while two together pay. -/
 theorem first_step_fails :
-    afterFee revenue 4 10 1 < afterFee revenue 4 10 0 ∧ afterFee revenue 4 10 0 < afterFee revenue 4 10 2 := by
+    afterFee revenue 4 10 1 < afterFee revenue 4 10 0 ∧
+      afterFee revenue 4 10 0 < afterFee revenue 4 10 2 := by
   norm_num [afterFee, net, revenue]
 
 end MathEconLib.Examples.Fertilizer

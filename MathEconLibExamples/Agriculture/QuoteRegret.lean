@@ -78,7 +78,7 @@ theorem guarantee_iff {k : ℕ} (hk : k ∈ Set.Icc (0 : ℕ) 3) (ε : ℝ) :
   rw [two_quotes_iff (by norm_num) endpoint_choices.1 endpoint_choices.2]
   have hu := hk.2
   rcases show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega with h | h | h | h <;>
-    rw [h] <;> norm_num [net, revenue] <;> constructor
+    rw [h] <;> norm_num [net, revenue] <;> try constructor
   all_goals
     intro hbound
     first | (constructor <;> linarith) | linarith
