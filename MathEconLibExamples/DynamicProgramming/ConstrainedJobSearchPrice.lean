@@ -42,6 +42,7 @@ theorem slack_enrolled_fund (p : Unit → ℝ) (v : Fin 2 → ℝ) :
     program.slack β₀ spend p v 0 0 = v 0 / 2 - 1 + p () := by
   rw [FiniteMarkovDecisionProblem.slack_eq]
   simp [program, spend, FiniteMarkovDecisionProblem.expectedContinuation, β₀_coe]
+  ring
 
 /-- Bellman slack of the Lagrangian problem at the enrolled state when search is not
 funded. -/
@@ -49,6 +50,7 @@ theorem slack_enrolled_idle (p : Unit → ℝ) (v : Fin 2 → ℝ) :
     program.slack β₀ spend p v 0 1 = v 0 / 2 := by
   rw [FiniteMarkovDecisionProblem.slack_eq]
   simp [program, spend, FiniteMarkovDecisionProblem.expectedContinuation, β₀_coe]
+  ring
 
 /-- **Any optimal certificate prices the budget at one.** A dual certificate whose dual
 value equals the constrained optimum `1/2` is complementary to `x*`, and the two Bellman
