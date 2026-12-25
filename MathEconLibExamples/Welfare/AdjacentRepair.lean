@@ -156,4 +156,134 @@ theorem comparison_zero_span_infeasible {I G K : Type*} (label : I → G)
   rw [hspan,mul_zero] at h
   exact (not_lt_of_ge h) hnet
 
+/-- A decrease in the required marginal retention rate preserves feasibility. -/
+theorem feasible_rate_antitone {I G : Type*} (label : I → G)
+    (earn net : I → ℝ) (line r r' : ℝ) (pay : G → ℝ)
+    (hr : r ≤ r') (hp : Feasible label earn net line r' pay) :
+    Feasible label earn net line r pay := by
+  refine ⟨hp.1, hp.2.1, ?_⟩
+  intro i j hij
+  have hmul := mul_le_mul_of_nonneg_right hr (sub_nonneg.mpr hij)
+  linarith only [hp.2.2 i j hij, hmul]
+
+/-- A balanced cycle provides the upper jaw; a payment at that exact rate
+provides the lower jaw. No budget can permit a larger rate. -/
+theorem exact_rate_ceiling_of_cycle {I G K : Type*} (label : I → G)
+    (earn net : I → ℝ) (line r : ℝ)
+    (s t : K → I) (C : Finset K)
+    (hC : ∀ k ∈ C, earn (s k) ≤ earn (t k))
+    (balanced : ∀ p : G → ℝ,
+      (∑ k ∈ C, p (label (s k))) = ∑ k ∈ C, p (label (t k)))
+    (hspan : 0 < ∑ k ∈ C, (earn (t k) - earn (s k)))
+    (hattain : ∃ pay, Feasible label earn net line
+      ((∑ k ∈ C, (net (t k) - net (s k))) /
+        (∑ k ∈ C, (earn (t k) - earn (s k)))) pay) :
+    (∃ pay, Feasible label earn net line r pay) ↔
+      r ≤ (∑ k ∈ C, (net (t k) - net (s k))) /
+        (∑ k ∈ C, (earn (t k) - earn (s k))) := by
+  constructor
+  · rintro ⟨pay, hp⟩
+    exact comparison_cycle_rate_le label earn net line r pay s t C hC balanced hspan hp
+  · intro hr
+    obtain ⟨pay, hp⟩ := hattain
+    exact ⟨pay, feasible_rate_antitone label earn net line r _ pay hr hp⟩
+
+/-- At a feasible payment, one tight reason per group suffices to prove
+minimality. A natural-number rank prevents circular tight explanations. -/
+def TightPaymentCertificate {I G : Type*} (label : I → G)
+    (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ) (rank : G → ℕ) : Prop :=
+  ∀ g, pay g = 0 ∨
+    (∃ i, label i = g ∧ net i + pay g = line) ∨
+    ∃ i j, label j = g ∧ earn i ≤ earn j ∧ rank (label i) < rank g ∧
+      net i + pay (label i) + rate * (earn j - earn i) = net j + pay g
+
+/-- Soundness of the ranked tight-predecessor certificate, independent
+of how it was computed and without any finite path enumeration. -/
+theorem tightPaymentCertificate_le {I G : Type*} (label : I → G)
+    (earn net : I → ℝ) (line rate : ℝ) (pay q : G → ℝ) (rank : G → ℕ)
+    (hc : TightPaymentCertificate label earn net line rate pay rank)
+    (hq : Feasible label earn net line rate q) : pay ≤ q := by
+  have H : ∀ n : ℕ, ∀ g : G, rank g = n → pay g ≤ q g := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      intro g hg
+      rcases hc g with hz | ⟨i, hi, he⟩ | ⟨i, j, hj, hord, hrank, he⟩
+      · rw [hz]
+        exact hq.1 g
+      · have hf := hq.2.1 i
+        rw [hi] at hf
+        linarith only [he, hf]
+      · have hrank' : rank (label i) < n := hrank.trans_le (le_of_eq hg)
+        have hpre := ih (rank (label i)) hrank' (label i) rfl
+        have hg' := hq.2.2 i j hord
+        rw [hj] at hg'
+        linarith only [hpre, he, hg']
+  exact fun g ↦ H (rank g) g rfl
+
+/-- A feasible payment and a compact ranked certificate determine the
+exact budget threshold for every finite population distribution. -/
+theorem budget_feasible_iff_tightPayment {I G : Type*} [Fintype I] (d : FinDist I)
+    (label : I → G) (earn net : I → ℝ) (line rate budget : ℝ)
+    (pay : G → ℝ) (rank : G → ℕ)
+    (hp : Feasible label earn net line rate pay)
+    (hc : TightPaymentCertificate label earn net line rate pay rank) :
+    (∃ q, Feasible label earn net line rate q ∧
+      d.expect (fun i ↦ q (label i)) ≤ budget) ↔
+    d.expect (fun i ↦ pay (label i)) ≤ budget := by
+  constructor
+  · rintro ⟨q, hq, hb⟩
+    exact (d.expect_mono _ _
+      (fun i ↦ tightPaymentCertificate_le label earn net line rate pay q rank hc hq
+        (label i))).trans hb
+  · intro hb
+    exact ⟨pay, hp, hb⟩
+
+/-- Two groups, equal initial net income, and unit retention: a zero-root
+payment and one tight predecessor give the least payment (0,1). -/
+theorem two_group_tight_payment :
+    Feasible (fun i : Fin 2 ↦ i) (fun i ↦ (i.val : ℝ)) (fun _ ↦ 0) 0 1
+      (fun i ↦ (i.val : ℝ)) ∧
+    TightPaymentCertificate (fun i : Fin 2 ↦ i) (fun i ↦ (i.val : ℝ))
+      (fun _ ↦ 0) 0 1 (fun i ↦ (i.val : ℝ)) (fun i ↦ i.val) := by
+  constructor
+  · refine ⟨fun i ↦ Nat.cast_nonneg _, fun i ↦ by positivity, ?_⟩
+    intro i j hij
+    fin_cases i <;> fin_cases j <;> norm_num at *
+  · intro g
+    fin_cases g
+    · exact Or.inl (by norm_num)
+    · exact Or.inr (Or.inr ⟨0, 1, rfl, by norm_num, by decide, by norm_num⟩)
+
+/-- Three-label red control: the six ordered households have labels
+A,B,B,C,C,A and net incomes 1,0,3,2,5,4. -/
+def threeCycleLabel (i : Fin 6) : Fin 3 :=
+  if i = 0 ∨ i = 5 then 0 else if i = 1 ∨ i = 2 then 1 else 2
+
+def threeCycleNet (i : Fin 6) : ℤ :=
+  if i = 0 then 1 else if i = 1 then 0 else if i = 2 then 3
+  else if i = 3 then 2 else if i = 4 then 5 else 4
+
+/-- Every same-label comparison and every two-edge label cycle is
+nonnegative, but longer cycles can still obstruct feasibility. -/
+theorem three_cycle_pair_control :
+    (∀ i j : Fin 6, i ≤ j → threeCycleLabel i = threeCycleLabel j →
+      threeCycleNet i ≤ threeCycleNet j) ∧
+    (∀ i j k l : Fin 6, i ≤ j → k ≤ l →
+      threeCycleLabel i = threeCycleLabel l → threeCycleLabel j = threeCycleLabel k →
+      0 ≤ threeCycleNet j - threeCycleNet i + threeCycleNet l - threeCycleNet k) := by
+  decide +kernel
+
+/-- The actual repair requirements fail at zero retention, regardless of
+budget, even though both smaller-cycle checks above pass. -/
+theorem three_cycle_rate_zero_infeasible :
+    ¬ ∃ pay : Fin 3 → ℝ, Feasible threeCycleLabel (fun i ↦ (i.val : ℝ))
+      (fun i ↦ (threeCycleNet i : ℝ)) 0 0 pay := by
+  rintro ⟨pay, h⟩
+  have hAB := h.2.2 0 1 (by norm_num)
+  have hBC := h.2.2 2 3 (by norm_num)
+  have hCA := h.2.2 4 5 (by norm_num)
+  norm_num [threeCycleLabel, threeCycleNet] at hAB hBC hCA
+  linarith only [hAB, hBC, hCA]
+
 end MathEconLib.Probability.FinDist.Examples.InformationRepair

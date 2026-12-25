@@ -34,13 +34,21 @@ jobs:
           #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_cycle_budget_independent
           #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_cycle_rate_le
           #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.comparison_zero_span_infeasible
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.feasible_rate_antitone
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exact_rate_ceiling_of_cycle
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.tightPaymentCertificate_le
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.budget_feasible_iff_tightPayment
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.two_group_tight_payment
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.three_cycle_pair_control
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.three_cycle_rate_zero_infeasible
           EOF
           lake env lean /tmp/AdjacentRepairAxioms.lean | tee /tmp/adjacent-axioms.log
           python3 - <<'PY'
           import re
           text = open('/tmp/adjacent-axioms.log').read()
           audits = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", text)
-          assert len(audits) == 5, audits
+          audits += [(n, '') for n in re.findall(r"'([^']+)' does not depend on any axioms", text)]
+          assert len(audits) == 12 and len(set(n for n, _ in audits)) == 12, audits
           for name, axioms in audits:
               assert set(x.strip() for x in axioms.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
           print("AXIOM AUDIT PASS", len(audits))
