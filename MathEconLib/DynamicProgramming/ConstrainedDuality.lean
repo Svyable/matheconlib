@@ -55,6 +55,7 @@ complementary slackness
 @[expose] public noncomputable section
 
 open MathEconLib.Probability NNReal
+open scoped Classical
 
 namespace MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem
 
@@ -66,7 +67,6 @@ variable {ι : Type*} [Fintype ι]
 /-- Feasible state-action pairs: the coordinates of the occupation-measure program. -/
 abbrev FeasiblePair : Type _ := (s : S) × D.Menu s
 
-open scoped Classical in
 /-- The flow constraint matrix: row `t`, column `(s, a)` is `𝟙[s = t] - β P(t | s, a)`. -/
 def flowMatrix (β : ℝ≥0) (t : S) (j : D.FeasiblePair) : ℝ :=
   (if j.1 = t then 1 else 0) - β * D.transitionProb j.1 j.2.1 t
@@ -83,7 +83,6 @@ def rewardVec (j : D.FeasiblePair) : ℝ := D.reward j.1 j.2.1
 /-- Restrict a table to feasible pairs. -/
 def restrict (x : S → A → ℝ) (j : D.FeasiblePair) : ℝ := x j.1 j.2.1
 
-open scoped Classical in
 /-- Extend a vector on feasible pairs by zero off the menus. -/
 def extend (y : D.FeasiblePair → ℝ) (s : S) (a : A) : ℝ :=
   if h : a ∈ D.feasible s then y ⟨s, a, h⟩ else 0
@@ -99,7 +98,7 @@ theorem pair_eq_sum (x g : S → A → ℝ) :
   rw [Fintype.sum_sigma]
   refine Finset.sum_congr rfl fun s _ ↦ ?_
   refine (Finset.sum_congr rfl fun a ha ↦ ?_).trans (D.sum_menu s fun b ↦ x s b.1 * g s b.1)
-  rw [dif_pos ha]
+  simp [ha]
 
 theorem pair_indicator (x : S → A → ℝ) (t : S) :
     D.pair x (fun s _ ↦ if s = t then 1 else 0) = D.stateMass x t := by
@@ -127,11 +126,13 @@ theorem sum_flowMatrix_extend (β : ℝ≥0) (y : D.FeasiblePair → ℝ) (t : S
   have h := D.sum_flowMatrix_restrict β (D.extend y) t
   rwa [D.restrict_extend] at h
 
+omit [Fintype ι] in
 theorem sum_costMatrix_restrict (c : ι → S → A → ℝ) (x : S → A → ℝ) (k : ι) :
     ∑ j, D.costMatrix c k j * D.restrict x j = D.pair x (c k) := by
   rw [D.pair_eq_sum]
   exact Finset.sum_congr rfl fun j _ ↦ mul_comm _ _
 
+omit [Fintype ι] in
 theorem sum_costMatrix_extend (c : ι → S → A → ℝ) (y : D.FeasiblePair → ℝ) (k : ι) :
     ∑ j, D.costMatrix c k j * y j = D.pair (D.extend y) (c k) := by
   rw [← D.sum_costMatrix_restrict, D.restrict_extend]
@@ -147,7 +148,7 @@ theorem sum_mul_flowMatrix (β : ℝ≥0) (v : S → ℝ) (j : D.FeasiblePair) :
       (if j.1 = t then v t else 0) - β * (D.transitionProb j.1 j.2.1 t * v t) := fun t ↦ by
     unfold flowMatrix
     split_ifs <;> ring
-  simp only [h, Finset.sum_sub_distrib, Finset.sum_ite_eq, Finset.mem_univ, if_true,
+  simp only [h, Finset.sum_sub_distrib, Finset.sum_ite_eq, Finset.mem_univ, ite_true,
     expectedContinuation, Finset.mul_sum]
 
 /-- The dual constraint row of the linear program is reward plus Lagrangian Bellman slack. -/
