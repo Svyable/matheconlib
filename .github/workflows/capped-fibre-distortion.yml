@@ -1,0 +1,77 @@
+name: Capped-fibre focused replay
+on:
+  push:
+    branches: [research/capped-fibre-distortion]
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/CappedFibreDistortion.lean
+      - MathEconLibTest/Probability/FinDistCappedFibreDistortion.lean
+      - .github/workflows/capped-fibre-distortion.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal build and kernel replays
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.CappedFibreDistortion MathEconLibTest.Probability.FinDistCappedFibreDistortion
+          # Old upstream Basic.lean has deprecated aliases. Keep the new files warning-fatal.
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/CappedFibreDistortion.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistCappedFibreDistortion.lean
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/CappedFibreDistortion.lean MathEconLibTest/Probability/FinDistCappedFibreDistortion.lean; then exit 1; fi
+          lake env leanchecker MathEconLib.Probability.FinDist.CappedFibreDistortion
+          lake env leanchecker MathEconLibTest.Probability.FinDistCappedFibreDistortion
+          cat > AuditSelection.lean <<'LEAN'
+          import MathEconLibTest.Probability.FinDistCappedFibreDistortion
+          open MathEconLib.Probability
+          #print axioms FinDist.scaled_mem_partialWeights_iff
+          #print axioms FinDist.bottomMass_le_scaled_expect_of_cap
+          #print axioms FinDist.exists_cap_min_expect
+          #print axioms FinDist.bottomMass_indicator_eq
+          #print axioms FinDist.exists_cap_min_event
+          #print axioms FinDist.capped_residual_le_quadratic
+          #print axioms FinDist.capped_residual_quadratic_attains
+          #print axioms FinDist.probEvent_compProd_rows
+          #print axioms FinDist.exists_capped_fibre_extension
+          #print axioms MathEconLibTest.CappedFibreDistortion.sharp_binary_cap
+          #print axioms MathEconLibTest.CappedFibreDistortion.sharp_quadratic
+          #print axioms MathEconLibTest.CappedFibreDistortion.sharp_large_distortion
+          #print axioms MathEconLibTest.CappedFibreDistortion.fibre_example
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          s=open('audit.log').read()
+          entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
+          assert len(entries)==13,entries
+          for name,axioms in entries:
+              assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
+          from fractions import Fraction as F
+          for n in range(1,100):
+              d=F(n,100)
+              C=1/(4*d*(1-d)) if d<=F(1,2) else F(1)
+              for k in range(101):
+                  a=F(k,100)
+                  r=max(0,a-d)/(1-d)
+                  assert 0<=r<=1 and r<=C*a*a
+                  # Exact attainable bad mass: normalize the two binary
+                  # weighted cells under the cap; lower bound by good mass.
+                  assert (1-d)*r<=a and (1-d)*(1-r)<=1-a
+              a=2*d if d<=F(1,2) else F(1)
+              assert max(0,a-d)/(1-d)==C*a*a
+          print("Independent capped binary optimizer and sharp scalar controls passed")
+          PY
