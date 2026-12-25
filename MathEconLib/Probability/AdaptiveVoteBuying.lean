@@ -349,10 +349,10 @@ honest probability onto ballots in proportion to how much they raise the value `
 def tiltBallot (p : FinDist α) (v : α → ℝ) (V t : ℝ) : FinDist α :=
   ofWeightsOr (fun a => p.pmf a * (v a / V - t) / ((∑ b, p.pmf b * v b) / V - t)) p
 
+omit [Nonempty α] in
 /-- The tilted ballot law `t · p + (1 - t) · tiltBallot` is a probability weight that never exceeds
 `p a · v a / V`: Bayes' rule with the value `v` in place of the chance of heads, shrunk toward the
 floor `t`. -/
-omit [Nonempty α] in
 theorem tilt_weight_le {p : FinDist α} {v : α → ℝ} {V t : ℝ} (hV : 0 < V) (ht0 : 0 ≤ t)
     (ht1 : t ≤ 1) (hvt : ∀ a, t * V ≤ v a) (hE : V ≤ ∑ a, p.pmf a * v a) (a : α) :
     0 ≤ t * p.pmf a + (1 - t) * (tiltBallot p v V t).pmf a ∧
@@ -395,6 +395,7 @@ theorem tilt_weight_le {p : FinDist α} {v : α → ℝ} {V t : ℝ} (hV : 0 < V
           add_le_add le_rfl (mul_le_mul_of_nonneg_left hk hpg)
       _ = p.pmf a * v a / V := by ring
 
+omit [Nonempty α] in
 /-- One step of the change of measure: if every continuation makes tails no likelier than
 `L / v a`, the tilted turn makes it no likelier than `L / V`. -/
 theorem tilt_step_le {p : FinDist α} {v Q : α → ℝ} {V t L : ℝ} (hV : 0 < V) (ht0 : 0 ≤ t)
