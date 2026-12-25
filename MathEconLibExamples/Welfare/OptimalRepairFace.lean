@@ -26,7 +26,7 @@ namespace MathEconLib.Probability.FinDist.Examples.InformationRepair
 variable {I G : Type*} (label : I → G) (earn net : I → ℝ) (line rate : ℝ)
 
 /-- An active earnings comparison carries any payment increase forward. -/
-def TightComparison (p : G → ℝ) (u v : G) : Prop :=
+@[expose] def TightComparison (p : G → ℝ) (u v : G) : Prop :=
   ∃ i j, label i = u ∧ label j = v ∧ earn i ≤ earn j ∧
     net i + p u + rate * (earn j - earn i) = net j + p v
 
@@ -109,7 +109,7 @@ theorem exists_cost_free_increase [Finite I] (μ : FinDist G) {p : G → ℝ}
     else 1
   have hslack (ij : I × I) : 0 < slack ij := by
     by_cases he : earn ij.1 ≤ earn ij.2 ∧ R (label ij.1) ∧ ¬ R (label ij.2)
-    · simp only [slack, if_pos he]
+    · simp only [slack, ite_eq_left he]
       apply sub_pos.mpr
       apply lt_of_le_of_ne (hp.2.2 _ _ he.1)
       intro heq
@@ -131,7 +131,7 @@ theorem exists_cost_free_increase [Finite I] (μ : FinDist G) {p : G → ℝ}
   have hle : p ≤ q := by
     intro g
     by_cases hr : R g
-    · simp only [q,if_pos hr]
+    · simp only [q,ite_eq_left hr]
       linarith only [hε]
     · simp [q,hr]
   have hq : Feasible label earn net line rate q := by
@@ -143,11 +143,11 @@ theorem exists_cost_free_increase [Finite I] (μ : FinDist G) {p : G → ℝ}
     · intro i j hij
       have hh := hp.2.2 i j hij
       by_cases hi : R (label i) <;> by_cases hj : R (label j)
-      · simp only [q,if_pos hi,if_pos hj]
+      · simp only [q,ite_eq_left hi,ite_eq_left hj]
         linarith only [hh]
-      · simp only [q,if_pos hi,if_neg hj]
+      · simp only [q,ite_eq_left hi,ite_eq_right hj]
         linarith only [hmin i j ⟨hij,hi,hj⟩]
-      · simp only [q,if_neg hi,if_pos hj]
+      · simp only [q,ite_eq_right hi,ite_eq_left hj]
         linarith only [hh,hε]
       · simpa [q,hi,hj] using hh
   refine ⟨q,hq,hle,(expected_cost_eq_iff_paid_eq μ hle).mpr ?_,?_⟩
@@ -155,7 +155,7 @@ theorem exists_cost_free_increase [Finite I] (μ : FinDist G) {p : G → ℝ}
     have hnr : ¬ R g := fun h ↦ hn ⟨g,h,hg⟩
     simp [q,hnr]
   · have hr : R u := TightReach.refl u
-    simp only [q,if_pos hr]
+    simp only [q,ite_eq_left hr]
     linarith only [hε]
 
 /-- Exact optimal-face coordinate test. In the least feasible schedule,
