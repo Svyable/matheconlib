@@ -1,0 +1,38 @@
+name: Fair asynchronous iteration clean-base replay
+on:
+  push:
+    branches: ['research/fair-iteration-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Exact source and adoption client
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.ForMathlib.Order.FairIteration
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/Order/FairIteration.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/ForMathlib/Order/FairIteration.lean | tee fair-audit.log
+          lake env leanchecker --verbose MathEconLib.ForMathlib.Order.FairIteration
+          lake env leanchecker --verbose MathEconLibTest.ForMathlib.Order.FairIteration
+          python3 - <<'PY'
+          import re
+          text=open("fair-audit.log").read()
+          names=["OrderHom.trace_le_lfp_of_step_le","OrderHom.eventually_eq_lfp_of_fair_trace","OrderHom.iterate_bot_le_trace_of_delay","OrderHom.eq_lfp_of_bounded_delay_set","MathEconLibTest.pairAdoption_lfp","MathEconLibTest.pairAdoption_by_two_delays"]
+          for name in names:
+              match=re.search(r"'"+re.escape(name)+r"' depends on axioms: \[([^\]]*)\]",text,re.S)
+              if not match or not {x.strip() for x in match[1].split(",")} <= {"propext","Classical.choice","Quot.sound"}:
+                  raise SystemExit("AXIOM AUDIT FAIL "+name)
+          print("AXIOM AUDIT PASS",len(names))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/ForMathlib/Order/FairIteration.lean
