@@ -55,7 +55,6 @@ complementary slackness
 @[expose] public noncomputable section
 
 open MathEconLib.Probability NNReal
-open scoped Classical
 
 namespace MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem
 
@@ -67,6 +66,7 @@ variable {ι : Type*} [Fintype ι]
 /-- Feasible state-action pairs: the coordinates of the occupation-measure program. -/
 abbrev FeasiblePair : Type _ := (s : S) × D.Menu s
 
+open scoped Classical in
 /-- The flow constraint matrix: row `t`, column `(s, a)` is `𝟙[s = t] - β P(t | s, a)`. -/
 def flowMatrix (β : ℝ≥0) (t : S) (j : D.FeasiblePair) : ℝ :=
   (if j.1 = t then 1 else 0) - β * D.transitionProb j.1 j.2.1 t
@@ -83,6 +83,7 @@ def rewardVec (j : D.FeasiblePair) : ℝ := D.reward j.1 j.2.1
 /-- Restrict a table to feasible pairs. -/
 def restrict (x : S → A → ℝ) (j : D.FeasiblePair) : ℝ := x j.1 j.2.1
 
+open scoped Classical in
 /-- Extend a vector on feasible pairs by zero off the menus. -/
 def extend (y : D.FeasiblePair → ℝ) (s : S) (a : A) : ℝ :=
   if h : a ∈ D.feasible s then y ⟨s, a, h⟩ else 0
@@ -100,6 +101,7 @@ theorem pair_eq_sum (x g : S → A → ℝ) :
   refine (Finset.sum_congr rfl fun a ha ↦ ?_).trans (D.sum_menu s fun b ↦ x s b.1 * g s b.1)
   simp [ha]
 
+open scoped Classical in
 theorem pair_indicator (x : S → A → ℝ) (t : S) :
     D.pair x (fun s _ ↦ if s = t then 1 else 0) = D.stateMass x t := by
   unfold pair stateMass
@@ -142,6 +144,7 @@ theorem sum_rewardVec_extend (y : D.FeasiblePair → ℝ) :
   rw [D.pair_eq_sum, D.restrict_extend]
   exact Finset.sum_congr rfl fun j _ ↦ mul_comm _ _
 
+open scoped Classical in
 theorem sum_mul_flowMatrix (β : ℝ≥0) (v : S → ℝ) (j : D.FeasiblePair) :
     ∑ t, v t * D.flowMatrix β t j = v j.1 - β * D.expectedContinuation v j.1 j.2.1 := by
   have h : ∀ t, v t * D.flowMatrix β t j =
@@ -160,6 +163,7 @@ theorem dualRow_eq (β : ℝ≥0) (c : ι → S → A → ℝ) (p : ι → ℝ) 
   simp only [costMatrix, rewardVec]
   ring
 
+omit [Fintype ι] in
 /-- Primal feasibility of the constrained problem is primal feasibility of the program. -/
 theorem lpPrimalFeasible_restrict {ν : FinDist S} {β : ℝ≥0} {c : ι → S → A → ℝ} {b : ι → ℝ}
     {x : S → A → ℝ} (hx : D.PrimalFeasible ν β c b x) :
@@ -172,6 +176,7 @@ theorem lpPrimalFeasible_restrict {ν : FinDist S} {β : ℝ≥0} {c : ι → S 
   · rw [D.sum_costMatrix_restrict]
     exact hx.2 k
 
+omit [Fintype ι] in
 /-- A primal feasible point of the program extends to a primal feasible occupancy. -/
 theorem primalFeasible_extend {ν : FinDist S} {β : ℝ≥0} {c : ι → S → A → ℝ} {b : ι → ℝ}
     {y : D.FeasiblePair → ℝ}
@@ -183,8 +188,7 @@ theorem primalFeasible_extend {ν : FinDist S} {β : ℝ≥0} {c : ι → S → 
   · unfold extend
     split_ifs
     exacts [hy0 _, le_rfl]
-  · unfold extend
-    rw [dif_neg ha]
+  · simp [extend, ha]
   · have h := hA t
     rw [D.sum_flowMatrix_extend] at h
     unfold flowRhs at h

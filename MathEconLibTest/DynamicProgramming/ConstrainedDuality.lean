@@ -29,9 +29,7 @@ info: 'MathEconLib.LinearProgramming.exists_nonneg_coeffs_of_forall_nonneg' depe
 #print axioms LinearProgramming.exists_nonneg_coeffs_of_forall_nonneg
 
 /--
-info: 'MathEconLib.LinearProgramming.exists_optimal_of_feasible' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'MathEconLib.LinearProgramming.exists_optimal_of_feasible' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms LinearProgramming.exists_optimal_of_feasible

@@ -42,7 +42,6 @@ theorem slack_enrolled_fund (p : Unit → ℝ) (v : Fin 2 → ℝ) :
     program.slack β₀ spend p v 0 0 = v 0 / 2 - 1 + p () := by
   rw [FiniteMarkovDecisionProblem.slack_eq]
   simp [program, spend, FiniteMarkovDecisionProblem.expectedContinuation, β₀_coe]
-  try ring
 
 /-- Bellman slack of the Lagrangian problem at the enrolled state when search is not
 funded. -/
@@ -50,7 +49,6 @@ theorem slack_enrolled_idle (p : Unit → ℝ) (v : Fin 2 → ℝ) :
     program.slack β₀ spend p v 0 1 = v 0 / 2 := by
   rw [FiniteMarkovDecisionProblem.slack_eq]
   simp [program, spend, FiniteMarkovDecisionProblem.expectedContinuation, β₀_coe]
-  try ring
 
 /-- **Any optimal certificate prices the budget at one.** A dual certificate whose dual
 value equals the constrained optimum `1/2` is complementary to `x*`, and the two Bellman
@@ -159,7 +157,8 @@ theorem zero_budget_optimal_price :
     ∃ p : Unit → ℝ, (∀ k, 0 ≤ p k) ∧ ∀ q : Unit → ℝ, (∀ k, 0 ≤ q k) →
       program.lagrangianBound start β₀ β₀_lt_one spend (fun _ ↦ 0) p ≤
         program.lagrangianBound start β₀ β₀_lt_one spend (fun _ ↦ 0) q := by
-  obtain ⟨p, hp, hmin, -⟩ := program.exists_optimal_prices β₀_lt_one
+  obtain ⟨p, hp, hmin, -⟩ := program.exists_optimal_prices (ν := start) β₀_lt_one (c := spend)
+    (b := fun _ ↦ 0)
     ⟨xidle, isOccupancy_xidle, fun k ↦ by cases k; rw [pair_spend]; norm_num [xidle]⟩
   exact ⟨p, hp, hmin⟩
 
