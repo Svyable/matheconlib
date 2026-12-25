@@ -206,7 +206,7 @@ theorem tightPaymentCertificate_le {I G : Type*} (label : I → G)
   have H : ∀ n : ℕ, ∀ g : G, rank g = n → pay g ≤ q g := by
     intro n
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       intro g hg
       rcases hc g with hz | ⟨i, hi, he⟩ | ⟨i, j, hj, hord, hrank, he⟩
       · rw [hz]
@@ -285,5 +285,157 @@ theorem three_cycle_rate_zero_infeasible :
   have hCA := h.2.2 4 5 (by norm_num)
   norm_num [threeCycleLabel, threeCycleNet] at hAB hBC hCA
   linarith only [hAB, hBC, hCA]
+
+private theorem finite_positive_floor {A : Type*} [Fintype A] (f : A → ℝ)
+    (hf : ∀ a, 0 < f a) : ∃ ε : ℝ, 0 < ε ∧ ∀ a, ε ≤ f a := by
+  classical
+  let f' : Option A → ℝ := fun a ↦ a.elim 1 f
+  obtain ⟨i, _, hi⟩ := Finset.exists_min_image Finset.univ f'
+    ⟨none, Finset.mem_univ _⟩
+  refine ⟨f' i, ?_, fun a ↦ hi (some a) (Finset.mem_univ _)⟩
+  cases i with
+  | none => exact zero_lt_one
+  | some a => exact hf a
+
+private def tightReachIn {G : Type*} (root : G → Prop) (edge : G → G → Prop) :
+    ℕ → G → Prop
+  | 0, g => root g
+  | n + 1, g => tightReachIn root edge n g ∨
+      ∃ u, tightReachIn root edge n u ∧ edge u g
+
+/-- Completeness of the ranked tight-payment certificate. For a finite
+population and finite label set, a least feasible payment cannot have a
+group disconnected from every tight floor or zero-payment root:
+one could otherwise lower all unreachable payments together. -/
+theorem exists_tightPaymentCertificate_of_least {I G : Type*} [Fintype I] [Fintype G]
+    (label : I → G) (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
+    (hp : Feasible label earn net line rate pay)
+    (hleast : ∀ q, Feasible label earn net line rate q → pay ≤ q) :
+    ∃ rank, TightPaymentCertificate label earn net line rate pay rank := by
+  classical
+  let root : G → Prop := fun g ↦ pay g = 0 ∨ ∃ i, label i = g ∧ net i + pay g = line
+  let edge : G → G → Prop := fun u v ↦ ∃ i j, label i = u ∧ label j = v ∧
+    earn i ≤ earn j ∧ net i + pay u + rate * (earn j - earn i) = net j + pay v
+  let R : G → Prop := fun g ↦ ∃ n, tightReachIn root edge n g
+  have hroot (g : G) (h : root g) : R g := ⟨0, h⟩
+  have hstep (u v : G) (hu : R u) (he : edge u v) : R v := by
+    obtain ⟨n, hn⟩ := hu
+    exact ⟨n + 1, Or.inr ⟨u, hn, he⟩⟩
+  have hgpos (g : G) (hg : ¬ R g) : 0 < pay g := by
+    apply lt_of_le_of_ne (hp.1 g)
+    intro he
+    exact hg (hroot g (Or.inl he.symm))
+  have hfpos (i : I) (hi : ¬ R (label i)) : 0 < net i + pay (label i) - line := by
+    apply sub_pos.mpr
+    apply lt_of_le_of_ne (hp.2.1 i)
+    intro he
+    exact hi (hroot (label i) (Or.inr ⟨i, rfl, he.symm⟩))
+  have hepos (i j : I) (hij : earn i ≤ earn j) (hi : R (label i))
+      (hj : ¬ R (label j)) :
+      0 < net j + pay (label j) -
+        (net i + pay (label i) + rate * (earn j - earn i)) := by
+    apply sub_pos.mpr
+    apply lt_of_le_of_ne (hp.2.2 i j hij)
+    intro he
+    exact hj (hstep (label i) (label j) hi ⟨i, j, rfl, rfl, hij, he⟩)
+  have hall : ∀ g, R g := by
+    by_contra hn
+    obtain ⟨g, hg⟩ := not_forall.mp hn
+    let slack : G ⊕ (I ⊕ (I × I)) → ℝ
+      | .inl v => if R v then 1 else pay v
+      | .inr (.inl i) => if R (label i) then 1 else net i + pay (label i) - line
+      | .inr (.inr ij) =>
+        if earn ij.1 ≤ earn ij.2 ∧ R (label ij.1) ∧ ¬ R (label ij.2) then
+          net ij.2 + pay (label ij.2) -
+            (net ij.1 + pay (label ij.1) + rate * (earn ij.2 - earn ij.1))
+        else 1
+    have hslack : ∀ z, 0 < slack z := by
+      intro z
+      rcases z with v | z
+      · by_cases hv : R v
+        · simp [slack, hv]
+        · simpa [slack, hv] using hgpos v hv
+      · rcases z with i | ⟨i, j⟩
+        · by_cases hi : R (label i)
+          · simp [slack, hi]
+          · simpa [slack, hi] using hfpos i hi
+        · by_cases h : earn i ≤ earn j ∧ R (label i) ∧ ¬ R (label j)
+          · simpa [slack, h] using hepos i j h.1 h.2.1 h.2.2
+          · simp [slack, h]
+    obtain ⟨ε, hε, hmin⟩ := finite_positive_floor slack hslack
+    have hpay (v : G) (hv : ¬ R v) : ε ≤ pay v := by
+      simpa [slack, hv] using hmin (.inl v)
+    have hfloor (i : I) (hi : ¬ R (label i)) :
+        ε ≤ net i + pay (label i) - line := by
+      simpa [slack, hi] using hmin (.inr (.inl i))
+    have hcompare (i j : I) (hij : earn i ≤ earn j) (hi : R (label i))
+        (hj : ¬ R (label j)) :
+        ε ≤ net j + pay (label j) -
+          (net i + pay (label i) + rate * (earn j - earn i)) := by
+      have hh : earn i ≤ earn j ∧ R (label i) ∧ ¬ R (label j) := ⟨hij, hi, hj⟩
+      simpa [slack, hh] using hmin (.inr (.inr (i, j)))
+    let q : G → ℝ := fun v ↦ if R v then pay v else pay v - ε
+    have hq : Feasible label earn net line rate q := by
+      refine ⟨?_, ?_, ?_⟩
+      · intro v
+        by_cases hv : R v
+        · simpa [q, hv] using hp.1 v
+        · simp only [q, ite_eq_right hv]
+          exact sub_nonneg.mpr (hpay v hv)
+      · intro i
+        by_cases hi : R (label i)
+        · simpa [q, hi] using hp.2.1 i
+        · simp only [q, ite_eq_right hi]
+          linarith only [hfloor i hi]
+      · intro i j hij
+        have h := hp.2.2 i j hij
+        by_cases hi : R (label i) <;> by_cases hj : R (label j)
+        · simpa [q, hi, hj] using h
+        · simp only [q, ite_eq_left hi, ite_eq_right hj]
+          linarith only [hcompare i j hij hi hj]
+        · simp only [q, ite_eq_right hi, ite_eq_left hj]
+          linarith only [h, hε]
+        · simp only [q, ite_eq_right hi, ite_eq_right hj]
+          linarith only [h]
+    have hh := hleast q hq g
+    simp only [q, ite_eq_right hg] at hh
+    linarith only [hh, hε]
+  let rank : G → ℕ := fun g ↦ Nat.find (hall g)
+  refine ⟨rank, ?_⟩
+  intro g
+  have h := Nat.find_spec (hall g)
+  change tightReachIn root edge (rank g) g at h
+  cases hr : rank g with
+  | zero =>
+    rw [hr] at h
+    change root g at h
+    rcases h with hzero | hfloor
+    · exact Or.inl hzero
+    · exact Or.inr (Or.inl hfloor)
+  | succ n =>
+    rw [hr] at h
+    change tightReachIn root edge n g ∨
+      ∃ u, tightReachIn root edge n u ∧ edge u g at h
+    rcases h with hold | ⟨u, hu, he⟩
+    · have hmin : rank g ≤ n := Nat.find_min' (hall g) hold
+      omega
+    · have hmin : rank u ≤ n := Nat.find_min' (hall u) hu
+      obtain ⟨i, j, hi, hj, hij, hEq⟩ := he
+      refine Or.inr (Or.inr ⟨i, j, hj, hij, ?_, ?_⟩)
+      · rw [hi, hr]
+        omega
+      · simpa only [hi, hj] using hEq
+
+/-- For a feasible payment in a finite economy, ranked tight reasons are
+exactly a certificate of global componentwise minimality. -/
+theorem least_iff_exists_tightPaymentCertificate {I G : Type*} [Fintype I] [Fintype G]
+    (label : I → G) (earn net : I → ℝ) (line rate : ℝ) (pay : G → ℝ)
+    (hp : Feasible label earn net line rate pay) :
+    (∀ q, Feasible label earn net line rate q → pay ≤ q) ↔
+      ∃ rank, TightPaymentCertificate label earn net line rate pay rank := by
+  constructor
+  · exact exists_tightPaymentCertificate_of_least label earn net line rate pay hp
+  · rintro ⟨rank, hc⟩ q hq
+    exact tightPaymentCertificate_le label earn net line rate pay q rank hc hq
 
 end MathEconLib.Probability.FinDist.Examples.InformationRepair
