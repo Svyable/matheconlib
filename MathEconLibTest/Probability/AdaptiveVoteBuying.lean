@@ -42,3 +42,15 @@ example (T : VoteTree (Fin 2)) (hT : T.PricesNonneg) (hW : 0 < T.sqPriceDepth) :
           attackExpect T β (fun _ c => c) ≤
             Real.sqrt (2 * Real.log (1 / (1 / 100)) * T.sqPriceDepth)) :=
   forcing_at_l2_price T hT (by norm_num) (by norm_num) hW
+
+-- The leader lottery: the adaptive buyer forces tails at cost `1`, while advance contracts that
+-- get tails with probability `0.99` among `5` voters cost at least `4.95`.
+example : attackExpect (leaderLottery 3) (buyNamedLeader 3)
+    (fun b c => if b = true ∨ c ≠ 1 then 1 else 0) = 0 :=
+  buyNamedLeader_forces_tails 3
+
+example (q : Fin 5 → unitInterval)
+    (h : 1 - 1 / 100 ≤
+      attackExpect (leaderLottery 3) (advanceContracts 3 q) (fun b _ => if b then 0 else 1)) :
+    (((3 : ℕ) : ℝ) + 2) * (1 - 1 / 100) ≤ ∑ i, (q i : ℝ) :=
+  advance_contracts_cost 3 q h
