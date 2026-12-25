@@ -30,6 +30,11 @@ Slater point, no strict feasibility, only feasibility.
 * `not_feasible_iff_unbounded`: the feasibility hypothesis is exactly what is needed. The
   budgets cannot be met if and only if the Lagrangian bound is unbounded below over
   nonnegative prices, so no optimal price exists without it.
+* The polyhedron is load-bearing too. In the nonpolyhedral concave program "maximize `√x`
+  over `x ≥ 0` subject to `x ≤ 0`" the budget is feasible and the Lagrangian bounds approach
+  the value `0`, but no finite price attains it (`MathEconLibExamples`,
+  `ConstrainedDualityFalsifier`). Attainment here comes from the finite occupation-measure
+  polyhedron through Farkas' lemma.
 
 The proof reads the occupation-measure program as a finite linear program over the feasible
 state-action pairs and applies the finite strong duality of `LinearProgramming`, which rests
