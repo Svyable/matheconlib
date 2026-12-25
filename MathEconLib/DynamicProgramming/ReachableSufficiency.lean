@@ -172,10 +172,10 @@ theorem cross_of_actOrPass_sum_eq (u : W → X → ℝ) (hu : ∀ w x, 0 ≤ u w
   simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
   linear_combination hc'
 
+omit [Fintype X] in
 /-- **Bayes reverse kernel.** If every original cell feeding a merged cell has the posterior of
 that merged cell, a kernel from merged cells back to original cells recovers every original mass
 exactly. -/
-omit [Fintype X] in
 theorem exists_reverse_kernel [Finite X] [Nonempty W] (u : W → X → ℝ) (hu : ∀ w x, 0 ≤ u w x)
     (k : W → FinDist Z)
     (hcross : ∀ w z, 0 < (k w).pmf z → ∀ x x',
