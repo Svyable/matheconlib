@@ -138,6 +138,27 @@ theorem centered_harmonic_eq_zero {μ : FinDist α} {P : α → FinDist α} {γ 
   apply zero_of_expect_sq_eq_zero hfull
   nlinarith
 
+/-- Two exact potentials for the same reward and gain differ only by a
+constant under full support and centered coercivity. -/
+theorem poisson_potentials_differ_by_constant {μ : FinDist α} {P : α → FinDist α} {γ : ℝ}
+    (hfull : ∀ i, 0 < μ.pmf i) (hγ : 0 < γ) (hc : CenteredCoercive μ P γ)
+    {r u v : α → ℝ} {g : ℝ}
+    (hu : ∀ i, r i + ((P i).expect u - u i) = g)
+    (hv : ∀ i, r i + ((P i).expect v - v i) = g) :
+    ∃ c : ℝ, ∀ i, u i = v i + c := by
+  have hh (i : α) : (P i).expect (centerPayoff μ (u - v)) =
+      centerPayoff μ (u - v) i := by
+    apply sub_eq_zero.mp
+    rw [centerPayoff_drift]
+    change (P i).expect (fun j ↦ u j - v j) - (u i - v i) = 0
+    rw [expect_sub]
+    linarith only [hu i, hv i]
+  have hz := centered_harmonic_eq_zero hfull hγ hc (expect_centerPayoff μ (u - v)) hh
+  refine ⟨μ.expect (u - v), fun i ↦ ?_⟩
+  have hi := congrFun hz i
+  change u i - v i - μ.expect (u - v) = 0 at hi
+  linarith only [hi]
+
 /-- Under detailed balance, another stationary law has harmonic relative density. -/
 theorem stationary_density_harmonic {μ ν : FinDist α} {P : α → FinDist α}
     (hfull : ∀ i, 0 < μ.pmf i)

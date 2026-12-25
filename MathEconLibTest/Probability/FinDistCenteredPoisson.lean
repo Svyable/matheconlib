@@ -10,6 +10,8 @@ import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
+/-! Periodic chain sharpness and dropped-assumption controls. -/
+
 open MathEconLib.Probability FinDist
 
 namespace MathEconLibTest.CenteredPoisson
@@ -17,11 +19,13 @@ namespace MathEconLibTest.CenteredPoisson
 public noncomputable def fair : FinDist Bool :=
   ⟨fun _ ↦ 1/2, fun _ ↦ by norm_num, by norm_num [Fintype.sum_bool]⟩
 
+private theorem fair_pmf (i : Bool) : fair.pmf i = 1/2 := rfl
+
 public noncomputable def flip (i : Bool) : FinDist Bool := FinDist.pure (!i)
 
 private theorem fair_expect (f : Bool → ℝ) : fair.expect f = (f false + f true)/2 := by
   rw [expect_eq_sum, Fintype.sum_bool]
-  change (1/2 : ℝ) * f false + (1/2 : ℝ) * f true = _
+  simp only [fair_pmf, smul_eq_mul]
   ring
 
 public theorem periodic_coercive : CenteredCoercive fair flip 2 := by
@@ -32,12 +36,13 @@ public theorem periodic_coercive : CenteredCoercive fair flip 2 := by
   have he : f true = -f false := by linarith
   rw [he]
   ring_nf
+  exact le_rfl
 
 public theorem periodic_stationary : finMixture fair flip = fair := by
   apply FinDist.ext
   intro i
   rw [finMixture_pmf, Fintype.sum_bool]
-  cases i <;> simp [fair, flip, pure_pmf] <;> norm_num
+  cases i <;> simp [fair_pmf, flip] <;> norm_num
 
 public theorem periodic_reversible :
     ∀ i j, fair.pmf i * (flip i).pmf j = fair.pmf j * (flip j).pmf i := by
@@ -47,10 +52,10 @@ public theorem periodic_reversible :
 public theorem periodic_unique_gain (r : Bool → ℝ) :
     ∃ v : Bool → ℝ, fair.expect v = 0 ∧
       ∀ i, r i + ((flip i).expect v - v i) = fair.expect r := by
-  exact exists_centered_poisson_of_coercive periodic_stationary (fun _ ↦ by norm_num [fair])
+  exact exists_centered_poisson_of_coercive periodic_stationary (fun i ↦ by rw [fair_pmf]; norm_num)
     (by norm_num) periodic_coercive periodic_reversible r
 
-private def signed (i : Bool) : ℝ := if i then 1 else -1
+public def signed (i : Bool) : ℝ := if i then 1 else -1
 
 /-- Unit centered error has residual magnitude two in the period-two chain. -/
 public theorem periodic_sharp :
@@ -80,14 +85,14 @@ public theorem periodic_law_control :
   · apply FinDist.ext
     intro i
     rw [finMixture_pmf, Fintype.sum_bool]
-    cases i <;> simp [flip, pure_pmf]
+    cases i <;> simp [flip]
   constructor
   · apply FinDist.ext
     intro i
     rw [finMixture_pmf, Fintype.sum_bool]
-    cases i <;> simp [flip, pure_pmf]
+    cases i <;> simp [flip]
   · intro h
     have hh := congrArg (fun d : FinDist Bool ↦ d.pmf true) h
-    simp [pure_pmf] at hh
+    simp at hh
 
 end MathEconLibTest.CenteredPoisson

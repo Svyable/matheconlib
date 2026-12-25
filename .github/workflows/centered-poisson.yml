@@ -44,6 +44,7 @@ jobs:
           #print axioms FinDist.poisson_centered_residual_sq_le
           #print axioms FinDist.poisson_centered_residual_le
           #print axioms FinDist.centered_harmonic_eq_zero
+          #print axioms FinDist.poisson_potentials_differ_by_constant
           #print axioms FinDist.stationary_density_harmonic
           #print axioms FinDist.stationary_eq_of_centeredCoercive
           #print axioms FinDist.exists_centered_poisson_of_coercive
@@ -61,7 +62,7 @@ jobs:
           import re
           s=open('audit.log').read()
           entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
-          assert len(entries)==17,entries
+          assert len(entries)==18,entries
           for name,axioms in entries:
               assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
           from fractions import Fraction as F
