@@ -136,10 +136,16 @@ theorem attainable (p q : FinDist C) :
     rcases le_total (p.pmf i) (q.pmf i) with h | h
     · have hz : a i = 0 := sub_eq_zero.mpr (min_eq_left h).symm
       unfold J
-      simp only [↓reduceIte, hz, zero_mul, zero_div, add_zero]
+      rw [hz, zero_mul, zero_div, add_zero]
+      split
+      · rfl
+      · contradiction
     · have hz : b i = 0 := sub_eq_zero.mpr (min_eq_right h).symm
       unfold J
-      simp only [↓reduceIte, hz, mul_zero, zero_div, add_zero]
+      rw [hz, mul_zero, zero_div, add_zero]
+      split
+      · rfl
+      · contradiction
   refine ⟨J, ?_, row, col, diag, sub_eq_zero.mp ?_⟩
   · intro i j
     have hd : 0 ≤ d i := le_min (p.nonneg i) (q.nonneg i)
