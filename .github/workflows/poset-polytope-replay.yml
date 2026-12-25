@@ -1,0 +1,65 @@
+name: Poset polytope kernel replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/ForMathlib/Order/PosetPolytopes.lean
+      - MathEconLibTest/ForMathlib/Order/PosetPolytopes.lean
+      - .github/workflows/poset-polytope-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build, replay and audit the transport module and its client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/ForMathlib/Order/PosetPolytopes.lean
+          client=MathEconLibTest/ForMathlib/Order/PosetPolytopes.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.ForMathlib.Order.PosetPolytopes
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          names="orderToChain_mem_chainPolytope orderToChain_injective chainToOrder_eq
+            chainToOrder_mem_orderPolytope orderToChain_chainToOrder chainToOrder_orderToChain
+            orderToChain_bijOn image_orderToChain image_comp_orderToChain
+            isMaxOn_comp_orderToChain_iff isMaxOn_comp_chainToOrder_iff
+            concaveOn_weightedTransfer orderToChain_le_chamberTransfer weightedTransfer_le_chamber
+            exists_exact_chamber chamber_overstates_welfare orderToChain_upIndicator_welfare
+            orderToChain_midpoint not_exists_affine_eq_orderToChain"
+          {
+            echo "import MathEconLibTest.ForMathlib.Order.PosetPolytopes"
+            for n in $names; do echo "#print axioms MathEconLib.Order.$n"; done
+          } > /tmp/PosetAudit.lean
+          lake env lean /tmp/PosetAudit.lean | tee poset-audit.log
+          lake env leanchecker -v MathEconLib.ForMathlib.Order.PosetPolytopes
+          lake env leanchecker -v MathEconLibTest.ForMathlib.Order.PosetPolytopes
+          NAMES="$names" python3 - <<'PY'
+          import os, re
+          text = open('poset-audit.log').read()
+          names = os.environ['NAMES'].split()
+          for n in names:
+              full = r"'MathEconLib\.Order\." + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
