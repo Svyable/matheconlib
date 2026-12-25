@@ -100,10 +100,10 @@ private theorem spread_eq_loss (μ : FinDist I) (P : I → FinDist I) (x : I →
 
 private theorem spread_nonneg (μ : FinDist I) (P : I → FinDist I) (x : I → ℝ) :
     0 ≤ opinionSpread μ P x :=
-  μ.expect_nonneg _ fun i => (P i).expect_nonneg _ fun j => sq_nonneg _
+  μ.expect_nonneg _ fun i => (P i).expect_nonneg _ fun _j => sq_nonneg _
 
 private theorem moment_nonneg (μ : FinDist I) (x : I → ℝ) : 0 ≤ opinionMoment μ x :=
-  μ.expect_nonneg _ fun i => sq_nonneg _
+  μ.expect_nonneg _ fun _i => sq_nonneg _
 
 /-- Exact cumulative dispersion dissipated along the actual switched trajectory. -/
 theorem opinionTrace_loss (μ : FinDist I) (P : ℕ → I → FinDist I)
@@ -129,7 +129,8 @@ private theorem move_le_spread (μ : FinDist I) (P : I → FinDist I) (x : I →
   intro i _
   have h : (P i).pmf i * (x i-(P i).expect x)^2 ≤
       ∑ j, (P i).pmf j*(x j-(P i).expect x)^2 :=
-    Finset.single_le_sum (fun j _ => mul_nonneg ((P i).nonneg j) (sq_nonneg _))
+    Finset.single_le_sum (f := fun j => (P i).pmf j*(x j-(P i).expect x)^2)
+      (fun j _ => mul_nonneg ((P i).nonneg j) (sq_nonneg _))
       (Finset.mem_univ i)
   have h' := (mul_le_mul_of_nonneg_right (ha i) (sq_nonneg (x i-(P i).expect x))).trans h
   calc

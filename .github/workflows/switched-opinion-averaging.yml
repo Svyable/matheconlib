@@ -60,3 +60,35 @@ jobs:
               assert set(filter(None,map(str.strip,ax.split(',')))) <= {'propext','Classical.choice','Quot.sound'}, (name,ax)
           print("12 named standard-only audits")
           PY
+          python3 - <<'PY'
+          from random import Random
+          rng=Random(987123)
+          def sq(x): return sum(y*y for y in x)
+          def apply(p,x): return [sum(w*y for w,y in zip(row,x)) for row in p]
+          def require(ok,why):
+              if not ok: raise AssertionError(why)
+          nonsymmetric=0
+          for _ in range(10000):
+              n=rng.randrange(3,8); m=rng.randrange(2,10); D=4
+              P=[]
+              for t in range(m):
+                  p=[[int(i==j) for j in range(n)] for i in range(n)]
+                  for k in range(3):
+                      perm=rng.sample(range(n),n)
+                      for i,j in enumerate(perm): p[i][j]+=1
+                  P.append(p)
+              if any(p[i][j]!=p[j][i] for p in P for i in range(n) for j in range(n)):
+                  nonsymmetric+=1
+              x=[rng.randrange(-9,10) for i in range(n-1)];x.append(-sum(x))
+              y=x[:]; frozen=0
+              for p in P:
+                  frozen+=D*D*sq(x)-sq(apply(p,x))
+                  z=apply(p,y)
+                  require(sum(z)==0,"stationary mean")
+                  loss=D*D*sq(y)-sq(z)
+                  require(loss>=0,"loss")
+                  require(sq([D*a-b for a,b in zip(y,z)])<=4*loss,"diagonal movement")
+                  y=z
+              require(frozen*D**(2*m-2)<=(2+4*m*(m-1))*(D**(2*m)*sq(x)-sq(y)),"block")
+          print("PASS 10000 exact switched row controls; nonsymmetric:",nonsymmetric)
+          PY
