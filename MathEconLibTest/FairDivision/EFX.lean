@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
 import MathEconLib.FairDivision.EFX
 
 open MathEconLib.FairDivision
@@ -8,8 +13,8 @@ example : ¬ IsEFX (fun (_ : Bool) (g : Bool) ↦ if g then 1 else 0)
     (fun _ ↦ true) := by
   intro h
   have he := h false true false (by simp [bundle])
-  simp [bundle, value, Fintype.univ_bool] at he
-  exact one_pos.not_ge he
+  apply (one_pos : (0 : ℝ) < 1).not_ge
+  simpa [bundle, value, Fintype.univ_bool] using he
 
 -- With one good, any owner works, including when some agents value it at zero.
 example {I : Type*} [DecidableEq I] (v : I → Unit → ℝ) (hv : ∀ i g, 0 ≤ v i g)
