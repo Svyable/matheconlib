@@ -89,6 +89,7 @@ theorem outflow_error (p q : FinDist C) (J : C → C → ℝ) (hn : ∀ i j, 0 �
   · rw [sub_nonneg, ← col]
     exact Finset.single_le_sum (fun j _ ↦ hn j i) (Finset.mem_univ i)
 
+omit [DecidableEq C] in
 /-- Normalizing a nonnegative residual also works at total zero, since every entry then
 vanishes. This avoids a separate construction for equal marginal laws. -/
 private theorem normalize (a : C → ℝ) (ha : ∀ i, 0 ≤ a i) (i : C) :
@@ -133,8 +134,12 @@ theorem attainable (p q : FinDist C) :
     ring
   have diag (i) : J i i = d i := by
     rcases le_total (p.pmf i) (q.pmf i) with h | h
-    · simp [J, a, d, min_eq_left h]
-    · simp [J, b, d, min_eq_right h]
+    · have hz : a i = 0 := sub_eq_zero.mpr (min_eq_left h).symm
+      unfold J
+      rw [if_pos rfl, hz, zero_mul, zero_div, add_zero]
+    · have hz : b i = 0 := sub_eq_zero.mpr (min_eq_right h).symm
+      unfold J
+      rw [if_pos rfl, hz, mul_zero, zero_div, add_zero]
   refine ⟨J, ?_, row, col, diag, sub_eq_zero.mp ?_⟩
   · intro i j
     have hd : 0 ≤ d i := le_min (p.nonneg i) (q.nonneg i)
