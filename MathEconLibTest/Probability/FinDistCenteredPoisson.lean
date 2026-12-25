@@ -42,12 +42,12 @@ public theorem periodic_stationary : finMixture fair flip = fair := by
   apply FinDist.ext
   intro i
   rw [finMixture_pmf, Fintype.sum_bool]
-  cases i <;> simp [fair_pmf, flip] <;> norm_num
+  cases i <;> simp [flip] <;> rfl
 
 public theorem periodic_reversible :
     ∀ i j, fair.pmf i * (flip i).pmf j = fair.pmf j * (flip j).pmf i := by
   intro i j
-  cases i <;> cases j <;> simp [fair_pmf, flip]
+  cases i <;> cases j <;> simp [flip] <;> rfl
 
 public theorem periodic_unique_gain (r : Bool → ℝ) :
     ∃ v : Bool → ℝ, fair.expect v = 0 ∧
@@ -62,13 +62,13 @@ public theorem periodic_sharp :
     fair.expect (fun i ↦ signed i ^ 2) = 1 ∧
       fair.expect (fun i ↦ ((flip i).expect signed - signed i) ^ 2) = 4 ∧
       fair.expect signed = 0 := by
-  simp [fair_expect, signed, flip, expect_pure] <;> norm_num
+  norm_num [fair_expect, signed, flip, expect_pure]
 
 /-- The same centered value has zero residual for the identity chain. -/
 public theorem zero_coercivity_control :
     fair.expect signed = 0 ∧ fair.expect (fun i ↦ signed i ^ 2) = 1 ∧
       fair.expect (fun i ↦ ((FinDist.pure i).expect signed - signed i) ^ 2) = 0 := by
-  simp [fair_expect, signed, expect_pure] <;> norm_num
+  norm_num [fair_expect, signed, expect_pure]
 
 /-- Without centering, even the coercive periodic chain leaves constants invisible. -/
 public theorem noncentered_control :
