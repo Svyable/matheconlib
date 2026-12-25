@@ -6,6 +6,8 @@ on:
       - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
       - 'MathEconLib/DynamicProgramming/DiscountedBeliefState.lean'
       - 'MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean'
+      - 'MathEconLib/DynamicProgramming/ReachableSufficiency.lean'
+      - 'MathEconLibTest/DynamicProgramming/ReachableSufficiency.lean'
       - '.github/workflows/robust-belief-state.yml'
   pull_request:
     paths:
@@ -13,6 +15,8 @@ on:
       - 'MathEconLibTest/DynamicProgramming/RobustBeliefState.lean'
       - 'MathEconLib/DynamicProgramming/DiscountedBeliefState.lean'
       - 'MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean'
+      - 'MathEconLib/DynamicProgramming/ReachableSufficiency.lean'
+      - 'MathEconLibTest/DynamicProgramming/ReachableSufficiency.lean'
       - '.github/workflows/robust-belief-state.yml'
   workflow_dispatch:
 permissions:
@@ -35,18 +39,21 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
-          files="MathEconLib/DynamicProgramming/RobustBeliefState.lean MathEconLibTest/DynamicProgramming/RobustBeliefState.lean MathEconLib/DynamicProgramming/DiscountedBeliefState.lean MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean"
+          files="MathEconLib/DynamicProgramming/RobustBeliefState.lean MathEconLibTest/DynamicProgramming/RobustBeliefState.lean MathEconLib/DynamicProgramming/DiscountedBeliefState.lean MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean MathEconLib/DynamicProgramming/ReachableSufficiency.lean MathEconLibTest/DynamicProgramming/ReachableSufficiency.lean"
           if grep -En '\b(sorry|sorryAx|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' $files; then exit 1; fi
-          lake build MathEconLib.DynamicProgramming.RobustBeliefState MathEconLibTest.DynamicProgramming.RobustBeliefState MathEconLib.DynamicProgramming.DiscountedBeliefState MathEconLibTest.DynamicProgramming.DiscountedBeliefState
+          lake build MathEconLib.DynamicProgramming.RobustBeliefState MathEconLibTest.DynamicProgramming.RobustBeliefState MathEconLib.DynamicProgramming.DiscountedBeliefState MathEconLibTest.DynamicProgramming.DiscountedBeliefState MathEconLib.DynamicProgramming.ReachableSufficiency MathEconLibTest.DynamicProgramming.ReachableSufficiency
           lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/RobustBeliefState.lean
           lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/DiscountedBeliefState.lean
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/ReachableSufficiency.lean
           lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/RobustBeliefState.lean | tee audit.log
           lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/DiscountedBeliefState.lean | tee -a audit.log
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/ReachableSufficiency.lean | tee -a audit.log
           lake env leanchecker -v MathEconLib.DynamicProgramming.RobustBeliefState
           lake env leanchecker -v MathEconLib.DynamicProgramming.DiscountedBeliefState
+          lake env leanchecker -v MathEconLib.DynamicProgramming.ReachableSufficiency
           python3 - <<'PY'
           import re
-          expected = {'Model.abs_policyValue_withSignal_sub_le','Model.misspecifiedLoss_le','Model.misspecifiedLoss_le_discounted','gapWeight_one','MissedSupport.missedSupport_loss','Unreachable.lossless_not_sufficient','Model.abs_bellman_sub_le','Model.eq_of_bellman_fixed','Model.abs_beliefValue_sub_beliefLimit_le','Model.bellman_beliefLimit','Model.policyLimit_le_beliefLimit','Model.policyLimit_stationaryPosteriorPolicy','Model.isGreatest_beliefLimit','Model.beliefLimit_sub_policyValue_posteriorPolicy_le'}
+          expected = {'Model.abs_policyValue_withSignal_sub_le','Model.misspecifiedLoss_le','Model.misspecifiedLoss_le_discounted','gapWeight_one','MissedSupport.missedSupport_loss','Unreachable.lossless_not_sufficient','Model.abs_bellman_sub_le','Model.eq_of_bellman_fixed','Model.abs_beliefValue_sub_beliefLimit_le','Model.bellman_beliefLimit','Model.policyLimit_le_beliefLimit','Model.policyLimit_stationaryPosteriorPolicy','Model.isGreatest_beliefLimit','Model.beliefLimit_sub_policyValue_posteriorPolicy_le','Model.compress_massValue_eq_of_reachable','Model.reachableSufficient_of_lossless_two','Model.lossless_iff_reachableSufficient','OneAction.lossless_not_sufficient'}
           rows = re.findall(r"'MathEconLib\.DynamicProgramming\.BeliefState\.([\w.]+)' depends on axioms: \[([^\]]*)\]", open('audit.log').read())
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
           for n,a in rows:

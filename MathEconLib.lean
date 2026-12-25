@@ -68,6 +68,7 @@ public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.BeliefState
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.DiscountedBeliefState
+public import MathEconLib.DynamicProgramming.ReachableSufficiency
 public import MathEconLib.DynamicProgramming.RobustBeliefState
 public import MathEconLib.DynamicProgramming.StochasticBellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
