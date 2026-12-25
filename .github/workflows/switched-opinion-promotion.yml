@@ -1,0 +1,65 @@
+name: Verify switched opinion promotion pin
+on:
+  push:
+    branches: [audit/switched-opinion-promotion]
+    paths: ['.github/workflows/switched-opinion-promotion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 74a7fe8ad8b6b4bf37088542c2ab742728fd72f1
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build and audit exact promotion pin
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "74a7fe8ad8b6b4bf37088542c2ab742728fd72f1"
+          echo "Promotion source HEAD $(git rev-parse HEAD)"
+          git diff-tree --no-commit-id --name-status -r HEAD
+          ! grep -nE '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/SwitchedOpinion.lean MathEconLibTest/Probability/FinDistSwitchedOpinion.lean
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.SwitchedOpinion MathEconLibTest.Probability.FinDistSwitchedOpinion
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/SwitchedOpinion.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistSwitchedOpinion.lean
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.SwitchedOpinion
+          lake env leanchecker --verbose MathEconLibTest.Probability.FinDistSwitchedOpinion
+          cat > AuditSelection.lean <<'LEAN'
+          module
+          import MathEconLibTest.Probability.FinDistSwitchedOpinion
+          open MathEconLib.Probability
+          #print axioms FinDist.expect_opinionTrace
+          #print axioms FinDist.opinionTrace_add
+          #print axioms FinDist.opinionTrace_loss
+          #print axioms FinDist.opinionTrace_block_contraction
+          #print axioms MathEconLibTest.SwitchedOpinion.stationary_rows
+          #print axioms MathEconLibTest.SwitchedOpinion.diagonal_rows
+          #print axioms MathEconLibTest.SwitchedOpinion.vector_mean
+          #print axioms MathEconLibTest.SwitchedOpinion.aggregate_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.zero_instantaneous_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.portable_bound
+          #print axioms MathEconLibTest.SwitchedOpinion.sharp_bound
+          #print axioms MathEconLibTest.SwitchedOpinion.sharp_attained
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_stationary
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_zero_self
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_failure
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open('audit.log').read())
+          assert len(rows)==16, rows
+          for name,ax in rows:
+              assert set(filter(None,map(str.strip,ax.split(',')))) <= {'propext','Classical.choice','Quot.sound'}, (name,ax)
+          print("16 named standard-only audits")
+          PY
