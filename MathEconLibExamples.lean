@@ -65,6 +65,7 @@ public import MathEconLibExamples.ValueDistribution.StochasticDominance
 public import MathEconLibExamples.ValueDistribution.UniformPricingGrid
 public import MathEconLibExamples.Welfare.AdjacentRepair
 public import MathEconLibExamples.Welfare.InformationConstrainedRepair
+public import MathEconLibExamples.Welfare.PinnedPayments
 public import MathEconLibExamples.Welfare.Pareto
 
 /-!
