@@ -1,0 +1,51 @@
+name: Verify switched opinion project integrity
+on:
+  push:
+    branches: [audit/switched-opinion-promotion]
+    paths: ['.github/workflows/switched-opinion-project.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 74a7fe8ad8b6b4bf37088542c2ab742728fd72f1
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check exact source, headers and repository scripts
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "74a7fe8ad8b6b4bf37088542c2ab742728fd72f1"
+          echo "Promotion source HEAD $(git rev-parse HEAD)"
+          python3 scripts/check-nolints.py HEAD^ HEAD
+          bash scripts/check-headers.sh
+          python3 scripts/tests/test_update_imports.py
+          python3 scripts/tests/test_proof_integrity.py
+      - name: Build default targets and all sources
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          python3 scripts/check-proof-integrity.py --build-only
+          lake lint
+      - name: Proof integrity audit
+        run: |
+          set -euo pipefail
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3 --report "$RUNNER_TEMP/proof-integrity/report.json" --source-cache "$RUNNER_TEMP/proof-source-cache.json"
+          test "$(git rev-parse HEAD)" = "74a7fe8ad8b6b4bf37088542c2ab742728fd72f1"
+      - name: Save audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof-integrity
+          path: ${{ runner.temp }}/proof-integrity/report.json
+          if-no-files-found: error
+          retention-days: 14
