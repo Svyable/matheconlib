@@ -9,6 +9,8 @@ public import MathEconLib.Choice.Maximizers
 public import MathEconLib.FairDivision.Indivisible.Fairness
 public import MathEconLib.FairDivision.Indivisible.PickingSequence
 
+import Mathlib.Order.Interval.Finset.Fin
+
 /-!
 # Greedy picking sequences and round-robin EF1
 
@@ -235,9 +237,9 @@ theorem exists_removal_of_prefixDeficit_le [DecidableEq Good] (hw : NonnegOn G w
     ext g
     simp only [Finset.mem_sdiff,Finset.mem_map]
     constructor
-    · rintro ⟨⟨t,ht,rfl⟩,hn⟩
+    · rintro ⟨⟨t, ht, rfl⟩,hn⟩
       exact ⟨t, Finset.mem_sdiff.mpr ⟨ht, fun h ↦ hn ⟨t,h,rfl⟩⟩,rfl⟩
-    · rintro ⟨t,ht,rfl⟩
+    · rintro ⟨t, ht, rfl⟩
       have h' := Finset.mem_sdiff.mp ht
       refine ⟨⟨t,h'.1,rfl⟩,?_⟩
       rintro ⟨u,hu,he⟩
@@ -269,6 +271,7 @@ def markedWeight (H : Finset Good) : I → Good → ℝ :=
 
 namespace GreedyTrace
 
+omit [DecidableEq I] in
 /-- The marked goods are picked before every unmarked good. -/
 theorem marked_pick_iff {H : Finset Good} (hH : H ⊆ G)
     (τ : GreedyTrace G (markedWeight (I := I) H) turn) (s : Fin G.card) :
@@ -279,25 +282,27 @@ theorem marked_pick_iff {H : Finset Good} (hH : H ⊆ G)
     ext g
     constructor
     · intro hg
-      obtain ⟨t,ht,rfl⟩ := Finset.mem_map.mp hg
+      obtain ⟨t, ht, rfl⟩ := Finset.mem_map.mp hg
       exact (Finset.mem_filter.mp ht).2
     · intro hg
-      let t := τ.pick.symm ⟨g,hH hg⟩
+      let t := τ.pick.symm ⟨g, hH hg⟩
       exact Finset.mem_map.mpr ⟨t, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-        by simpa [t] using hg⟩, by simp [t,v]⟩
-  have hcard : P.card=H.card := by rw [← hP, Finset.card_map]
-  have earlier (a b : Fin G.card) (hab : a≤b) (hb : b∈P) : a∈P := by
+        by simpa [t] using hg⟩, by simp [t, v]⟩
+  have hcard : P.card = H.card := by rw [← hP, Finset.card_map]
+  have earlier (a b : Fin G.card) (hab : a ≤ b) (hb : b ∈ P) : a ∈ P := by
     have hb' := (Finset.mem_filter.mp hb).2
     by_contra ha
-    have ha' : (τ.pick a : Good) ∉ H := fun hh ↦ ha (Finset.mem_filter.mpr ⟨Finset.mem_univ _,hh⟩)
+    have ha' : (τ.pick a : Good) ∉ H := fun hh ↦ ha (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hh⟩)
     have hg := τ.greedy hab
     simp [markedWeight, hb', ha'] at hg
-  change s∈P ↔ (s:ℕ)<H.card
+    norm_num at hg
+  have hmem : s ∈ P ↔ (τ.pick s : Good) ∈ H := by simp [P]
+  rw [← hmem]
   constructor
   · intro hs
     have hsub : Finset.Iic s ⊆ P := fun t ht ↦ earlier t s (Finset.mem_Iic.mp ht) hs
     have h := Finset.card_le_card hsub
-    rw [Fin.card_Iic,hcard] at h
+    rw [Fin.card_Iic, hcard] at h
     omega
   · intro hs
     by_contra hn
@@ -305,12 +310,12 @@ theorem marked_pick_iff {H : Finset Good} (hH : H ⊆ G)
       intro t ht
       exact Finset.mem_Iio.mpr (lt_of_not_ge (fun h ↦ hn (earlier s t h ht)))
     have h := Finset.card_le_card hsub
-    rw [Fin.card_Iio,hcard] at h
+    rw [Fin.card_Iio, hcard] at h
     omega
 
 /-- Binary bundle values are exactly the corresponding prefix turn counts. -/
-theorem bundleValue_marked_eq_prefixTurnCount {H : Finset Good} (hH : H⊆G)
-    (τ : GreedyTrace G (markedWeight (I:=I) H) turn) (i j : I) :
+theorem bundleValue_marked_eq_prefixTurnCount {H : Finset Good} (hH : H ⊆ G)
+    (τ : GreedyTrace G (markedWeight (I := I) H) turn) (i j : I) :
     bundleValue (markedWeight H) i (bundle τ.alloc j) = prefixTurnCount turn j H.card := by
   rw [τ.bundle_alloc, bundleValue, Finset.sum_map, prefixTurnCount]
   simp only [markedWeight, Function.Embedding.trans_apply, Function.Embedding.subtype_apply,
@@ -320,9 +325,9 @@ theorem bundleValue_marked_eq_prefixTurnCount {H : Finset Good} (hH : H⊆G)
 
 /-- Binary common valuations certify necessity of every prefix inequality. For every greedy
 trace, any deletion that removes envy must have cardinality at least the chosen prefix deficit. -/
-theorem card_remove_ge_of_marked {H : Finset Good} (hH : H⊆G)
-    (τ : GreedyTrace G (markedWeight (I:=I) H) turn) (i j : I) {R : Finset Good}
-    (hR : R⊆bundle τ.alloc j)
+theorem card_remove_ge_of_marked {H : Finset Good} (hH : H ⊆ G)
+    (τ : GreedyTrace G (markedWeight (I := I) H) turn) (i j : I) {R : Finset Good}
+    (hR : R ⊆ bundle τ.alloc j)
     (hNoEnvy : bundleValue (markedWeight H) i (bundle τ.alloc j \ R) ≤
       bundleValue (markedWeight H) i (bundle τ.alloc i)) :
     prefixTurnCount turn j H.card - prefixTurnCount turn i H.card ≤ R.card := by
@@ -332,17 +337,18 @@ theorem card_remove_ge_of_marked {H : Finset Good} (hH : H⊆G)
     unfold bundleValue
     rw [add_comm]
     exact Finset.sum_sdiff hR
-  have hbd : bundleValue (markedWeight H) i R ≤ (R.card:ℝ) := by
+  have hbd : bundleValue (markedWeight H) i R ≤ (R.card : ℝ) := by
     unfold bundleValue
     calc
-      _ ≤ ∑ _ ∈ R, (1:ℝ) := Finset.sum_le_sum (fun g _ ↦ by
+      _ ≤ ∑ _ ∈ R, (1 : ℝ) := Finset.sum_le_sum (fun g _ ↦ by
         simp only [markedWeight]
         split <;> norm_num)
       _ = _ := by simp
   rw [τ.bundleValue_marked_eq_prefixTurnCount hH i j] at hs
   rw [τ.bundleValue_marked_eq_prefixTurnCount hH i i] at hNoEnvy
-  have hh : (prefixTurnCount turn j H.card:ℝ) ≤ R.card + prefixTurnCount turn i H.card := by
-    linarith
+  have hh : (prefixTurnCount turn j H.card : ℝ) ≤ R.card + prefixTurnCount turn i H.card := by
+    rw [← hs]
+    exact add_le_add hbd hNoEnvy
   have hnat : prefixTurnCount turn j H.card ≤ R.card + prefixTurnCount turn i H.card := by
     exact_mod_cast hh
   omega
@@ -363,14 +369,14 @@ theorem prefixDeficit_le_iff_universal_removal (i j : I) (k : ℕ) :
   · intro h
     obtain ⟨t, ht, hmax⟩ := exists_prefixDeficit_eq turn i j
     obtain ⟨H, hHG, hHcard⟩ := Finset.exists_subset_card_eq ht
-    have hNonneg : NonnegOn G (markedWeight (I:=I) H) := by
+    have hNonneg : NonnegOn G (markedWeight (I := I) H) := by
       intro a g hg
       simp only [markedWeight]
       split <;> norm_num
-    obtain ⟨τ⟩ := nonempty_greedyTrace G (markedWeight (I:=I) H) turn
-    obtain ⟨R,hR,hcard,hv⟩ := h _ hNonneg τ
+    obtain ⟨τ⟩ := nonempty_greedyTrace G (markedWeight (I := I) H) turn
+    obtain ⟨R, hR, hcard, hv⟩ := h _ hNonneg τ
     have hge := τ.card_remove_ge_of_marked hHG i j hR hv
-    rw [hHcard,hmax] at hge
+    rw [hHcard, hmax] at hge
     exact hge.trans hcard
 
 end BinaryControl
