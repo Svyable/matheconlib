@@ -13,7 +13,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 # Total variation and mutual information via the posterior tilt
 
 Tilt parametrization after anthropics/crypto-notes note 000133
-(statistical difference / posterior tilt; CC0-1.0).
+(statistical difference / posterior tilt; dual MIT/CC0).
 
 Given two distributions `p q : FinDist α`, a sample from the equal mixture
 `μ = (p + q) / 2` tilts an observer's belief about which of the two produced
@@ -45,7 +45,7 @@ note 000133 (`35 * I_noisy - 4 * I_clean` at its printed constants) are in
 ## References
 
 * anthropics/crypto-notes, note 000133: "Statistical Difference is in SZK
-  for all constant thresholds" (CC0-1.0).
+  for all constant thresholds" (dual MIT/CC0, https://github.com/anthropics/crypto-notes).
 * Sahai and Vadhan, "A complete problem for statistical zero knowledge",
   JACM 50(2) (2003) — polarization background.
 

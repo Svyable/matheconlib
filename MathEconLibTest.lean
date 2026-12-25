@@ -40,6 +40,7 @@ import MathEconLibTest.Competition.SupportingPrice
 import MathEconLibTest.Competition.WeitzmanExamples
 import MathEconLibTest.Decision.BlackwellGarbling
 import MathEconLibTest.Decision.Compatibility
+import MathEconLibTest.Decision.DistanceVersusInformation
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.BellmanInformationOrder
@@ -127,12 +128,16 @@ import MathEconLibTest.Preferences.Complete
 import MathEconLibTest.Preferences.Profile
 import MathEconLibTest.Preferences.PublicImport
 import MathEconLibTest.Pricing.Compatibility
+import MathEconLibTest.Probability.AdaptiveReversal
 import MathEconLibTest.Probability.ConditionalExpectPublicImport
+import MathEconLibTest.Probability.ControlBudget
 import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistMixtureComposition
 import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistStochasticDominance
+import MathEconLibTest.Probability.FiniteConcentration
 import MathEconLibTest.Probability.FiniteMixturePublicImport
+import MathEconLibTest.Probability.PolicyReversal
 import MathEconLibTest.Probability.ScoreRegretTotalVariation
 import MathEconLibTest.Probability.ScoreRegretTotalVariationAxioms
 import MathEconLibTest.Probability.TiltIdentity
