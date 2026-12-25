@@ -289,7 +289,7 @@ theorem three_cycle_rate_zero_infeasible :
 private theorem finite_positive_floor {A : Type*} [Finite A] (f : A → ℝ)
     (hf : ∀ a, 0 < f a) : ∃ ε : ℝ, 0 < ε ∧ ∀ a, ε ≤ f a := by
   classical
-  letI := Fintype.ofFinite A
+  let _ : Fintype A := Fintype.ofFinite A
   let f' : Option A → ℝ := fun a ↦ a.elim 1 f
   obtain ⟨i, _, hi⟩ := Finset.exists_min_image Finset.univ f'
     ⟨none, Finset.mem_univ _⟩
@@ -314,6 +314,8 @@ theorem exists_tightPaymentCertificate_of_least {I G : Type*} [Finite I] [Finite
     (hleast : ∀ q, Feasible label earn net line rate q → pay ≤ q) :
     ∃ rank, TightPaymentCertificate label earn net line rate pay rank := by
   classical
+  let _ : Fintype I := Fintype.ofFinite I
+  let _ : Fintype G := Fintype.ofFinite G
   let root : G → Prop := fun g ↦ pay g = 0 ∨ ∃ i, label i = g ∧ net i + pay g = line
   let edge : G → G → Prop := fun u v ↦ ∃ i j, label i = u ∧ label j = v ∧
     earn i ≤ earn j ∧ net i + pay u + rate * (earn j - earn i) = net j + pay v
