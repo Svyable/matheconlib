@@ -99,6 +99,7 @@ theorem actOrPass_smul (f u : X → ℝ) {c : ℝ} (hc : 0 ≤ c) :
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   simp only [Pi.smul_apply, smul_eq_mul, mul_assoc]
 
+omit [Fintype W] in
 /-- Sublinearity of the act-or-pass value. -/
 theorem actOrPass_sum_le (f : X → ℝ) (s : Finset W) (c : W → ℝ) (hc : ∀ w, 0 ≤ c w)
     (u : W → X → ℝ) :
@@ -174,13 +175,15 @@ theorem cross_of_actOrPass_sum_eq (u : W → X → ℝ) (hu : ∀ w x, 0 ≤ u w
 /-- **Bayes reverse kernel.** If every original cell feeding a merged cell has the posterior of
 that merged cell, a kernel from merged cells back to original cells recovers every original mass
 exactly. -/
-theorem exists_reverse_kernel [Nonempty W] (u : W → X → ℝ) (hu : ∀ w x, 0 ≤ u w x)
+omit [Fintype X] in
+theorem exists_reverse_kernel [Finite X] [Nonempty W] (u : W → X → ℝ) (hu : ∀ w x, 0 ≤ u w x)
     (k : W → FinDist Z)
     (hcross : ∀ w z, 0 < (k w).pmf z → ∀ x x',
       u w x * (∑ w', (k w').pmf z • u w') x' = u w x' * (∑ w', (k w').pmf z • u w') x) :
     ∃ ρ : Z → FinDist W, ∀ w x',
       ∑ z, (∑ w', (k w').pmf z • u w') x' * (ρ z).pmf w = u w x' := by
   classical
+  have := Fintype.ofFinite X
   obtain ⟨w₀⟩ := ‹Nonempty W›
   have hWx : ∀ z x, (∑ w', (k w').pmf z • u w') x = ∑ w', (k w').pmf z * u w' x := by
     intro z x
@@ -206,7 +209,7 @@ theorem exists_reverse_kernel [Nonempty W] (u : W → X → ℝ) (hu : ∀ w x, 
     intro z
     by_cases h : 0 < Pz z
     · have hρ : (ρ z).pmf w = (k w).pmf z * Pw w / Pz z := by
-        simp only [ρ, dif_pos h]
+        simp only [ρ, h, ↓reduceDIte]
       rw [hρ]
       rcases ((k w).nonneg z).eq_or_lt with h0 | hk
       · rw [← h0]
@@ -266,7 +269,8 @@ theorem joint_withSignal_eq (Q : A → X → FinDist Y) (a : A)
   simp only [joint, withSignal_row, withSignal_signal]
   by_cases h : P.Reachable a x'
   · rw [hQ x' h]
-  · simp [P.row_eq_zero_of_not_reachable h]
+  · have h0 : ∀ x, (P.row x a).pmf x' = 0 := P.row_eq_zero_of_not_reachable h
+    simp only [h0, mul_zero, Finset.sum_const_zero, zero_mul]
 
 /-- The value reads the signal only on reachable cells of menu actions. -/
 theorem massValue_withSignal_eq (β : ℝ≥0) (Q : A → X → FinDist Y)
@@ -289,7 +293,7 @@ theorem compress_massValue_eq_of_reachable [Nonempty Y] (β : ℝ≥0) (κ : A �
     (P.compress κ).massValue β n m = P.massValue β n m := by
   classical
   refine le_antisymm (P.compress_massValue_le β κ n m hm) ?_
-  haveI : Nonempty (FinDist Y) := ⟨FinDist.pure (Classical.arbitrary Y)⟩
+  have : Nonempty (FinDist Y) := ⟨FinDist.pure (Classical.arbitrary Y)⟩
   choose! ρ hρ' using hρ
   have hcomp : (P.compress κ).compress ρ = P.withSignal fun a x' ↦
       FinDist.finMixture (FinDist.finMixture (P.signal a x') (κ a)) (ρ a) := rfl
@@ -364,14 +368,13 @@ private theorem sup'_test_eq (M : Model X A W) {a : A} (ha : a ∈ M.menu) {s K 
   apply le_antisymm
   · refine Finset.sup'_le _ _ fun b _ ↦ ?_
     by_cases hb : b = a
-    · rw [if_pos hb, hb]
-    · rw [if_neg hb, zero_add]
+    · subst hb
+      simp
+    · simp only [hb, ↓reduceIte, zero_add]
       have h1 : (β : ℝ) * V b ≤ β * K := mul_le_mul_of_nonneg_left (hVK b) β.coe_nonneg
       have h2 : 0 ≤ (β : ℝ) * V a := mul_nonneg β.coe_nonneg (hV0 a)
       linarith
   · exact Finset.le_sup'_of_le _ ha (by simp)
-
-variable [DecidableEq A]
 
 /-- **Positive payoffs.** Losslessness at horizon two forces equal act-or-pass values after the
 first action `a`, for every payoff with positive total. -/
@@ -383,12 +386,15 @@ theorem sum_actOrPass_eq_of_pos (κ : A → Y → FinDist Z) {a a' : A} (ha : a 
     (f : X → ℝ) (hf : 0 < ∑ x, f x) :
     ∑ z, actOrPass f ((P.compress κ).joint a z fun _ ↦ 1) =
       ∑ y, actOrPass f (P.joint a y fun _ ↦ 1) := by
+  classical
   set s := ∑ x, f x with hs
   set K : ℝ := (∑ _x : X, (1 : ℝ)) * ∑ x, |f x| with hK
   have hK0 : 0 ≤ K := mul_nonneg (Finset.sum_nonneg fun _ _ ↦ zero_le_one)
     (Finset.sum_nonneg fun x _ ↦ abs_nonneg (f x))
-  have hbound : ∀ (M : Model X A W) b, ∑ w, actOrPass f (M.joint b w fun _ ↦ 1) ≤ K :=
-    fun M b ↦ M.sum_actOrPass_joint_le b f _ fun _ ↦ zero_le_one
+  have hboundP : ∀ b, ∑ w, actOrPass f (P.joint b w fun _ ↦ 1) ≤ K :=
+    fun b ↦ P.sum_actOrPass_joint_le b f _ fun _ ↦ zero_le_one
+  have hboundC : ∀ b, ∑ w, actOrPass f ((P.compress κ).joint b w fun _ ↦ 1) ≤ K :=
+    fun b ↦ (P.compress κ).sum_actOrPass_joint_le b f _ fun _ ↦ zero_le_one
   have hpos : 0 < 2 * (K + 1) := by linarith
   set β : ℝ≥0 := ⟨s / (2 * (K + 1)), div_nonneg hf.le hpos.le⟩ with hβdef
   have hβ : (β : ℝ) = s / (2 * (K + 1)) := rfl
@@ -399,21 +405,29 @@ theorem sum_actOrPass_eq_of_pos (κ : A → Y → FinDist Z) {a a' : A} (ha : a 
   have e1 := P.massValue_two_testReward ha ha' hne f β
   have e2 := (P.compress κ).massValue_two_testReward ha ha' hne f β
   rw [sup'_test_eq P ha β hf hβK _ (fun b ↦ Finset.sum_nonneg fun _ _ ↦ actOrPass_nonneg _ _)
-    (hbound P)] at e1
+    hboundP] at e1
   rw [sup'_test_eq (P.compress κ) ha β hf hβK _
-    (fun b ↦ Finset.sum_nonneg fun _ _ ↦ actOrPass_nonneg _ _) (hbound (P.compress κ))] at e2
+    (fun b ↦ Finset.sum_nonneg fun _ _ ↦ actOrPass_nonneg _ _) hboundC] at e2
   have h := hloss (testReward a f) β
   rw [withReward_compress, e1, e2] at h
   exact mul_left_cancel₀ hβpos.ne' (by linarith)
 
 theorem sum_sum_compress_joint_mul (κ : A → Y → FinDist Z) (a : A) (m f : X → ℝ) :
     ∑ z, ∑ x, (P.compress κ).joint a z m x * f x = ∑ y, ∑ x, P.joint a y m x * f x := by
-  simp only [joint_compress, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Finset.sum_mul]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun y _ ↦ ?_
-  simp only [mul_assoc, ← Finset.sum_mul, FinDist.sum_one, one_mul]
+  calc ∑ z, ∑ x, (P.compress κ).joint a z m x * f x
+      = ∑ z, ∑ x, ∑ y, (κ a y).pmf z * (P.joint a y m x * f x) := by
+        refine Finset.sum_congr rfl fun z _ ↦ Finset.sum_congr rfl fun x _ ↦ ?_
+        rw [joint_compress, Finset.sum_apply, Finset.sum_mul]
+        refine Finset.sum_congr rfl fun y _ ↦ ?_
+        simp only [Pi.smul_apply, smul_eq_mul]
+        ring
+    _ = ∑ x, ∑ z, ∑ y, (κ a y).pmf z * (P.joint a y m x * f x) := Finset.sum_comm
+    _ = ∑ x, ∑ y, ∑ z, (κ a y).pmf z * (P.joint a y m x * f x) :=
+        Finset.sum_congr rfl fun x _ ↦ Finset.sum_comm
+    _ = ∑ x, ∑ y, P.joint a y m x * f x :=
+        Finset.sum_congr rfl fun x _ ↦ Finset.sum_congr rfl fun y _ ↦ by
+          rw [← Finset.sum_mul, (κ a y).sum_one, one_mul]
+    _ = ∑ y, ∑ x, P.joint a y m x * f x := Finset.sum_comm
 
 /-- **Every payoff.** Losslessness at horizon two forces equal act-or-pass values after `a` for
 every payoff. -/
@@ -448,8 +462,9 @@ theorem sum_actOrPass_eq_of_lossless (κ : A → Y → FinDist Z) {a a' : A} (ha
       exact_mod_cast Fintype.card_pos
     set D := ∑ z, actOrPass f ((P.compress κ).joint a z fun _ ↦ 1) -
       ∑ y, actOrPass f (P.joint a y fun _ ↦ 1) with hD
-    have hmass : ∀ (M : Model X A W) b, ∑ w, ∑ x, M.joint b w (fun _ ↦ 1) x = c :=
-      fun M b ↦ M.sum_sum_joint b _
+    have hmassC : ∑ z, ∑ x, (P.compress κ).joint a z (fun _ ↦ 1) x = c :=
+      (P.compress κ).sum_sum_joint a _
+    have hmassP : ∑ y, ∑ x, P.joint a y (fun _ ↦ 1) x = c := P.sum_sum_joint a _
     have key : ∀ t > 0, |D| ≤ 2 * t * c := by
       intro t ht
       have hg := hpos (fun x ↦ f x + t) (by
@@ -461,7 +476,8 @@ theorem sum_actOrPass_eq_of_lossless (κ : A → Y → FinDist Z) {a a' : A} (ha
         (fun z x ↦ (P.compress κ).joint_nonneg a z (fun _ ↦ zero_le_one) x)
       have h2 := abs_sum_actOrPass_shift_sub_le f ht.le (fun y ↦ P.joint a y fun _ ↦ 1)
         (fun y x ↦ P.joint_nonneg a y (fun _ ↦ zero_le_one) x)
-      rw [hmass] at h1 h2
+      rw [hmassC] at h1
+      rw [hmassP] at h2
       rw [abs_le] at h1 h2 ⊢
       constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
     by_contra hne0
@@ -570,16 +586,30 @@ def stay (r : Bool → Unit → ℝ) (β : ℝ≥0) : ℕ → Bool → ℝ
   | 0, _ => 0
   | n + 1, x => r x () + β * stay r β n x
 
-private theorem sup'_unit (H : (Finset.univ : Finset Unit).Nonempty) (g : Unit → ℝ) :
-    Finset.univ.sup' H g = g () :=
+private theorem sup'_unit (s : Finset Unit) (H : s.Nonempty) (g : Unit → ℝ) :
+    s.sup' H g = g () :=
   le_antisymm (Finset.sup'_le _ _ fun b _ ↦ by cases b; exact le_rfl)
-    (Finset.le_sup' g (Finset.mem_univ ()))
+    (Finset.le_sup' g (by obtain ⟨b, hb⟩ := H; cases b; exact hb))
+
+private theorem unit_eq' (d e : FinDist Unit) : d = e :=
+  FinDist.ext _ _ fun u ↦ by
+    have h1 := d.sum_one
+    have h2 := e.sum_one
+    rw [Fintype.sum_unique] at h1 h2
+    cases u
+    exact h1.trans h2.symm
+
+private theorem pure_true_false : (FinDist.pure true).pmf false = 0 :=
+  FinDist.pure_pmf_of_ne (by decide)
+
+private theorem pure_false_true : (FinDist.pure false).pmf true = 0 :=
+  FinDist.pure_pmf_of_ne (by decide)
 
 theorem joint_model (r : Bool → Unit → ℝ) (y : Bool) (m : Bool → ℝ) :
     (model r).joint () y m = m y • (FinDist.pure y).pmf := by
   funext x'
   simp only [Model.joint, model, Pi.smul_apply, smul_eq_mul]
-  cases y <;> cases x' <;> simp [FinDist.pure_pmf]
+  cases y <;> cases x' <;> simp
 
 theorem joint_blind (r : Bool → Unit → ℝ) (u : Unit) (m : Bool → ℝ) :
     ((model r).compress blindKernel).joint () u m = m := by
@@ -587,7 +617,7 @@ theorem joint_blind (r : Bool → Unit → ℝ) (u : Unit) (m : Bool → ℝ) :
   have h1 : ∀ y, (blindKernel () y).pmf u = 1 := fun y ↦ by cases u; exact FinDist.pure_pmf_self ()
   rw [h1, h1, one_smul, one_smul]
   funext x
-  cases x <;> simp [FinDist.pure_pmf]
+  cases x <;> simp
 
 theorem massValue_model (r : Bool → Unit → ℝ) (β : ℝ≥0) (n : ℕ) (m : Bool → ℝ) :
     (model r).massValue β n m = ∑ x, m x * stay r β n x := by
@@ -597,9 +627,9 @@ theorem massValue_model (r : Bool → Unit → ℝ) (β : ℝ≥0) (n : ℕ) (m 
     rw [massValue_succ]
     unfold massQ
     rw [sup'_unit]
-    simp only [Fintype.sum_bool, joint_model, ih, stay]
-    simp only [model, Pi.smul_apply, smul_eq_mul, FinDist.pure_pmf]
-    simp
+    have hr : (model r).reward = r := rfl
+    simp only [Fintype.sum_bool, joint_model, ih, stay, hr, Pi.smul_apply, smul_eq_mul,
+      FinDist.pure_pmf_self, pure_true_false, pure_false_true]
     ring
 
 theorem massValue_blind (r : Bool → Unit → ℝ) (β : ℝ≥0) (n : ℕ) (m : Bool → ℝ) :
@@ -610,8 +640,8 @@ theorem massValue_blind (r : Bool → Unit → ℝ) (β : ℝ≥0) (n : ℕ) (m 
     rw [massValue_succ]
     unfold massQ
     rw [sup'_unit]
-    simp only [Fintype.sum_unique, joint_blind, ih, Fintype.sum_bool, stay]
-    simp only [compress, model]
+    have hr : ((model r).compress blindKernel).reward = r := rfl
+    simp only [Fintype.sum_unique, joint_blind, ih, Fintype.sum_bool, stay, hr]
     ring
 
 /-- **The two-action hypothesis cannot be dropped.** With a single action, dropping a perfectly
@@ -626,13 +656,16 @@ theorem lossless_not_sufficient :
           ρ = (model r).signal () x' := by
   refine ⟨fun r β n m ↦ by rw [massValue_blind, massValue_model], fun r ↦ ⟨?_, ?_⟩⟩
   · intro x'
-    exact ⟨x', by simp [model, FinDist.pure_pmf]⟩
+    exact ⟨x', by simp [model]⟩
   · rintro ⟨ρ, hρ⟩
-    have reach : ∀ x', (model r).Reachable () x' := fun x' ↦ ⟨x', by simp [model, FinDist.pure_pmf]⟩
-    have ht := congrArg (fun d : FinDist Bool ↦ d.pmf true) (hρ true (reach true))
-    have hf := congrArg (fun d : FinDist Bool ↦ d.pmf true) (hρ false (reach false))
-    simp [model, blindKernel, FinDist.pure_pmf] at ht hf
-    linarith
+    have reach : ∀ x', (model r).Reachable () x' := fun x' ↦ ⟨x', by simp [model]⟩
+    have ht := hρ true (reach true)
+    have hf := hρ false (reach false)
+    rw [unit_eq' (FinDist.finMixture ((model r).signal () true) (blindKernel ()))
+      (FinDist.finMixture ((model r).signal () false) (blindKernel ()))] at ht
+    have heq : (model r).signal () true = (model r).signal () false := ht.symm.trans hf
+    have h := congrArg (fun d : FinDist Bool ↦ d.pmf true) heq
+    simp [model] at h
 
 end OneAction
 
