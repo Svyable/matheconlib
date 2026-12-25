@@ -10,7 +10,7 @@ namespace FairDivisionPrefixRemovalTest
 open MathEconLib.FairDivision
 
 abbrev goods : Finset (Fin 4) := Finset.univ
-abbrev order : Fin 4 → Fin 2 := ![1, 1, 0, 0]
+abbrev order : Fin goods.card → Fin 2 := fun t ↦ if (t : ℕ) < 2 then 1 else 0
 abbrev marked : Finset (Fin 4) := {0, 1}
 
 -- Balanced final counts do not certify envy-freeness: the two early picks are the obstruction.
@@ -40,7 +40,7 @@ example :
     ¬ (∀ w : Fin 2 → Fin 4 → ℝ, NonnegOn goods w → ∀ τ : GreedyTrace goods w order,
       ∃ R ⊆ bundle τ.alloc 1, R.card ≤ 1 ∧
         bundleValue w 0 (bundle τ.alloc 1 \ R) ≤ bundleValue w 0 (bundle τ.alloc 0)) := by
-  rw [←prefixDeficit_le_iff_universal_removal (turn:=order) 0 1 1]
+  rw [← prefixDeficit_le_iff_universal_removal (G := goods) (turn := order) 0 1 1]
   decide +kernel
 
 #print axioms MathEconLib.FairDivision.prefixDeficit_le_iff
