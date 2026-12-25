@@ -39,8 +39,13 @@ theorem tower_common_joint :
     ((fair.copyN id id 3).map (CopyTower.project (fun z ↦ (id z,id z)) 3)) x = 1 / 2 := by
   dsimp only
   rw [FinDist.copyN_project_factorization]
-  norm_num [CopyTower.root, CopyTower.weight, row_mass, FinDist.map_apply,
-    Finset.sum_filter, Fin.sum_univ_two, fair, FinDist.uniform_apply]
+  have hkey : fair.map id (1 : Fin 2) = 1 / 2 := by
+    rw [FinDist.map_apply, Finset.sum_filter, Fin.sum_univ_two]
+    norm_num [fair, FinDist.uniform_apply]
+  have hrow : fair.conditionalValue id id (1 : Fin 2) 1 = 1 := by
+    rw [row_mass]
+    simp
+  simp [CopyTower.root, CopyTower.weight, hkey, hrow]
 
 /-- Even for three copies the null key cannot acquire positive law mass. -/
 theorem tower_null_key :
