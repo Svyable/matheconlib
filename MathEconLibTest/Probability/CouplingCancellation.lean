@@ -75,4 +75,82 @@ theorem hidden_le_gap (p q : FinDist C) (J : C → C → ℝ) (hn : ∀ i j, 0 �
   · rw [sub_nonneg, ← col]
     exact Finset.single_le_sum (fun j _ ↦ hn j i) (Finset.mem_univ i)
 
+/-- The entire TV gap is the L1 error of the outflow estimates from marginal changes. -/
+theorem outflow_error (p q : FinDist C) (J : C → C → ℝ) (hn : ∀ i j, 0 ≤ J i j)
+    (row : ∀ i, ∑ j, J i j = p.pmf i) (col : ∀ j, ∑ i, J i j = q.pmf j) :
+    (∑ i, |(p.pmf i - J i i) - max (p.pmf i - q.pmf i) 0|) =
+      (∑ i, ∑ j, if i = j then 0 else J i j) - p.tv q := by
+  rw [gap p q J row col]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [hidden, abs_of_nonneg]
+  apply le_min
+  · rw [sub_nonneg, ← row]
+    exact Finset.single_le_sum (fun j _ ↦ hn i j) (Finset.mem_univ i)
+  · rw [sub_nonneg, ← col]
+    exact Finset.single_le_sum (fun j _ ↦ hn j i) (Finset.mem_univ i)
+
+/-- Normalizing a nonnegative residual also works at total zero, since every entry then
+vanishes. This avoids a separate construction for equal marginal laws. -/
+private theorem normalize (a : C → ℝ) (ha : ∀ i, 0 ≤ a i) (i : C) :
+    a i * (∑ j, a j) / (∑ j, a j) = a i := by
+  by_cases h : (∑ j, a j) = 0
+  · have hi := (Finset.sum_eq_zero_iff_of_nonneg (fun j _ ↦ ha j)).mp h i (Finset.mem_univ i)
+    rw [hi, zero_mul, zero_div]
+  · exact (div_eq_iff h).mpr rfl
+
+/-- A coupling attaining the TV lower bound always exists. Keep the common mass on
+the diagonal and couple the disjoint residuals by their normalized outer product. -/
+theorem attainable (p q : FinDist C) :
+    ∃ J : C → C → ℝ, (∀ i j, 0 ≤ J i j) ∧
+      (∀ i, ∑ j, J i j = p.pmf i) ∧ (∀ j, ∑ i, J i j = q.pmf j) ∧
+      (∀ i, J i i = min (p.pmf i) (q.pmf i)) ∧
+      (∑ i, ∑ j, if i = j then 0 else J i j) = p.tv q := by
+  let d := fun i ↦ min (p.pmf i) (q.pmf i)
+  let a := fun i ↦ p.pmf i - d i
+  let b := fun i ↦ q.pmf i - d i
+  have ha (i) : 0 ≤ a i := sub_nonneg.mpr (min_le_left _ _)
+  have hb (i) : 0 ≤ b i := sub_nonneg.mpr (min_le_right _ _)
+  have eq : (∑ i, a i) = ∑ i, b i := by
+    simp only [a, b, Finset.sum_sub_distrib, p.sum_one, q.sum_one]
+  let J := fun i j ↦ (if i = j then d i else 0) + a i * b j / (∑ k, a k)
+  have row (i) : ∑ j, J i j = p.pmf i := by
+    unfold J
+    simp only [div_eq_mul_inv]
+    rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.mul_sum, ← div_eq_mul_inv]
+    rw [← eq, normalize a ha i]
+    have hd : (∑ j, if i = j then d i else 0) = d i := by simp
+    rw [hd]
+    unfold a
+    ring
+  have col (j) : ∑ i, J i j = q.pmf j := by
+    unfold J
+    simp only [div_eq_mul_inv]
+    rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul, ← div_eq_mul_inv]
+    rw [eq, mul_comm _ (b j), normalize b hb j]
+    have hd : (∑ i, if i = j then d i else 0) = d j := by simp
+    rw [hd]
+    unfold b
+    ring
+  have diag (i) : J i i = d i := by
+    rcases le_total (p.pmf i) (q.pmf i) with h | h
+    · simp [J, a, d, min_eq_left h]
+    · simp [J, b, d, min_eq_right h]
+  refine ⟨J, ?_, row, col, diag, sub_eq_zero.mp ?_⟩
+  · intro i j
+    have hd : 0 ≤ d i := le_min (p.nonneg i) (q.nonneg i)
+    have hi : 0 ≤ (if i = j then d i else 0) := by
+      split
+      · exact hd
+      · exact le_rfl
+    exact add_nonneg hi
+      (div_nonneg (mul_nonneg (ha i) (hb j)) (Finset.sum_nonneg fun k _ ↦ ha k))
+  · rw [gap p q J row col]
+    refine Finset.sum_eq_zero fun i _ ↦ ?_
+    rw [diag]
+    rcases le_total (p.pmf i) (q.pmf i) with h | h
+    · rw [min_eq_left (sub_le_sub_right h _)]
+      exact sub_eq_zero.mpr (min_eq_left h).symm
+    · rw [min_eq_right (sub_le_sub_right h _)]
+      exact sub_eq_zero.mpr (min_eq_right h).symm
+
 end MathEconLibTest.CouplingCancellation
