@@ -22,14 +22,16 @@ asserted.
 
 namespace MathEconLib.Probability
 
+universe u
+
 /-- The original type followed by k explicitly retained copies of the value type. -/
-def CopyTower (α β : Type*) : Nat → Type _
+@[reducible] def CopyTower (α β : Type u) : Nat → Type u
   | 0 => α
   | k+1 => CopyTower α β k × β
 
 namespace CopyTower
 
-variable {α β δ : Type*}
+variable {α β δ : Type u}
 
 instance [Fintype α] [Fintype β] (k : Nat) : Fintype (CopyTower α β k) := by
   induction k with
@@ -72,7 +74,7 @@ end CopyTower
 
 namespace FinDist
 
-variable {α β γ : Type*} [Fintype α] [Fintype β]
+variable {α β γ : Type u} [Fintype α] [Fintype β]
 
 /-- Start from a finite law, retain the initial record, and repeatedly
 sample the same row at its original key. -/
@@ -108,7 +110,8 @@ theorem towerLaw_map_key (d : FinDist α) (key : α → γ) (κ : γ → FinDist
   induction k with
   | zero => rfl
   | succ k ih =>
-    change (compProd (d.towerLaw key κ k) _).map (fun x ↦ key (CopyTower.root k x.1)) = _
+    change (compProd (d.towerLaw key κ k) (fun x ↦ κ (key (CopyTower.root k x)))).map
+      (fun x ↦ key (CopyTower.root k x.1)) = _
     rw [compProd_map_base, ih]
 
 /-- Each copy adds the same mean row entropy, without a horizon loss. -/
@@ -141,12 +144,13 @@ theorem towerLaw_map_root [DecidableEq α] (d : FinDist α) (key : α → γ)
     rw [map_apply, Finset.sum_filter]
     simp [towerLaw, CopyTower.root]
   | succ k ih =>
-    change (compProd (d.towerLaw key κ k) _).map (fun x ↦ CopyTower.root k x.1) = _
+    change (compProd (d.towerLaw key κ k) (fun x ↦ κ (key (CopyTower.root k x)))).map
+      (fun x ↦ CopyTower.root k x.1) = _
     rw [compProd_map_base, ih]
 
 section Project
 
-variable {δ : Type*} [Fintype δ] [DecidableEq δ] [DecidableEq β]
+variable {δ : Type u} [Fintype δ] [DecidableEq δ] [DecidableEq β]
 
 /-- Transporting the original record commutes with appending every copy,
 provided the key is preserved by that transport. -/
