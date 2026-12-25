@@ -6,9 +6,8 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Probability.FinDist.Poisson
-public import Mathlib.Data.Real.Sqrt
+public import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 
 /-!
@@ -32,7 +31,7 @@ noncomputable def centerPayoff (μ : FinDist α) (v : α → ℝ) : α → ℝ :
 
 theorem expect_centerPayoff (μ : FinDist α) (v : α → ℝ) :
     μ.expect (centerPayoff μ v) = 0 := by
-  change μ.expect (v - fun _ ↦ μ.expect v) = 0
+  change μ.expect (fun i ↦ v i - μ.expect v) = 0
   rw [expect_sub, expect_const, sub_self]
 
 /-- The centered energy certificate uses the one-sided coercivity constant.
@@ -45,7 +44,7 @@ def CenteredCoercive (μ : FinDist α) (P : α → FinDist α) (γ : ℝ) : Prop
 theorem centerPayoff_drift (μ : FinDist α) (P : α → FinDist α) (v : α → ℝ) (i : α) :
     (P i).expect (centerPayoff μ v) - centerPayoff μ v i =
       (P i).expect v - v i := by
-  change (P i).expect (v - fun _ ↦ μ.expect v) - (v i - μ.expect v) = _
+  change (P i).expect (fun j ↦ v j - μ.expect v) - (v i - μ.expect v) = _
   rw [expect_sub, expect_const]
   ring
 
@@ -86,7 +85,9 @@ theorem poisson_centered_residual_sq_le {μ : FinDist α} {P : α → FinDist α
       centerPayoff μ (v - vStar) i) ^ 2) =
       (fun i ↦ (r i + ((P i).expect v - v i) - g) ^ 2) := by
     funext i
-    rw [centerPayoff_drift, expect_sub]
+    rw [centerPayoff_drift]
+    change ((P i).expect (fun j ↦ v j - vStar j) - (v i - vStar i)) ^ 2 = _
+    rw [expect_sub]
     change ((P i).expect v - (P i).expect vStar - (v i - vStar i)) ^ 2 =
       (r i + ((P i).expect v - v i) - g) ^ 2
     rw [← hs i]
@@ -151,8 +152,11 @@ theorem stationary_density_harmonic {μ ν : FinDist α} {P : α → FinDist α}
         ∑ j, ν.pmf j * (P j).pmf i := by
       apply Finset.sum_congr rfl
       intro j _
-      field_simp [(hfull j).ne']
-      linear_combination ν.pmf j * hrev i j
+      calc
+        (P i).pmf j * (ν.pmf j / μ.pmf j) * μ.pmf i =
+            (ν.pmf j / μ.pmf j) * (μ.pmf i * (P i).pmf j) := by ring
+        _ = ν.pmf j * (P j).pmf i := by
+          rw [hrev i j, ← mul_assoc, div_mul_cancel₀ _ (hfull j).ne']
     _ = ν.pmf i := by rw [← finMixture_pmf, hν]
 
 /-- A coercive reversible chain has at most one stationary law. -/
@@ -168,7 +172,7 @@ theorem stationary_eq_of_centeredCoercive {μ ν : FinDist α} {P : α → FinDi
       (∑ i, μ.pmf i * (ν.pmf i / μ.pmf i)) = ∑ i, ν.pmf i := by
         apply Finset.sum_congr rfl
         intro i _
-        field_simp [(hfull i).ne']
+        rw [mul_comm, div_mul_cancel₀ _ (hfull i).ne']
       _ = 1 := ν.sum_one
   have hzero := centered_harmonic_eq_zero hfull hγ hc (expect_centerPayoff μ d)
     (fun i ↦ sub_eq_zero.mp ((centerPayoff_drift μ P d i).trans
