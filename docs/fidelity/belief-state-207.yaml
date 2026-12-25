@@ -1,0 +1,150 @@
+# Fidelity ledger: belief-state reduction and lossless compression (fork PR #207)
+#
+# Method: Golden Library verification architecture (Anthropic and David Jordan,
+# "Tools for a Golden Library", Dec 2026). Source-derived tests are frozen before
+# the definition is read, a planted wrong definition must fail them, and a
+# nondegenerate witness must exercise the definition. A theorem's trust is capped
+# by the weakest verified definition beneath it, and a changed definition voids
+# every entry above it.
+#
+# Levels: 0 unaudited, 1 meets frozen source tests, 2 = 1 + a planted wrong
+# definition fails the same tests, 3 = 2 + nondegenerate witness.
+# All checks are Lean theorems in MathEconLibTest/Fidelity/BeliefLedger.lean.
+
+theorem: MathEconLib.DynamicProgramming.BeliefState.Model.isGreatest_beliefValue
+also_covers:
+  - MathEconLib.DynamicProgramming.BeliefState.Model.beliefValue_eq_massValue
+  - MathEconLib.DynamicProgramming.BeliefState.Model.policyValue_le_beliefValue
+  - MathEconLib.DynamicProgramming.BeliefState.Model.policyValue_posteriorPolicy
+  - MathEconLib.DynamicProgramming.BeliefState.Model.beliefValue_ofObserved
+  - MathEconLib.DynamicProgramming.BeliefState.Model.compress_beliefValue_le
+  - MathEconLib.DynamicProgramming.BeliefState.Model.compress_beliefValue_eq
+  - MathEconLib.DynamicProgramming.BeliefState.mergeLoss_nonneg
+  - MathEconLib.DynamicProgramming.BeliefState.mergeLoss_eq_zero_iff
+pinned_head: b9005cacca7c51e0cf78345c4a15f7a74cf95dbc   # #207 head; any change to an entry below voids it
+frozen_tests: MathEconLibTest/Fidelity/BeliefSourceSpec.lean
+frozen_commit: 19da314a   # committed before BeliefState.lean was opened for reading
+read_before_freeze: >-
+  Declaration signatures and the fields of BeliefState.Model and
+  StochasticBellman.Model. A signature-listing script also printed the
+  equation-compiler bodies of massValue, policyValue and beliefValue, so the
+  beliefValue and policyValue entries are marked frozen_after_body_seen. Their
+  tests restate Smallwood-Sondik and Bertsekas, not the library text, and the
+  beliefValue test quantifies over every Bayes posterior rather than the library's.
+post_freeze_edits: "none"
+sources:
+  A: "Astrom, J. Math. Anal. Appl. 10 (1965) 174-205"
+  SS: "Smallwood and Sondik, Oper. Res. 21 (1973) 1071-1088"
+  Be: "Bertsekas, Dynamic Programming and Optimal Control I, 3rd ed., sec. 5.1"
+  Bl: "Blackwell, Ann. Math. Statist. 24 (1953) 265-272"
+
+entries:
+  - definition: BeliefState.Model.predict
+    source: "SS: sum_x b(x) p(x' | x, a)"
+    tests: PredictSpec (formula)
+    meets: predict_meets_source
+    planted:
+      - {wrong: "current belief, transition forgotten", caught_by: formula, proof: currentPredict_caught}
+    witness: "through signalLaw_test and the posterior witness (predict is their first step)"
+    level: 3
+  - definition: BeliefState.Model.signalLaw
+    source: "SS: Pr(y | b, a) = sum_x' sum_x b(x) p(x' | x, a) q(y | a, x')"
+    tests: SignalSpec (formula, witness)
+    meets: signalLaw_meets_source
+    planted:
+      - {wrong: "signal read off the current state", caught_by: formula, proof: currentSignal_caught}
+    witness: "SignalSpec.witness: uniform signal from the uniform prior"
+    level: 3
+    note: >-
+      Finding about the frozen tests: the test model's state never moves, so the
+      witness clause passes the current-state signal (currentSignal_passes_witness).
+      The formula clause catches it on a model whose state flips (flipM).
+  - definition: BeliefState.Model.posterior
+    source: "SS: Bayes update, b'(x') Pr(y) = sum_x b(x) p(x' | x, a) q(y | a, x')"
+    tests: PosteriorSpec (bayes, witness)
+    meets: posterior_meets_source
+    planted:
+      - {wrong: "no update (prediction kept)", caught_by: witness, proof: priorPosterior_caught}
+    witness: "PosteriorSpec.witness: a true report moves 1/2 to 3/4"
+    level: 3
+    note: >-
+      The source leaves the posterior after a null signal unspecified, and so does
+      the test; the library's garblingPosterior choice there is outside the audit and
+      never matters, because each use is weighted by the signal probability.
+  - definition: BeliefState.Model.beliefValue
+    source: "SS: V_0 = 0, V_{n+1}(b) = max_a [b . r_a + beta sum_y Pr(y) V_n(b')]"
+    tests: BeliefValueSpec (zero, succ over every Bayes posterior, witness)
+    meets: beliefValue_meets_source
+    planted:
+      - {wrong: "myopic value, continuation dropped", caught_by: witness, proof: myopicValue_caught}
+    witness: "BeliefValueSpec.witness: one period of information is worth 1/4 at beta = 1"
+    level: 3
+    frozen_after_body_seen: true
+  - definition: BeliefState.Model.Feasible
+    source: "Be 5.1: history-dependent randomized policy supported on the menu"
+    tests: FeasibleSpec (formula)
+    meets: feasible_meets_source
+    planted:
+      - {wrong: "every policy feasible", caught_by: formula, proof: anyFeasible_caught}
+    witness: feasible_witness   # menu {false}: pure false feasible, pure true not
+    level: 3
+  - definition: BeliefState.Model.policyValue
+    source: "Be 5.1: policy value with transition, then signal, then appended history"
+    tests: PolicyValueSpec (zero, succ)
+    meets: policyValue_meets_source
+    planted:
+      - {wrong: "myopic policy value", caught_by: succ, proof: myopicPolicyValue_caught}
+    witness: policyValue_witness   # always act: 2 over two periods from the good state
+    level: 3
+    frozen_after_body_seen: true
+    note: >-
+      The succ clause fixes oldest-first histories (h ++ [(a, y)]). No planted
+      prepend-order definition is checked; the clause states the order exactly.
+  - definition: BeliefState.Model.ofObserved
+    source: "A, SS: perfect observation, signal = next state"
+    tests: OfObservedSpec (menu, reward, row, signal)
+    meets: ofObserved_meets_source
+    planted:
+      - {wrong: "constant signal (blind)", caught_by: signal, proof: blindObserved_caught}
+    witness: ofObserved_witness   # flipping state: after true the signal is false surely
+    level: 3
+  - definition: BeliefState.Model.compress
+    source: "Bl: garbling through a Markov kernel"
+    tests: CompressSpec (menu, reward, row, signal)
+    meets: compress_meets_source
+    planted:
+      - {wrong: "garbling ignored", caught_by: signal, proof: ignoreGarbling_caught}
+    witness: compress_witness   # constant garbling: value of information 1/4 falls to 0
+    level: 3
+  - definition: BeliefState.actOrPass
+    source: "Bl value of information: max(u . f, 0)"
+    tests: ActOrPassSpec (formula)
+    meets: actOrPass_meets_source
+    planted:
+      - {wrong: "always act", caught_by: formula, proof: alwaysAct_caught}
+    witness: actOrPass_witness
+    level: 3
+  - definition: BeliefState.mergeLoss
+    source: "Bl: loss from merging two signal cells"
+    tests: MergeLossSpec (formula)
+    meets: mergeLoss_meets_source
+    planted:
+      - {wrong: "merging never loses", caught_by: formula, proof: zeroLoss_caught}
+    witness: mergeLoss_witness   # merging the two revealing cells loses 1
+    level: 3
+
+transitively_covered: >-
+  joint, massValue and massQ are pinned on probability vectors by the library theorem
+  beliefValue_eq_massValue (and beliefQ_eq_massQ), whose left side meets the source;
+  compress_witness exercises the mass recursion directly. beliefQ is the body of
+  beliefValue_succ. forward is pinned to beliefAlong by forward_eq_smul_beliefAlong.
+out_of_scope: >-
+  continuation, forward, beliefAlong, massGreedy, beliefGreedy and posteriorPolicy
+  only build the optimal policy inside proofs; isGreatest_beliefValue certifies the
+  constructed policy itself (feasible and attaining the value), so a wrong
+  construction would fail the theorem, not slip past it. The Dropped namespace
+  (model, blind, half) is the falsifier's own example data.
+cap: 3   # weakest entry; every definition beneath #207 is at level 3
+verdict: THEOREM
+summary_theorems: [belief_definitions_meet_sources, belief_planted_definitions_caught,
+  compress_witness]

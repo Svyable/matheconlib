@@ -53,6 +53,7 @@ import MathEconLibTest.DynamicProgramming.ConstrainedOccupancy
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.Econometrics.FrischWaughLovell
+import MathEconLibTest.Fidelity.BeliefLedger
 import MathEconLibTest.Fidelity.BeliefSourceSpec
 import MathEconLibTest.Fidelity.OccupancyLedger
 import MathEconLibTest.Fidelity.OccupancySourceSpec
