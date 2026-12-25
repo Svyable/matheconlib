@@ -1,0 +1,75 @@
+name: Optimal repair face focused replay
+on:
+  push:
+    branches: [research/optimal-repair-face]
+  pull_request:
+    paths:
+      - MathEconLibExamples/Welfare/OptimalRepairFace.lean
+      - MathEconLibTest/Welfare/OptimalRepairFace.lean
+      - .github/workflows/optimal-repair-face.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal build and kernel replays
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake build MathEconLibExamples.Welfare.OptimalRepairFace MathEconLibTest.Welfare.OptimalRepairFace
+          # Old upstream Basic.lean has deprecated aliases. Keep the new files warning-fatal.
+          lake env lean -DwarningAsError=true MathEconLibExamples/Welfare/OptimalRepairFace.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Welfare/OptimalRepairFace.lean
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b' MathEconLibExamples/Welfare/OptimalRepairFace.lean MathEconLibTest/Welfare/OptimalRepairFace.lean; then exit 1; fi
+          lake env leanchecker MathEconLibExamples.Welfare.OptimalRepairFace
+          lake env leanchecker MathEconLibTest.Welfare.OptimalRepairFace
+          cat > AuditSelection.lean <<'LEAN'
+          import MathEconLibTest.Welfare.OptimalRepairFace
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.increase_along_tightReach
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.expected_cost_eq_iff_paid_eq
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.payment_eq_of_tight_path_to_paid
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exists_cost_free_increase
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.fixed_in_all_minimizers_iff_tight_path
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.household_fixed_iff_tight_path
+          #print axioms MathEconLibTest.OptimalRepairFace.zero_weight_pinned
+          #print axioms MathEconLibTest.OptimalRepairFace.slack_allows_free_increase
+          #print axioms MathEconLibTest.OptimalRepairFace.pinned_household_consumer
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re,itertools
+          s=open('audit.log').read()
+          entries=re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]",s,re.S)
+          assert len(entries)==9,entries
+          for name,axioms in entries:
+              assert {x.strip() for x in axioms.split(',')} <= {'propext','Classical.choice','Quot.sound'},(name,axioms)
+          checks=0
+          for labels in itertools.product(range(3),repeat=3):
+              for net in itertools.combinations_with_replacement(range(3),3):
+                  tight={(labels[i],labels[j]) for i in range(3) for j in range(i,3) if net[i]==net[j]}
+                  for mass in itertools.product(range(2),repeat=3):
+                      if not any(mass): continue
+                      paid={labels[i] for i in range(3) if mass[i]}
+                      opt=[q for q in itertools.product(range(2),repeat=3)
+                           if all(q[g]==0 for g in paid) and
+                           all(net[i]+q[labels[i]]<=net[j]+q[labels[j]] for i in range(3) for j in range(i,3))]
+                      for g in range(3):
+                          R={g}
+                          for _ in range(3):
+                              R|={v for u,v in tight if u in R}
+                          assert bool(R & paid)==all(q[g]==0 for q in opt)
+                          checks+=1
+          print("Independent finite welfare optimal-face cases",checks)
+          PY
