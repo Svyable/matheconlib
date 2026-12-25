@@ -1,0 +1,36 @@
+name: Poset objective transport clean-base replay
+on:
+  push:
+    branches: ['research/poset-objective-replay']
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Exact source and client audit
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.ForMathlib.Order.PosetPolytopes
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/Order/PosetPolytopes.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/ForMathlib/Order/PosetPolytopes.lean | tee poset-audit.log
+          lake env leanchecker --verbose MathEconLib.ForMathlib.Order.PosetPolytopes
+          python3 - <<'PY'
+          import re
+          s=open("poset-audit.log").read()
+          rows=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)==7,rows
+          for row in rows:
+              assert {x.strip() for x in row.split(",")} <= {"propext","Classical.choice","Quot.sound"},row
+          print("AXIOM AUDIT PASS",len(rows))
+          PY
+          ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' MathEconLib/ForMathlib/Order/PosetPolytopes.lean
