@@ -31,9 +31,11 @@ noncomputable def reports : FinDist (Fin 2 × Fin 2) := fair.copyGiven id id
 theorem row_mass (k z : Fin 2) :
     fair.conditionalValue id id k z = if k = z then 1 else 0 := by
   have h := fair.map_key_mul_conditionalValue id id k z
+  rw [FinDist.map_apply fair id k,
+    FinDist.map_apply fair (fun x ↦ (id x, id x)) (k, z)] at h
+  simp only [Finset.sum_filter, Fin.sum_univ_two, id_eq] at h
   fin_cases k <;> fin_cases z <;>
-    norm_num [FinDist.map_apply, Finset.sum_filter, Fin.sum_univ_two,
-      FinDist.uniform_apply, fair] at h ⊢ <;> linarith
+    norm_num [FinDist.uniform_apply, fair] at h ⊢ <;> linarith
 
 theorem joint_mass (k z : Fin 2) : reports (k,z) = if k = z then 1 / 2 else 0 := by
   change fair k * fair.conditionalValue id id k z = _
