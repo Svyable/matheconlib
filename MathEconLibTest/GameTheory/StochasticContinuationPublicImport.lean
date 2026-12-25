@@ -42,7 +42,7 @@ example (s : S) (β : ℝ) (v : S → ℝ) :
         β * (StrategicGame.mixedTransitionRow P σ s).expect v :=
   StrategicGame.expect_discountedContinuation P σ r s β v
 
-/-- The strategic-game adapter applies to two players. -/
+/-- The strategic-game adapter applies to any finite player type. -/
 example (s : S) (β : ℝ) (v : S → ℝ) (G : StrategicGame I (A s) ℝ) (i : I)
     (hpay : G.payoff i = fun a ↦ r s a + β * (P s a).expect v) :
     G.finiteExpectedPayoff i (σ s) =
