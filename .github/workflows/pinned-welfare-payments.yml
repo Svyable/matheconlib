@@ -1,0 +1,66 @@
+name: Pinned welfare payments
+on:
+  push:
+    branches: ['claude/project-thread-bxp1g5']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Certify pinning criterion, displacement order and controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake build MathEconLibExamples.Welfare.PinnedPayments
+          lake env lean -DwarningAsError=true MathEconLibExamples/Welfare/PinnedPayments.lean
+          lake env leanchecker --verbose MathEconLibExamples.Welfare.PinnedPayments
+          if grep -nw sorry MathEconLibExamples/Welfare/PinnedPayments.lean; then exit 1; fi
+          cat > /tmp/PinnedPaymentsAxioms.lean <<'LEAN'
+          import MathEconLibExamples.Welfare.PinnedPayments
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.sub_le_sub_of_activeEdge
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.sub_le_sub_of_activeReach
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.feasible_raise_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.activeClosed_reach
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exists_raise_window
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exists_least_feasible
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.fixed_on_face_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.isMinBudget_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.pinned_iff_activeReach_positive
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exists_unpinned_raise
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.exists_raise_minBudget_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.displacement_le_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.displacement_eq_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.not_pinned_of_weight_zero
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.budget_pmf
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.expect_pinned_iff
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.ctl_feasible
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.ctl_least
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.ctl_activeEdge
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.lower_pinned_example
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.upper_free_example
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.slack_window_example
+          LEAN
+          lake env lean /tmp/PinnedPaymentsAxioms.lean | tee /tmp/pinned-axioms.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/pinned-axioms.log').read()
+          audits = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", text)
+          audits += [(n, '') for n in re.findall(r"'([^']+)' does not depend on any axioms", text)]
+          assert len(audits) == 22 and len(set(n for n, _ in audits)) == 22, audits
+          for name, axioms in audits:
+              assert set(x.strip() for x in axioms.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print("AXIOM AUDIT PASS", len(audits))
+          PY
