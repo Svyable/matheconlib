@@ -1,0 +1,178 @@
+# Fidelity ledger: constrained occupancy and primal/dual certificates (fork PR #211)
+#
+# Method: Golden Library verification architecture (Anthropic and David Jordan,
+# "Tools for a Golden Library", Dec 2026). Source-derived tests are frozen before
+# the definition is read, a planted wrong definition must fail them, and a
+# nondegenerate witness must exercise the definition. A theorem's trust is capped
+# by the weakest verified definition beneath it, and a changed definition voids
+# every entry above it.
+#
+# Levels: 0 unaudited, 1 meets frozen source tests, 2 = 1 + a planted wrong
+# definition fails the same tests, 3 = 2 + nondegenerate witness.
+# All checks are Lean theorems in MathEconLibTest/Fidelity/OccupancyLedger.lean.
+
+theorem: MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.policyOf_optimal_of_certificate
+also_covers:
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.isOccupancy_occupancyMeasure
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.occupancyMeasure_policyOf
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.occupancyMeasure_eq_iff
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.exists_policy_iff_exists_occupancy
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_occupancyMeasure
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.dualBound_sub_pair_eq
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_le_dualBound
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_eq_dualBound_iff
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_le_of_certificate
+  - MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.value_le_lagrangianBound
+pinned_head: ded5a156903e4658b27dfe3864c7700af4a39df2   # #211 head; any change to an entry below voids it
+frozen_tests: MathEconLibTest/Fidelity/OccupancySourceSpec.lean
+frozen_commit: f02c5cb3   # committed before the definition bodies were read
+read_before_freeze: >-
+  Declaration signatures, the fields of FiniteMarkovDecisionProblem, and the bodies of
+  expectedContinuation and objective (upstream BellmanOperator). No body in
+  ConstrainedOccupancy.lean.
+post_freeze_edits: "none"
+sources:
+  Pu: Puterman, Markov Decision Processes, Wiley 1994, sec. 6.1 and 6.9
+  Al: Altman, Constrained Markov Decision Processes, Chapman & Hall 1999, ch. 3
+  BT: Bertsimas and Tsitsiklis, Introduction to Linear Optimization, Athena 1997, sec. 4.3-4.5
+
+entries:
+  - definition: FiniteMarkovDecisionProblem.randomizedValue
+    source: "Pu 6.1: v = r_pi + beta P_pi v, unique for beta < 1"
+    tests: ValueSpec (bellman, constant, witness)
+    meets: randomizedValue_meets_source
+    planted:
+      - {wrong: "normalized value (1 - beta) V", caught_by: constant, proof: normalizedValue_caught}
+    witness: "ValueSpec.witness: uniform policy on the test problem at beta = 1/2 is worth (7/4, 13/4)"
+    level: 3
+    note: >-
+      The witness is forced by the bellman clause alone (value_forced), so it also
+      checks that the test problem's linear system has the stated solution.
+  - definition: FiniteMarkovDecisionProblem.stateOccupancy
+    source: "Al ch. 3: d = (1 - beta) sum_t beta^t nu P_pi^t"
+    tests: StateOccSpec (flow, myopic, witness)
+    meets: stateOccupancy_meets_source
+    planted:
+      - {wrong: "law one period later, nu P_pi (occupancy started at t = 1)", caught_by: myopic,
+         proof: nextLaw_caught}
+    witness: "StateOccSpec.witness: (3/4, 1/4) from state 0 at beta = 1/2"
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.occupancyMeasure
+    source: "Al ch. 3: f(s, a) = d(s) pi(a | s) on the feasible pairs K"
+    tests: OccSpec (on_menu, factor, flow, witness)
+    meets: occupancyMeasure_meets_source
+    planted:
+      - {wrong: "unnormalized measure without 1 - beta (Puterman's LP convention)", caught_by: witness,
+         proof: unnormalizedOccupancy_caught}
+    witness: "OccSpec.witness: ((3/8, 3/8), (1/4, 0))"
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.IsOccupancy
+    source: "Al ch. 3: the flow polytope Q_nu(beta)"
+    tests: PolytopeSpec (formula, on_menu, witness, infeasible, no_flow)
+    meets: isOccupancy_meets_source
+    planted:
+      - {wrong: "flow equations without sign constraints", caught_by: formula,
+         proof: signedFlow_caught}   # ((-3/2, 3/2), (1, 0)) satisfies the flow equations
+    witness: "PolytopeSpec.witness plus two rejected points (infeasible action, broken flow)"
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.stateMass
+    source: "Al ch. 3: row total over the menu"
+    tests: MassSpec (formula, witness)
+    meets: stateMass_meets_source
+    planted:
+      - {wrong: "average over the menu", caught_by: witness, proof: averageMass_caught}
+    witness: "MassSpec.witness: 3/4"
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.pair
+    source: "Al ch. 3: <x, r> over K"
+    tests: PairSpec (formula, witness)
+    meets: pair_meets_source
+    planted:
+      - {wrong: "uniform-policy shortcut reading only state masses", caught_by: formula,
+         proof: uniformPair_caught}
+    witness: "PairSpec.witness: 7/8; certificate_witness: 7/5 on the always-fund occupancy"
+    level: 3
+    note: >-
+      Finding about the frozen tests: PairSpec.witness alone cannot catch the shortcut
+      (uniformPair_passes_witness), because the test occupancy splits state 0 evenly.
+  - definition: FiniteMarkovDecisionProblem.policyOf
+    source: "Al ch. 3: normalize rows of positive mass, fallback elsewhere"
+    tests: ReadOffSpec (positive, zero, witness)
+    meets: policyOf_meets_source
+    planted:
+      - {wrong: "ignore x and play the fallback", caught_by: positive, proof: fallbackOnly_caught}
+    witness: "ReadOffSpec.witness: uniform law at state 0"
+    level: 3
+    note: >-
+      Finding about the frozen tests: ReadOffSpec.witness alone cannot catch the
+      fallback-only read-off (fallbackOnly_passes_witness), since the fallback there is
+      the uniform test policy.
+  - definition: FiniteMarkovDecisionProblem.lagrangian
+    source: "Al ch. 3: reward r - sum_i p_i c_i, same menus and transitions"
+    tests: LagrangianSpec (reward, transition, feasible)
+    meets: lagrangian_meets_source
+    planted:
+      - {wrong: "priced use added, r + sum_i p_i c_i", caught_by: reward, proof: subsidyLagrangian_caught}
+    witness: lagrangian_witness   # price 1 cancels the funding reward: ((0, 0), (2, 0))
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.dualBound
+    source: "Pu 6.9, Al ch. 3: (1 - beta) sum nu v + sum p b"
+    tests: DualObjSpec (formula)
+    meets: dualBound_meets_source
+    planted:
+      - {wrong: "no 1 - beta factor", caught_by: formula, proof: unnormalizedDual_caught}
+    witness: certificate_witness   # dual objective 7/5 equals the primal value 7/5
+    level: 3
+    note: "dualBound does not take the problem D as an argument (its body never uses it)."
+  - definition: FiniteMarkovDecisionProblem.slack
+    source: "Pu 6.9, Al ch. 3: v(s) - (r - sum p c + beta sum_j p(j|s,a) v(j))"
+    tests: SlackSpec (formula)
+    meets: slack_meets_source
+    planted:
+      - {wrong: "sign flipped (the recentered reward itself)", caught_by: formula,
+         proof: flippedSlack_caught}
+    witness: slack_witness   # (4/5, 0, 0) at price 1, table (8/5, 16/5)
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.DualFeasible
+    source: "Pu 6.9, Al ch. 3: p >= 0 and nonnegative slack on K"
+    tests: DualFeasSpec (formula), DualFeasTest (witness, zero_table, negative_price)
+    meets: [dualFeasible_meets_source, dualFeasible_test]
+    planted:
+      - {wrong: "no sign condition on prices", caught_by: formula, proof: unsignedDualFeasible_caught}
+    witness: "DualFeasTest.witness: price 1, table (8/5, 16/5)"
+    level: 3
+    note: >-
+      Finding about the frozen tests: negative_price does not isolate the sign
+      condition. The unsigned predicate also rejects that instance through a negative
+      slack at (0, 1) (unsignedDualFeasible_passes_test); only the formula clause
+      catches it (price -1, table (100, 100)).
+  - definition: FiniteMarkovDecisionProblem.PrimalFeasible
+    source: "Al ch. 3: x in Q_nu(beta) with <x, c_i> <= b_i"
+    tests: PrimalFeasSpec (formula)
+    meets: primalFeasible_meets_source
+    planted:
+      - {wrong: "budgets dropped", caught_by: formula, proof: budgetFree_caught}
+    witness: certificate_witness   # always-fund occupancy feasible at budget 3/5, not at 1/2
+    level: 3
+  - definition: FiniteMarkovDecisionProblem.ComplementarySlack
+    source: "BT Thm 4.5"
+    tests: CompSlackSpec (formula), CompSlackTest (witness, loose_budget)
+    meets: [complementarySlack_meets_source, complementarySlack_test]
+    planted:
+      - {wrong: "budget clause dropped", caught_by: loose_budget, proof: occupancyOnlySlack_caught}
+    witness: "CompSlackTest.witness and certificate_witness (through pair_le_of_certificate)"
+    level: 3
+
+transitively_covered: >-
+  Menu, row, gameRow, gameProfile, gameReward and stateValue are glue to the stationary
+  evaluation of #202/#991; they are exercised through randomizedValue and
+  stateOccupancy, whose entries test the composite against the sources.
+  replaceReward and recenter (upstream #184) are exercised through lagrangian and slack.
+out_of_scope: >-
+  defaultPolicy appears only inside proofs. optimalValue (upstream BellmanOperator,
+  used by value_le_lagrangianBound and dualFeasible_lagrangian_optimalValue) predates
+  today's work and is not ledgered here. Mathlib definitions are trusted upstream.
+cap: 3   # weakest entry; every definition beneath #211 is at level 3
+verdict: THEOREM
+summary_theorems: [occupancy_definitions_meet_sources, occupancy_planted_definitions_caught,
+  certificate_witness]

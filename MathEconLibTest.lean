@@ -53,8 +53,12 @@ import MathEconLibTest.DynamicProgramming.ConstrainedOccupancy
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.Econometrics.FrischWaughLovell
+import MathEconLibTest.Fidelity.BeliefSourceSpec
+import MathEconLibTest.Fidelity.OccupancyLedger
+import MathEconLibTest.Fidelity.OccupancySourceSpec
 import MathEconLibTest.Fidelity.PoissonLedger
 import MathEconLibTest.Fidelity.PoissonSourceSpec
+import MathEconLibTest.Fidelity.ZeroVarianceSourceSpec
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
 import MathEconLibTest.ForMathlib.MeasureTheory.LikelihoodRatioDensity
