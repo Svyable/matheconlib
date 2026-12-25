@@ -9,6 +9,7 @@ example : ¬ IsEFX (fun (_ : Bool) (g : Bool) ↦ if g then 1 else 0)
   intro h
   have he := h false true false (by simp [bundle])
   simp [bundle, value, Fintype.univ_bool] at he
+  exact one_pos.not_ge he
 
 -- With one good, any owner works, including when some agents value it at zero.
 example {I : Type*} [DecidableEq I] (v : I → Unit → ℝ) (hv : ∀ i g, 0 ≤ v i g)

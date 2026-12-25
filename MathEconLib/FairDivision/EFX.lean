@@ -71,12 +71,14 @@ theorem tickets_lt {r : ℝ} (hr : 0 ≤ r) {v : G → ℝ} (hv : ∀ g, 0 ≤ v
   linarith
 
 /-- One common scale preserves every strict comparison of every agent. -/
-theorem eventually_strict [Finite I] [Fintype G] (v : I → G → ℝ)
+theorem eventually_strict [Finite I] [Finite G] (v : I → G → ℝ)
     (hv : ∀ i g, 0 ≤ v i g) :
     ∀ᶠ r : ℝ in atTop, ∀ (i : I) (s t : Finset G), value (v i) s < value (v i) t →
       value (fun g ↦ (tickets r (v i) g : ℝ)) s <
       value (fun g ↦ (tickets r (v i) g : ℝ)) t := by
+  let _ := Fintype.ofFinite G
   apply eventually_all.mpr
+  -- Compare one observer at a time.
   intro i
   apply eventually_all.mpr
   intro s
@@ -113,12 +115,13 @@ theorem exists_ticket_profile [Finite I] (v : I → G → ℝ) (hv : ∀ i g, 0 
   obtain ⟨r, hr⟩ := (eventually_strict v hv).exists
   exact ⟨fun i ↦ tickets r (v i), fun _ _ ↦ Nat.succ_pos _, fun _ ha ↦ ha.of_refinement hr⟩
 
-/-- The additive EFX conjecture at fixed finite agent and good types. -/
+/-- The additive EFX conjecture at fixed agent and good types. -/
 def CompleteEFX (I G : Type*) [DecidableEq I] [Fintype G] [DecidableEq G] : Prop :=
   ∀ v : I → G → ℝ, (∀ i g, 0 ≤ v i g) → ∃ a, IsEFX v a
 
 /-- Exact reduction of complete additive EFX existence to positive integer inputs.
 This leaves the magnitude of those integers unbounded. -/
+theorem completeEFX_iff_positive_nat [Finite I] :
     CompleteEFX I G ↔
       ∀ w : I → G → ℕ, (∀ i g, 0 < w i g) → ∃ a, IsEFX (fun i g ↦ (w i g : ℝ)) a := by
   constructor
@@ -131,12 +134,13 @@ This leaves the magnitude of those integers unbounded. -/
 
 /-- For fixed goods there is a finite menu of integer weights sufficient to refine
 every additive preference. The bound is independent of the number of agents. -/
-theorem exists_uniform_bound (G : Type*) [Fintype G] :
+theorem exists_uniform_bound (G : Type*) [Finite G] :
     ∃ B : ℕ, ∀ v : G → ℝ, (∀ g, 0 ≤ v g) →
       ∃ w : G → ℕ, (∀ g, 0 < w g ∧ w g ≤ B) ∧
         ∀ s t, value v s < value v t →
           value (fun g ↦ (w g : ℝ)) s < value (fun g ↦ (w g : ℝ)) t := by
   classical
+  let _ := Fintype.ofFinite G
   let rank (v : G → ℝ) : Set (Finset G × Finset G) :=
     {p | value v p.1 < value v p.2}
   have hall : ∀ᶠ B : ℕ in atTop, ∀ R : Set (Finset G × Finset G),
