@@ -1,0 +1,67 @@
+name: Schedule chamber kernel replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanScheduleChambers.lean
+      - MathEconLibTest/DynamicProgramming/BellmanScheduleChambers.lean
+      - .github/workflows/schedule-chamber-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build, replay and audit the schedule chamber module and its client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanScheduleChambers.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanScheduleChambers.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.DynamicProgramming.BellmanScheduleChambers
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          ns=MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem
+          names="MathEconLib.Order.convex_chainPolytope
+            $ns.mem_incrementChamber_iff $ns.mem_scheduleChamber_iff
+            $ns.convex_incrementChamber $ns.scheduleChamber_bijOn $ns.image_scheduleChamber
+            $ns.mem_scheduleChamber_iff_chamber $ns.scheduleChamber_eq_iUnion
+            $ns.convex_scheduleChamber_of_chain
+            $ns.policyValue_eq_zero_of_reward $ns.policyGap_eq_neg_reward
+            $ns.sum_mul_adoptionDirection $ns.adoption_optimal_iff
+            $ns.adoption_mem_scheduleChamber_iff $ns.adoption_scheduleChamber_not_convex"
+          {
+            echo "import MathEconLibTest.DynamicProgramming.BellmanScheduleChambers"
+            for n in $names; do echo "#print axioms $n"; done
+          } > /tmp/ScheduleAudit.lean
+          lake env lean /tmp/ScheduleAudit.lean | tee schedule-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanScheduleChambers
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanScheduleChambers
+          NAMES="$names" python3 - <<'PY'
+          import os, re
+          text = open('schedule-audit.log').read()
+          names = os.environ['NAMES'].split()
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
