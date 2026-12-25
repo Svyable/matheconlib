@@ -57,6 +57,12 @@ and Computation* **7**(3), article 12, pages 1–32.
 [DOI: 10.1145/3355902](https://doi.org/10.1145/3355902). Section 3 explains why round-robin
 allocation is EF1 under additive valuations over goods.
 
+The weighted one-removal prefix characterization is in Mithun Chakraborty,
+Ulrike Schmidt-Kraepelin, and Warut Suksompong (2021), *Picking Sequences and Monotonicity
+in Weighted Fair Division*, Theorem 3.1. [arXiv:2104.14347](https://arxiv.org/abs/2104.14347).
+The all-budget unweighted result below is a Lean extension of the existing rank-pairing proof;
+no mathematical priority claim is made.
+
 ## Tags
 
 round-robin, picking sequence, EF1, fair division
@@ -295,7 +301,7 @@ theorem marked_pick_iff {H : Finset Good} (hH : H ⊆ G)
     have ha' : (τ.pick a : Good) ∉ H := fun hh ↦ ha (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hh⟩)
     have hg := τ.greedy hab
     simp [markedWeight, hb', ha'] at hg
-    norm_num at hg
+    exact (not_le_of_gt (zero_lt_one : (0 : ℝ) < 1)) hg
   have hmem : s ∈ P ↔ (τ.pick s : Good) ∈ H := by simp [P]
   rw [← hmem]
   constructor
