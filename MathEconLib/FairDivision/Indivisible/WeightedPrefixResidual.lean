@@ -289,7 +289,9 @@ theorem GreedyTrace.exists_weighted_removal_residual_le (τ : GreedyTrace G w tu
     obtain ⟨u, hu, he⟩ := Finset.mem_image.mp (yMem t)
     apply le_antisymm (zLe t)
     rw [← he]
-    exact ht ▸ τ.greedy (Finset.mem_filter.mp hu).2
+    dsimp [z]
+    rw [← ht]
+    exact τ.greedy (Finset.mem_filter.mp hu).2
   let c (t : Fin G.card) :=
     (if turn t = j ∧ t ∉ D then 1 / wj else 0) -
       (if turn t = i then 1 / wi else 0)
@@ -302,7 +304,7 @@ theorem GreedyTrace.exists_weighted_removal_residual_le (τ : GreedyTrace G w tu
       have he : A.filter (fun t ↦ turn t = j ∧ t ∉ D) =
           finitePrefix (fun t ↦ turn t = j ∧ t ∉ earlyDrop turn j k) n := by
         ext t
-        simp [A, D, finitePrefix, and_assoc]
+        simp [A, D, finitePrefix]
       rw [he, Finset.sum_const, keepPrefix_card turn j k n hn]
       simp [nsmul_eq_mul, div_eq_mul_inv]
     have hIsum : (∑ t ∈ A, if turn t = i then 1 / wi else 0) =
@@ -413,10 +415,12 @@ theorem weightedPrefixResidual_le_iff_universal (i j : I) {wi wj : ℝ}
     rw [hHcard, hmax] at hge
     exact hge.trans hV
 
+omit [DecidableEq Good] in
 /-- Equal unit entitlements recover the previously certified unweighted residual.
 This is a composition of the two universal guarantees, not a new counting proof. -/
 theorem weightedPrefixResidual_one (i j : I) (k : ℕ) :
     weightedPrefixResidual turn i j 1 1 k = (↑(prefixDeficit turn i j - k) : ℝ) := by
+  classical
   apply le_antisymm
   · apply (weightedPrefixResidual_le_iff_universal (turn := turn) i j zero_lt_one zero_lt_one k).mpr
     intro w hw hu τ
