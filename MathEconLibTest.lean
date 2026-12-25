@@ -152,6 +152,7 @@ import MathEconLibTest.Probability.FinDistMonotoneTransition
 import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistPoisson
 import MathEconLibTest.Probability.FinDistProductPure
+import MathEconLibTest.Probability.FinDistStationaryCertificate
 import MathEconLibTest.Probability.FinDistStationaryPayoff
 import MathEconLibTest.Probability.FinDistStationarySensitivity
 import MathEconLibTest.Probability.FinDistStochasticDominance
