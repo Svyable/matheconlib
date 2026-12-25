@@ -6,7 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.DynamicProgramming.BellmanInstrumentPolyhedra
-public import MathEconLib.ForMathlib.Order.PosetPolytopes
+public import MathEconLib.ForMathlib.Order.PosetPolytopeFaces
 
 /-!
 # Policy chambers for tiered schedules
@@ -31,6 +31,10 @@ coordinates.
   the transfer map is a bijection from the schedules in the order polytope
   that keep the policy optimal onto the increments in the chain polytope that
   do. The increment side is convex (`convex_incrementChamber`).
+* `convex_scheduleChamber_of_chain`: when every principal ideal is a chain,
+  the schedule region is convex, because the transfer map is affine on the
+  order polytope (`orderToChain_convexCombination`, the consumer side of the
+  cap-face criterion `isExposed_image_orderToChain_iff`).
 * `scheduleChamber_eq_iUnion`: in schedule coordinates the region is the union,
   over the finitely many lower-maximum chambers, of the points of that chamber
   that satisfy linear inequalities in the schedule itself.
@@ -39,29 +43,11 @@ coordinates.
   average makes adoption strictly better. So the schedule region is not convex,
   although the increment region always is. Reading the increment polyhedron as
   a polyhedron in schedule coordinates is wrong whenever two tiers have a least
-  common upper tier.
+  common upper tier. Such a tier has a principal ideal that is not a chain,
+  which is exactly where the cap-face criterion fails.
 -/
 
 @[expose] public section
-
-namespace MathEconLib.Order
-
-variable {P : Type*} [PartialOrder P] [Fintype P]
-
-omit [Fintype P] in
-/-- Stanley's chain polytope is convex. -/
-theorem convex_chainPolytope : Convex ℝ (chainPolytope P) := by
-  intro y hy z hz a b ha hb hab
-  refine ⟨fun p => ?_, fun s hs => ?_⟩
-  · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    exact add_nonneg (mul_nonneg ha (hy.1 p)) (mul_nonneg hb (hz.1 p))
-  · simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
-    rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
-    have k1 := mul_le_mul_of_nonneg_left (hy.2 s hs) ha
-    have k2 := mul_le_mul_of_nonneg_left (hz.2 s hs) hb
-    linarith
-
-end MathEconLib.Order
 
 namespace MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem
 
@@ -142,6 +128,18 @@ theorem image_scheduleChamber (g : P → S → A → ℝ) {π : S → A}
     orderToChain '' (orderPolytope P ∩ D.scheduleChamber g π β hβ) =
       chainPolytope P ∩ D.incrementChamber g π β hβ :=
   (D.scheduleChamber_bijOn g hπ β hβ).image_eq
+
+/-- When every principal ideal is a chain, the schedules in the order polytope
+at which `π` is optimal form a convex set. -/
+theorem convex_scheduleChamber_of_chain (hchain : ∀ p : P, IsChain (· ≤ ·) (Set.Iic p))
+    (g : P → S → A → ℝ) {π : S → A} (hπ : D.IsFeasiblePolicy π) (β : ℝ≥0)
+    (hβ : β < 1) : Convex ℝ (orderPolytope P ∩ D.scheduleChamber g π β hβ) := by
+  intro x hx z hz a b ha hb hab
+  refine ⟨convex_orderPolytope hx.1 hz.1 ha hb hab, ?_⟩
+  rw [D.mem_scheduleChamber_iff g hπ β hβ,
+    orderToChain_convexCombination hchain hx.1 hz.1 ha hb hab]
+  exact D.convex_incrementChamber g π β hβ ((D.mem_scheduleChamber_iff g hπ β hβ x).1 hx.2)
+    ((D.mem_scheduleChamber_iff g hπ β hβ z).1 hz.2) ha hb hab
 
 /-- On a lower-maximum chamber where the chamber map is exact, membership in
 the schedule chamber is a system of linear inequalities in the schedule. -/

@@ -60,4 +60,12 @@ example {S A : Type*} [Fintype S] (D : FiniteMarkovDecisionProblem S A)
         chamberLinearMap σ.1 ⁻¹' D.incrementChamber g π β hβ :=
   D.scheduleChamber_eq_iUnion g hπ β hβ
 
+/-- When every principal ideal is a chain, the schedule region is convex. -/
+example {T S A : Type*} [PartialOrder T] [Fintype T] [Fintype S]
+    (D : FiniteMarkovDecisionProblem S A)
+    (hchain : ∀ p : T, IsChain (· ≤ ·) (Set.Iic p))
+    (g : T → S → A → ℝ) {π : S → A} (hπ : D.IsFeasiblePolicy π) (β : ℝ≥0) (hβ : β < 1) :
+    Convex ℝ (orderPolytope T ∩ D.scheduleChamber g π β hβ) :=
+  D.convex_scheduleChamber_of_chain hchain g hπ β hβ
+
 end MathEconLibTest.DynamicProgramming.BellmanScheduleChambers

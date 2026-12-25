@@ -38,6 +38,7 @@ jobs:
             $ns.mem_incrementChamber_iff $ns.mem_scheduleChamber_iff
             $ns.convex_incrementChamber $ns.scheduleChamber_bijOn $ns.image_scheduleChamber
             $ns.mem_scheduleChamber_iff_chamber $ns.scheduleChamber_eq_iUnion
+            $ns.convex_scheduleChamber_of_chain
             $ns.policyValue_eq_zero_of_reward $ns.policyGap_eq_neg_reward
             $ns.sum_mul_adoptionDirection $ns.adoption_optimal_iff
             $ns.adoption_mem_scheduleChamber_iff $ns.adoption_scheduleChamber_not_convex"
