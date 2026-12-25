@@ -50,8 +50,8 @@ budgets (`policyOf_optimal_of_certificate`). With the optimal value table of the
 problem every nonnegative price vector is a dual certificate, by nonpositivity of its
 canonical residual reward (`value_le_lagrangianBound`).
 
-The converse to the certificate theorem, existence of optimal prices (strong LP duality), is
-not proved here.
+The converse to the certificate theorem, existence of optimal prices (strong LP duality)
+under feasibility alone, is in `ConstrainedDuality`.
 
 ## Main declarations
 

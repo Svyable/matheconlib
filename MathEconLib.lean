@@ -67,6 +67,7 @@ public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanOperator
 public import MathEconLib.DynamicProgramming.BellmanResidualControl
 public import MathEconLib.DynamicProgramming.BellmanRewardChambers
+public import MathEconLib.DynamicProgramming.ConstrainedDuality
 public import MathEconLib.DynamicProgramming.ConstrainedOccupancy
 public import MathEconLib.DynamicProgramming.StochasticBellman
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
@@ -79,6 +80,7 @@ public import MathEconLib.ForMathlib.FinsetUpdate
 public import MathEconLib.ForMathlib.IndepFun
 public import MathEconLib.ForMathlib.Kakutani
 public import MathEconLib.ForMathlib.LinearAlgebra.Farkas
+public import MathEconLib.ForMathlib.LinearProgramming
 public import MathEconLib.ForMathlib.MeasureTheory
 public import MathEconLib.ForMathlib.MeasureTheory.AnalyticNullMeasurable
 public import MathEconLib.ForMathlib.MeasureTheory.AnalyticUniformization
