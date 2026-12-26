@@ -1,0 +1,51 @@
+name: Shared finite TV payoff slack exact replay
+on:
+  push:
+    branches: ['ci/shared-tv-payoff-slack']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 669688af4f8711f1f17ebaaffbbdd87505963f3f
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "669688af4f8711f1f17ebaaffbbdd87505963f3f"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused source and root-import regression
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.TotalVariationSlack
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/TotalVariationSlack.lean
+          lake build MathEconLibTest.Probability.FinDistTotalVariationSlack
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistTotalVariationSlack.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/TotalVariationSlack.lean MathEconLibTest/Probability/FinDistTotalVariationSlack.lean; then exit 1; fi
+      - name: Audit exact endpoints and replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/TotalVariationSlackAudit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.TotalVariationSlack
+          open MathEconLib.Probability
+          #print axioms FinDist.tv_mul_sub_expect_sub_eq
+          #print axioms FinDist.expect_sub_eq_tv_mul_iff
+          #print axioms FinDist.exists_expect_sub_eq_tv_mul
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/TotalVariationSlackAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==3,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.TotalVariationSlack
+          lake env leanchecker --verbose MathEconLibTest.Probability.FinDistTotalVariationSlack
