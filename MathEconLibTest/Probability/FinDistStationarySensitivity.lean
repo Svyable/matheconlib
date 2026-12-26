@@ -85,17 +85,27 @@ example {P : Bool → FinDist Bool} {μ : FinDist Bool} (hμ : finMixture μ P =
         (1 - dobrushin P) :=
   stationary_dist_le_weighted hμ (finMixture_pure_right ν) hq
 
--- With job finding fixed at one half, raising retention from one half to one
+/-- With job finding fixed at one half, raising retention from one half to one
 -- makes everyone employed at stationarity. The old weights predict at most 1/4.
-example :
+The corrected distance and forecast error bounds are both attained. -/
+public theorem retention_baseline_sharp :
     let μ := law ⟨1 / 2, by norm_num⟩
     let ν := FinDist.pure true
     let P := fun _ : Bool ↦ μ
     let Q := fun i : Bool ↦ if i then ν else μ
+    let e := fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2
+    let w := fun i : Bool ↦ if i then (1 : ℝ) else 0
+    let gain := fun i ↦ w i - w i + ((Q i).expect w - (P i).expect w)
+    let bound := μ.expect e / (1 - dobrushin P - Metric.diam (Set.range e))
     finMixture μ P = μ ∧ finMixture ν Q = ν ∧ dobrushin P = 0 ∧
       μ.expect (fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2) / (1 - dobrushin P) <
-        (∑ i, |μ.pmf i - ν.pmf i|) / 2 := by
-  intro μ ν P Q
+        (∑ i, |μ.pmf i - ν.pmf i|) / 2 ∧
+      (∀ i, w i + ((P i).expect w - w i) = μ.expect w) ∧
+      Metric.diam (Set.range e) < 1 - dobrushin P ∧
+      (∑ i, |μ.pmf i - ν.pmf i|) / 2 = bound ∧ bound = 1 / 2 ∧
+      |ν.expect w - μ.expect w - μ.expect gain| = bound * Metric.diam (Set.range gain) ∧
+      bound * Metric.diam (Set.range gain) = 1 / 4 := by
+  intro μ ν P Q e w gain bound
   have hc : dobrushin P = 0 := by
     have h := isLeast_finMixture_lipschitz_rowDiameter P
     apply le_antisymm _ h.1.1
@@ -106,8 +116,17 @@ example :
   · change finMixture (FinDist.pure true) Q = ν
     rw [finMixture_pure_left]
     rfl
-  · rw [hc]
-    norm_num [expect_eq_sum, μ, ν, P, Q, law, Fintype.sum_bool, mixture_pmf,
+  · have he : Set.range e = ({0, 1 / 2} : Set ℝ) := by
+      ext x
+      norm_num [Set.mem_range, Bool.exists_bool, e, μ, ν, P, Q, law, Fintype.sum_bool,
+        mixture_pmf, pure_pmf, -pmf_eq_coe, eq_comm]
+    have hg : gain = e := by
+      funext i
+      cases i <;> norm_num [gain, w, e, expect_eq_sum, μ, ν, P, Q, law, Fintype.sum_bool,
+        mixture_pmf, pure_pmf, -pmf_eq_coe]
+    unfold bound
+    rw [hc, hg, he, Metric.diam_pair, Real.dist_eq]
+    norm_num [expect_eq_sum, w, e, μ, ν, P, Q, law, Fintype.sum_bool, mixture_pmf,
       pure_pmf, -pmf_eq_coe]
 
 end MathEconLibTest.Retention

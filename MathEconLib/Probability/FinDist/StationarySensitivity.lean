@@ -22,6 +22,8 @@ most the average row change under that new law. Distances use half the ℓ¹ sum
 * `FinDist.exists_poisson_diam_le`: Existence and spread of the baseline potential.
 * `FinDist.exists_stationary_reward_response`: One potential prices every policy change.
 * `FinDist.stationary_expect_sub_le_weighted`: Sensitivity of long-run mean rewards.
+* `FinDist.stationary_dist_le_baseline`: Price row changes using baseline frequencies.
+* `FinDist.stationary_forecast_error_le`: Bound the error of a baseline payoff forecast.
 -/
 
 namespace MathEconLib.Probability.FinDist
@@ -134,6 +136,39 @@ theorem stationary_expect_sub_le_weighted (hμ : finMixture μ P = μ) (hν : fi
   rw [abs_sub_comm]
   exact (abs_expect_sub_expect_le_mul_diam μ ν r).trans
     (mul_le_mul_of_nonneg_right (stationary_dist_le_weighted hμ hν hq) Metric.diam_nonneg)
+
+/-- Price row changes using only the baseline frequencies. The spread of the row
+errors discounts the contraction gap because the new law may visit changed rows
+more often. The alternative need not contract. -/
+theorem stationary_dist_le_baseline (hμ : finMixture μ P = μ) (hν : finMixture ν Q = ν) :
+    let e := fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2
+    Metric.diam (Set.range e) < 1 - dobrushin P →
+      (∑ i, |μ.pmf i - ν.pmf i|) / 2 ≤
+        μ.expect e / (1 - dobrushin P - Metric.diam (Set.range e)) := by
+  intro e hgap
+  have hq : dobrushin P < 1 := sub_pos.mp (Metric.diam_nonneg.trans_lt hgap)
+  have hw := (le_div_iff₀ (sub_pos.mpr hq)).mp (stationary_dist_le_weighted hμ hν hq)
+  have he := abs_expect_sub_expect_le_mul_diam μ ν e
+  apply (le_div_iff₀ (sub_pos.mpr hgap)).mpr
+  rw [mul_sub]
+  exact sub_le_iff_le_add.mpr (hw.trans (by
+    linarith only [(neg_le_abs _).trans he]))
+
+/-- Forecast a stationary payoff change from baseline frequencies and a baseline
+Poisson solution. The error is controlled by the spread of the one-step gains,
+so a constant gain gives an exact forecast. Both rewards and rows may change. -/
+theorem stationary_forecast_error_le (hμ : finMixture μ P = μ) (hν : finMixture ν Q = ν)
+    (r t v : α → ℝ) {g : ℝ} (hv : ∀ i, r i + ((P i).expect v - v i) = g) :
+    let e := fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2
+    let gain := fun i ↦ t i - r i + ((Q i).expect v - (P i).expect v)
+    Metric.diam (Set.range e) < 1 - dobrushin P →
+      |ν.expect t - μ.expect r - μ.expect gain| ≤
+        μ.expect e / (1 - dobrushin P - Metric.diam (Set.range e)) *
+          Metric.diam (Set.range gain) := by
+  intro e gain hgap
+  rw [stationary_payoff_sub hμ hν r t v hv, abs_sub_comm]
+  exact (abs_expect_sub_expect_le_mul_diam μ ν gain).trans
+    (mul_le_mul_of_nonneg_right (stationary_dist_le_baseline hμ hν hgap) Metric.diam_nonneg)
 
 end
 
