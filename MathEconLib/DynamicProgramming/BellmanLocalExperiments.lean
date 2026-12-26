@@ -29,7 +29,7 @@ namespace MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem
 
 open NNReal
 
-variable {S A : Type*} [Fintype S]
+variable {S A : Type*}
 
 /-- Change a stationary policy at a single state, retaining every other action. -/
 noncomputable def singleStatePolicy (π : S → A) (s : S) (a : A) : S → A := by
@@ -46,7 +46,7 @@ theorem singleStatePolicy_of_ne (π : S → A) {s t : S} (a : A) (h : t ≠ s) :
   classical
   simp [singleStatePolicy, h]
 
-variable (D : FiniteMarkovDecisionProblem S A)
+variable [Fintype S] (D : FiniteMarkovDecisionProblem S A)
 
 theorem singleStatePolicy_feasible (π : S → A) (hπ : D.IsFeasiblePolicy π)
     (s : S) (a : A) (ha : a ∈ D.feasible s) :
@@ -98,7 +98,7 @@ theorem one_le_singleStateResponse (β : ℝ≥0) (hβ : β < 1)
   have fixed := congrFun (Q.policyOperator_policyValue σ β hβ) s
   change (if s = s then 1 else 0) +
     (β : ℝ) * D.expectedContinuation z s (σ s) = z s at fixed
-  simp only [if_pos rfl] at fixed
+  simp at fixed
   change 1 ≤ z s
   linarith only [fixed, mul_nonneg β.coe_nonneg cont]
 
