@@ -1,0 +1,55 @@
+name: Sparse coalition sharpness review exact replay
+on:
+  push:
+    branches: ['ci/1280-sparse-claims-sharpness']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: e135c11c118ccd88b080c50700ca5dba60b9af55
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "e135c11c118ccd88b080c50700ca5dba60b9af55"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused warning-fatal example
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibExamples.GameTheory.SparseClaims
+          lake env lean -DwarningAsError=true MathEconLibExamples/GameTheory/SparseClaims.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLibExamples/GameTheory/SparseClaims.lean; then exit 1; fi
+      - name: Audit endpoints and replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/SparseClaimsAudit.lean <<'LEAN'
+          import MathEconLibExamples.GameTheory.SparseClaims
+          open MathEconLib.Examples.SparseClaims
+          #print axioms sparse_max
+          #print axioms sparse_objection
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/SparseClaimsAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==2,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLibExamples.GameTheory.SparseClaims
+      - name: Native build, lint and import checks
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
