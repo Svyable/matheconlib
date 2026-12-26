@@ -173,7 +173,7 @@ theorem prevalence_matters :
       (test lab) profit = 0 := by
   unfold premium
   simp only [decisionValue, Fintype.sum_bool, Fintype.sum_unique, best]
-  norm_num [signalPayoff, Fintype.sum_bool, FinDist.mixture_pmf, FinDist.pure_pmf,
-    test, lab, coarse, profit, Fertilizer.net, max_def]
+  simp only [signalPayoff, Fintype.sum_bool, test, FinDist.mixture_pmf, FinDist.pure_pmf]
+  norm_num [lab, coarse, profit, Fertilizer.net, max_def]
 
 end MathEconLib.Examples.SoilTesting
