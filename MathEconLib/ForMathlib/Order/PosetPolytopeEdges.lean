@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.ForMathlib.Order.PosetPolytopeFaces
 public import Mathlib.Combinatorics.SimpleGraph.Connectivity.Connected
+public import Mathlib.Combinatorics.SimpleGraph.Hasse
 public import Mathlib.Data.Set.SymmDiff
 public import Mathlib.Order.Antichain
 public import Mathlib.Order.UpperLower.Basic
@@ -102,10 +103,10 @@ noncomputable def indicatorVec (S : Set P) : P → ℝ :=
   S.indicator fun _ => 1
 
 theorem indicatorVec_of_mem {S : Set P} {p : P} (h : p ∈ S) : indicatorVec S p = 1 := by
-  simp [indicatorVec, Set.indicator_apply, h]
+  simp [indicatorVec, h]
 
 theorem indicatorVec_of_notMem {S : Set P} {p : P} (h : p ∉ S) : indicatorVec S p = 0 := by
-  simp [indicatorVec, Set.indicator_apply, h]
+  simp [indicatorVec, h]
 
 theorem indicatorVec_mem_box (S : Set P) (p : P) :
     0 ≤ indicatorVec S p ∧ indicatorVec S p ≤ 1 := by
@@ -166,7 +167,7 @@ theorem set_symmDiff_symmDiff_cancel (S T : Set P) : symmDiff S (symmDiff S T) =
 
 theorem set_symmDiff_eq_diff_of_subset {U V : Set P} (h : U ⊆ V) : symmDiff U V = V \ U := by
   ext p
-  rw [Set.mem_symmDiff, Set.mem_diff]
+  rw [Set.mem_symmDiff, Set.mem_sdiff]
   constructor
   · rintro (⟨hU, hV⟩ | hp)
     · exact absurd (h hU) hV
@@ -204,7 +205,7 @@ theorem self : IsComponentUnion G D D :=
 
 /-- The rest of `D` is again a union of components. -/
 theorem diff (hK : IsComponentUnion G D K) : IsComponentUnion G D (D \ K) :=
-  ⟨Set.diff_subset, fun p q hp hq hpq => ⟨hq, fun hqK => hp.2 (hK.2 q p hqK hp.1 hpq.symm)⟩⟩
+  ⟨Set.sdiff_subset, fun p q hp hq hpq => ⟨hq, fun hqK => hp.2 (hK.2 q p hqK hp.1 hpq.symm)⟩⟩
 
 theorem mem_of_reachable (hK : IsComponentUnion G D K) {a b : D}
     (h : (G.induce D).Reachable a b) (ha : (a : P) ∈ K) : (b : P) ∈ K := by
@@ -226,7 +227,7 @@ components. -/
 theorem exists_of_not_connected (hD : D.Nonempty) (h : ¬ (G.induce D).Connected) :
     ∃ K, IsComponentUnion G D K ∧ K.Nonempty ∧ (D \ K).Nonempty := by
   obtain ⟨d, hd⟩ := hD
-  haveI : Nonempty D := ⟨⟨d, hd⟩⟩
+  have : Nonempty D := ⟨⟨d, hd⟩⟩
   obtain ⟨a, b, hab⟩ : ∃ a b : D, ¬ (G.induce D).Reachable a b := by
     by_contra hall
     exact h ⟨fun a b => by
@@ -255,9 +256,9 @@ theorem indicatorVec_add_indicatorVec_split {S T K : Set P} (hKD : K ⊆ symmDif
   · have hd := hKD hk
     rw [Set.mem_symmDiff] at hd
     rcases hd with ⟨hS, hT⟩ | ⟨hT, hS⟩ <;>
-      simp [indicatorVec, Set.indicator_apply, Set.mem_symmDiff, Set.mem_diff, hS, hT, hk]
+      simp [indicatorVec, Set.mem_symmDiff, hS, hT, hk]
   · by_cases hS : p ∈ S <;> by_cases hT : p ∈ T <;>
-      simp [indicatorVec, Set.indicator_apply, Set.mem_symmDiff, Set.mem_diff, hS, hT, hk]
+      simp [indicatorVec, Set.mem_symmDiff, hS, hT, hk]
 
 /-- **Splitting.** If the moves `S ∆ T` split into two nonempty parts `K` and `(S ∆ T) \ K`
 and both partial moves stay in `Q`, then the segment `[𝟙_S, 𝟙_T]` is not an exposed face of
@@ -526,13 +527,15 @@ if and only if `G[S ∆ T]` is connected.
 
 The endpoints `𝟙_S` and `𝟙_T` lie in `Q` because `K = ∅` and `K = S ∆ T` are unions of
 components. -/
-theorem isExposed_segment_iff_connected (G : SimpleGraph P) {Q : Set (P → ℝ)}
+omit [Fintype P] in
+theorem isExposed_segment_iff_connected [Finite P] (G : SimpleGraph P) {Q : Set (P → ℝ)}
     (hQ : Convex ℝ Q) (hbox : ∀ x ∈ Q, ∀ p, 0 ≤ x p ∧ x p ≤ 1) {S T : Set P} (hST : S ≠ T)
     (htight : ∀ p q, p ∈ symmDiff S T → q ∈ symmDiff S T → G.Adj p q →
       (∀ x ∈ Q, progress S x p ≤ progress S x q) ∨ (∀ x ∈ Q, progress S x q ≤ progress S x p))
     (hcube : ∀ K, IsComponentUnion G (symmDiff S T) K → indicatorVec (symmDiff S K) ∈ Q) :
     IsExposed ℝ Q (segment ℝ (indicatorVec S) (indicatorVec T)) ↔
       (G.induce (symmDiff S T)).Connected := by
+  cases nonempty_fintype P
   have hu : indicatorVec S ∈ Q := by
     have h := hcube ∅ IsComponentUnion.empty
     rwa [set_symmDiff_empty] at h
@@ -778,7 +781,7 @@ theorem isComponentUnion_diff_of_isUpperSet {G : SimpleGraph P}
     · exact hqU (hU h.le hp.1)
     · exact hp.2 (hV h.le hqV)
 
-variable [Fintype P]
+variable [Finite P]
 
 /-- **Edges of the order polytope.** For upper sets `U ≠ V` and any graph `G` whose edges are
 the comparable pairs, `[𝟙_U, 𝟙_V]` is an edge of Stanley's order polytope iff `U ∆ V` is

@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Benson
 -/
 import MathEconLib.ForMathlib.Order.PosetPolytopeEdges
-import Mathlib.Combinatorics.SimpleGraph.Hasse
 
 /-!
 # The component-cube criterion: Goel's cited edge criteria and three falsifiers
@@ -159,7 +158,7 @@ theorem isFace_segment_iff {V : Type*} [AddCommGroup V] [Module ℝ V] [Topologi
 
 /-- Goel's order polytope of `P` (antitone convention) is Stanley's order polytope of the dual
 poset (monotone convention). -/
-theorem goel_orderPolytope_eq (P : Type) [Fintype P] [PartialOrder P] :
+theorem goel_orderPolytope_eq (P : Type) [PartialOrder P] :
     LeeDiam.orderPolytope P = (orderPolytope Pᵒᵈ : Set (P → ℝ)) := by
   ext x
   exact ⟨fun h => ⟨h.1, fun a b hab => h.2 b a hab⟩, fun h => ⟨h.1, fun p q hpq => h.2 hpq⟩⟩
@@ -228,7 +227,7 @@ def unitSquare : Set (Fin 2 → ℝ) := {x | ∀ p, 0 ≤ x p ∧ x p ≤ 1}
 theorem connected_top_induce {V : Type*} {D : Set V} (hD : D.Nonempty) :
     ((⊤ : SimpleGraph V).induce D).Connected := by
   obtain ⟨d, hd⟩ := hD
-  haveI : Nonempty D := ⟨⟨d, hd⟩⟩
+  have : Nonempty D := ⟨⟨d, hd⟩⟩
   refine ⟨fun u v => ?_⟩
   by_cases h : u = v
   · subst h
@@ -262,14 +261,14 @@ theorem tight_hypothesis_needed :
 theorem connected_induce_comparabilityGraph {L : Type*} [LinearOrder L] {D : Set L}
     (hD : D.Nonempty) : ((comparabilityGraph L).induce D).Connected := by
   obtain ⟨d, hd⟩ := hD
-  haveI : Nonempty D := ⟨⟨d, hd⟩⟩
+  have : Nonempty D := ⟨⟨d, hd⟩⟩
   refine ⟨fun u v => ?_⟩
   by_cases h : u = v
   · subst h
     exact SimpleGraph.Reachable.refl _
   · refine SimpleGraph.Adj.reachable ?_
     have hne : (u : L) ≠ v := fun h' => h (Subtype.ext h')
-    show (comparabilityGraph L).Adj (u : L) v
+    change (comparabilityGraph L).Adj (u : L) v
     rcases lt_trichotomy (u : L) v with h' | h' | h'
     · exact comparabilityGraph_adj.mpr (Or.inl h')
     · exact absurd h' hne
@@ -287,8 +286,8 @@ theorem chain_edge_needs_comparability :
     right
     simp
   constructor
-  · rw [isExposed_chainPolytope_segment_iff (isAntichain_singleton _ _)
-      (isAntichain_singleton _ _) (by simp) (comparabilityGraph (Fin 3))
+  · rw [isExposed_chainPolytope_segment_iff (IsAntichain.singleton)
+      (IsAntichain.singleton) (by simp) (comparabilityGraph (Fin 3))
       (fun _ _ => comparabilityGraph_adj)]
     exact connected_induce_comparabilityGraph ⟨2, h2⟩
   · have hK : IsComponentUnion (SimpleGraph.hasse (Fin 3)) (symmDiff ({0} : Set (Fin 3)) {2})
