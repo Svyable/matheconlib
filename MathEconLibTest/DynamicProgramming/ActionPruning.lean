@@ -19,6 +19,14 @@ namespace MathEconLibTest.ActionPruning
 
 private def half : unitInterval := ⟨1 / 2, by constructor <;> norm_num⟩
 
+private theorem half_coe : (half : ℝ) = 1 / 2 := rfl
+
+private theorem half_row_coordinate (b : Bool) :
+    (FinDist.mixture half (FinDist.pure false) (FinDist.pure true)) b = 1 / 2 := by
+  change (FinDist.mixture half (FinDist.pure false) (FinDist.pure true)).pmf b = _
+  rw [FinDist.mixture_pmf]
+  cases b <;> norm_num [half, FinDist.pure_pmf]
+
 private def mixtureModel : Model Bool (Fin 3) where
   menu _ := Finset.univ
   available _ := Finset.univ_nonempty
@@ -39,10 +47,9 @@ theorem mixture_strictly_better :
     deletionTariff mixtureModel (1 / 2) false 2 keep 2 keepMix = 1 ∧
       deletionTariff mixtureModel (1 / 2) false 2 keep 2 (FinDist.pure keepZero) = 3 / 2 ∧
       deletionTariff mixtureModel (1 / 2) false 2 keep 2 (FinDist.pure keepOne) = 3 / 2 := by
-  norm_num [deletionTariff, mixtureModel, keepMix, keepZero, keepOne, half,
+  norm_num [deletionTariff, mixtureModel, keepMix, keepZero, keepOne, half_coe, half_row_coordinate,
     FinDist.finMixture_mixture, FinDist.finMixture_pure_left, FinDist.expect_mixture,
     FinDist.expect_pure, smul_eq_mul, tv, Fintype.sum_bool, FinDist.pure_pmf, FinDist.mixture_pmf]
-  norm_num [FinDist.mixture, FinDist.pure]
 
 /-- The better mixture certificate is tight at the zero continuation. -/
 theorem mixture_gap_attained :
