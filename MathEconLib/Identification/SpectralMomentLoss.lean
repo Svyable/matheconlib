@@ -6,7 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import Mathlib.Data.Matrix.Mul
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.Ring
@@ -74,7 +74,7 @@ theorem spectral_loss_interval (eig w : ι → ℝ) (p : ℝ → ℝ) (C : ℝ)
     intro i _
     by_cases h : eig i = 0
     · simp [h, hp₀]
-    · rw [if_neg h, mul_comm (C - 1)]
+    · rw [ite_eq_right h, mul_comm (C - 1)]
       exact mul_le_mul_of_nonneg_left (hp i h).1 (hw i)
   have hhigh : spectralScore eig w p ≤ (C + 1) * spectralLoss eig w := by
     unfold spectralLoss spectralScore
@@ -83,7 +83,7 @@ theorem spectral_loss_interval (eig w : ι → ℝ) (p : ℝ → ℝ) (C : ℝ)
     intro i _
     by_cases h : eig i = 0
     · simp [h, hp₀]
-    · rw [if_neg h, mul_comm (C + 1)]
+    · rw [ite_eq_right h, mul_comm (C + 1)]
       exact mul_le_mul_of_nonneg_left (hp i h).2 (hw i)
   have hM : spectralLoss eig w ≤ spectralMass w := by
     unfold spectralLoss spectralMass
