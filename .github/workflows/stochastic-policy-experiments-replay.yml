@@ -36,7 +36,7 @@ jobs:
           lake build MathEconLib.DynamicProgramming.StochasticPolicyExperiments
           lake env lean -DwarningAsError=true "$lib"
           focused=MathEconLibTest/DynamicProgramming/StochasticPolicyExperimentsFocusedTemporary.lean
-          sed 's/^public import MathEconLib$/public import MathEconLib.DynamicProgramming.StochasticPolicyExperiments/' "$client" > "$focused"
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.StochasticPolicyExperiments/' "$client" > "$focused"
           lake env lean -DwarningAsError=true "$focused"
           rm "$focused"
           bash scripts/update-imports.sh --check

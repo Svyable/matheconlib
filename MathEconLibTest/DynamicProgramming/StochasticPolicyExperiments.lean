@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import MathEconLib
+import MathEconLib
 
 /-!
 # Scalar stationary-policy experiments
@@ -16,7 +16,7 @@ changes levels but not this experiment. Measuring the baseline action alone
 cannot distinguish the zero-reward model from the unit-bonus model.
 -/
 
-@[expose] public section
+set_option linter.privateModule false
 
 noncomputable section
 
@@ -31,9 +31,9 @@ def scalarBonusModel : Model Unit Bool where
   row := fun _ _ ↦ FinDist.pure ()
   reward := fun _ a ↦ if a then 1 else 0
 
-private def halfDiscount : ℝ≥0 := 1 / 2
-private theorem halfDiscount_lt_one : halfDiscount < 1 := by norm_num [halfDiscount]
-private def baseline (_ : Unit) : Bool := false
+def halfDiscount : ℝ≥0 := 1 / 2
+theorem halfDiscount_lt_one : halfDiscount < 1 := by norm_num [halfDiscount]
+def baseline (_ : Unit) : Bool := false
 
 theorem scalarBonus_baseline_value :
     policyValue scalarBonusModel halfDiscount halfDiscount_lt_one baseline = 0 := by
