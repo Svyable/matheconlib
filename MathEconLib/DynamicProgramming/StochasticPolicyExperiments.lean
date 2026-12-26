@@ -79,11 +79,13 @@ def singleStatePolicy (π : S → A) (s : S) (a : A) : S → A := by
   classical
   exact fun t ↦ if t = s then a else π t
 
+omit [Fintype S] in
 @[simp] theorem singleStatePolicy_self (π : S → A) (s : S) (a : A) :
     singleStatePolicy π s a s = a := by
   classical
   simp [singleStatePolicy]
 
+omit [Fintype S] in
 theorem singleStatePolicy_of_ne (π : S → A) {s t : S} (a : A) (h : t ≠ s) :
     singleStatePolicy π s a t = π t := by
   classical
@@ -142,7 +144,7 @@ theorem one_le_singleStateResponse (hβ : β < 1) (π : S → A) (s : S) (a : A)
   have hnonall (t : S) : 0 ≤ z t := hnonz.trans (hi t (Finset.mem_univ _))
   have hcont : 0 ≤ (M.row s (σ s)).expect z := by
     rw [← (M.row s (σ s)).expect_const (0 : ℝ)]
-    exact FinDist.expect_mono _ _ hnonall
+    exact (M.row s (σ s)).expect_mono (fun _ ↦ 0) z hnonall
   have h := hf s
   change (if s = s then 1 else 0) + (β : ℝ) * (M.row s (σ s)).expect z = z s at h
   simp at h
@@ -198,7 +200,7 @@ private theorem policyValue_eq_sub_of_potential (hβ : β < 1) (r : S → A → 
   have hf := congrFun (policy_fixed M β hβ π) t
   change M.reward t (π t) + (β : ℝ) * (M.row t (π t)).expect (policyValue M β hβ π) =
     policyValue M β hβ π t at hf
-  change r t (π t) + (β : ℝ) * (M.row t (π t)).expect (policyValue M β hβ π - v) =
+  change r t (π t) + (β : ℝ) * (M.row t (π t)).expect (fun x ↦ policyValue M β hβ π x - v x) =
     policyValue M β hβ π t - v t
   rw [hr t (π t) (hπ t), FinDist.expect_sub]
   unfold score
@@ -227,7 +229,7 @@ theorem singleStateImprovement_eq_iff_potential (hβ : β < 1) (r : S → A → 
       (one_le_singleStateResponse M β hβ π s a))) he
     change r s a + (β : ℝ) * (M.row s a).expect W - W s =
       M.reward s a + (β : ℝ) * (M.row s a).expect V - V s at hc
-    change r s a = M.reward s a + (β : ℝ) * (M.row s a).expect (V - W) - (V s - W s)
+    change r s a = M.reward s a + (β : ℝ) * (M.row s a).expect (fun x ↦ V x - W x) - (V s - W s)
     rw [FinDist.expect_sub]
     linarith only [hc]
   · rintro ⟨v, hv⟩ s a ha
