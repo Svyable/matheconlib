@@ -217,6 +217,7 @@ public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.MonotoneTransition
 public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.Poisson
+public import MathEconLib.Probability.FinDist.PoissonCertificate
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StationaryPayoff
 public import MathEconLib.Probability.FinDist.StochasticDominance
