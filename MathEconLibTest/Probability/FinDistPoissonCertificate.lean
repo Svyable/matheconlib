@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-public import MathEconLib.Probability.FinDist.PoissonCertificate
+public import MathEconLib.Probability.FinDist.CertifiedVariance
 public import Mathlib.Order.Filter.AtTopBot.Basic
 public import Mathlib.Topology.Order.Basic
 public import Mathlib.Tactic.NormNum
@@ -242,9 +242,29 @@ theorem cyc_certificate_strict (e : Fin 3 → ℝ) (he : FinDist.uniform.expect 
   norm_num
   nlinarith [sq_nonneg (e 0 + e 1 + e 2)]
 
+/-! ### Certified long-run variance on the switch -/
+
+/-- For `a > 0`, the sign reward has potential `sgn / (2a)` with gain `0` under the switch. -/
+theorem switch_poisson (a : unitInterval) (ha : 0 < (a : ℝ)) :
+    ∀ i, sgn i + ((switch a i).expect (fun j ↦ sgn j / (2 * a)) - sgn i / (2 * a)) = 0 := by
+  intro i
+  rw [switch_expect]
+  cases i <;> simp [sgn] <;> field_simp <;> ring
+
+/-- Any trial potential for the sign reward estimates its long-run standard deviation within
+the centred defect over `2a`, periodic case `a = 1` included. -/
+example (a : unitInterval) (ha : 0 < (a : ℝ)) (w : Bool → ℝ) (g' : ℝ) :
+    |√(longRunVariance FinDist.uniform (switch a) w) -
+        √(longRunVariance FinDist.uniform (switch a) fun j ↦ sgn j / (2 * a))| ≤
+      √(FinDist.uniform.expect fun i ↦
+          centered FinDist.uniform (poissonDefect (switch a) sgn w g') i ^ 2) / (2 * a) :=
+  abs_sqrt_longRunVariance_sub_le (switch_stationary a) (by positivity) (switch_coercive a)
+    (switch_poisson a ha) w g'
+
 end
 
 end PoissonCertificateTest
 
 #print axioms FinDist.poisson_error_le
 #print axioms FinDist.exists_centeredCoercive_of_reach
+#print axioms FinDist.abs_sqrt_longRunVariance_sub_le_of_walks

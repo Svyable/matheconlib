@@ -90,7 +90,8 @@ private theorem expect_sq_smul_sub (d : FinDist α) (c e : α → ℝ) (t : ℝ)
     ← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
-private theorem expect_sq_sub_const (d : FinDist α) (f : α → ℝ) (c : ℝ) :
+/-- The squared deviation from a constant, expanded. -/
+theorem expect_sq_sub_const (d : FinDist α) (f : α → ℝ) (c : ℝ) :
     d.expect (fun j ↦ (f j - c) ^ 2) =
       d.expect (fun j ↦ f j ^ 2) - 2 * c * d.expect f + c ^ 2 := by
   have h1 : ∑ j, d.pmf j = 1 := d.sum_one
@@ -105,6 +106,7 @@ private theorem expect_lin (d : FinDist α) (a b c : α → ℝ) (x y z : ℝ) :
   simp only [expect_eq_sum, smul_eq_mul, Finset.mul_sum, ← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
+/-- The Dirichlet form is a sum of squares. -/
 theorem dirichletForm_nonneg (μ : FinDist α) (P : α → FinDist α) (f : α → ℝ) :
     0 ≤ dirichletForm μ P f :=
   div_nonneg (expect_nonneg _ _ fun _ ↦ expect_nonneg _ _ fun _ ↦ sq_nonneg _) zero_le_two
@@ -146,10 +148,12 @@ theorem sq_norm_sub_le_of_centeredCoercive (hμ : finMixture μ P = μ) {γ : �
   rw [hsym, hq]
   nlinarith [mul_le_mul_of_nonneg_left hB hγ]
 
+/-- A centred function has mean zero. -/
 theorem expect_centered (μ : FinDist α) (f : α → ℝ) : μ.expect (centered μ f) = 0 := by
   change μ.expect (fun i ↦ f i - μ.expect f) = 0
   rw [expect_sub, expect_const, sub_self]
 
+/-- Any law averages a centred function to its average minus the centring mean. -/
 theorem expect_centered_row (μ d : FinDist α) (f : α → ℝ) :
     d.expect (centered μ f) = d.expect f - μ.expect f := by
   change d.expect (fun i ↦ f i - μ.expect f) = _
