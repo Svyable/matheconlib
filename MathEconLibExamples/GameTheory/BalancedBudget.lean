@@ -80,9 +80,11 @@ private def gap (v : Finset I → ℝ) (B : ℝ) : Module.Dual ℝ (Space I) whe
 
 private def member (i : I) (S : Finset I) : ℝ := if i ∈ S then 1 else 0
 
+omit [DecidableEq I] in
 private theorem gap_apply (v : Finset I → ℝ) (B : ℝ) (z : Space I) :
     gap v B z = z.1 * B - ∑ S, z.2 S * v S := rfl
 
+omit [Fintype I] [DecidableEq I] in
 private theorem coord_apply (S : Finset I) (z : Space I) : coord S z = z.2 S := rfl
 
 /-- At zero common coverage only the empty coalition can have positive weight. -/
@@ -139,7 +141,7 @@ theorem budget_iff [Nonempty I] (v : Finset I → ℝ) (hv : v ∅ = 0) (B : ℝ
           refine scale_bound hv test z.2 z.1 (fun S => hz S (mem_univ S)) ?_
           intro i
           have h := he i
-          simp [gap_apply, member, mul_ite] at h
+          simp only [gap_apply, member, mul_ite, mul_one, mul_zero] at h
           exact (sub_eq_zero.mp h).symm)
     have eval (z : Space I) := congrArg (fun f : Module.Dual ℝ (Space I) => f z) hf
     refine ⟨x, ?_, fun S => ?_⟩
@@ -150,9 +152,8 @@ theorem budget_iff [Nonempty I] (v : Finset I → ℝ) (hv : v ∅ = 0) (B : ℝ
     · have h := eval (0, fun T => if T = S then 1 else 0)
       simp [LinearMap.add_apply, LinearMap.sum_apply, LinearMap.smul_apply,
         coord_apply, gap_apply, ite_mul, mul_ite] at h
-      simp [member, mul_ite, ← sum_filter] at h
+      simp [member, mul_ite] at h
       linarith only [h, hc S]
-
 
 /-- Specializing the budget to the original grand-coalition worth gives
 nonemptiness of the transferable-utility core. -/
@@ -183,7 +184,8 @@ def pairs (S : Finset (Fin 3)) : ℝ :=
 
 private theorem pairs_sum (f : Finset (Fin 3) → ℝ) :
     ∑ S, pairs S * f S = (f {0, 1} + f {0, 2} + f {1, 2}) / 2 := by
-  simp [pairs, add_mul, ite_mul, sum_add_distrib] <;> ring
+  simp [pairs, add_mul, ite_mul, sum_add_distrib]
+  ring
 
 theorem pairs_balanced : Balanced pairs := by
   constructor
