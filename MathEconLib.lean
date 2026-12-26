@@ -59,8 +59,8 @@ public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.ContractTheory.HiddenAction
 public import MathEconLib.Decision.BinaryLoss
-public import MathEconLib.Decision.CommonAction
 public import MathEconLib.Decision.CertaintyEquivalent
+public import MathEconLib.Decision.CommonAction
 public import MathEconLib.Decision.Continuity
 public import MathEconLib.Decision.ExpectedUtility
 public import MathEconLib.Decision.FiniteTests
