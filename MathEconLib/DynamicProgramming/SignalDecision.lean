@@ -149,6 +149,100 @@ theorem value_garble_le (K : S → Y → FinDist Z) :
   rw [bellman_eq_decisionValue, bellman_eq_decisionValue]
   exact decisionValue_garble_le _ _ _ _
 
+section Markov
+
+variable (R : S → FinDist S) (π : S → FinDist Θ) (u : S → A → Θ → ℝ)
+
+/-- A sequence of decision problems indexed by an exogenous Markov chain.
+The shock distribution and the observation channel can vary by state. -/
+def markov : Environment S Θ A where
+  prior := π
+  reward s t a := u s a t
+  row s _ _ := R s
+
+omit [Nonempty Θ] [Nonempty Y] in
+/-- Each visit earns the static optimum before continuing along the chain. -/
+theorem markov_value_eq (s : S) :
+    valueFunction (model (markov R π u) P) β hβ s =
+      decisionValue (π s) (P s) (u s) +
+        (β : ℝ) * (R s).expect (valueFunction (model (markov R π u) P) β hβ) := by
+  let M := model (markov R π u) P
+  let v := valueFunction M β hβ
+  have he (r : Y → A) : score M β v s r =
+      rulePayoff (π s) (P s) (u s) r + (β : ℝ) * (R s).expect v := by
+    simp only [M, score, model, markov, FinDist.expect_finMixture, FinDist.expect_const]
+  apply le_antisymm
+  · obtain ⟨r, _, hr⟩ := attained M β v s
+    exact ((congrFun (fixed M β hβ) s).symm.trans (hr.trans (he r))).le.trans
+      (add_le_add (rulePayoff_le_decisionValue _ _ _ _) le_rfl)
+  · obtain ⟨r, hr⟩ := exists_rulePayoff_eq_decisionValue (π s) (P s) (u s)
+    rw [← hr]
+    exact (he r).symm.le.trans ((score_le_bellman M β v s (by simp [M, model])).trans_eq
+      (congrFun (fixed M β hβ) s))
+
+/-- A single family of bounded menus and priors realizes the least discounted
+deficiency budget simultaneously at all initial states. The menus need only
+one action per target report. -/
+theorem exists_markov_least_budget :
+    ∃ p : S → FinDist Θ, ∃ g : S → Y → Θ → ℝ, (∀ s, g s ∈ Set.Icc 0 1) ∧
+      IsLeast {b : S → ℝ | ∀ s, deficiency (P s) (Q s) + (β : ℝ) * (R s).expect b ≤ b s}
+        (valueFunction (model (markov R p g) P) β hβ -
+          valueFunction (model (markov R p g) Q) β hβ) := by
+  have hx (s : S) : ∃ p : FinDist Θ, ∃ g : Y → Θ → ℝ, g ∈ Set.Icc 0 1 ∧
+      decisionValue p (P s) g - decisionValue p (Q s) g = deficiency (P s) (Q s) := by
+    obtain ⟨_, _, h⟩ := deficiency_attained (P s) (Q s)
+    exact h
+  choose p g hg he using hx
+  refine ⟨p, g, hg, ?_⟩
+  let M := model (markov R p g) P
+  let N := model (markov R p g) Q
+  let d := valueFunction M β hβ - valueFunction N β hβ
+  have hd (s : S) : deficiency (P s) (Q s) + (β : ℝ) * (R s).expect d = d s := by
+    change deficiency (P s) (Q s) + (β : ℝ) * (R s).expect
+      (fun i ↦ valueFunction M β hβ i - valueFunction N β hβ i) = d s
+    unfold d M N
+    rw [FinDist.expect_sub, Pi.sub_apply, ← he s]
+    conv_rhs =>
+      rw [markov_value_eq, markov_value_eq Q]
+    ring
+  change IsLeast _ d
+  refine ⟨fun s ↦ (hd s).le, ?_⟩
+  intro b hb
+  apply le_of_bellman_bounds (budgetModel M (fun s ↦ deficiency (P s) (Q s))) β hβ
+  · intro s
+    obtain ⟨r, hr⟩ := M.available s
+    refine le_trans ?_ (score_le_bellman _ _ _ _ hr)
+    simpa only [score, budgetModel, M, model, markov, FinDist.expect_finMixture,
+      FinDist.expect_const] using (hd s).ge
+  · intro s
+    apply Finset.sup'_le
+    intro r _
+    simpa only [score, budgetModel, M, model, markov, FinDist.expect_finMixture,
+      FinDist.expect_const] using hb s
+
+/-- The same witness dominates every other bounded decision problem along
+the chain, even with a different finite action set and different priors. -/
+theorem exists_worst_markov_decision :
+    ∃ p : S → FinDist Θ, ∃ g : S → Y → Θ → ℝ, (∀ s, g s ∈ Set.Icc 0 1) ∧
+      ∀ (B : Type*) [Fintype B] [Nonempty B] (q : S → FinDist Θ) (f : S → B → Θ → ℝ),
+        (∀ s, f s ∈ Set.Icc 0 1) →
+        valueFunction (model (markov R q f) P) β hβ -
+          valueFunction (model (markov R q f) Q) β hβ ≤
+        valueFunction (model (markov R p g) P) β hβ -
+          valueFunction (model (markov R p g) Q) β hβ := by
+  obtain ⟨p, g, hg, h⟩ := exists_markov_least_budget P Q β hβ R
+  refine ⟨p, g, hg, ?_⟩
+  intro B _ _ q f hf
+  apply value_sub_le_of_budget _ _ _ _ _ (fun _ ↦ 1)
+  · intro s a b t
+    simp only [payoff, markov, add_sub_add_right_eq_sub]
+    exact (sub_le_self _ (show 0 ≤ f s a t from (hf s).1 a t)).trans ((hf s).2 b t)
+  · intro s t a
+    rw [mul_one]
+    exact h.1 s
+
+end Markov
+
 section Guess
 
 variable (Θ : Type*) [Fintype Θ] [Nonempty Θ] [DecidableEq Θ]

@@ -74,4 +74,11 @@ example :
   have h₂ := le_of_bellman_bounds _ _ (by norm_num) (fixed _ _ (by norm_num)).ge hw false
   exact le_trans (by norm_num [v, w] : (1:ℝ)/2 ≤ v false - w false) (sub_le_sub h₁ h₂)
 
+example [Nonempty Θ] [Nonempty Y] (R : S → FinDist S) :
+    ∃ p : S → FinDist Θ, ∃ g : S → Y → Θ → ℝ, (∀ s, g s ∈ Set.Icc 0 1) ∧
+      IsLeast {b : S → ℝ | ∀ s, deficiency (P s) (Q s) + (β : ℝ) * (R s).expect b ≤ b s}
+        (valueFunction (model (markov R p g) P) β hβ -
+          valueFunction (model (markov R p g) Q) β hβ) :=
+  exists_markov_least_budget P Q β hβ R
+
 end
