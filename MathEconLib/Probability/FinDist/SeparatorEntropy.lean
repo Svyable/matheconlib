@@ -56,7 +56,8 @@ private lemma map_pmf_apply (p : FinDist α) (f : α → β) (b : β) :
 omit [DecidableEq α] in
 private lemma separator_event_mass (p : FinDist α) (f : α → γ) (c : γ) :
     p.probEvent {a | f a = c} = (p.map f).pmf c := by
-  rw [probEvent_eq_sum_filter,map_pmf_apply] <;> rfl
+  rw [probEvent_eq_sum_filter,map_pmf_apply]
+  rfl
 
 omit [DecidableEq α] in
 private lemma pmf_le_separator (p : FinDist α) (f : α → γ) (a : α) :
@@ -84,7 +85,8 @@ lemma separatorGlue_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : �
         q.condProb {b | g b = f a} b := conditionalOn_apply q _ hpos b
     rw [separatorGlue,compProd_pmf,← conditionalOn_eq_conditionalOnOrSelf q _ hpos,hc,
       condProb_eq_ite]
-    simp only [Set.mem_setOf_eq,hpos,and_true,hm]
+    have hmpos : 0 < (p.map f).pmf (f a) := hm ▸ hpos
+    simp only [Set.mem_ofPred_eq,hm,hmpos,and_true]
     by_cases he : f a = g b
     · rw [ite_eq_left he,ite_eq_left he.symm,mul_div_assoc]
     · rw [ite_eq_right he,ite_eq_right (Ne.symm he),mul_zero]
@@ -192,7 +194,8 @@ private lemma sum_log_map (p : FinDist α) (f : α → β) (v : FinDist β) (h :
     ∑ a, p.pmf a * Real.log (v.pmf (f a)) = -shannon v := by
   calc
     _ = (p.map f).expect (fun b => Real.log (v.pmf b)) := by
-      rw [expect_map,expect_eq_sum] <;> rfl
+      rw [expect_map,expect_eq_sum]
+      rfl
     _ = _ := by rw [h,expect_log_self]
 
 /-- The finite KL deficit is EXACTLY local entropies minus separator entropy
@@ -225,8 +228,11 @@ theorem separatorGlue_kl_identity (p : FinDist α) (q : FinDist β) (f : α → 
   have hsLog : ∑ x : α × β, r.pmf x * Real.log ((p.map f).pmf (f x.1)) = -shannon (p.map f) := by
     calc
       _ = (r.map Prod.fst).expect (fun a => Real.log ((p.map f).pmf (f a))) := by
-        simp [expect_map,expect_eq_sum,smul_eq_mul,Function.comp_def]
-      _ = (p.map f).expect (fun c => Real.log ((p.map f).pmf c)) := by rw [hp,expect_map] <;> rfl
+        rw [expect_map,expect_eq_sum]
+        rfl
+      _ = (p.map f).expect (fun c => Real.log ((p.map f).pmf c)) := by
+        rw [hp,expect_map]
+        rfl
       _ = _ := expect_log_self _
   rw [klDivReal_eq_sum]
   simp_rw [hterm,Finset.sum_add_distrib,Finset.sum_sub_distrib,hrLog,hpLog,hqLog,hsLog]
