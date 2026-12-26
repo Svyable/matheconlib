@@ -1,0 +1,58 @@
+name: Separator entropy gluing replay
+on:
+  push:
+    branches:
+      - research/separator-entropy-gluing
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/SeparatorEntropy.lean
+      - MathEconLibTest/Probability/FinDistSeparatorEntropy.lean
+      - .github/workflows/separator-entropy-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay separator entropy and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/Probability/FinDist/SeparatorEntropy.lean
+          client=MathEconLibTest/Probability/FinDistSeparatorEntropy.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.Probability.FinDist.SeparatorEntropy
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/Probability/FinDistSeparatorEntropyFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.Probability.FinDist.SeparatorEntropy/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibTest.Probability.FinDistSeparatorEntropy
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.Probability.FinDist.SeparatorEntropy
+          lake env leanchecker -v MathEconLibTest.Probability.FinDistSeparatorEntropy
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['separatorGlue_pmf','separatorGlue_map_fst','separatorGlue_swap_pmf','separatorGlue_map_snd','separatorGlue_support_agrees','separatorGlue_support_contains','separatorGlue_kl_identity','shannon_separatorGlue','shannon_le_separatorGlue','shannon_eq_separatorGlue_iff','diagonal_strict_entropy','null_separator']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all 12 named endpoints audited')
+          PY
