@@ -1,0 +1,58 @@
+name: WGARP public pins exact replay
+on:
+  push:
+    branches: ['ci/923-wgarp-public-pins']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: a46b243164ea170e75ca620d24ad29feb451df2c
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "a46b243164ea170e75ca620d24ad29feb451df2c"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Full root build and warning-fatal tests
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.RevealedPreference.WGARPCompatibility
+          lake env lean -DwarningAsError=true MathEconLib/RevealedPreference/WGARP/Counterfactual.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/RevealedPreference/WGARPCompatibility.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/RevealedPreference/WGARP/Counterfactual.lean MathEconLibTest/RevealedPreference/WGARPCompatibility.lean; then exit 1; fi
+      - name: Audit endpoints and replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/WGARPCounterfactualAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.RevealedPreference
+          #print axioms wgarp_withUnitPurchase_iff
+          #print axioms exists_wgarp_withUnitPurchase_iff
+          #print axioms exists_minimal_empty_unit_demand
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/WGARPCounterfactualAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==3,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.RevealedPreference.WGARP.Counterfactual
+          lake env leanchecker --verbose MathEconLibTest.RevealedPreference.WGARPCompatibility
+      - name: Native build, lint and import checks
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
