@@ -22,27 +22,30 @@ theorem diagonal_strict_entropy :
   let r := p.map fun a => (a,a)
   let j := separatorGlue p p f f
   have hp : r.map Prod.fst = p := by
+    change (p.map (fun a => (a,a))).map Prod.fst = p
     apply toPMF_injective
-    rw [r,toPMF_map,toPMF_map,PMF.map_comp]
+    rw [toPMF_map,toPMF_map,PMF.map_comp]
     exact PMF.map_id _
   have hq : r.map Prod.snd = p := by
+    change (p.map (fun a => (a,a))).map Prod.snd = p
     apply toPMF_injective
-    rw [r,toPMF_map,toPMF_map,PMF.map_comp]
+    rw [toPMF_map,toPMF_map,PMF.map_comp]
     exact PMF.map_id _
   have ha : ∀ x ∈ r.support, f x.1 = f x.2 := fun _ _ => rfl
   apply lt_of_le_of_ne (shannon_le_separatorGlue p p f f rfl r hp hq ha)
   intro he
   have heq := (shannon_eq_separatorGlue_iff p p f f rfl r hp hq ha).1 he
   have hr0 : r.pmf (0,1) = 0 := by
-    change r (0,1) = 0
-    rw [r,map_apply,Finset.sum_filter,Fin.sum_univ_two]
+    change (p.map (fun a => (a,a))) (0,1) = 0
+    rw [map_apply,Finset.sum_filter,Fin.sum_univ_two]
     simp
   have hs : (p.map f).pmf () = 1 := by
     change p.map f () = 1
     rw [map_apply,Finset.sum_filter]
-    simpa [f] using p.sum_one
+    simp [f]
   have hj : j.pmf (0,1) = 1/4 := by
-    rw [j,separatorGlue_pmf p p f f rfl,ite_eq_left rfl]
+    change (separatorGlue p p f f).pmf (0,1) = 1/4
+    rw [separatorGlue_pmf p p f f rfl,ite_eq_left rfl]
     change p.pmf 0 * p.pmf 1 / (p.map f).pmf () = _
     rw [hs]
     norm_num [p,uniform_pmf]
@@ -54,7 +57,7 @@ theorem diagonal_strict_entropy :
 theorem null_separator :
     (separatorGlue (pure false) (pure false) id id).pmf (true,true) = 0 := by
   rw [separatorGlue_pmf _ _ _ _ rfl]
-  simp [pure_pmf]
+  simp
 
 end
 end SeparatorEntropyTest
