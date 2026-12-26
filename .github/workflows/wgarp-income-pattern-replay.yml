@@ -1,0 +1,50 @@
+name: Exact WGARP income-pattern source replay
+on:
+  push:
+    branches: ['verification/wgarp-income-pattern-2026-12-26']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 92ec61e6fa490d9aad3507d70f864f9d23b80993
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Strict protected import check and exact proof replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "92ec61e6fa490d9aad3507d70f864f9d23b80993"
+          lib=MathEconLib/RevealedPreference/WGARP/IncomePattern.lean
+          client=MathEconLibTest/RevealedPreference/IncomePattern.lean
+          test "$(git hash-object "$lib")" = "459a852fc8948795fdd672dc9c01ac17c832a2f3"
+          test "$(git hash-object "$client")" = "160fe8f5e83e3d31d87ad3336636a4c2f1025c29"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          bash scripts/update-imports.sh --check
+          test "$(git hash-object MathEconLib.lean)" = "6bdb82257622dde41e4736f3bf1ed24403d2e737"
+          test "$(git hash-object MathEconLibTest.lean)" = "f8ea58f99394b712ea2267bc51531a11752f4d28"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          lake build MathEconLib MathEconLibTest.RevealedPreference.IncomePattern
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          printf '%s\n' 'import MathEconLib' '#print axioms MathEconLib.RevealedPreference.exists_wgarp_income_pattern' > /tmp/WGARPAudit.lean
+          lake env lean -DwarningAsError=true /tmp/WGARPAudit.lean | tee /tmp/wgarp-audit.log
+          python3 - <<'PY'
+          import re
+          name='MathEconLib.RevealedPreference.exists_wgarp_income_pattern'
+          text=open('/tmp/wgarp-audit.log').read()
+          m=re.search(re.escape("'"+name+"'")+" depends on axioms: \\[([^\\]]*)\\]",text)
+          if not m or not set(map(str.strip,m.group(1).split(','))) <= {'propext','Classical.choice','Quot.sound'}:
+              raise RuntimeError('missing or nonstandard audit '+name)
+          print('Public umbrella endpoint audited standard-only.')
+          PY
+          lake env leanchecker -v MathEconLib.RevealedPreference.WGARP.IncomePattern
+          lake env leanchecker -v MathEconLibTest.RevealedPreference.IncomePattern
