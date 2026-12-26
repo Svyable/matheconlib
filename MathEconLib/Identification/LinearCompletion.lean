@@ -135,13 +135,13 @@ theorem exists_opposite_finDist_of_kernel_direction
     intro i
     change 0 ≤ p.pmf i + ε * d i
     linarith [(abs_le.mp (habs i)).1], by
-    change (∑ i, p.pmf i + ε * d i) = 1
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, p.sum_one, hd, mul_zero, add_zero]⟩
   let pMinus : FinDist α := ⟨p.pmf - ε • d, by
     intro i
     change 0 ≤ p.pmf i - ε * d i
     linarith [(abs_le.mp (habs i)).2], by
-    change (∑ i, p.pmf i - ε * d i) = 1
+    simp only [Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
     rw [Finset.sum_sub_distrib, ← Finset.mul_sum, p.sum_one, hd, mul_zero, sub_zero]⟩
   refine ⟨ε, hε, pPlus, pMinus, rfl, rfl, ?_, ?_, ?_⟩
   · change M (p.pmf + ε • d) = M p.pmf
@@ -166,7 +166,8 @@ theorem isPointIdentified_finDist_iff (M : (α → ℝ) →ₗ[ℝ] Y) (P : (α 
     by_contra hP
     obtain ⟨_, _, pPlus, pMinus, _, _, hPlus, hMinus, hne⟩ :=
       exists_opposite_finDist_of_kernel_direction M P p hp d hd hM hP
-    exact not_isPointIdentified_of_ne (Set.mem_univ pPlus) hPlus (Set.mem_univ pMinus) hMinus hne hid
+    exact not_isPointIdentified_of_ne (Set.mem_univ pPlus) hPlus
+      (Set.mem_univ pMinus) hMinus hne hid
   · intro h
     refine isPointIdentified_iff.mpr ⟨p, Set.mem_univ _, rfl, fun q _ hq => ?_⟩
     have hd : (∑ i, (q.pmf - p.pmf) i) = 0 := by
