@@ -48,6 +48,7 @@ import MathEconLibTest.Decision.ExpectedUtility
 import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.FiniteTests
 import MathEconLibTest.Decision.Information
+import MathEconLibTest.Decision.MenuLoss
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.StochasticBellman

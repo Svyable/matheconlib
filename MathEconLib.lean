@@ -67,6 +67,7 @@ public import MathEconLib.Decision.FiniteTests
 public import MathEconLib.Decision.Independence
 public import MathEconLib.Decision.Information
 public import MathEconLib.Decision.Lottery
+public import MathEconLib.Decision.MenuLoss
 public import MathEconLib.Decision.QuantitativeTests
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
