@@ -73,8 +73,17 @@ private theorem response_exact (feedback : Bool) (s a : Fin 3) :
       norm_num [FiniteMarkovDecisionProblem.policyOperator, FiniteMarkovDecisionProblem.objective,
         FiniteMarkovDecisionProblem.expectedContinuation, FiniteMarkovDecisionProblem.singleStatePolicy,
         FiniteMarkovDecisionProblem.replaceReward, model, baseline, destination, half, Fin.sum_univ_three, z]
-  rw [FiniteMarkovDecisionProblem.singleStateResponse, ← he]
-  by_cases hs : s = 2 <;> simp [z, hs]
+  have hs := congrFun he s
+  unfold FiniteMarkovDecisionProblem.singleStateResponse
+  calc
+    _ = z s := by
+      convert hs.symm using 1
+      apply congrArg (fun r : Fin 3 → Fin 3 → ℝ ↦ ((model feedback).replaceReward r).policyValue
+        (FiniteMarkovDecisionProblem.singleStatePolicy baseline s a) half half_lt_one s)
+      funext t _
+      by_cases ht : t = s <;> simp [ht]
+    _ = _ := by
+      by_cases ht : s = 2 <;> simp [z, ht]
 
 private theorem joint_exact (feedback : Bool) :
     (model feedback).policyValue joint half half_lt_one = jointValue feedback := by
