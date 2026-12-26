@@ -8,6 +8,8 @@ module
 public import MathEconLibExamples.GameTheory.GrantInterval
 public import MathEconLib.ForMathlib.LinearAlgebra.Farkas
 public import Mathlib.Data.Fintype.Powerset
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -174,5 +176,42 @@ theorem attained_grant (h : hi ∈ (program lo hi v B).feasible) :
     fun q hq => grant_lower_bound lo hi v B q hq _ hf, fun g => by rw [hv, hi']⟩
   rw [hv, add_sub_cancel]
   exact he y
+
+namespace SharedMember
+
+/-- Grower zero participates in both potentially departing pairs. -/
+def claims (S : Finset (Fin 3)) (_ : Unit) : ℝ :=
+  if S = {0, 1} ∨ S = {0, 2} then 1 else 0
+
+/-- A binding receipt limit for the common member. -/
+def caps (c : ℝ) (i : Fin 3) : ℝ := if i = 0 then c else 1
+
+/-- With a baseline of one, each unit by which the shared member's ceiling
+falls below one requires exactly one additional unit of public funding. -/
+theorem cap_cost (c : ℝ) (hc : 0 ≤ c) (hc' : c ≤ 1) :
+    IsLeast {g | Funds (fun _ => 0) (caps c) claims 1 g} (1 - c) := by
+  constructor
+  · let x : Fin 3 → ℝ := fun i => if i = 0 then c else 1 - c
+    have hx (i : Fin 3) : 0 ≤ x i := by unfold x; split <;> linarith
+    have he : ∑ i, x i = 1 + (1 - c) := by norm_num [Fin.sum_univ_three, x]
+    refine ⟨x, (feasible_iff _ _ _ _ _).mpr ⟨by linarith, ⟨hx, ?_⟩, ?_⟩, he⟩
+    · intro i
+      unfold caps x
+      split <;> linarith
+    · intro S ω
+      unfold claims
+      split
+      · rename_i h
+        rcases h with rfl | rfl <;> norm_num [x]
+      · exact sum_nonneg fun i _ => hx i
+  · rintro g ⟨x, hx, he⟩
+    obtain ⟨_, ⟨_, hu⟩, hv⟩ := (feasible_iff _ _ _ _ _).mp hx
+    have h₀ := hu 0
+    have h₁ := hv {0, 1} ()
+    have h₂ := hv {0, 2} ()
+    norm_num [caps, claims, Fin.sum_univ_three] at h₀ h₁ h₂ he
+    linarith
+
+end SharedMember
 
 end MathEconLib.Examples.GrantInterval
