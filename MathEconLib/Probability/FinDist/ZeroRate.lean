@@ -76,7 +76,7 @@ private theorem dominated_mean_zero {ν : FinDist α} (hν : finMixture ν P = �
         rw [hs]
         have e := (P i).expect_mono (t • ((fun _ ↦ z + c i) + M n) - fun _ ↦ t ^ 2)
           (fun j ↦ F n j (z + c i)) (fun j ↦ ih j _)
-        change (P i).expect (fun j ↦ (t • ((fun _ ↦ z + c i) + M n)) j - t ^ 2) ≤ _ at e
+        change (P i).expect (fun j ↦ (t • ((fun _ ↦ z + c i) + M n) : α → ℝ) j - t ^ 2) ≤ _ at e
         rw [expect_sub, expect_smul, expect_add, expect_const, expect_const, smul_eq_mul,
           add_assoc] at e
         exact e
@@ -124,10 +124,10 @@ private theorem local_solution (hμ : finMixture μ P = μ)
       refine Finset.sum_congr rfl fun i _ ↦ ?_
       rcases (ν.nonneg i).eq_or_lt with hi | hi
       · rw [← hi, zero_mul, zero_mul]
-      · rw [show Q i = P i from if_pos (dom i hi)]
+      · rw [show Q i = P i from ite_eq_left (dom i hi)]
     exact dominated_mean_zero stat dom h0 hs rate
   obtain ⟨v, hv⟩ := (exists_poisson_iff Q c 0).mpr means
-  exact ⟨v, fun i hi ↦ by simpa only [Q, if_pos hi] using hv i⟩
+  exact ⟨v, fun i hi ↦ by simpa only [Q, ite_eq_left hi] using hv i⟩
 
 public section
 
@@ -158,14 +158,41 @@ theorem zero_rate_iff_bounded_paths (hμ : finMixture μ P = μ) (hc : μ.expect
       ⟨w, fun i _ ↦ by
         have b : |v i| ≤ A := Finset.single_le_sum (f := fun j ↦ |v j|)
           (fun j _ ↦ abs_nonneg _) (Finset.mem_univ i)
-        exact ⟨neg_le_iff_add_nonneg'.mp (abs_le.mp b).1, add_le_add_left (abs_le.mp b).2 A⟩,
+        exact ⟨neg_le_iff_add_nonneg.mp (abs_le.mp b).1, add_le_add_left (abs_le.mp b).2 A⟩,
         hw, hz⟩
     exact ⟨_, abs_pathwise_le hμ hc cap⟩
   · rintro ⟨B, cap⟩
     obtain ⟨v, _, hv, hz⟩ := (pathwise_le_iff_zero_variance hμ hc B).mp
-      (fun x hx N hp ↦ (le_abs _).trans (cap x hx N hp))
-    rw [← hz]
-    exact reward_variance_rate hμ hv F h0 hs
+      (fun x hx N hp ↦ (le_abs_self _).trans (cap x hx N hp))
+    have limit := reward_variance_rate hμ hv F h0 hs
+    rwa [hz] at limit
+
+/-- A finite, one-sided test for zero variance rate. It suffices to exclude
+profitable closed walks of length at most the number of states, starting in
+the stationary support. Rewards accrue on departure. -/
+theorem zero_rate_iff_no_short_gain (hμ : finMixture μ P = μ) (hc : μ.expect c = 0)
+    (F : ℕ → α → ℝ → ℝ) (h0 : ∀ i z, F 0 i z = z ^ 2)
+    (hs : ∀ n i z, F (n + 1) i z = (P i).expect fun j ↦ F n j (z + c i)) :
+    Tendsto (fun n : ℕ ↦ μ.expect (fun i ↦ F n i 0) / n) atTop (𝓝 0) ↔
+      ∀ x : ℕ → α, 0 < μ.pmf (x 0) → ∀ N ≤ Fintype.card α,
+        (∀ n < N, 0 < (P (x n)).pmf (x (n + 1))) → x N = x 0 →
+          ∑ n ∈ Finset.range N, c (x n) ≤ 0 := by
+  rw [zero_rate_iff_bounded_paths hμ hc F h0 hs]
+  constructor
+  · rintro ⟨B, cap⟩
+    exact ((pathwise_le_iff_short hμ hc B).mp
+      (fun x hx N hp ↦ (le_abs_self _).trans (cap x hx N hp))).2
+  · intro cycles
+    let C := ∑ i, |c i|
+    let B := ∑ _ ∈ Finset.range (Fintype.card α), C
+    refine ⟨B, abs_pathwise_le hμ hc ((pathwise_le_iff_short hμ hc B).mpr ⟨?_, cycles⟩)⟩
+    intro x _ N hN _
+    calc
+      _ ≤ ∑ _ ∈ Finset.range N, C := Finset.sum_le_sum fun n _ ↦
+        (le_abs_self _).trans (Finset.single_le_sum (f := fun i ↦ |c i|)
+          (fun i _ ↦ abs_nonneg _) (Finset.mem_univ (x n)))
+      _ ≤ B := Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono hN.le)
+        fun _ _ _ ↦ Finset.sum_nonneg fun i _ ↦ abs_nonneg _
 
 end
 
