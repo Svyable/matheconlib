@@ -1,0 +1,57 @@
+name: Discounted intervention return kernel replay
+on:
+  push:
+    branches:
+      - research/bellman-intervention-return-kernel
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanReturnKernel.lean
+      - MathEconLibTest/DynamicProgramming/BellmanReturnKernel.lean
+      - .github/workflows/bellman-intervention-return-kernel.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay discounted intervention return kernel and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanReturnKernel.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanReturnKernel.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.BellmanReturnKernel
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/DynamicProgramming/BellmanReturnKernelFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.BellmanReturnKernel/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          lake build MathEconLibTest.DynamicProgramming.BellmanReturnKernel
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanReturnKernel
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanReturnKernel
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['entryValue_eq_sum','returnKernel_sum_le_discount','returnKernel_nonneg','returnKernel_zero_of_not_mem','relativeValue_eq_entryValue_iff','relativeValue_eq_entryValue','full_singleton_readouts_equal','joint_readouts_differ','response_exact','feedback_return_half','joint_compressed']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all eleven named endpoints audited')
+          PY

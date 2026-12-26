@@ -67,6 +67,7 @@ public import MathEconLib.DynamicProgramming.BellmanLocalExperimentStability
 public import MathEconLib.DynamicProgramming.BellmanLocalExperiments
 public import MathEconLib.DynamicProgramming.BellmanOperator
 public import MathEconLib.DynamicProgramming.BellmanResidualControl
+public import MathEconLib.DynamicProgramming.BellmanReturnKernel
 public import MathEconLib.DynamicProgramming.BellmanRewardChambers
 public import MathEconLib.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 public import MathEconLib.DynamicProgramming.Shapley
