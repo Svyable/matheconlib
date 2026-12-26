@@ -1,11 +1,11 @@
 /-
 Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
 -/
 import MathEconLib
 
 open MathEconLib.Probability.FinDist
-open scoped Classical
 
 namespace SeparatorEntropyTest
 
@@ -34,13 +34,15 @@ theorem diagonal_strict_entropy :
   intro he
   have heq := (shannon_eq_separatorGlue_iff p p f f rfl r hp hq ha).1 he
   have hr0 : r.pmf (0,1) = 0 := by
+    change r (0,1) = 0
     rw [r,map_apply,Finset.sum_filter,Fin.sum_univ_two]
     simp
   have hs : (p.map f).pmf () = 1 := by
+    change p.map f () = 1
     rw [map_apply,Finset.sum_filter]
     simpa [f] using p.sum_one
   have hj : j.pmf (0,1) = 1/4 := by
-    rw [j,separatorGlue_pmf p p f f rfl,if_pos rfl]
+    rw [j,separatorGlue_pmf p p f f rfl,ite_eq_left rfl]
     change p.pmf 0 * p.pmf 1 / (p.map f).pmf () = _
     rw [hs]
     norm_num [p,uniform_pmf]

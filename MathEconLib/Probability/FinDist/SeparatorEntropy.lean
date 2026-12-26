@@ -36,7 +36,6 @@ finite distributions, maximum entropy, separator, conditional independence, KL d
 @[expose] public noncomputable section
 
 open Finset BigOperators
-open scoped Classical
 
 namespace MathEconLib.Probability.FinDist
 
@@ -49,16 +48,24 @@ def separatorGlue (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → 
     FinDist (α × β) :=
   compProd p (fun a => q.conditionalOnOrSelf {b | g b = f a})
 
+omit [DecidableEq α] in
+private lemma map_pmf_apply (p : FinDist α) (f : α → β) (b : β) :
+    (p.map f).pmf b = ∑ a with f a = b, p.pmf a :=
+  map_apply p f b
+
+omit [DecidableEq α] in
 private lemma separator_event_mass (p : FinDist α) (f : α → γ) (c : γ) :
     p.probEvent {a | f a = c} = (p.map f).pmf c := by
-  rw [probEvent_eq_sum_filter,map_apply]
+  rw [probEvent_eq_sum_filter,map_pmf_apply]
   rfl
 
+omit [DecidableEq α] in
 private lemma pmf_le_separator (p : FinDist α) (f : α → γ) (a : α) :
     p.pmf a ≤ (p.map f).pmf (f a) := by
   rw [← separator_event_mass]
   exact p.pmf_le_probEvent _ rfl
 
+omit [DecidableEq α] [DecidableEq β] in
 /-- On matching separators the joint mass is the product divided by the
 common separator mass, including zero fibers. Off the matching set it is zero. -/
 lemma separatorGlue_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ)
@@ -69,20 +76,24 @@ lemma separatorGlue_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : �
     rw [separator_event_mass, h]
   by_cases hzero : (p.map f).pmf (f a) = 0
   · have hp0 : p.pmf a = 0 := le_antisymm (hzero ▸ pmf_le_separator p f a) (p.nonneg a)
-    simp [separatorGlue,compProd_pmf,hp0]
+    rw [separatorGlue,compProd_pmf,hp0,zero_mul]
+    split_ifs <;> simp
   · have hpos : 0 < q.probEvent {b | g b = f a} := by
       rw [hm]
-      exact lt_of_le_of_ne ((p.map f).nonneg (f a)) hzero.symm
-    rw [separatorGlue,compProd_pmf,← conditionalOn_eq_conditionalOnOrSelf q _ hpos,
-      conditionalOn_apply,condProb_eq_ite]
+      exact lt_of_le_of_ne ((p.map f).nonneg (f a)) Ne.symm hzero
+    have hc : (q.conditionalOn {b | g b = f a} hpos).pmf b =
+        q.condProb {b | g b = f a} b := conditionalOn_apply q _ hpos b
+    rw [separatorGlue,compProd_pmf,← conditionalOn_eq_conditionalOnOrSelf q _ hpos,hc,
+      condProb_eq_ite]
     simp only [Set.mem_setOf_eq,hpos,and_true,hm]
     by_cases he : f a = g b
-    · rw [if_pos he,if_pos he.symm,mul_div_assoc]
-    · rw [if_neg he,if_neg (Ne.symm he),mul_zero]
+    · rw [ite_eq_left he,ite_eq_left he.symm,mul_div_assoc]
+    · rw [ite_eq_right he,ite_eq_right (Ne.symm he),mul_zero]
 
+omit [DecidableEq β] in
 private lemma map_fst_mass (r : FinDist (α × β)) (a : α) :
     (r.map Prod.fst).pmf a = ∑ b, r.pmf (a,b) := by
-  rw [map_apply,Finset.sum_filter,Fintype.sum_prod_type]
+  rw [map_pmf_apply,Finset.sum_filter,Fintype.sum_prod_type]
   calc
     _ = ∑ x : α, if x=a then ∑ y : β, r.pmf (x,y) else 0 := by
       apply Finset.sum_congr rfl
@@ -90,6 +101,7 @@ private lemma map_fst_mass (r : FinDist (α × β)) (a : α) :
       split_ifs <;> simp_all
     _ = _ := by simp
 
+omit [DecidableEq α] in
 private lemma map_snd_mass (r : FinDist (α × β)) (b : β) :
     (r.map Prod.snd).pmf b = ∑ a, r.pmf (a,b) := by
   rw [map_apply,Finset.sum_filter,Fintype.sum_prod_type,Finset.sum_comm]
@@ -100,31 +112,37 @@ private lemma map_snd_mass (r : FinDist (α × β)) (b : β) :
       split_ifs <;> simp_all
     _ = _ := by simp
 
+omit [DecidableEq β] [Fintype γ] in
 /-- The first marginal is preserved by the normalized second-stage law. -/
 lemma separatorGlue_map_fst (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ) :
     (separatorGlue p q f g).map Prod.fst = p := by
   ext a
+  change ((separatorGlue p q f g).map Prod.fst).pmf a = p.pmf a
   rw [map_fst_mass,separatorGlue]
   simp only [compProd_pmf]
   rw [← Finset.mul_sum,(q.conditionalOnOrSelf {b | g b = f a}).sum_one,mul_one]
 
+omit [DecidableEq α] [DecidableEq β] in
 /-- The conditional-product mass is symmetric when separator laws agree. -/
 lemma separatorGlue_swap_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ)
     (h : p.map f = q.map g) (a : α) (b : β) :
     (separatorGlue p q f g).pmf (a,b) = (separatorGlue q p g f).pmf (b,a) := by
   rw [separatorGlue_pmf p q f g h,separatorGlue_pmf q p g f h.symm]
   by_cases he : f a = g b
-  · rw [if_pos he,if_pos he.symm,h,he,mul_comm]
-  · rw [if_neg he,if_neg (Ne.symm he)]
+  · rw [ite_eq_left he,ite_eq_left he.symm,h,he,mul_comm]
+  · rw [ite_eq_right he,ite_eq_right (Ne.symm he)]
 
+omit [DecidableEq α] in
 /-- The second marginal is exact under agreement of the separator laws. -/
 lemma separatorGlue_map_snd (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ)
     (h : p.map f = q.map g) : (separatorGlue p q f g).map Prod.snd = q := by
   ext b
+  change ((separatorGlue p q f g).map Prod.snd).pmf b = q.pmf b
   rw [map_snd_mass]
   simp_rw [separatorGlue_swap_pmf p q f g h]
   rw [← map_fst_mass,separatorGlue_map_fst]
 
+omit [DecidableEq α] [DecidableEq β] in
 /-- The glued law charges only pairs with matching separators. -/
 lemma separatorGlue_support_agrees (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ)
     (h : p.map f = q.map g) : ∀ x ∈ (separatorGlue p q f g).support, f x.1 = g x.2 := by
@@ -132,14 +150,16 @@ lemma separatorGlue_support_agrees (p : FinDist α) (q : FinDist β) (f : α →
   have hp := (mem_support _).1 hx
   rw [separatorGlue_pmf p q f g h] at hp
   by_contra hn
-  rw [if_neg hn] at hp
+  rw [ite_eq_right hn] at hp
   exact (lt_irrefl 0) hp
 
+omit [DecidableEq β] in
 private lemma joint_atom_le_fst (r : FinDist (α × β)) (a : α) (b : β) :
     r.pmf (a,b) ≤ (r.map Prod.fst).pmf a := by
   rw [map_fst_mass]
   exact Finset.single_le_sum (f := fun y => r.pmf (a,y)) (fun y _ => r.nonneg (a,y)) (mem_univ b)
 
+omit [DecidableEq α] in
 private lemma joint_atom_le_snd (r : FinDist (α × β)) (a : α) (b : β) :
     r.pmf (a,b) ≤ (r.map Prod.snd).pmf b := by
   rw [map_snd_mass]
@@ -157,9 +177,10 @@ lemma separatorGlue_support_contains (p : FinDist α) (q : FinDist β) (f : α �
   have hp' : 0 < p.pmf a := hr.trans_le (hp ▸ joint_atom_le_fst r a b)
   have hq' : 0 < q.pmf b := hr.trans_le (hq ▸ joint_atom_le_snd r a b)
   apply (mem_support _).2
-  rw [separatorGlue_pmf p q f g h,if_pos (ha _ hx)]
+  rw [separatorGlue_pmf p q f g h,ite_eq_left (ha _ hx)]
   exact div_pos (mul_pos hp' hq') (hp'.trans_le (pmf_le_separator p f a))
 
+omit [DecidableEq α] in
 private lemma expect_log_self (p : FinDist α) :
     p.expect (fun a => Real.log (p.pmf a)) = -shannon p := by
   rw [expect_eq_sum,shannon,← Finset.sum_neg_distrib]
@@ -167,11 +188,12 @@ private lemma expect_log_self (p : FinDist α) :
   intro a _
   simp [Real.negMulLog,smul_eq_mul]
 
+omit [DecidableEq α] in
 private lemma sum_log_map (p : FinDist α) (f : α → β) (v : FinDist β) (h : p.map f = v) :
     ∑ a, p.pmf a * Real.log (v.pmf (f a)) = -shannon v := by
   calc
     _ = (p.map f).expect (fun b => Real.log (v.pmf b)) := by
-      simp [expect_map,expect_eq_sum,smul_eq_mul,Function.comp_def]
+      rw [expect_map,expect_eq_sum] <;> rfl
     _ = _ := by rw [h,expect_log_self]
 
 /-- The finite KL deficit is EXACTLY local entropies minus separator entropy
@@ -187,13 +209,14 @@ theorem separatorGlue_kl_identity (p : FinDist α) (q : FinDist β) (f : α → 
         r.pmf x * Real.log (r.pmf x) - r.pmf x * Real.log (p.pmf x.1) -
           r.pmf x * Real.log (q.pmf x.2) + r.pmf x * Real.log ((p.map f).pmf (f x.1)) := by
     rcases eq_or_lt_of_le (r.nonneg x) with hzero | hpos
-    · simp [← hzero]
+    · rw [← hzero]
+      simp
     · have hx := (mem_support r).2 hpos
       have hP : 0 < p.pmf x.1 := hpos.trans_le (hp ▸ joint_atom_le_fst r x.1 x.2)
       have hQ : 0 < q.pmf x.2 := hpos.trans_le (hq ▸ joint_atom_le_snd r x.1 x.2)
       have hM := hP.trans_le (pmf_le_separator p f x.1)
       have hJ := (mem_support _).1 (separatorGlue_support_contains p q f g h r hp hq ha hx)
-      rw [Real.log_div hpos.ne' hJ.ne',separatorGlue_pmf p q f g h,if_pos (ha x hx),
+      rw [Real.log_div hpos.ne' hJ.ne',separatorGlue_pmf p q f g h,ite_eq_left (ha x hx),
         Real.log_div (mul_pos hP hQ).ne' hM.ne',Real.log_mul hP.ne' hQ.ne']
       ring
   have hrLog : ∑ x, r.pmf x * Real.log (r.pmf x) = -shannon r := by
@@ -204,16 +227,18 @@ theorem separatorGlue_kl_identity (p : FinDist α) (q : FinDist β) (f : α → 
     calc
       _ = (r.map Prod.fst).expect (fun a => Real.log ((p.map f).pmf (f a))) := by
         simp [expect_map,expect_eq_sum,smul_eq_mul,Function.comp_def]
-      _ = (p.map f).expect (fun c => Real.log ((p.map f).pmf c)) := by rw [hp,expect_map]
+      _ = (p.map f).expect (fun c => Real.log ((p.map f).pmf c)) := by rw [hp,expect_map] <;> rfl
       _ = _ := expect_log_self _
   rw [klDivReal_eq_sum]
   simp_rw [hterm,Finset.sum_add_distrib,Finset.sum_sub_distrib,hrLog,hpLog,hqLog,hsLog]
   ring
 
+omit [DecidableEq α] [DecidableEq β] in
 /-- Inclusion-exclusion entropy of the conditional product. -/
 theorem shannon_separatorGlue (p : FinDist α) (q : FinDist β) (f : α → γ) (g : β → γ)
     (h : p.map f = q.map g) :
     shannon (separatorGlue p q f g) = shannon p + shannon q - shannon (p.map f) := by
+  classical
   have hk := separatorGlue_kl_identity p q f g h (separatorGlue p q f g)
     (separatorGlue_map_fst p q f g) (separatorGlue_map_snd p q f g h)
     (separatorGlue_support_agrees p q f g h)
