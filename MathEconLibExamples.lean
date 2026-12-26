@@ -53,6 +53,7 @@ public import MathEconLibExamples.Probability.ComplementarySignals
 public import MathEconLibExamples.Probability.OverlapCoverage
 public import MathEconLibExamples.Probability.StochasticDominance
 public import MathEconLibExamples.Resources.OrbitalSupply
+public import MathEconLibExamples.Resources.OrbitalSurvey
 public import MathEconLibExamples.RevealedPreference
 public import MathEconLibExamples.RevealedPreference.WGARP
 public import MathEconLibExamples.SingleParameter.BeckerCrime
