@@ -75,7 +75,7 @@ theorem exists_rotationLottery_iff_realizable (w : Fin n → Fin n → Fin n →
 marginal table of even order has a lottery of complete feasible rotations. -/
 theorem exists_rotationLottery_of_radius (hn : Even n) (w : Fin n → Fin n → Fin n → ℝ)
     (hbal : Marginals.Full.Tristochastic w)
-    (hclose : ∀ i j k, |w i j k - 1 / n| ≤ (n : ℝ)^2 / (8 * ((n : ℝ) - 1)^3)) :
+    (hclose : ∀ i j k, |w i j k - 1 / n| ≤ (n : ℝ) ^ 2 / (8 * ((n : ℝ) - 1) ^ 3)) :
     ∃ d : FinDist (Marginals.LatinSquare n), ∀ i j k, rotationMarginal d i j k = w i j k :=
   (exists_rotationLottery_iff_realizable w).2
     (Marginals.latin_marginals_radius hn w hbal.symbol hbal.column hbal.row hclose)
