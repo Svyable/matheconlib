@@ -131,6 +131,7 @@ public import MathEconLib.GeneralEquilibrium.PureExchange.FixedPoint
 public import MathEconLib.GeneralEquilibrium.PureExchange.HouseholdProgram
 public import MathEconLib.GeneralEquilibrium.PureExchange.Welfare
 public import MathEconLib.Matching
+public import MathEconLib.Matching.BalancedRotations
 public import MathEconLib.Matching.Classical.Marriage
 public import MathEconLib.Matching.Classical.Marriage.Basic
 public import MathEconLib.Matching.Classical.Marriage.CountingBounds
