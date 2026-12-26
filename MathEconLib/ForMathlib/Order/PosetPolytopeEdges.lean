@@ -519,6 +519,7 @@ theorem mem_segment_of_edgeGap_eq_zero {G : SimpleGraph P} {Q : Set (P → ℝ)}
       rw [indicatorVec_of_notMem hS, indicatorVec_of_notMem hT]
       linarith
 
+omit [Fintype P] in
 /-- **The component-cube criterion.** Let `Q ⊆ [0, 1]^P` be convex and `S ≠ T`. Suppose that
 every edge of `G` between two moves `p, q ∈ S ∆ T` is tight on `Q` (one of the two progresses
 is everywhere at least the other), and that for every union `K` of connected components of
@@ -527,7 +528,6 @@ if and only if `G[S ∆ T]` is connected.
 
 The endpoints `𝟙_S` and `𝟙_T` lie in `Q` because `K = ∅` and `K = S ∆ T` are unions of
 components. -/
-omit [Fintype P] in
 theorem isExposed_segment_iff_connected [Finite P] (G : SimpleGraph P) {Q : Set (P → ℝ)}
     (hQ : Convex ℝ Q) (hbox : ∀ x ∈ Q, ∀ p, 0 ≤ x p ∧ x p ≤ 1) {S T : Set P} (hST : S ≠ T)
     (htight : ∀ p q, p ∈ symmDiff S T → q ∈ symmDiff S T → G.Adj p q →
