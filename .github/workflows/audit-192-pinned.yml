@@ -1,0 +1,52 @@
+name: Pinned 192 overlap theorem source replay
+on:
+  push:
+    branches: [audit/192-pinned-overlap-replay]
+permissions:
+  contents: read
+jobs:
+  overlap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 70e76bfeab30b81cdc1774efa33052b1da9a791b
+          persist-credentials: false
+      - name: Exact source and premise scan
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 70e76bfeab30b81cdc1774efa33052b1da9a791b
+          files=(MathEconLib/Probability/FinDist/OverlapCertificate.lean MathEconLibExamples/Probability/OverlapCoverage.lean MathEconLibTest/Probability/OverlapCertificate.lean MathEconLibTest/Probability/OverlapCertificateAxioms.lean MathEconLibTest/Probability/OverlapCertificatePublicImport.lean)
+          sha256sum "${files[@]}" lean-toolchain lake-manifest.json
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe)\b' "${files[@]}"; then exit 1; fi
+      - uses: actions/cache/restore@v4
+        with:
+          path: .lake/build
+          key: lake-project-v1-Linux-X64-f1af3c079dde05193ce999583ed74e58e2896e972355cd12e94ff826c8baeda6-50cd527129cacafd1e2c84440d0df053f5b0f6824adddc34467dfe6ba2afb5da-15e8adef633d01a1dcf0654d778fa52078a3ffbf
+      - name: Pinned Lean and Mathlib
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Actual source build
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get
+          modules=(MathEconLib.Probability.FinDist.OverlapCertificate MathEconLibExamples.Probability.OverlapCoverage MathEconLibTest.Probability.OverlapCertificate MathEconLibTest.Probability.OverlapCertificateAxioms MathEconLibTest.Probability.OverlapCertificatePublicImport)
+          for module in "${modules[@]}"; do
+            source="${module//./\/}"
+            rm -f ".lake/build/lib/lean/$source.olean" ".lake/build/lib/lean/$source.olean.private" ".lake/build/lib/lean/$source.olean.server" ".lake/build/lib/lean/$source.ilean"
+          done
+          lake build "${modules[@]}"
+      - name: Warning-fatal source, 14 axiom audits and independent checker
+        run: |
+          set -euo pipefail
+          modules=(MathEconLib.Probability.FinDist.OverlapCertificate MathEconLibExamples.Probability.OverlapCoverage MathEconLibTest.Probability.OverlapCertificate MathEconLibTest.Probability.OverlapCertificatePublicImport)
+          for module in "${modules[@]}"; do
+            lake env lean -DwarningAsError=true "${module//./\/}.lean"
+            lake env leanchecker --fresh "$module"
+          done
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/OverlapCertificateAxioms.lean | tee "$RUNNER_TEMP/axioms.log"
+          test "$(grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]' "$RUNNER_TEMP/axioms.log")" -eq 14
+          test "$(grep -c 'depends on axioms:' "$RUNNER_TEMP/axioms.log")" -eq 14
