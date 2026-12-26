@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 36eac745a7ffcf4674f49aedaeeed45e9a582141
+          ref: d30ded22ce89217c122a43e1beba8742ae6f55d0
       - name: Exact source head and Lean
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "36eac745a7ffcf4674f49aedaeeed45e9a582141"
+          test "$(git rev-parse HEAD)" = "d30ded22ce89217c122a43e1beba8742ae6f55d0"
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Focused source and root-import regression
