@@ -59,22 +59,8 @@ theorem exists_decoder_of_midpointTests [DecidableEq Θ]
       decisionValue π P (midpointTest π P t x y)) :
     ∃ K : Z → FinDist Y, ∀ t, 0 < π.pmf t →
       FinDist.finMixture (FinDist.finMixture (P t) M) K = P t := by
-  obtain ⟨K, hK⟩ := exists_reconstructionError_le_sum_midpointTests π P M
-  simp only [h, sub_self, Finset.sum_const_zero] at hK
-  refine ⟨K, ?_⟩
-  intro t ht
-  let d := fun s y ↦ |(P s).pmf y - (FinDist.finMixture (FinDist.finMixture (P s) M) K).pmf y|
-  have hn (s : Θ) : 0 ≤ π.pmf s * ((∑ y, d s y) / 2) :=
-    mul_nonneg (π.nonneg s) (div_nonneg (Finset.sum_nonneg fun _ _ ↦ abs_nonneg _) zero_le_two)
-  have hz : π.pmf t * ((∑ y, d t y) / 2) ≤ 0 :=
-    (Finset.single_le_sum (fun s _ ↦ hn s) (Finset.mem_univ t)).trans hK
-  have hs : (∑ y, d t y) ≤ 0 := by
-    have hd := nonpos_of_mul_nonpos_right hz ht
-    linarith
-  apply FinDist.ext
-  intro y
-  have hy : d t y ≤ 0 := (Finset.single_le_sum (f := d t)
-    (fun _ _ ↦ abs_nonneg _) (Finset.mem_univ y)).trans hs
-  exact (sub_eq_zero.mp (abs_eq_zero.mp (le_antisymm hy (abs_nonneg _)))).symm
+  apply (exists_decoder_iff_decisionValue_le π P (fun t ↦ FinDist.finMixture (P t) M)).mpr
+  intro v _
+  exact (decisionValue_garble_eq_of_midpointTests π P M h v).ge
 
 end MathEconLib.Decision
