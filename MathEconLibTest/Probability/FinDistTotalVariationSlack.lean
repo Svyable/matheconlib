@@ -64,9 +64,13 @@ example :
     (by intro x; fin_cases x <;> norm_num)
     (by intro x; fin_cases x <;> norm_num)
   have he := h.mpr ⟨fun x hx ↦ by
-      fin_cases x <;> norm_num [halfMixture_apply, FinDist.pure_pmf] at hx <;> norm_num,
+      fin_cases x
+      · norm_num
+      · norm_num [halfMixture_apply, FinDist.pure_pmf] at hx,
     fun x hx ↦ by
-      fin_cases x <;> norm_num [halfMixture_apply, FinDist.pure_pmf] at hx <;> norm_num⟩
+      fin_cases x
+      · norm_num [halfMixture_apply, FinDist.pure_pmf] at hx
+      · norm_num⟩
   rw [tv_pure_halfMixture] at he
   norm_num at he
   exact he
