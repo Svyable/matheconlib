@@ -46,12 +46,12 @@ jobs:
           python3 - <<'PY'
           import re
           text=open('residual-audit.log').read()
-          names=['entryValue_eq_sum','returnKernel_sum_le_discount','returnKernel_nonneg','returnKernel_zero_of_not_mem','relativeValue_eq_entryValue_iff','relativeValue_eq_entryValue','full_singleton_readouts_equal','joint_readouts_differ','response_exact']
+          names=['entryValue_eq_sum','returnKernel_sum_le_discount','returnKernel_nonneg','returnKernel_zero_of_not_mem','relativeValue_eq_entryValue_iff','relativeValue_eq_entryValue','full_singleton_readouts_equal','joint_readouts_differ','response_exact','feedback_return_half','joint_compressed']
           for n in names:
               m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
               if not m: raise RuntimeError('missing axiom audit: '+n)
               axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
               if not axioms <= {'propext','Classical.choice','Quot.sound'}:
                   raise RuntimeError((n,axioms))
-          print('PASS: all nine named endpoints audited')
+          print('PASS: all eleven named endpoints audited')
           PY

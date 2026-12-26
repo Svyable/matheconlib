@@ -168,7 +168,7 @@ theorem entryKernel_sum_le_one (U : Finset S) (β : ℝ≥0) (hβ : β < 1)
   simp only [mul_one]
   rw [(D.stopped U β (fun _ ↦ 1)).transitionProb_sum]
   by_cases hu : u ∈ U
-  · simp [stopped, hu] <;> ring
+  · simp [stopped, hu]
   · simpa [stopped, hu] using hβ.le
 
 /-- Positive-time return to the intervention set: take the new action once,
