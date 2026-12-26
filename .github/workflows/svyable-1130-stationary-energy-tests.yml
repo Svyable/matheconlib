@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 040b77ac158980f55041afaab52954fc0c691dca
+          ref: 3a878c9ae771e11bb554c09319ed88a13e74cc32
       - name: Exact source head and Lean
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "040b77ac158980f55041afaab52954fc0c691dca"
+          test "$(git rev-parse HEAD)" = "3a878c9ae771e11bb554c09319ed88a13e74cc32"
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Full root build and warning-fatal tests
@@ -54,5 +54,6 @@ jobs:
           set -euxo pipefail
           lake build
           lake lint
-          lake exe mk_all --check
-          lake exe mk_all --check MathEconLibTest
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
