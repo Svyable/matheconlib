@@ -7,6 +7,7 @@ module
 
 import MathEconLib
 import Mathlib.Tactic.FinCases
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # A sharp local-experiment regret certificate
