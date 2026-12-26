@@ -28,6 +28,7 @@ public import MathEconLibExamples.Decision.Continuity
 public import MathEconLibExamples.Decision.ExpectedUtility
 public import MathEconLibExamples.Decision.Independence
 public import MathEconLibExamples.Decision.Lottery
+public import MathEconLibExamples.Decision.MidpointSharp
 public import MathEconLibExamples.Decision.RiskAversion
 public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
 public import MathEconLibExamples.DynamicProgramming.Harvest
