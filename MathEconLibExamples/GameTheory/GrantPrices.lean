@@ -50,9 +50,10 @@ private theorem change_row (x d : I → ℝ) (t : ℝ) (r : Row I Ω) :
   rcases r with _ | (i | i | ⟨S, ω⟩) <;>
     simp [program, slope, bill, LinearMap.sum_apply, sum_add_distrib, mul_sum] <;> ring
 
-private theorem small_move {J : Type*} [Fintype J] (a b : J → ℝ)
+private theorem small_move {J : Type*} [Finite J] (a b : J → ℝ)
     (ha : ∀ j, 0 ≤ a j) (hb : ∀ j, a j = 0 → 0 ≤ b j) :
     ∃ t : ℝ, 0 < t ∧ ∀ j, 0 ≤ a j + t * b j := by
+  let _ := Fintype.ofFinite J
   let A := univ.filter fun j => b j < 0
   rcases A.eq_empty_or_nonempty with he | hn
   · refine ⟨1, zero_lt_one, fun j => add_nonneg (ha j) (mul_nonneg zero_le_one ?_)⟩
@@ -90,7 +91,7 @@ theorem prices (x : I → ℝ) (hx : x ∈ (program lo hi v B).solutions) :
     exact nonneg_of_mul_nonneg_right (by linarith : 0 ≤ t * bill d) ht
   obtain ⟨c, hc, he⟩ := Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg A slope bill h
   let p := fun r => if r ∈ A then c r else 0
-  refine ⟨p, fun r => by unfold p; split; exact hc r; exact le_rfl, ?_, fun y => ?_⟩
+  refine ⟨p, fun r => by unfold p; split; exacts [hc r, le_rfl], ?_, fun y => ?_⟩
   · intro r
     by_cases hr : r ∈ A
     · have hz : (program lo hi v B).ineq r x = 0 := (mem_filter.mp hr).2
