@@ -113,9 +113,9 @@ theorem exists_opposite_finDist_of_kernel_direction
     (M : (α → ℝ) →ₗ[ℝ] Y) (P : (α → ℝ) →ₗ[ℝ] ℝ)
     (p : FinDist α) (hp : ∀ i, 0 < p.pmf i)
     (d : α → ℝ) (hd : ∑ i, d i = 0) (hM : M d = 0) (hP : P d ≠ 0) :
-    ∃ ε : ℝ, 0 < ε ∧ ∃ p₊ p₋ : FinDist α,
-      p₊.pmf = p.pmf + ε • d ∧ p₋.pmf = p.pmf - ε • d ∧
-      M p₊.pmf = M p.pmf ∧ M p₋.pmf = M p.pmf ∧ P p₊.pmf ≠ P p₋.pmf := by
+    ∃ ε : ℝ, 0 < ε ∧ ∃ pPlus pMinus : FinDist α,
+      pPlus.pmf = p.pmf + ε • d ∧ pMinus.pmf = p.pmf - ε • d ∧
+      M pPlus.pmf = M p.pmf ∧ M pMinus.pmf = M p.pmf ∧ P pPlus.pmf ≠ P pMinus.pmf := by
   classical
   obtain ⟨i, _⟩ := p.exists_pmf_pos
   obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ
@@ -125,24 +125,25 @@ theorem exists_opposite_finDist_of_kernel_direction
   have hb (i : α) : ε * |d i| ≤ p.pmf i := by
     have h := (le_div_iff₀ (show 0 < |d i| + 1 by positivity)).mp (hj i (Finset.mem_univ i))
     calc
-      ε * |d i| ≤ ε * (|d i| + 1) := by gcongr; linarith
+      ε * |d i| ≤ ε * (|d i| + 1) :=
+        mul_le_mul_of_nonneg_left (le_add_of_nonneg_right zero_le_one) hε.le
       _ ≤ p.pmf i := h
   have habs (i : α) : |ε * d i| ≤ p.pmf i := by
     rw [abs_mul, abs_of_pos hε]
     exact hb i
-  let p₊ : FinDist α := ⟨p.pmf + ε • d, by
+  let pPlus : FinDist α := ⟨p.pmf + ε • d, by
     intro i
     change 0 ≤ p.pmf i + ε * d i
     linarith [(abs_le.mp (habs i)).1], by
     change (∑ i, p.pmf i + ε * d i) = 1
     rw [Finset.sum_add_distrib, ← Finset.mul_sum, p.sum_one, hd, mul_zero, add_zero]⟩
-  let p₋ : FinDist α := ⟨p.pmf - ε • d, by
+  let pMinus : FinDist α := ⟨p.pmf - ε • d, by
     intro i
     change 0 ≤ p.pmf i - ε * d i
     linarith [(abs_le.mp (habs i)).2], by
     change (∑ i, p.pmf i - ε * d i) = 1
     rw [Finset.sum_sub_distrib, ← Finset.mul_sum, p.sum_one, hd, mul_zero, sub_zero]⟩
-  refine ⟨ε, hε, p₊, p₋, rfl, rfl, ?_, ?_, ?_⟩
+  refine ⟨ε, hε, pPlus, pMinus, rfl, rfl, ?_, ?_, ?_⟩
   · change M (p.pmf + ε • d) = M p.pmf
     rw [map_add, map_smul, hM, smul_zero, add_zero]
   · change M (p.pmf - ε • d) = M p.pmf
@@ -163,9 +164,9 @@ theorem isPointIdentified_finDist_iff (M : (α → ℝ) →ₗ[ℝ] Y) (P : (α 
   constructor
   · intro hid d hd hM
     by_contra hP
-    obtain ⟨_, _, p₊, p₋, _, _, h₊, h₋, hne⟩ :=
+    obtain ⟨_, _, pPlus, pMinus, _, _, hPlus, hMinus, hne⟩ :=
       exists_opposite_finDist_of_kernel_direction M P p hp d hd hM hP
-    exact not_isPointIdentified_of_ne (Set.mem_univ p₊) h₊ (Set.mem_univ p₋) h₋ hne hid
+    exact not_isPointIdentified_of_ne (Set.mem_univ pPlus) hPlus (Set.mem_univ pMinus) hMinus hne hid
   · intro h
     refine isPointIdentified_iff.mpr ⟨p, Set.mem_univ _, rfl, fun q _ hq => ?_⟩
     have hd : (∑ i, (q.pmf - p.pmf) i) = 0 := by
