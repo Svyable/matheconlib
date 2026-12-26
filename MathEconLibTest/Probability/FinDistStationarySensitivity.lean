@@ -129,4 +129,57 @@ public theorem retention_baseline_sharp :
     norm_num [expect_eq_sum, w, e, μ, ν, P, Q, law, Fintype.sum_bool, mixture_pmf,
       pure_pmf, -pmf_eq_coe]
 
+/-- At wage 30 the baseline pays 15 in expectation. Job finding may move by a
+quarter in either direction, while retention stays at one half. A recurring
+transfer guarantees a strict improvement for all stationary outcomes exactly
+when it exceeds five. The adverse endpoint has employment one third. -/
+public theorem robust_transfer_iff (b : ℝ) :
+    let μ := law ⟨1 / 2, by norm_num⟩
+    let ε := fun i : Bool ↦ if i then (0 : ℝ) else 1 / 4
+    let w := fun i : Bool ↦ if i then (30 : ℝ) else 0
+    (∀ (Q : Bool → FinDist Bool) (ν : FinDist Bool), finMixture ν Q = ν →
+      (∀ i, (∑ j, |μ.pmf j - (Q i).pmf j|) / 2 ≤ ε i) →
+      μ.expect w < ν.expect (fun i ↦ w i + b)) ↔ 5 < b := by
+  intro μ ε w
+  constructor
+  · intro h
+    let Q := fun i : Bool ↦ if i then μ else law ⟨1 / 4, by norm_num⟩
+    let ν := law ⟨1 / 3, by norm_num⟩
+    have hν : finMixture ν Q = ν := by
+      apply FinDist.ext
+      intro i
+      cases i <;> norm_num [ν, Q, μ, law, finMixture_pmf, Fintype.sum_bool,
+        mixture_pmf, pure_pmf, -pmf_eq_coe]
+    have hbad := h Q ν hν (by
+      intro i
+      cases i <;> norm_num [Q, μ, ε, law, Fintype.sum_bool, mixture_pmf, pure_pmf, -pmf_eq_coe])
+    norm_num [expect_eq_sum, μ, ν, w, law, Fintype.sum_bool, mixture_pmf,
+      pure_pmf, -pmf_eq_coe] at hbad
+    linarith
+  · intro hb Q ν hν herr
+    let P := fun _ : Bool ↦ μ
+    let score := fun i : Bool ↦ (if i then (15 : ℝ) else 5) + b
+    have hc : dobrushin P = 0 := by
+      have h := isLeast_finMixture_lipschitz_rowDiameter P
+      apply le_antisymm _ h.1.1
+      apply h.2
+      refine ⟨le_rfl, fun a c ↦ ?_⟩
+      simp [P, finMixture_const]
+    have hw : Set.range w = ({0, 30} : Set ℝ) := by
+      ext x
+      simp [w]
+    refine lt_of_lt_of_le ?_ (stationary_payoff_lower_of_row_error
+      (show finMixture μ P = μ from finMixture_const μ μ) hν (by rw [hc]; norm_num)
+      P ε (fun i ↦ w i + b) w score (k := 10) (by norm_num) herr ?_ ?_)
+    · norm_num [expect_eq_sum, μ, score, w, law, Fintype.sum_bool, mixture_pmf,
+        pure_pmf, -pmf_eq_coe]
+      linarith
+    · intro i j
+      rw [hc]
+      cases i <;> cases j <;> norm_num [score]
+    · intro i
+      rw [hw, Metric.diam_pair, Real.dist_eq]
+      cases i <;> norm_num [expect_eq_sum, P, μ, ε, score, w, law, Fintype.sum_bool,
+        mixture_pmf, pure_pmf, -pmf_eq_coe] <;> linarith
+
 end MathEconLibTest.Retention

@@ -24,6 +24,8 @@ most the average row change under that new law. Distances use half the ℓ¹ sum
 * `FinDist.stationary_expect_sub_le_weighted`: Sensitivity of long-run mean rewards.
 * `FinDist.stationary_dist_le_baseline`: Price row changes using baseline frequencies.
 * `FinDist.stationary_forecast_error_le`: Bound the error of a baseline payoff forecast.
+* `FinDist.stationary_score_le`: Transfer a score between stationary laws.
+* `FinDist.stationary_payoff_lower_of_row_error`: Certify payoffs under uncertain transitions.
 -/
 
 namespace MathEconLib.Probability.FinDist
@@ -169,6 +171,59 @@ theorem stationary_forecast_error_le (hμ : finMixture μ P = μ) (hν : finMixt
   rw [stationary_payoff_sub hμ hν r t v hv, abs_sub_comm]
   exact (abs_expect_sub_expect_le_mul_diam μ ν gain).trans
     (mul_le_mul_of_nonneg_right (stationary_dist_le_baseline hμ hν hgap) Metric.diam_nonneg)
+
+/-- A state-dependent correction for changes in stationary frequencies. A score
+with sufficiently small spread can be evaluated at the old law if the new law
+pays the row costs. No small-spread assumption on the costs is required. -/
+theorem stationary_score_le (hμ : finMixture μ P = μ) (hν : finMixture ν Q = ν)
+    (hq : dobrushin P < 1) (score cost : α → ℝ) {k : ℝ} (hk : 0 ≤ k)
+    (hcost : ∀ i, k * ((∑ j, |(P i).pmf j - (Q i).pmf j|) / 2) ≤ cost i)
+    (hscore : ∀ i j, score i - score j ≤ k * (1 - dobrushin P)) :
+    μ.expect score ≤ ν.expect (fun i ↦ score i + cost i) := by
+  let e := fun i ↦ (∑ j, |(P i).pmf j - (Q i).pmf j|) / 2
+  have hw := (le_div_iff₀ (sub_pos.mpr hq)).mp (stationary_dist_le_weighted hμ hν hq)
+  have hc : k * ν.expect e ≤ ν.expect cost := by
+    change k • ν.expect e ≤ ν.expect cost
+    rw [← expect_smul]
+    exact ν.expect_mono _ _ hcost
+  have hs := (le_abs_self _).trans
+    (abs_expect_sub_expect_le_of_forall_sub_le μ ν score hscore)
+  change μ.expect score ≤ ν.expect (score + cost)
+  rw [expect_add, add_comm]
+  apply sub_le_iff_le_add.mp
+  rw [mul_left_comm] at hs
+  exact hs.trans ((mul_le_mul_of_nonneg_left hw hk).trans hc)
+
+/-- A lower bound on every stationary payoff consistent with row uncertainty.
+The nominal rows `R` need not be the baseline rows. A trial value `v` prices
+the forecast error, while `k` prices the movement of state frequencies.
+The payoff `t` may already include a recurring fee. -/
+theorem stationary_payoff_lower_of_row_error
+    (hμ : finMixture μ P = μ) (hν : finMixture ν Q = ν) (hq : dobrushin P < 1)
+    (R : α → FinDist α) (ε t v score : α → ℝ) {k : ℝ} (hk : 0 ≤ k)
+    (herr : ∀ i, (∑ j, |(R i).pmf j - (Q i).pmf j|) / 2 ≤ ε i)
+    (hscore : ∀ i j, score i - score j ≤ k * (1 - dobrushin P))
+    (hprice : ∀ i, score i + k * ((∑ j, |(P i).pmf j - (R i).pmf j|) / 2 + ε i) ≤
+      t i + ((R i).expect v - v i) - ε i * Metric.diam (Set.range v)) :
+    μ.expect score ≤ ν.expect t := by
+  let cost := fun i ↦ k * ((∑ j, |(P i).pmf j - (R i).pmf j|) / 2 + ε i)
+  have hc (i) : k * ((∑ j, |(P i).pmf j - (Q i).pmf j|) / 2) ≤ cost i := by
+    apply mul_le_mul_of_nonneg_left _ hk
+    have ht := Finset.sum_le_sum (s := Finset.univ) fun j _ ↦
+      abs_sub_le ((P i).pmf j) ((R i).pmf j) ((Q i).pmf j)
+    rw [Finset.sum_add_distrib] at ht
+    linarith only [ht, herr i]
+  refine (stationary_score_le hμ hν hq score cost hk hc hscore).trans ?_
+  calc
+    _ ≤ ν.expect (fun i ↦ t i + ((Q i).expect v - v i)) := by
+      apply ν.expect_mono
+      intro i
+      have he := (le_abs_self _).trans ((abs_expect_sub_expect_le_mul_diam (R i) (Q i) v).trans
+        (mul_le_mul_of_nonneg_right (herr i) Metric.diam_nonneg))
+      exact (hprice i).trans (by linarith only [he])
+    _ = ν.expect t := by
+      change ν.expect (t + fun i ↦ (Q i).expect v - v i) = _
+      rw [expect_add, expect_drift_eq_zero hν, add_zero]
 
 end
 
