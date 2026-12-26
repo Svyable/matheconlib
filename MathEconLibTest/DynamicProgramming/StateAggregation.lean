@@ -72,7 +72,8 @@ theorem hiddenOnly_exact_aggregation : IsStateAggregation hiddenOnlyModel coarse
     (β := 1) (by norm_num) s a).mp ?_).2
   intro v
   simp [score, hiddenOnlyModel, coarseStay, Function.comp_def,
-    FinDist.expect_mixture, FinDist.expect_pure, smul_eq_mul] <;> ring
+    FinDist.expect_mixture, FinDist.expect_pure, smul_eq_mul]
+  ring
 
 /-- The actual two-state aggregate gives the four-state optimal value. -/
 theorem hiddenOnly_value (β : ℝ≥0) (hβ : β < 1) :
