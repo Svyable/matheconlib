@@ -44,6 +44,7 @@ import MathEconLibTest.Decision.ExpectedUtilityAPI
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.OptimalStopping
+import MathEconLibTest.DynamicProgramming.ReservationFee
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
