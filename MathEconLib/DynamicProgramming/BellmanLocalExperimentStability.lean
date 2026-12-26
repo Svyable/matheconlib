@@ -103,7 +103,7 @@ private theorem optimalValue_le_of_reward_le_add (β : ℝ≥0) (hβ : β < 1)
   obtain ⟨σ, hσ, hopt⟩ := (D.replaceReward r).exists_optimal_policy β hβ
   rw [← hopt]
   exact (D.policyValue_le_of_reward_le_add β hβ r ε h σ hσ s).trans
-    (add_le_add_right (D.policyValue_le_optimalValue hσ β hβ s) _)
+    (add_le_add (D.policyValue_le_optimalValue hσ β hβ s) le_rfl)
 
 private theorem optimalValue_abs_sub_le_of_reward_close (β : ℝ≥0) (hβ : β < 1)
     (r : S → A → ℝ) (ε : ℝ)
@@ -183,9 +183,10 @@ theorem policyRegret_abs_sub_le_of_localExperiments (β : ℝ≥0) (hβ : β < 1
       (L.policyValue σ β hβ s - K.policyValue σ β hβ s)| := by congr 1; ring
     _ ≤ |L.optimalValue β hβ s - K.optimalValue β hβ s| +
       |L.policyValue σ β hβ s - K.policyValue σ β hβ s| := by
-      simpa [sub_eq_add_neg, abs_neg] using
-        (abs_add_le (L.optimalValue β hβ s - K.optimalValue β hβ s)
-          (-(L.policyValue σ β hβ s - K.policyValue σ β hβ s)))
+      have htri := abs_add_le (L.optimalValue β hβ s - K.optimalValue β hβ s)
+        (-(L.policyValue σ β hβ s - K.policyValue σ β hβ s))
+      rw [abs_neg] at htri
+      simpa only [sub_eq_add_neg] using htri
     _ ≤ ε / (1 - (β : ℝ)) + ε / (1 - (β : ℝ)) := add_le_add opt pol
     _ = _ := by ring
 
