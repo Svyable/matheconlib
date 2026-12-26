@@ -1,0 +1,58 @@
+name: Stochastic scalar policy experiment replay
+on:
+  push:
+    branches:
+      - research/upstream-stochastic-policy-experiments-replay
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/StochasticPolicyExperiments.lean
+      - MathEconLibTest/DynamicProgramming/StochasticPolicyExperiments.lean
+      - .github/workflows/upstream-stochastic-policy-experiments-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay stochastic scalar policy experiment and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/StochasticPolicyExperiments.lean
+          client=MathEconLibTest/DynamicProgramming/StochasticPolicyExperiments.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.StochasticPolicyExperiments
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/DynamicProgramming/StochasticPolicyExperimentsFocusedTemporary.lean
+          sed 's/^public import MathEconLib$/public import MathEconLib.DynamicProgramming.StochasticPolicyExperiments/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibTest.DynamicProgramming.StochasticPolicyExperiments
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.StochasticPolicyExperiments
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.StochasticPolicyExperiments
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['policy_contracts','policy_fixed','one_le_singleStateResponse','singleStateImprovement_eq_mul_response','singleStateImprovement_eq_iff_potential','singleStateImprovement_eq_iff_relativePolicyValue','scalarBonus_gain_two','scalarBonus_response_two','scalarBonus_uniform_shift','scalarBonus_omitted_action']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all ten named endpoints audited')
+          PY
