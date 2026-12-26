@@ -50,6 +50,8 @@ import MathEconLibTest.Decision.Information
 import MathEconLibTest.Decision.Reconstruction
 import MathEconLibTest.Decision.RiskAversionExamples
 import MathEconLibTest.DynamicProgramming.Bellman
+import MathEconLibTest.DynamicProgramming.LossBudget
+import MathEconLibTest.DynamicProgramming.SignalDecision
 import MathEconLibTest.DynamicProgramming.StochasticBellman
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
