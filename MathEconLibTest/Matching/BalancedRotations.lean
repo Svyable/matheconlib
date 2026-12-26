@@ -73,12 +73,12 @@ theorem six_cell_obstruction :
       0 < threeNumerator 1 1 a → 0 < threeNumerator 1 2 b →
       0 < threeNumerator 2 1 c → 0 < threeNumerator 2 2 d → False := by
   intro x y a b c d hxy hxa hxb hyc hyd hac hbd hx hy ha hb hc hd
-  have hxx : x = 1 ∨ x = 2 := by fin_cases x <;> norm_num [threeNumerator] at hx ⊢
-  have hyy : y = 1 ∨ y = 2 := by fin_cases y <;> norm_num [threeNumerator] at hy ⊢
-  have haa : a = 0 ∨ a = 1 := by fin_cases a <;> norm_num [threeNumerator] at ha ⊢
-  have hbb : b = 0 ∨ b = 2 := by fin_cases b <;> norm_num [threeNumerator] at hb ⊢
-  have hcc : c = 0 ∨ c = 2 := by fin_cases c <;> norm_num [threeNumerator] at hc ⊢
-  have hdd : d = 0 ∨ d = 1 := by fin_cases d <;> norm_num [threeNumerator] at hd ⊢
+  have hxx : x = 1 ∨ x = 2 := by fin_cases x <;> norm_num [threeNumerator] at hx <;> norm_num
+  have hyy : y = 1 ∨ y = 2 := by fin_cases y <;> norm_num [threeNumerator] at hy <;> norm_num
+  have haa : a = 0 ∨ a = 1 := by fin_cases a <;> norm_num [threeNumerator] at ha <;> norm_num
+  have hbb : b = 0 ∨ b = 2 := by fin_cases b <;> norm_num [threeNumerator] at hb <;> norm_num
+  have hcc : c = 0 ∨ c = 2 := by fin_cases c <;> norm_num [threeNumerator] at hc <;> norm_num
+  have hdd : d = 0 ∨ d = 1 := by fin_cases d <;> norm_num [threeNumerator] at hd <;> norm_num
   rcases hxx with hx1 | hx2
   · have hy2 := hyy.resolve_left (fun hy1 ↦ hxy (hx1.trans hy1.symm))
     have ha0 := haa.resolve_right (fun ha1 ↦ hxa (hx1.trans ha1.symm))
