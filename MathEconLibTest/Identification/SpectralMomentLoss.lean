@@ -38,14 +38,14 @@ private theorem spectral_record :
 
 example : |spectralLoss testSpectrum energyPlus - spectralLoss testSpectrum energyMinus|
     = spectralMass energyPlus / 4 := by
-  obtain ⟨hm₊, hm₋, h₁₊, h₁₋, h₂₊, h₂₋, hF₊, hF₋⟩ := spectral_record
+  obtain ⟨hmP, hmN, h₁P, h₁N, h₂P, h₂N, hFP, hFN⟩ := spectral_record
   have h := same_quadratic_moments_loss_gap_le testSpectrum energyPlus energyMinus
     (by intro i; fin_cases i <;> norm_num [energyPlus])
     (by intro i; fin_cases i <;> norm_num [energyMinus])
     (by intro i; fin_cases i <;> norm_num [testSpectrum])
-    (hm₊.trans hm₋.symm) (h₁₊.trans h₁₋.symm) (h₂₊.trans h₂₋.symm)
+    (hmP.trans hmN.symm) (h₁P.trans h₁N.symm) (h₂P.trans h₂N.symm)
   refine le_antisymm h ?_
-  rw [hm₊, hF₊, hF₋]
+  rw [hmP, hFP, hFN]
   norm_num
 
 private noncomputable def a : ℝ := Real.sqrt (1/8)
@@ -74,10 +74,12 @@ private noncomputable def obs (s : Bool) (i : Fin 3) : ℝ :=
 private theorem gram_eq (i j : Fin 3) : U i ⬝ᵥ U j = gram i j := by
   fin_cases i <;> fin_cases j <;>
     norm_num [U, gram, dotProduct, Fin.sum_univ_succ]
+  nlinarith [a_sq, b_sq]
 
 private theorem obs_eq (s : Bool) (i : Fin 3) : U i ⬝ᵥ y s = obs s i := by
   cases s <;> fin_cases i <;>
     norm_num [U, y, obs, b, dotProduct, Fin.sum_univ_succ]
+  ring
 
 private theorem y_norm (s : Bool) : y s ⬝ᵥ y s = 1 := by
   cases s <;> norm_num [y, dotProduct, Fin.sum_univ_succ] <;> nlinarith [t_sq]
