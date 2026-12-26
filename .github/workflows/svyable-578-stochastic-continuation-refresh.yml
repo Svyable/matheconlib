@@ -1,0 +1,64 @@
+name: Stationary continuation protected import refresh exact replay
+on:
+  push:
+    branches: ['ci/578-stochastic-continuation-refresh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 3cc3e90da08b7aa64bdbcf91dc3d5a615c527863
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "3cc3e90da08b7aa64bdbcf91dc3d5a615c527863"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Protected import check and focused warning-fatal proof and pins
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLibTest.GameTheory.StochasticContinuation MathEconLibTest.GameTheory.StochasticContinuationPublicImport
+          for f in MathEconLib/GameTheory/Strategic/StochasticContinuation.lean MathEconLibTest/GameTheory/StochasticContinuation.lean MathEconLibTest/GameTheory/StochasticContinuationPublicImport.lean; do
+            lake env lean -DwarningAsError=true "$f"
+            if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' "$f"; then exit 1; fi
+          done
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/StochasticContinuationAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.GameTheory
+          #print axioms StrategicGame.mixedTransitionRow
+          #print axioms StrategicGame.expect_mixedTransitionRow
+          #print axioms StrategicGame.expect_discountedContinuation
+          #print axioms StrategicGame.finiteExpectedPayoff_eq_discountedContinuation
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/StochasticContinuationAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==4,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          for m in MathEconLib.GameTheory.Strategic.StochasticContinuation MathEconLibTest.GameTheory.StochasticContinuation MathEconLibTest.GameTheory.StochasticContinuationPublicImport; do
+            lake env leanchecker --verbose "$m"
+          done
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
