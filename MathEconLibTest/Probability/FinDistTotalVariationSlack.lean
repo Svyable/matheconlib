@@ -45,11 +45,14 @@ private noncomputable def halfMixture : FinDist (Fin 2) :=
   FinDist.mixture ⟨1 / 2, by norm_num⟩ (FinDist.pure 0) (FinDist.pure 1)
 
 private lemma halfMixture_pmf (x : Fin 2) : halfMixture.pmf x = 1 / 2 := by
-  fin_cases x <;> norm_num [halfMixture, FinDist.mixture_pmf, FinDist.pure_pmf]
+  rw [halfMixture, FinDist.mixture_pmf]
+  fin_cases x <;> norm_num [FinDist.pure_pmf]
+
+private lemma halfMixture_apply (x : Fin 2) : halfMixture x = 1 / 2 := halfMixture_pmf x
 
 private lemma tv_pure_halfMixture : (FinDist.pure (0 : Fin 2)).tv halfMixture = 1 / 2 := by
   rw [FinDist.tv, Fin.sum_univ_two]
-  norm_num [halfMixture_pmf, FinDist.pure_pmf]
+  norm_num [halfMixture_apply, FinDist.pure_pmf]
 
 /-- Overlap and a translated payoff interval attain exactly the TV certificate. -/
 example :
@@ -61,9 +64,9 @@ example :
     (by intro x; fin_cases x <;> norm_num)
     (by intro x; fin_cases x <;> norm_num)
   have he := h.mpr ⟨fun x hx ↦ by
-      fin_cases x <;> norm_num [halfMixture_pmf, FinDist.pure_pmf] at hx ⊢,
+      fin_cases x <;> norm_num [halfMixture_apply, FinDist.pure_pmf] at hx ⊢,
     fun x hx ↦ by
-      fin_cases x <;> norm_num [halfMixture_pmf, FinDist.pure_pmf] at hx ⊢⟩
+      fin_cases x <;> norm_num [halfMixture_apply, FinDist.pure_pmf] at hx ⊢⟩
   rw [tv_pure_halfMixture] at he
   norm_num at he
   exact he
@@ -75,4 +78,4 @@ example :
       ((FinDist.pure 0).expect f - halfMixture.expect f) = 1 / 2 := by
   dsimp only
   rw [FinDist.tv_mul_sub_expect_sub_eq _ _ _ 1 3, Fin.sum_univ_two]
-  norm_num [halfMixture_pmf, FinDist.pure_pmf]
+  norm_num [halfMixture_apply, FinDist.pure_pmf]
