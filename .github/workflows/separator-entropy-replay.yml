@@ -33,14 +33,15 @@ jobs:
           lib=MathEconLib/Probability/FinDist/SeparatorEntropy.lean
           client=MathEconLibTest/Probability/FinDistSeparatorEntropy.lean
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
-          lake build MathEconLib.Probability.FinDist.SeparatorEntropy
+          lake build MathEconLib.Probability.FinDist.SeparatorEntropy | tee "$RUNNER_TEMP/separator-build.log"
           lake env lean -DwarningAsError=true "$lib"
           focused=MathEconLibTest/Probability/FinDistSeparatorEntropyFocusedTemporary.lean
           sed 's/^import MathEconLib$/import MathEconLib.Probability.FinDist.SeparatorEntropy/' "$client" > "$focused"
           lake env lean -DwarningAsError=true "$focused"
           rm "$focused"
           bash scripts/update-imports.sh --check
-          lake build MathEconLibTest.Probability.FinDistSeparatorEntropy
+          lake build MathEconLibTest.Probability.FinDistSeparatorEntropy | tee -a "$RUNNER_TEMP/separator-build.log"
+          if grep -En 'warning: (MathEconLib/Probability/FinDist/SeparatorEntropy\.lean|MathEconLibTest/Probability/FinDistSeparatorEntropy\.lean)' "$RUNNER_TEMP/separator-build.log"; then exit 1; fi
           lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
           lake env leanchecker -v MathEconLib.Probability.FinDist.SeparatorEntropy
           lake env leanchecker -v MathEconLibTest.Probability.FinDistSeparatorEntropy

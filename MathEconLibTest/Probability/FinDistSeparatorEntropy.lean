@@ -5,6 +5,8 @@ Authors: Sven Hardy Benson
 -/
 import MathEconLib
 
+/-! # Exact separator entropy regression controls -/
+
 open MathEconLib.Probability.FinDist
 
 namespace SeparatorEntropyTest
