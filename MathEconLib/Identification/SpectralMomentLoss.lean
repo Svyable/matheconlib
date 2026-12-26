@@ -6,7 +6,9 @@ Authors: Sven Hardy Benson
 module
 
 public import Mathlib.Data.Matrix.Mul
+public import Mathlib.Data.Real.Basic
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Abel
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
@@ -45,86 +47,86 @@ variable {ι : Type*} [Fintype ι]
 def spectralMass (w : ι → ℝ) : ℝ := ∑ i, w i
 
 /-- Energy lost by removing all nonzero spectral modes. -/
-def spectralLoss (λ w : ι → ℝ) : ℝ := ∑ i, if λ i = 0 then 0 else w i
+def spectralLoss (eig w : ι → ℝ) : ℝ := ∑ i, if eig i = 0 then 0 else w i
 
 /-- A power moment of the finite spectral energy record. -/
-def spectralMoment (λ w : ι → ℝ) (k : ℕ) : ℝ := ∑ i, w i * (λ i) ^ k
+def spectralMoment (eig w : ι → ℝ) (k : ℕ) : ℝ := ∑ i, w i * (eig i) ^ k
 
 /-- A spectral filter is evaluated against the energy weights. -/
-def spectralScore (λ w : ι → ℝ) (p : ℝ → ℝ) : ℝ := ∑ i, w i * p (λ i)
+def spectralScore (eig w : ι → ℝ) (p : ℝ → ℝ) : ℝ := ∑ i, w i * p (eig i)
 
 /-- A zero-vanishing filter with scaled approximation envelope yields a loss
 interval and an absolute width bound. -/
-theorem spectral_loss_interval (λ w : ι → ℝ) (p : ℝ → ℝ) (C : ℝ)
+theorem spectral_loss_interval (eig w : ι → ℝ) (p : ℝ → ℝ) (C : ℝ)
     (hC : 1 < C) (hw : ∀ i, 0 ≤ w i) (hp₀ : p 0 = 0)
-    (hp : ∀ i, λ i ≠ 0 → C - 1 ≤ p (λ i) ∧ p (λ i) ≤ C + 1) :
+    (hp : ∀ i, eig i ≠ 0 → C - 1 ≤ p (eig i) ∧ p (eig i) ≤ C + 1) :
     let M := spectralMass w
-    let F := spectralLoss λ w
-    let q := spectralScore λ w p
+    let F := spectralLoss eig w
+    let q := spectralScore eig w p
     q / (C + 1) ≤ F ∧ F ≤ min M (q / (C - 1)) ∧
       min M (q / (C - 1)) - q / (C + 1) ≤ 2 * M / (C + 1) := by
   classical
   dsimp only
-  have hlow : (C - 1) * spectralLoss λ w ≤ spectralScore λ w p := by
+  have hlow : (C - 1) * spectralLoss eig w ≤ spectralScore eig w p := by
     unfold spectralLoss spectralScore
     rw [Finset.mul_sum]
     apply Finset.sum_le_sum
     intro i _
-    by_cases h : λ i = 0
+    by_cases h : eig i = 0
     · simp [h, hp₀]
     · rw [if_neg h, mul_comm (C - 1)]
       exact mul_le_mul_of_nonneg_left (hp i h).1 (hw i)
-  have hhigh : spectralScore λ w p ≤ (C + 1) * spectralLoss λ w := by
+  have hhigh : spectralScore eig w p ≤ (C + 1) * spectralLoss eig w := by
     unfold spectralLoss spectralScore
     rw [Finset.mul_sum]
     apply Finset.sum_le_sum
     intro i _
-    by_cases h : λ i = 0
+    by_cases h : eig i = 0
     · simp [h, hp₀]
     · rw [if_neg h, mul_comm (C + 1)]
       exact mul_le_mul_of_nonneg_left (hp i h).2 (hw i)
-  have hM : spectralLoss λ w ≤ spectralMass w := by
+  have hM : spectralLoss eig w ≤ spectralMass w := by
     unfold spectralLoss spectralMass
     apply Finset.sum_le_sum
     intro i _
     split <;> simp [hw]
   have hcP : 0 < C + 1 := by linarith
   have hcM : 0 < C - 1 := by linarith
-  let q := spectralScore λ w p
+  let q := spectralScore eig w p
   let lo := q / (C + 1)
   let hi := min (spectralMass w) (q / (C - 1))
   have hlo : lo * (C + 1) = q := div_mul_cancel₀ q hcP.ne'
   have hhi : hi * (C - 1) ≤ q := (le_div_iff₀ hcM).mp (min_le_right _ _)
   have hhiM : hi ≤ spectralMass w := min_le_left _ _
-  refine ⟨(div_le_iff₀ hcP).mpr (by linarith), le_min hM (le_div_iff₀ hcM).mpr ?_, ?_⟩
-  · linarith
-  · change hi - lo ≤ 2 * spectralMass w / (C + 1)
-    apply (le_div_iff₀ hcP).mpr
-    nlinarith only [hlo, hhi, hhiM]
+  refine ⟨(div_le_iff₀ hcP).mpr (by linarith),
+    le_min hM ((le_div_iff₀ hcM).mpr (by linarith)), ?_⟩
+  change hi - lo ≤ 2 * spectralMass w / (C + 1)
+  apply (le_div_iff₀ hcP).mpr
+  nlinarith only [hlo, hhi, hhiM]
 
 /-- The normalized order-two spectral interval has width at most one quarter
 of the total energy. The score is determined by the first two moments. -/
-theorem quadratic_moment_loss_interval (λ w : ι → ℝ) (hw : ∀ i, 0 ≤ w i)
-    (hλ : ∀ i, λ i = 0 ∨ (1 / 2 ≤ λ i ∧ λ i ≤ 3 / 2)) :
+theorem quadratic_moment_loss_interval (eig w : ι → ℝ) (hw : ∀ i, 0 ≤ w i)
+    (heig : ∀ i, eig i = 0 ∨ (1 / 2 ≤ eig i ∧ eig i ≤ 3 / 2)) :
     let M := spectralMass w
-    let F := spectralLoss λ w
-    let q := 16 * spectralMoment λ w 1 - 8 * spectralMoment λ w 2
+    let F := spectralLoss eig w
+    let q := 16 * spectralMoment eig w 1 - 8 * spectralMoment eig w 2
     q / 8 ≤ F ∧ F ≤ min M (q / 6) ∧ min M (q / 6) - q / 8 ≤ M / 4 := by
-  have hscore : spectralScore λ w (fun x => 16 * x - 8 * x ^ 2) =
-      16 * spectralMoment λ w 1 - 8 * spectralMoment λ w 2 := by
+  have hscore : spectralScore eig w (fun x => 16 * x - 8 * x ^ 2) =
+      16 * spectralMoment eig w 1 - 8 * spectralMoment eig w 2 := by
     unfold spectralScore spectralMoment
     rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
     apply Finset.sum_congr rfl
     intro i _
     ring
-  have hpol (i : ι) (hi : λ i ≠ 0) :
-      (7 : ℝ) - 1 ≤ 16 * λ i - 8 * (λ i) ^ 2 ∧
-        16 * λ i - 8 * (λ i) ^ 2 ≤ 7 + 1 := by
-    obtain ⟨h₁, h₂⟩ := (hλ i).resolve_left hi
+  have hpol (i : ι) (hi : eig i ≠ 0) :
+      (7 : ℝ) - 1 ≤ 16 * eig i - 8 * (eig i) ^ 2 ∧
+        16 * eig i - 8 * (eig i) ^ 2 ≤ 7 + 1 := by
+    obtain ⟨h₁, h₂⟩ := (heig i).resolve_left hi
     constructor
     · nlinarith [mul_nonneg (sub_nonneg.mpr h₁) (sub_nonneg.mpr h₂)]
-    · nlinarith [sq_nonneg (λ i - 1)]
-  have h := spectral_loss_interval λ w (fun x => 16 * x - 8 * x ^ 2) 7
+    · nlinarith [sq_nonneg (eig i - 1)]
+  have h := spectral_loss_interval eig w (fun x => 16 * x - 8 * x ^ 2) 7
     (by norm_num) hw (by norm_num) hpol
   dsimp only at h ⊢
   rw [hscore] at h
@@ -133,15 +135,15 @@ theorem quadratic_moment_loss_interval (λ w : ι → ℝ) (hw : ∀ i, 0 ≤ w 
 
 /-- Two spectral records of equal mass and equal first two moments have losses
 differing by at most one quarter of their common mass. -/
-theorem same_quadratic_moments_loss_gap_le (λ w v : ι → ℝ)
+theorem same_quadratic_moments_loss_gap_le (eig w v : ι → ℝ)
     (hw : ∀ i, 0 ≤ w i) (hv : ∀ i, 0 ≤ v i)
-    (hλ : ∀ i, λ i = 0 ∨ (1 / 2 ≤ λ i ∧ λ i ≤ 3 / 2))
+    (heig : ∀ i, eig i = 0 ∨ (1 / 2 ≤ eig i ∧ eig i ≤ 3 / 2))
     (hm : spectralMass w = spectralMass v)
-    (h₁ : spectralMoment λ w 1 = spectralMoment λ v 1)
-    (h₂ : spectralMoment λ w 2 = spectralMoment λ v 2) :
-    |spectralLoss λ w - spectralLoss λ v| ≤ spectralMass w / 4 := by
-  have ha := quadratic_moment_loss_interval λ w hw hλ
-  have hb := quadratic_moment_loss_interval λ v hv hλ
+    (h₁ : spectralMoment eig w 1 = spectralMoment eig v 1)
+    (h₂ : spectralMoment eig w 2 = spectralMoment eig v 2) :
+    |spectralLoss eig w - spectralLoss eig v| ≤ spectralMass w / 4 := by
+  have ha := quadratic_moment_loss_interval eig w hw heig
+  have hb := quadratic_moment_loss_interval eig v hv heig
   dsimp only at ha hb
   rw [← hm, ← h₁, ← h₂] at hb
   rw [abs_le]
