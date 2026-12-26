@@ -89,6 +89,7 @@ lemma separatorGlue_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : �
     simp only [Set.mem_ofPred_eq,hm,hmpos,and_true]
     by_cases he : f a = g b
     · rw [ite_eq_left he,ite_eq_left he.symm,mul_div_assoc]
+      rfl
     · rw [ite_eq_right he,ite_eq_right (Ne.symm he),mul_zero]
 
 omit [DecidableEq β] in
