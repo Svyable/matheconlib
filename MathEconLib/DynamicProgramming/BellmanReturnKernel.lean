@@ -144,6 +144,13 @@ theorem entryValue_eq_sum (U : Finset S) (β : ℝ≥0) (hβ : β < 1)
     simp only [entryKernel]
     simp_rw [mul_assoc, Finset.sum_mul, ← Finset.mul_sum]
     rw [Finset.sum_comm]
+    apply congrArg ((β : ℝ) * ·)
+    apply Finset.sum_congr rfl
+    intro x _
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro t _
+    ring
 
 theorem entryKernel_sum_le_one (U : Finset S) (β : ℝ≥0) (hβ : β < 1)
     (π : S → A) (s : S) :
@@ -158,9 +165,10 @@ theorem entryKernel_sum_le_one (U : Finset S) (β : ℝ≥0) (hβ : β < 1)
   intro u
   change (D.stopped U β (fun _ ↦ 1)).objective β (fun _ ↦ 1) u (π u) ≤ 1
   have hle : (β : ℝ) ≤ 1 := by exact_mod_cast hβ.le
-  simp only [objective, expectedContinuation, mul_one,
-    (D.stopped U β (fun _ ↦ 1)).transitionProb_sum, stopped]
-  split_ifs <;> linarith
+  unfold objective expectedContinuation
+  simp only [mul_one]
+  rw [(D.stopped U β (fun _ ↦ 1)).transitionProb_sum]
+  by_cases hu : u ∈ U <;> simp [stopped, hu] <;> linarith
 
 /-- Positive-time return to the intervention set: take the new action once,
 then follow the background policy until reaching the set. -/
@@ -204,6 +212,13 @@ theorem returnKernel_eq_continuation (U : Finset S) (β : ℝ≥0) (hβ : β < 1
   unfold returnKernel expectedContinuation
   simp_rw [mul_assoc, Finset.sum_mul, ← Finset.mul_sum]
   rw [Finset.sum_comm]
+  apply congrArg ((β : ℝ) * ·)
+  apply Finset.sum_congr rfl
+  intro x _
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro t _
+  ring
 
 /-- Exact restriction and lift for an intervention supported on U. Values
 outside U are reconstructed rather than included in the smaller solve. -/
