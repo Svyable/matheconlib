@@ -41,7 +41,9 @@ open BigOperators MathEconLib.Probability MathEconLib.GameTheory NNReal
 namespace MathEconLib.DynamicProgramming.StochasticBellman
 
 universe u
-variable {S A : Type u} [Fintype S] [DecidableEq S]
+variable {S A : Type u} [Fintype S]
+
+open scoped Classical
 
 /-- A continuation table has span at most L. -/
 def BoundedSpan (v : S → ℝ) (L : ℝ) : Prop := ∀ x y, v x - v y ≤ L
@@ -90,64 +92,61 @@ theorem expect_sub_eq_tv_mask (p q : FinDist S) (L : ℝ) :
   simp only [FinDist.expect_eq_sum, smul_eq_mul, ← Finset.sum_sub_distrib, ← sub_mul]
   apply Finset.sum_congr rfl
   intro x _
+  simp only [maskValue, decide_eq_true_eq]
   by_cases h : q.pmf x ≤ p.pmf x
-  · simp [maskValue, h, max_eq_left (sub_nonneg.mpr h)]
+  · rw [if_pos h, max_eq_left (sub_nonneg.mpr h)]
     ring
-  · simp [maskValue, h, max_eq_right (sub_nonpos.mpr (le_of_not_ge h))]
+  · rw [if_neg h, max_eq_right (sub_nonpos.mpr (le_of_not_ge h)), mul_zero, mul_zero]
 
-private abbrev PairActions (X Y : Type u) : Fin 2 → Type u :=
-  Fin.cases X (fun _ : Fin 1 => Y)
-
-private instance {X Y : Type u} [Fintype X] [Fintype Y] (i : Fin 2) :
-    Fintype (PairActions X Y i) := by
-  fin_cases i
-  · exact inferInstanceAs (Fintype X)
-  · exact inferInstanceAs (Fintype Y)
-
-private instance {X Y : Type u} [Nonempty X] [Nonempty Y] (i : Fin 2) :
-    Nonempty (PairActions X Y i) := by
-  fin_cases i
-  · exact inferInstanceAs (Nonempty X)
-  · exact inferInstanceAs (Nonempty Y)
-
+-- Both players can use the same product action type; their irrelevant coordinates
+-- have no effect on payoffs. Lift pure marginals through a chosen default.
 private def matrixGame {X Y : Type u} (f : X → Y → ℝ) :
-    StrategicGame (Fin 2) (PairActions X Y) ℝ where
-  payoff _ a := f (a 0) (a 1)
+    StrategicGame (Fin 2) (fun _ => X × Y) ℝ where
+  payoff _ a := f (a 0).1 (a 1).2
 
 private theorem matrix_expected {X Y : Type u} [Fintype X] [Fintype Y] (f : X → Y → ℝ)
-    (σ : StrategicGame.FiniteMixedStrategy (PairActions X Y)) :
+    (σ : Fin 2 → FinDist (X × Y)) :
     (matrixGame f).finiteExpectedPayoff 0 σ =
-      (σ 1).expect (fun y => (σ 0).expect (fun x => f x y)) := by
+      (σ 1).expect (fun y => (σ 0).expect (fun x => f x.1 y.2)) := by
   rw [StrategicGame.finiteExpectedPayoff_eq_sum]
   simp only [Fin.prod_univ_two, smul_eq_mul, matrixGame]
-  rw [Fintype.sum_equiv (piFinTwoEquiv (PairActions X Y)) _
-    (fun z : X × Y => σ 0 z.1 * σ 1 z.2 * f z.1 z.2) (fun _ => rfl),
-    Fintype.sum_prod_type, Finset.sum_comm]
-  simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro y _
-  apply Finset.sum_congr rfl
-  intro x _
-  ring
+  calc
+    _ = ∑ z : (X × Y) × (X × Y), σ 0 z.1 * σ 1 z.2 * f z.1.1 z.2.2 :=
+      Fintype.sum_equiv (finTwoArrowEquiv (X × Y)) _ _ (fun _ => rfl)
+    _ = _ := by
+      rw [Fintype.sum_prod_type, Finset.sum_comm]
+      simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro y _
+      apply Finset.sum_congr rfl
+      intro x _
+      ring
 
 /-- The existing finite strategic-game minimax theorem applied to a rectangular payoff table. -/
 private theorem matrix_saddle {X Y : Type u} [Fintype X] [Fintype Y] [Nonempty X] [Nonempty Y]
     (f : X → Y → ℝ) :
-    ∃ μ : FinDist X, ∃ λ : FinDist Y,
+    ∃ μ : FinDist X, ∃ nu : FinDist Y,
       (∀ μ' : FinDist X,
-        λ.expect (fun y => μ'.expect (fun x => f x y)) ≤
-          λ.expect (fun y => μ.expect (fun x => f x y))) ∧
-      (∀ λ' : FinDist Y,
-        λ.expect (fun y => μ.expect (fun x => f x y)) ≤
-          λ'.expect (fun y => μ.expect (fun x => f x y))) := by
+        nu.expect (fun y => μ'.expect (fun x => f x y)) ≤
+          nu.expect (fun y => μ.expect (fun x => f x y))) ∧
+      (∀ nu' : FinDist Y,
+        nu.expect (fun y => μ.expect (fun x => f x y)) ≤
+          nu'.expect (fun y => μ.expect (fun x => f x y))) := by
+  classical
   obtain ⟨σ, h₀, h₁⟩ := (matrixGame f).exists_saddlePoint_finiteExpectedPayoff
-  refine ⟨σ 0, σ 1, fun μ' => ?_, fun λ' => ?_⟩
-  · have h := h₀ μ'
+  let x₀ : X := Classical.choice inferInstance
+  let y₀ : Y := Classical.choice inferInstance
+  refine ⟨(σ 0).map Prod.fst, (σ 1).map Prod.snd, fun μ' => ?_, fun nu' => ?_⟩
+  · have h := h₀ (μ'.map (fun x => (x, y₀)))
     rw [matrix_expected, matrix_expected] at h
-    simpa using h
-  · have h := h₁ λ'
+    simp only [Function.update_same, Function.update_of_ne (by decide : (1 : Fin 2) ≠ 0),
+      FinDist.expect_map, Function.comp_def] at h ⊢
+    exact h
+  · have h := h₁ (nu'.map (fun y => (x₀, y)))
     rw [matrix_expected, matrix_expected] at h
-    simpa using h
+    simp only [Function.update_same, Function.update_of_ne (by decide : (0 : Fin 2) ≠ 1),
+      FinDist.expect_map, Function.comp_def] at h ⊢
+    exact h
 
 private theorem expect_comm {X Y : Type u} [Fintype X] [Fintype Y]
     (p : FinDist X) (q : FinDist Y) (f : X → Y → ℝ) :
@@ -169,10 +168,13 @@ private theorem meanMask_box (L : ℝ) (hL : 0 ≤ L) (μ : FinDist (S → Bool)
     0 ≤ meanMask L μ x ∧ meanMask L μ x ≤ L := by
   unfold meanMask
   constructor
-  · rw [← μ.expect_const (0 : ℝ)]
-    exact μ.expect_mono _ _ (fun w => by unfold maskValue; split <;> simp [hL])
-  · rw [← μ.expect_const L]
-    exact μ.expect_mono _ _ (fun w => by simp [maskValue, hL])
+  · calc
+      0 = μ.expect (fun _ => (0 : ℝ)) := (μ.expect_const 0).symm
+      _ ≤ _ := μ.expect_mono _ _ (fun w => by unfold maskValue; split <;> simp [hL])
+  · calc
+      _ ≤ μ.expect (fun _ => L) :=
+        μ.expect_mono _ _ (fun w => by unfold maskValue; split <;> simp [hL])
+      _ = L := μ.expect_const L
 
 private theorem score_meanMask (L : ℝ) (μ : FinDist (S → Bool)) (s : S) (a : A) :
     μ.expect (fun w => score M β (maskValue L w) s a) =
@@ -190,51 +192,52 @@ variable (s : S) (a : A) (B : Finset A)
 def deletionGap (hB : B.Nonempty) (v : S → ℝ) : ℝ :=
   score M β v s a - B.sup' hB (score M β v s)
 
-private def averageGap (v : S → ℝ) (λ : FinDist ↥B) : ℝ :=
-  λ.expect (fun b => gap M β v s a b.1)
+private def averageGap (v : S → ℝ) (nu : FinDist ↥B) : ℝ :=
+  nu.expect (fun b => gap M β v s a b.1)
 
 /-- The reward difference plus the discounted span times the TV discrepancy
 from a mixture of retained transition rows. -/
-def deletionTariff (L : ℝ) (λ : FinDist ↥B) : ℝ :=
-  M.reward s a - λ.expect (fun b => M.reward s b.1) +
-    (β : ℝ) * L * tv (M.row s a) (λ.finMixture (fun b => M.row s b.1))
+def deletionTariff (L : ℝ) (nu : FinDist ↥B) : ℝ :=
+  M.reward s a - nu.expect (fun b => M.reward s b.1) +
+    (β : ℝ) * L * tv (M.row s a) (nu.finMixture (fun b => M.row s b.1))
 
-private theorem averageGap_eq (v : S → ℝ) (λ : FinDist ↥B) :
-    averageGap M β s a B v λ =
-      M.reward s a - λ.expect (fun b => M.reward s b.1) +
-        (β : ℝ) * ((M.row s a).expect v - (λ.finMixture (fun b => M.row s b.1)).expect v) := by
+private theorem averageGap_eq (v : S → ℝ) (nu : FinDist ↥B) :
+    averageGap M β s a B v nu =
+      M.reward s a - nu.expect (fun b => M.reward s b.1) +
+        (β : ℝ) * ((M.row s a).expect v - (nu.finMixture (fun b => M.row s b.1)).expect v) := by
   unfold averageGap gap
-  change λ.expect ((fun _ => score M β v s a) - (fun b => score M β v s b.1)) = _
+  change nu.expect (fun b => score M β v s a - score M β v s b.1) = _
   rw [FinDist.expect_sub, FinDist.expect_const]
-  have h : λ.expect (fun b => score M β v s b.1) =
-      λ.expect (fun b => M.reward s b.1) +
-        (β : ℝ) * (λ.finMixture (fun b => M.row s b.1)).expect v := by
-    change λ.expect ((fun b => M.reward s b.1) +
+  have h : nu.expect (fun b => score M β v s b.1) =
+      nu.expect (fun b => M.reward s b.1) +
+        (β : ℝ) * (nu.finMixture (fun b => M.row s b.1)).expect v := by
+    change nu.expect ((fun b => M.reward s b.1) +
       (β : ℝ) • (fun b => (M.row s b.1).expect v)) = _
-    simp only [FinDist.expect_add, FinDist.expect_smul, FinDist.expect_finMixture, smul_eq_mul]
+    rw [FinDist.expect_add, FinDist.expect_smul, ← FinDist.expect_finMixture]
+    rfl
   rw [h]
   unfold score
   ring
 
-private theorem gap_le_average (hB : B.Nonempty) (v : S → ℝ) (λ : FinDist ↥B) :
-    deletionGap M β s a B hB v ≤ averageGap M β s a B v λ := by
+private theorem gap_le_average (hB : B.Nonempty) (v : S → ℝ) (nu : FinDist ↥B) :
+    deletionGap M β s a B hB v ≤ averageGap M β s a B v nu := by
   unfold averageGap
-  rw [← λ.expect_const (deletionGap M β s a B hB v)]
-  apply λ.expect_mono
+  rw [← nu.expect_const (deletionGap M β s a B hB v)]
+  apply nu.expect_mono
   intro b
   exact sub_le_sub_left (Finset.le_sup' (score M β v s) b.2) _
 
-private theorem average_le_tariff_box (L : ℝ) (v : S → ℝ) (λ : FinDist ↥B)
+private theorem average_le_tariff_box (L : ℝ) (v : S → ℝ) (nu : FinDist ↥B)
     (hv : ∀ x, 0 ≤ v x ∧ v x ≤ L) :
-    averageGap M β s a B v λ ≤ deletionTariff M β s a B L λ := by
+    averageGap M β s a B v nu ≤ deletionTariff M β s a B L nu := by
   rw [averageGap_eq, deletionTariff]
-  have h := expect_sub_le_tv_box (M.row s a) (λ.finMixture (fun b => M.row s b.1)) L v hv
+  have h := expect_sub_le_tv_box (M.row s a) (nu.finMixture (fun b => M.row s b.1)) L v hv
   linarith [mul_le_mul_of_nonneg_left h β.coe_nonneg]
 
-private theorem average_eq_tariff_mask (L : ℝ) (λ : FinDist ↥B) :
+private theorem average_eq_tariff_mask (L : ℝ) (nu : FinDist ↥B) :
     averageGap M β s a B (maskValue L (fun x => decide
-      ((λ.finMixture (fun b => M.row s b.1)).pmf x ≤ (M.row s a).pmf x))) λ =
-      deletionTariff M β s a B L λ := by
+      ((nu.finMixture (fun b => M.row s b.1)).pmf x ≤ (M.row s a).pmf x))) nu =
+      deletionTariff M β s a B L nu := by
   rw [averageGap_eq, expect_sub_eq_tv_mask, deletionTariff]
   ring
 
@@ -243,7 +246,7 @@ private theorem deletionGap_shift (hB : B.Nonempty) (v : S → ℝ) (c : ℝ) :
   have hs (b : A) :
       score M β (fun x => v x - c) s b = score M β v s b - (β : ℝ) * c := by
     unfold score
-    change M.reward s b + (β : ℝ) * (M.row s b).expect (v - fun _ => c) = _
+    change M.reward s b + (β : ℝ) * (M.row s b).expect (fun x => v x - c) = _
     rw [FinDist.expect_sub, FinDist.expect_const]
     ring
   unfold deletionGap
@@ -261,28 +264,28 @@ private theorem deletionGap_shift (hB : B.Nonempty) (v : S → ℝ) (c : ℝ) :
 
 /-- Every retained mixture is a valid upper certificate on tables of bounded span. -/
 theorem deletionGap_le_tariff (hB : B.Nonempty) (L : ℝ) (v : S → ℝ)
-    (hv : BoundedSpan v L) (λ : FinDist ↥B) :
-    deletionGap M β s a B hB v ≤ deletionTariff M β s a B L λ := by
+    (hv : BoundedSpan v L) (nu : FinDist ↥B) :
+    deletionGap M β s a B hB v ≤ deletionTariff M β s a B L nu := by
   obtain ⟨i, _, hi⟩ := Finset.exists_min_image Finset.univ v ⟨s, Finset.mem_univ s⟩
   let w : S → ℝ := fun x => v x - v i
   have hw (x : S) : 0 ≤ w x ∧ w x ≤ L :=
     ⟨sub_nonneg.mpr (hi x (Finset.mem_univ x)), hv x i⟩
   rw [← deletionGap_shift M β s a B hB v (v i)]
-  exact (gap_le_average M β s a B hB w λ).trans
-    (average_le_tariff_box M β s a B L w λ hw)
+  exact (gap_le_average M β s a B hB w nu).trans
+    (average_le_tariff_box M β s a B L w nu hw)
 
 /-- The minimum mixture tariff and maximum bounded-span deletion gap coincide,
 with witnesses attaining both extrema. The maximizing continuation lies in [0,L]. -/
 theorem deletionTariff_attained (hB : B.Nonempty) (L : ℝ) (hL : 0 ≤ L) :
-    ∃ λ : FinDist ↥B, ∃ v : S → ℝ,
+    ∃ nu : FinDist ↥B, ∃ v : S → ℝ,
       (∀ x, 0 ≤ v x ∧ v x ≤ L) ∧
-      deletionGap M β s a B hB v = deletionTariff M β s a B L λ ∧
+      deletionGap M β s a B hB v = deletionTariff M β s a B L nu ∧
       (∀ w, BoundedSpan w L → deletionGap M β s a B hB w ≤ deletionGap M β s a B hB v) ∧
-      ∀ λ', deletionTariff M β s a B L λ ≤ deletionTariff M β s a B L λ' := by
+      ∀ nu', deletionTariff M β s a B L nu ≤ deletionTariff M β s a B L nu' := by
   classical
   obtain ⟨b, hb⟩ := hB
   letI : Nonempty ↥B := ⟨⟨b, hb⟩⟩
-  obtain ⟨μ, λ, hmax, hmin⟩ := matrix_saddle
+  obtain ⟨μ, nu, hmax, hmin⟩ := matrix_saddle
     (fun (w : S → Bool) (j : ↥B) => gap M β (maskValue L w) s a j.1)
   let v := meanMask L μ
   have hv : ∀ x, 0 ≤ v x ∧ v x ≤ L := meanMask_box L hL μ
@@ -292,20 +295,20 @@ theorem deletionTariff_attained (hB : B.Nonempty) (L : ℝ) (hL : 0 ≤ L) :
     unfold gap
     rw [FinDist.expect_sub, score_meanMask, score_meanMask]
   have hmax' (w : S → Bool) :
-      averageGap M β s a B (maskValue L w) λ ≤ averageGap M β s a B v λ := by
+      averageGap M β s a B (maskValue L w) nu ≤ averageGap M β s a B v nu := by
     have h := hmax (FinDist.pure w)
     simp_rw [FinDist.expect_pure, hgap] at h
     exact h
-  have hmin' (j : ↥B) : averageGap M β s a B v λ ≤ gap M β v s a j.1 := by
+  have hmin' (j : ↥B) : averageGap M β s a B v nu ≤ gap M β v s a j.1 := by
     have h := hmin (FinDist.pure j)
     simp_rw [FinDist.expect_pure, hgap] at h
     exact h
-  have he : averageGap M β s a B v λ = deletionTariff M β s a B L λ := by
-    refine le_antisymm (average_le_tariff_box M β s a B L v λ hv) ?_
+  have he : averageGap M β s a B v nu = deletionTariff M β s a B L nu := by
+    refine le_antisymm (average_le_tariff_box M β s a B L v nu hv) ?_
     rw [← average_eq_tariff_mask]
     exact hmax' _
-  have hd : deletionGap M β s a B hB v = deletionTariff M β s a B L λ := by
-    refine le_antisymm (deletionGap_le_tariff M β s a B hB L v hspan λ) ?_
+  have hd : deletionGap M β s a B hB v = deletionTariff M β s a B L nu := by
+    refine le_antisymm (deletionGap_le_tariff M β s a B hB L v hspan nu) ?_
     rw [← he]
     obtain ⟨j, hj, hm⟩ := Finset.exists_max_image B (score M β v s) hB
     have hh : B.sup' hB (score M β v s) = score M β v s j :=
@@ -313,7 +316,7 @@ theorem deletionTariff_attained (hB : B.Nonempty) (L : ℝ) (hL : 0 ≤ L) :
     unfold deletionGap
     rw [hh]
     exact hmin' ⟨j, hj⟩
-  exact ⟨λ, v, hv, hd, fun w hw => (deletionGap_le_tariff M β s a B hB L w hw λ).trans_eq hd.symm,
-    fun λ' => by rw [← hd]; exact deletionGap_le_tariff M β s a B hB L v hspan λ'⟩
+  exact ⟨nu, v, hv, hd, fun w hw => (deletionGap_le_tariff M β s a B hB L w hw nu).trans_eq hd.symm,
+    fun nu' => by rw [← hd]; exact deletionGap_le_tariff M β s a B hB L v hspan nu'⟩
 
 end MathEconLib.DynamicProgramming.StochasticBellman
