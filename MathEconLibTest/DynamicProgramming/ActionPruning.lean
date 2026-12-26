@@ -42,6 +42,7 @@ theorem mixture_strictly_better :
   norm_num [deletionTariff, mixtureModel, keepMix, keepZero, keepOne, half,
     FinDist.finMixture_mixture, FinDist.finMixture_pure_left, FinDist.expect_mixture,
     FinDist.expect_pure, smul_eq_mul, tv, Fintype.sum_bool, FinDist.pure_pmf, FinDist.mixture_pmf]
+  norm_num [FinDist.mixture, FinDist.pure]
 
 /-- The better mixture certificate is tight at the zero continuation. -/
 theorem mixture_gap_attained :
@@ -54,7 +55,8 @@ theorem mixture_gap_attained :
     refine le_antisymm (Finset.sup'_le _ _ fun j hj => (hzero j hj).le) ?_
     have h := Finset.le_sup' (score mixtureModel (1 / 2) (fun _ => 0) false)
       (show 0 ∈ keep by simp [keep])
-    simpa [hzero 0 (by simp [keep])] using h
+    rw [hzero 0 (by simp [keep])] at h
+    exact h
   rw [deletionGap, hmax]
   norm_num [score, mixtureModel, FinDist.expect_const]
 
