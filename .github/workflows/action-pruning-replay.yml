@@ -1,0 +1,58 @@
+name: Bounded-span action pruning replay
+on:
+  push:
+    branches:
+      - research/hopf-action-pruning
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/ActionPruning.lean
+      - MathEconLibTest/DynamicProgramming/ActionPruning.lean
+      - .github/workflows/action-pruning-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay action pruning and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/ActionPruning.lean
+          client=MathEconLibTest/DynamicProgramming/ActionPruning.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.ActionPruning
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/DynamicProgramming/ActionPruningFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.ActionPruning/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibTest.DynamicProgramming.ActionPruning
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.ActionPruning
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.ActionPruning
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['expect_sub_le_tv_box','expect_sub_eq_tv_mask','deletionGap_le_tariff','deletionTariff_attained']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all four named endpoints audited')
+          PY
