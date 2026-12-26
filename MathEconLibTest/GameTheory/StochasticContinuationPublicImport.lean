@@ -8,7 +8,7 @@ module
 public import MathEconLib
 
 /-!
-# Two-player continuation interface
+# Finite-player continuation interface
 
 Check the four signatures through the library umbrella with state- and player-dependent actions.
 -/
@@ -19,13 +19,13 @@ open MathEconLib.Probability MathEconLib.GameTheory
 
 namespace MathEconLibTest.GameTheory.StochasticContinuationPublicImport
 
-variable {S : Type*} [Fintype S]
-variable {A : S → Fin 2 → Type*} [∀ s i, Fintype (A s i)]
+variable {I S : Type*} [Fintype I] [DecidableEq I] [Fintype S]
+variable {A : S → I → Type*} [∀ s i, Fintype (A s i)]
 variable (P : ∀ s, (∀ i, A s i) → FinDist S)
 variable (σ : ∀ s, StrategicGame.FiniteMixedStrategy (A s))
 variable (r : ∀ s, (∀ i, A s i) → ℝ)
 
-/-- The induced transition row is available for two players. -/
+/-- The induced transition row is available for an arbitrary finite player type. -/
 example (s : S) : FinDist S :=
   StrategicGame.mixedTransitionRow P σ s
 
@@ -42,8 +42,8 @@ example (s : S) (β : ℝ) (v : S → ℝ) :
         β * (StrategicGame.mixedTransitionRow P σ s).expect v :=
   StrategicGame.expect_discountedContinuation P σ r s β v
 
-/-- The strategic-game adapter applies to two players. -/
-example (s : S) (β : ℝ) (v : S → ℝ) (G : StrategicGame (Fin 2) (A s) ℝ) (i : Fin 2)
+/-- The strategic-game adapter applies to any finite player type. -/
+example (s : S) (β : ℝ) (v : S → ℝ) (G : StrategicGame I (A s) ℝ) (i : I)
     (hpay : G.payoff i = fun a ↦ r s a + β * (P s a).expect v) :
     G.finiteExpectedPayoff i (σ s) =
       (FinDist.productD (σ s)).expect (r s) +

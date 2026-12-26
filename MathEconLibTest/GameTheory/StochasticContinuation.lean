@@ -15,7 +15,8 @@ import Mathlib.Tactic.NormNum
 The active state persists when actions match and otherwise becomes exhausted.
 At action-zero probability two thirds for both players, expected reward is 13/9
 and continuation at value two has expectation 10/9. Discount one half gives total two.
-These tests do not assert equilibrium.
+These tests do not assert equilibrium. A three-player pure profile likewise selects the
+transition row at its joint action.
 -/
 
 set_option linter.privateModule false
@@ -117,6 +118,16 @@ example (a : Fin 2 → Fin 2) :
   unfold StrategicGame.finiteExpectedPayoff
   rw [FinDist.productD_pure, FinDist.expect_pure]
   simp [continuationGame]
+
+/-- Three-player transition: persist at state 0 only when all three actions agree. -/
+private noncomputable def threePlayerRows (s : Fin 2) (a : Fin 3 → Fin 2) : FinDist (Fin 2) :=
+  FinDist.pure (if s = 0 ∧ a 0 = a 1 ∧ a 1 = a 2 then 0 else 1)
+
+/-- A pure three-player profile selects the transition row at its joint action. -/
+example (s : Fin 2) (a : Fin 3 → Fin 2) :
+    StrategicGame.mixedTransitionRow (I := Fin 3) (A := fun _ _ ↦ Fin 2) threePlayerRows
+      (fun _ i ↦ FinDist.pure (a i)) s = threePlayerRows s a := by
+  rw [StrategicGame.mixedTransitionRow, FinDist.productD_pure, FinDist.finMixture_pure_left]
 
 -- Audit the dependencies of the three public bridge theorems in CI.
 #print axioms StrategicGame.expect_mixedTransitionRow
