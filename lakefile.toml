@@ -21,6 +21,13 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.36.0"
 
+# Held proof-of-concept: finite prescribed Latin-square marginals (design review pending).
+[[require]]
+name = "latinMarginals"
+git = "https://github.com/emmavine/asymptotic-combinatorics"
+rev = "1c34ac9f98e24d4dc28f9fb3ab5b3979ed467dda"
+subDir = "latin-marginals/lean"
+
 [[lean_lib]]
 name = "MathEconLib"
 
