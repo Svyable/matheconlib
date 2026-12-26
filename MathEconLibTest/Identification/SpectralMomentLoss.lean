@@ -22,18 +22,18 @@ set_option linter.privateModule false
 open MathEconLib.Identification
 open scoped BigOperators Matrix
 
-private noncomputable def spectrum : Fin 4 → ℝ := ![0, 1/2, 1, 3/2]
+private noncomputable def testSpectrum : Fin 4 → ℝ := ![0, 1/2, 1, 3/2]
 private noncomputable def energyPlus : Fin 4 → ℝ := ![0, 3/4, 0, 1/4]
 private noncomputable def energyMinus : Fin 4 → ℝ := ![1/4, 0, 3/4, 0]
 
 example :
     spectralMass energyPlus = 1 ∧ spectralMass energyMinus = 1 ∧
-      spectralMoment spectrum energyPlus 1 = 3/4 ∧
-      spectralMoment spectrum energyMinus 1 = 3/4 ∧
-      spectralMoment spectrum energyPlus 2 = 3/4 ∧
-      spectralMoment spectrum energyMinus 2 = 3/4 ∧
-      spectralLoss spectrum energyPlus = 1 ∧ spectralLoss spectrum energyMinus = 3/4 := by
-  norm_num [spectralMass, spectralMoment, spectralLoss, spectrum, energyPlus, energyMinus,
+      spectralMoment testSpectrum energyPlus 1 = 3/4 ∧
+      spectralMoment testSpectrum energyMinus 1 = 3/4 ∧
+      spectralMoment testSpectrum energyPlus 2 = 3/4 ∧
+      spectralMoment testSpectrum energyMinus 2 = 3/4 ∧
+      spectralLoss testSpectrum energyPlus = 1 ∧ spectralLoss testSpectrum energyMinus = 3/4 := by
+  norm_num [spectralMass, spectralMoment, spectralLoss, testSpectrum, energyPlus, energyMinus,
     Fin.sum_univ_succ]
 
 private noncomputable def a : ℝ := Real.sqrt (1/8)
@@ -61,11 +61,13 @@ private noncomputable def obs (s : Bool) (i : Fin 3) : ℝ :=
 
 private theorem gram_eq (i j : Fin 3) : U i ⬝ᵥ U j = gram i j := by
   fin_cases i <;> fin_cases j <;>
-    norm_num [U, gram, dotProduct, Fin.sum_univ_succ] <;> nlinarith [a_sq, b_sq]
+    norm_num [U, gram, dotProduct, Fin.sum_univ_succ]
+  all_goals nlinarith [a_sq, b_sq]
 
 private theorem obs_eq (s : Bool) (i : Fin 3) : U i ⬝ᵥ y s = obs s i := by
   cases s <;> fin_cases i <;>
-    norm_num [U, y, obs, b, dotProduct, Fin.sum_univ_succ] <;> ring
+    norm_num [U, y, obs, b, dotProduct, Fin.sum_univ_succ]
+  all_goals ring
 
 private theorem y_norm (s : Bool) : y s ⬝ᵥ y s = 1 := by
   cases s <;> norm_num [y, dotProduct, Fin.sum_univ_succ] <;> nlinarith [t_sq]
@@ -109,18 +111,20 @@ private theorem gram_fit (S : Finset (Fin 3)) (s : Bool) (i : Fin 3) (hi : i ∈
     ∑ j ∈ S, coeff S s j * (U i ⬝ᵥ U j) = U i ⬝ᵥ y s := by
   simp only [gram_eq, obs_eq]
   rw [masked_sum]
+  simp only [Fin.sum_univ_succ]
   by_cases h0 : (0 : Fin 3) ∈ S <;> by_cases h1 : (1 : Fin 3) ∈ S <;>
     by_cases h2 : (2 : Fin 3) ∈ S <;> cases s <;> fin_cases i <;>
-    simp [coeff, gram, obs, h0, h1, h2, Fin.sum_univ_succ] at hi ⊢ <;>
+    simp [coeff, gram, obs, h0, h1, h2] at hi ⊢ <;>
     ring_nf <;> norm_num [a_sq, t_sq]
 
 private theorem loss_eq (S : Finset (Fin 3)) (s : Bool) :
     ∑ i ∈ S, coeff S s i * (U i ⬝ᵥ y s) = loss S s := by
   simp only [obs_eq]
   rw [masked_sum]
+  simp only [Fin.sum_univ_succ]
   by_cases h0 : (0 : Fin 3) ∈ S <;> by_cases h1 : (1 : Fin 3) ∈ S <;>
     by_cases h2 : (2 : Fin 3) ∈ S <;> cases s <;>
-    simp [coeff, obs, loss, h0, h1, h2, Fin.sum_univ_succ] <;>
+    simp [coeff, obs, loss, h0, h1, h2] <;>
     ring_nf <;> norm_num [a_sq, t_sq]
 
 private def Attains (S : Finset (Fin 3)) (s : Bool) (F : ℝ) : Prop :=
