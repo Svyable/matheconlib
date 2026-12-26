@@ -47,6 +47,8 @@ private theorem oneState_value (r : Bool → ℝ) (π : Unit → Bool) :
   have h := congrFun ((oneState r).policyOperator_policyValue π half half_lt_one) ()
   norm_num [oneState, half, FiniteMarkovDecisionProblem.policyOperator,
     FiniteMarkovDecisionProblem.objective, FiniteMarkovDecisionProblem.expectedContinuation] at h
+  change r (π ()) + (1 / 2 : ℝ) * (oneState r).policyValue π half half_lt_one () =
+    (oneState r).policyValue π half half_lt_one () at h
   linarith only [h]
 
 /-- A baseline worth two is not optimal, but the one-state override measures

@@ -90,7 +90,7 @@ theorem one_le_singleStateResponse (β : ℝ≥0) (hβ : β < 1)
     intro u
     change 0 ≤ (if u = s then 1 else 0) +
       (β : ℝ) * D.expectedContinuation (fun _ ↦ 0) u (σ u)
-    simp [expectedContinuation] <;> split_ifs <;> norm_num
+    by_cases h : u = s <;> simp [expectedContinuation, h]
   have cont := D.expectedContinuation_mono (v := fun _ ↦ 0) (w := z) nonneg s (σ s)
   have hzero : D.expectedContinuation (fun _ ↦ 0) s (σ s) = 0 := by
     simp [expectedContinuation]
