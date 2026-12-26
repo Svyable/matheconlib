@@ -1,0 +1,52 @@
+name: Exact LATE sorted-import integration replay
+on:
+  push:
+    branches: ['verification/late-418-main-sorted-2026-12-26']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a32da0563f426b0d5b6486d8e98e962e496396cd
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source, named audits, independent replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a32da0563f426b0d5b6486d8e98e962e496396cd"
+          lib=MathEconLibExamples/Econometrics/LATE.lean
+          client=MathEconLibTest/Econometrics/LATE.lean
+          test "$(git hash-object "$lib")" = "248d58105d0fa526ca562a1b47c18619671155f8"
+          test "$(git hash-object "$client")" = "fe5ecba061aea58ef9fe1080c59806e53ab29ef2"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          bash scripts/update-imports.sh --check
+          test "$(git hash-object MathEconLibTest.lean)" = "f8c19ebd8210318f47a7de7481c3f83a55410e35"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          lake build MathEconLibTest.Econometrics.LATE
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          names="MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.instrumentIndependent_iff_probEvent_eq MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.firstStage_eq_probEvent_compliers MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.firstStage_ne_zero_iff MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.waldRatio_eq_late MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.waldRatio_eq_of_constant_effect MathEconLib.Examples.Econometrics.BinaryIVPotentialOutcomes.randomized_instrumentIndependent"
+          { echo "import MathEconLibTest.Econometrics.LATE"; for n in $names; do echo "#print axioms $n"; done; } > /tmp/LATEAudit.lean
+          lake env lean /tmp/LATEAudit.lean | tee /tmp/late-audit.log
+          NAMES="$names" python3 - <<'PY'
+          import os,re
+          text=open('/tmp/late-audit.log').read()
+          for n in os.environ['NAMES'].split():
+              m=re.search(re.escape("'"+n+"'")+" depends on axioms: \\[([^\\]]*)\\]",text)
+              if not m:
+                  if "'"+n+"' does not depend on any axioms" in text: continue
+                  raise RuntimeError('missing audit '+n)
+              if not set(map(str.strip,m.group(1).split(','))) <= {'propext','Classical.choice','Quot.sound'}: raise RuntimeError(m.group(0))
+          print('All six public endpoints audited standard-only.')
+          PY
+          lake env leanchecker -v MathEconLibExamples.Econometrics.LATE
+          lake env leanchecker -v MathEconLibTest.Econometrics.LATE
