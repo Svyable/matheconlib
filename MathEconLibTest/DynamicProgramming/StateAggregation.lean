@@ -71,7 +71,7 @@ theorem hiddenOnly_exact_aggregation : IsStateAggregation hiddenOnlyModel coarse
   refine ((score_comp_iff (M := hiddenOnlyModel) (Q := coarseStay) (q := Prod.fst)
     (β := 1) (by norm_num) s a).mp ?_).2
   intro v
-  simp [score, hiddenOnlyModel, coarseStay, Function.comp_def, FinDist.expect_map,
+  simp [score, hiddenOnlyModel, coarseStay, Function.comp_def,
     FinDist.expect_mixture, FinDist.expect_pure, smul_eq_mul] <;> ring
 
 /-- The actual two-state aggregate gives the four-state optimal value. -/
@@ -98,10 +98,8 @@ private theorem envelope_eq_max (flipped : Bool) (β : ℝ≥0) (v : Bool → �
   obtain ⟨a, _, he⟩ := attained (envelopeModel flipped) β v s
   rw [he]
   fin_cases a
-  · simpa [score, envelopeModel, FinDist.expect_pure] using
-      le_max_left ((β : ℝ) * v false) ((β : ℝ) * v true)
-  · simpa [score, envelopeModel, FinDist.expect_pure] using
-      le_max_right ((β : ℝ) * v false) ((β : ℝ) * v true)
+  · simp [score, envelopeModel, FinDist.expect_pure]
+  · simp [score, envelopeModel, FinDist.expect_pure]
   · cases flipped <;> norm_num [score, envelopeModel, FinDist.expect_pure] <;>
       linarith [le_max_left ((β : ℝ) * v false) ((β : ℝ) * v true),
         le_max_right ((β : ℝ) * v false) ((β : ℝ) * v true)]
