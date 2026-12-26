@@ -56,8 +56,7 @@ private lemma map_pmf_apply (p : FinDist α) (f : α → β) (b : β) :
 omit [DecidableEq α] in
 private lemma separator_event_mass (p : FinDist α) (f : α → γ) (c : γ) :
     p.probEvent {a | f a = c} = (p.map f).pmf c := by
-  rw [probEvent_eq_sum_filter,map_pmf_apply]
-  rfl
+  rw [probEvent_eq_sum_filter,map_pmf_apply] <;> rfl
 
 omit [DecidableEq α] in
 private lemma pmf_le_separator (p : FinDist α) (f : α → γ) (a : α) :
@@ -80,7 +79,7 @@ lemma separatorGlue_pmf (p : FinDist α) (q : FinDist β) (f : α → γ) (g : �
     split_ifs <;> simp
   · have hpos : 0 < q.probEvent {b | g b = f a} := by
       rw [hm]
-      exact lt_of_le_of_ne ((p.map f).nonneg (f a)) Ne.symm hzero
+      exact lt_of_le_of_ne ((p.map f).nonneg (f a)) (Ne.symm hzero)
     have hc : (q.conditionalOn {b | g b = f a} hpos).pmf b =
         q.condProb {b | g b = f a} b := conditionalOn_apply q _ hpos b
     rw [separatorGlue,compProd_pmf,← conditionalOn_eq_conditionalOnOrSelf q _ hpos,hc,
@@ -104,7 +103,7 @@ private lemma map_fst_mass (r : FinDist (α × β)) (a : α) :
 omit [DecidableEq α] in
 private lemma map_snd_mass (r : FinDist (α × β)) (b : β) :
     (r.map Prod.snd).pmf b = ∑ a, r.pmf (a,b) := by
-  rw [map_apply,Finset.sum_filter,Fintype.sum_prod_type,Finset.sum_comm]
+  rw [map_pmf_apply,Finset.sum_filter,Fintype.sum_prod_type,Finset.sum_comm]
   calc
     _ = ∑ y : β, if y=b then ∑ x : α, r.pmf (x,y) else 0 := by
       apply Finset.sum_congr rfl
