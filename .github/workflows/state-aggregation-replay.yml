@@ -1,0 +1,58 @@
+name: State aggregation replay
+on:
+  push:
+    branches:
+      - research/hopf-state-aggregation
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/StateAggregation.lean
+      - MathEconLibTest/DynamicProgramming/StateAggregation.lean
+      - .github/workflows/state-aggregation-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay state aggregation and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/StateAggregation.lean
+          client=MathEconLibTest/DynamicProgramming/StateAggregation.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.StateAggregation
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/DynamicProgramming/StateAggregationFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.StateAggregation/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibTest.DynamicProgramming.StateAggregation
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.StateAggregation
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.StateAggregation
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['aggregateModel_isStateAggregation','fiberCompatible','exists_isStateAggregation_iff','score_comp_iff','bellman_comp','valueFunction_comp','optimalScore_iff','hidden_zero_discount','hidden_positive_gap','hidden_no_aggregate','dominated_same_bellman','dominated_not_aggregation']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all twelve named endpoints audited')
+          PY
