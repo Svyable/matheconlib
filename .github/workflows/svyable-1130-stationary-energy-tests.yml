@@ -1,0 +1,58 @@
+name: Stationary energy review test exact replay
+on:
+  push:
+    branches: ['ci/1130-stationary-energy-tests']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 040b77ac158980f55041afaab52954fc0c691dca
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "040b77ac158980f55041afaab52954fc0c691dca"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Full root build and warning-fatal tests
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          lake build MathEconLibTest.Probability.FinDistStationaryEnergy
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/StationaryEnergy.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistStationaryEnergy.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/StationaryEnergy.lean MathEconLibTest/Probability/FinDistStationaryEnergy.lean; then exit 1; fi
+      - name: Audit endpoints and replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/StationaryEnergyAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Probability
+          #print axioms FinDist.stationary_energy
+          #print axioms FinDist.eq_on_stationary_edges_of_harmonic
+          #print axioms FinDist.poisson_increment_eq
+          #print axioms FinDist.poisson_variance_eq
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/StationaryEnergyAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==4,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.StationaryEnergy
+          lake env leanchecker --verbose MathEconLibTest.Probability.FinDistStationaryEnergy
+      - name: Native build, lint and import checks
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          lake exe mk_all --check
+          lake exe mk_all --check MathEconLibTest
