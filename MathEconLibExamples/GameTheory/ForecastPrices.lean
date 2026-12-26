@@ -22,7 +22,6 @@ The old authority cannot match their cost if the priced claim is strictly higher
 namespace MathEconLib.Examples.ForecastPrices
 
 open Finset Probability GrantInterval ForecastFunding
-open scoped Classical
 
 variable {I Ω S T : Type*} [Fintype I] [Fintype S] [Fintype T]
 variable (lo hi : I → ℝ) (v : Finset I → Ω → ℝ) (B : ℝ)
@@ -71,10 +70,9 @@ theorem savings (h : hi ∈ (program lo hi v B).feasible)
   exact ⟨_, _, ha.least, hb.least,
     worst_le_of_garbling (restrict_plan lo hi v B) K ha hb⟩
 
-variable [Fintype Ω]
-
 /-- One worst report and a matching price certificate attain the common minimum. -/
-theorem witness (h : hi ∈ (program lo hi v B).feasible) (P : Ω → FinDist S) :
+theorem witness (h : hi ∈ (program lo hi v B).feasible) (P : Ω → FinDist S)
+    [∀ s, Fintype (cell P s)] :
     ∃ (s : S) (p : Row I (cell P s) → ℝ),
       Certifies lo hi (restricted v (cell P s)) B p ∧
       IsLeast {g | Guarantees (pays lo hi v B) P g}
@@ -90,7 +88,7 @@ omit [Nonempty S] in
 /-- To justify buying a forecast, exhibit one feasible informed budget and a
 priced old report covering that budget plus the fee. The test is also necessary. -/
 theorem purchase_iff (h : hi ∈ (program lo hi v B).feasible)
-    (P : Ω → FinDist S) (Q : Ω → FinDist T) (fee : ℝ) :
+    (P : Ω → FinDist S) (Q : Ω → FinDist T) [∀ t, Fintype (cell Q t)] (fee : ℝ) :
     (∃ g, Guarantees (pays lo hi v B) P g ∧
       ∀ z, Guarantees (pays lo hi v B) Q z → g + fee ≤ z) ↔
     ∃ g, Guarantees (pays lo hi v B) P g ∧
