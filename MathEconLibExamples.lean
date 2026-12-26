@@ -33,6 +33,7 @@ public import MathEconLibExamples.DynamicProgramming.Harvest
 public import MathEconLibExamples.Econometrics.BoundedExclusion
 public import MathEconLibExamples.GameTheory.BayesCorrelated
 public import MathEconLibExamples.GameTheory.ExplicitComparisons
+public import MathEconLibExamples.GameTheory.GrantInterval
 public import MathEconLibExamples.GameTheory.RockPaperScissors
 public import MathEconLibExamples.GameTheory.RockPaperScissorsMinimax
 public import MathEconLibExamples.GameTheory.TicTacToe
