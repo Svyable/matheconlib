@@ -99,11 +99,11 @@ theorem expect_sub_eq_tv_mul_iff (p q : FinDist α) (f : α → ℝ) (l u : ℝ)
     refine ⟨fun x hx ↦ ?_, fun x hx ↦ ?_⟩
     · have hh := hcell x
       rw [show s x = (p.pmf x - q.pmf x) * (u - f x) by
-        simp only [s, if_pos (le_of_lt hx)]] at hh
+        simp only [s, ite_eq_left (le_of_lt hx)]] at hh
       exact (sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (sub_pos.mpr hx).ne')).symm
     · have hh := hcell x
       rw [show s x = (q.pmf x - p.pmf x) * (f x - l) by
-        simp only [s, if_neg (not_le_of_gt hx)]] at hh
+        simp only [s, ite_eq_right (not_le_of_gt hx)]] at hh
       exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (sub_pos.mpr hx).ne')
   · rintro ⟨hp, hq⟩
     have hcell (x : α) : s x = 0 := by
@@ -126,7 +126,7 @@ theorem exists_expect_sub_eq_tv_mul (p q : FinDist α) (l u : ℝ) (hlu : l ≤ 
   have hl (x : α) : l ≤ f x := by dsimp only [f]; split_ifs <;> first | exact hlu | rfl
   have hu (x : α) : f x ≤ u := by dsimp only [f]; split_ifs <;> first | exact hlu | rfl
   refine ⟨f, hl, hu, (expect_sub_eq_tv_mul_iff p q f l u hl hu).mpr ?_⟩
-  exact ⟨fun x h ↦ by simp only [f, if_pos (le_of_lt h)],
-    fun x h ↦ by simp only [f, if_neg (not_le_of_gt h)]⟩
+  exact ⟨fun x h ↦ by simp only [f, ite_eq_left (le_of_lt h)],
+    fun x h ↦ by simp only [f, ite_eq_right (not_le_of_gt h)]⟩
 
 end MathEconLib.Probability.FinDist
