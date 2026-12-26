@@ -1,0 +1,63 @@
+name: Spectral moment loss ambiguity exact replay
+on:
+  push:
+    branches: ['ci/spectral-moment-loss-ambiguity']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 4770af37e9fb154ee99484e01547845437207de1
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "4770af37e9fb154ee99484e01547845437207de1"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual finite controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Identification.SpectralMomentLoss
+          lake env lean -DwarningAsError=true MathEconLib/Identification/SpectralMomentLoss.lean
+          lake build MathEconLibTest.Identification.SpectralMomentLoss
+          lake env lean -DwarningAsError=true MathEconLibTest/Identification/SpectralMomentLoss.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Identification/SpectralMomentLoss.lean MathEconLibTest/Identification/SpectralMomentLoss.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/SpectralMomentLossAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Identification
+          #print axioms spectral_loss_interval
+          #print axioms quadratic_moment_loss_interval
+          #print axioms same_quadratic_moments_loss_gap_le
+          #print axioms exists_min_refit_of_gram
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/SpectralMomentLossAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==4,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Identification.SpectralMomentLoss
+          lake env leanchecker --verbose MathEconLibTest.Identification.SpectralMomentLoss
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
