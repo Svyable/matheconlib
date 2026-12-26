@@ -73,7 +73,6 @@ private theorem response_exact (feedback : Bool) (s a : Fin 3) :
       norm_num [FiniteMarkovDecisionProblem.policyOperator, FiniteMarkovDecisionProblem.objective,
         FiniteMarkovDecisionProblem.expectedContinuation, FiniteMarkovDecisionProblem.singleStatePolicy,
         FiniteMarkovDecisionProblem.replaceReward, model, baseline, destination, half, Fin.sum_univ_three, z]
-  change _ = _
   rw [FiniteMarkovDecisionProblem.singleStateResponse, ← he]
   by_cases hs : s = 2 <;> simp [z, hs]
 

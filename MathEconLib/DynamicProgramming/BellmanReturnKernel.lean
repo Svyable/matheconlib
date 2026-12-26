@@ -164,11 +164,12 @@ theorem entryKernel_sum_le_one (U : Finset S) (β : ℝ≥0) (hβ : β < 1)
     (v := fun _ ↦ 1)
   intro u
   change (D.stopped U β (fun _ ↦ 1)).objective β (fun _ ↦ 1) u (π u) ≤ 1
-  have hle : (β : ℝ) ≤ 1 := by exact_mod_cast hβ.le
   unfold objective expectedContinuation
   simp only [mul_one]
   rw [(D.stopped U β (fun _ ↦ 1)).transitionProb_sum]
-  by_cases hu : u ∈ U <;> simp [stopped, hu] <;> linarith
+  by_cases hu : u ∈ U
+  · simp [stopped, hu] <;> ring
+  · simpa [stopped, hu] using hβ.le
 
 /-- Positive-time return to the intervention set: take the new action once,
 then follow the background policy until reaching the set. -/
