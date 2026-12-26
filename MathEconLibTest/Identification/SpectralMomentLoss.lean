@@ -26,7 +26,7 @@ private noncomputable def testSpectrum : Fin 4 → ℝ := ![0, 1/2, 1, 3/2]
 private noncomputable def energyPlus : Fin 4 → ℝ := ![0, 3/4, 0, 1/4]
 private noncomputable def energyMinus : Fin 4 → ℝ := ![1/4, 0, 3/4, 0]
 
-example :
+private theorem spectral_record :
     spectralMass energyPlus = 1 ∧ spectralMass energyMinus = 1 ∧
       spectralMoment testSpectrum energyPlus 1 = 3/4 ∧
       spectralMoment testSpectrum energyMinus 1 = 3/4 ∧
@@ -35,6 +35,18 @@ example :
       spectralLoss testSpectrum energyPlus = 1 ∧ spectralLoss testSpectrum energyMinus = 3/4 := by
   norm_num [spectralMass, spectralMoment, spectralLoss, testSpectrum, energyPlus, energyMinus,
     Fin.sum_univ_succ]
+
+example : |spectralLoss testSpectrum energyPlus - spectralLoss testSpectrum energyMinus|
+    = spectralMass energyPlus / 4 := by
+  obtain ⟨hm₊, hm₋, h₁₊, h₁₋, h₂₊, h₂₋, hF₊, hF₋⟩ := spectral_record
+  have h := same_quadratic_moments_loss_gap_le testSpectrum energyPlus energyMinus
+    (by intro i; fin_cases i <;> norm_num [energyPlus])
+    (by intro i; fin_cases i <;> norm_num [energyMinus])
+    (by intro i; fin_cases i <;> norm_num [testSpectrum])
+    (hm₊.trans hm₋.symm) (h₁₊.trans h₁₋.symm) (h₂₊.trans h₂₋.symm)
+  refine le_antisymm h ?_
+  rw [hm₊, hF₊, hF₋]
+  norm_num
 
 private noncomputable def a : ℝ := Real.sqrt (1/8)
 private noncomputable def t : ℝ := Real.sqrt (3/8)
@@ -62,12 +74,10 @@ private noncomputable def obs (s : Bool) (i : Fin 3) : ℝ :=
 private theorem gram_eq (i j : Fin 3) : U i ⬝ᵥ U j = gram i j := by
   fin_cases i <;> fin_cases j <;>
     norm_num [U, gram, dotProduct, Fin.sum_univ_succ]
-  all_goals nlinarith [a_sq, b_sq]
 
 private theorem obs_eq (s : Bool) (i : Fin 3) : U i ⬝ᵥ y s = obs s i := by
   cases s <;> fin_cases i <;>
     norm_num [U, y, obs, b, dotProduct, Fin.sum_univ_succ]
-  all_goals ring
 
 private theorem y_norm (s : Bool) : y s ⬝ᵥ y s = 1 := by
   cases s <;> norm_num [y, dotProduct, Fin.sum_univ_succ] <;> nlinarith [t_sq]
@@ -115,7 +125,7 @@ private theorem gram_fit (S : Finset (Fin 3)) (s : Bool) (i : Fin 3) (hi : i ∈
   by_cases h0 : (0 : Fin 3) ∈ S <;> by_cases h1 : (1 : Fin 3) ∈ S <;>
     by_cases h2 : (2 : Fin 3) ∈ S <;> cases s <;> fin_cases i <;>
     simp [coeff, gram, obs, h0, h1, h2] at hi ⊢ <;>
-    ring_nf <;> norm_num [a_sq, t_sq]
+    ring_nf <;> norm_num [a_sq, t_sq] <;> ring
 
 private theorem loss_eq (S : Finset (Fin 3)) (s : Bool) :
     ∑ i ∈ S, coeff S s i * (U i ⬝ᵥ y s) = loss S s := by
