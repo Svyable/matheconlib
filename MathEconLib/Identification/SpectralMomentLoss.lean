@@ -130,8 +130,8 @@ theorem quadratic_moment_loss_interval (eig w : ι → ℝ) (hw : ∀ i, 0 ≤ w
     (by norm_num) hw (by norm_num) hpol
   dsimp only at h ⊢
   rw [hscore] at h
-  norm_num at h
-  convert h using 1 <;> ring
+  rw [show 2 * spectralMass w / ((7 : ℝ) + 1) = spectralMass w / 4 by ring] at h
+  simpa only [show (7 : ℝ) + 1 = 8 by norm_num, show (7 : ℝ) - 1 = 6 by norm_num] using h
 
 /-- Two spectral records of equal mass and equal first two moments have losses
 differing by at most one quarter of their common mass. -/
