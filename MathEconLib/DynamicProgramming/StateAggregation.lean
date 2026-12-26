@@ -155,6 +155,7 @@ theorem IsStateAggregation.valueFunction_comp (h : IsStateAggregation M Q q) (h�
     valueFunction M β hβ = valueFunction Q β hβ ∘ q := by
   symm
   apply (contracts M β hβ).fixedPoint_unique
+  change bellman M β (valueFunction Q β hβ ∘ q) = valueFunction Q β hβ ∘ q
   rw [h.bellman_comp β, fixed]
 
 /-- A feasible action is optimal in the fine state iff it is optimal in

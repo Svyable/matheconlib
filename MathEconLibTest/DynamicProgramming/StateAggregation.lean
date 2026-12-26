@@ -50,6 +50,35 @@ theorem hidden_no_aggregate :
   change _ = score Q (1 / 2) visibleValue false () at h₀ h₁
   linarith [hidden_positive_gap]
 
+private def hiddenOnlyModel : Model (Bool × Bool) Unit where
+  menu _ := {()}
+  available _ := by simp
+  reward s _ := visibleValue s.1
+  row s _ := FinDist.mixture (⟨1 / 10, by constructor <;> norm_num⟩ : unitInterval)
+    (FinDist.pure (s.1, !s.2)) (FinDist.pure s)
+
+private def coarseStay : Model Bool Unit where
+  menu _ := {()}
+  available _ := by simp
+  reward s _ := visibleValue s
+  row s _ := FinDist.pure s
+
+/-- If visible flip probabilities coincide at zero, hidden motion is harmless:
+the actual coarse model has one stationary visible state per fiber. -/
+theorem hiddenOnly_exact_aggregation : IsStateAggregation hiddenOnlyModel coarseStay Prod.fst := by
+  refine ⟨fun _ => rfl, fun _ _ _ => rfl, ?_⟩
+  intro s a _
+  refine ((score_comp_iff (M := hiddenOnlyModel) (Q := coarseStay) (q := Prod.fst)
+    (β := 1) (by norm_num) s a).mp ?_).2
+  intro v
+  simp [score, hiddenOnlyModel, coarseStay, Function.comp_def, FinDist.expect_map,
+    FinDist.expect_mixture, FinDist.expect_pure, smul_eq_mul] <;> ring
+
+/-- The actual two-state aggregate gives the four-state optimal value. -/
+theorem hiddenOnly_value (β : ℝ≥0) (hβ : β < 1) :
+    valueFunction hiddenOnlyModel β hβ = valueFunction coarseStay β hβ ∘ Prod.fst :=
+  hiddenOnly_exact_aggregation.valueFunction_comp β hβ
+
 private def envelopeModel (flipped : Bool) : Model Bool (Fin 3) where
   menu _ := Finset.univ
   available _ := Finset.univ_nonempty
@@ -105,5 +134,7 @@ open MathEconLibTest.StateAggregation
 #print axioms hidden_zero_discount
 #print axioms hidden_positive_gap
 #print axioms hidden_no_aggregate
+#print axioms hiddenOnly_exact_aggregation
+#print axioms hiddenOnly_value
 #print axioms dominated_same_bellman
 #print axioms dominated_not_aggregation
