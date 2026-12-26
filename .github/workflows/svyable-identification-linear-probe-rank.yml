@@ -1,0 +1,63 @@
+name: Linear probe rank and finite interior exact replay
+on:
+  push:
+    branches: ['ci/identification-linear-probe-rank']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 59d141b596f7bb25e94437f2637766b5f97325b6
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "59d141b596f7bb25e94437f2637766b5f97325b6"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual finite controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Identification.LinearCompletion
+          lake env lean -DwarningAsError=true MathEconLib/Identification/LinearCompletion.lean
+          lake build MathEconLibTest.Identification.LinearCompletion
+          lake env lean -DwarningAsError=true MathEconLibTest/Identification/LinearCompletion.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Identification/LinearCompletion.lean MathEconLibTest/Identification/LinearCompletion.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/LinearCompletionAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Identification
+          #print axioms exists_linear_probes_iff
+          #print axioms exists_identifying_probes_iff
+          #print axioms exists_opposite_finDist_of_kernel_direction
+          #print axioms isPointIdentified_finDist_iff
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/LinearCompletionAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==4,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Identification.LinearCompletion
+          lake env leanchecker --verbose MathEconLibTest.Identification.LinearCompletion
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
