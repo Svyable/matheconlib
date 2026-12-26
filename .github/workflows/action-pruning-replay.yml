@@ -47,12 +47,12 @@ jobs:
           python3 - <<'PY'
           import re
           text=open('residual-audit.log').read()
-          names=['expect_sub_le_tv_box','expect_sub_eq_tv_mask','deletionGap_le_tariff','deletionTariff_attained']
+          names=['expect_sub_le_tv_box','expect_sub_eq_tv_mask','deletionGap_le_tariff','deletionTariff_attained','pruneMenus_value_error','mixture_strictly_better','mixture_gap_attained','span_falsifier','zero_discount_row_blind']
           for n in names:
               m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
               if not m: raise RuntimeError('missing axiom audit: '+n)
               axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
               if not axioms <= {'propext','Classical.choice','Quot.sound'}:
                   raise RuntimeError((n,axioms))
-          print('PASS: all four named endpoints audited')
+          print('PASS: all nine named endpoints audited')
           PY
