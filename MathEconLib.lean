@@ -52,6 +52,7 @@ public import MathEconLib.Choice.WeakPreferences
 public import MathEconLib.ComparativeStatics
 public import MathEconLib.ComparativeStatics.MilgromShannon
 public import MathEconLib.ComparativeStatics.MinimumRecruitment
+public import MathEconLib.ComparativeStatics.NetworkResilience
 public import MathEconLib.ComparativeStatics.ThresholdCascade
 public import MathEconLib.ComparativeStatics.Topkis
 public import MathEconLib.Competition.Cap
