@@ -143,6 +143,7 @@ theorem stateMarginal_expect (x : I → ℝ) (j : J) (v : Ω → ℝ) :
 noncomputable def batchedOrderPrice (p : Ω → J → ℝ) (v : Ω → ℝ) : J → ℝ :=
   fun j ↦ e.law.expect (fun s ↦ p s j * v s)
 
+omit [Fintype I] in
 /-- Finite scenario averaging commutes with the network row action. -/
 theorem batched_vecMul (A : Matrix J J ℝ) (p : Ω → J → ℝ) (v : Ω → ℝ) :
     e.batchedOrderPrice p v ᵥ* A = e.batchedOrderPrice (fun s ↦ p s ᵥ* A) v := by
@@ -189,7 +190,7 @@ theorem orderPrice_batched (A : Matrix J J ℝ) (hR : (1 - A) * L = 1)
       change e.stateMarginal L m D x s j + (p s ᵥ* A) j = p s j at hs
       simp [hs]
     rw [he]
-    exact e.law.expect_zero
+    exact (mean e.law).map_zero
   rw [hr, zero_vecMul]
 
 end Batch
@@ -197,6 +198,8 @@ end Batch
 end MathEconLibExamples.NetworkPortfolio.Economy
 
 namespace MathEconLibExamples.NetworkPortfolio
+
+open MathEconLib.Probability MathEconLibExamples.PortfolioAllocation
 
 /-- Larger cash payoffs can reduce mean-variance welfare: equal weights on
 (0,4) and then (0,5), at unit risk aversion, give a loss of exactly 5/8. -/
