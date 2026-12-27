@@ -18,6 +18,7 @@ public import MathEconLibExamples.Choice.RetailerSubstitution
 public import MathEconLibExamples.Choice.SeasonalNutrition
 public import MathEconLibExamples.Choice.SharedMeal
 public import MathEconLibExamples.Choice.SharedMealDiet
+public import MathEconLibExamples.Choice.SharedMealRepair
 public import MathEconLibExamples.Choice.SubstituteEnvelope
 public import MathEconLibExamples.Choice.BudgetProject
 public import MathEconLibExamples.ComparativeStatics.Topkis
