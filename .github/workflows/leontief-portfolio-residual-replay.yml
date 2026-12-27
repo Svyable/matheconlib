@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 338bb3fbf7c3d3dec6ef6c0d0c604d60587e221f
+          ref: 39984abdebf25cdffe65d8adf68c0c789d64a388
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -22,9 +22,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "338bb3fbf7c3d3dec6ef6c0d0c604d60587e221f"
+          test "$(git rev-parse HEAD)" = "39984abdebf25cdffe65d8adf68c0c789d64a388"
           leaf=MathEconLibExamples/AssetPricing/LeontiefPortfolioResidual.lean
-          test "$(git hash-object "$leaf")" = "efc0f03952257c3a709b301cf382257262869dc8"
+          test "$(git hash-object "$leaf")" = "38b6c2e1d9321efa81e9610cfb7c5b911282605d"
           test "$(git hash-object MathEconLibExamples/AssetPricing/LeontiefPortfolio.lean)" = "b53d435b6b9dbad3c0e9e534846aa28a0636489a"
           test "$(git hash-object MathEconLibExamples.lean)" = "5fc45b8d113990791d220aec8aea78499b81478b"
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$leaf"; then exit 1; fi
