@@ -174,6 +174,7 @@ theorem individual_to_aggregate (A : Matrix K F ℝ) (r : I → K → ℝ)
 /-- The common purchase plan allocated according to the specified shares. -/
 def allocate (share : I → ℝ) (x : F → ℝ) (a : I × F) : ℝ := share a.1 * x a.2
 
+omit [Fintype F] in
 /-- Normalized shares preserve the physical aggregate stock. -/
 theorem allocate_aggregate (share : I → ℝ) (x : F → ℝ)
     (hsum : (∑ i, share i) = 1) : aggregateBasket (allocate share x) = x := by
@@ -236,13 +237,15 @@ private theorem individual_feasible_iff [DecidableEq I] [DecidableEq F] (A : Mat
   simp only [FiniteLP.Feasible, IndividualAdequate, Sum.forall, requirement_row,
     stock_row, Sum.elim_inl, Sum.elim_inr, neg_le_neg_iff, Prod.forall]
 
+omit [Fintype K] in
 /-- The individualized least bill is attained by the existing finite LP
 theorem, with no assumed allocation optimality or extra stock duplication. -/
-theorem individual_attains (A : Matrix K F ℝ) (r : I → K → ℝ) (u c : F → ℝ)
+theorem individual_attains [Finite K] (A : Matrix K F ℝ) (r : I → K → ℝ) (u c : F → ℝ)
     (hc : ∀ f, 0 ≤ c f) {v : I × F → ℝ} (hv : IndividualAdequate A r u v) :
     ∃ y, IndividualAdequate A r u y ∧
       ∀ z, IndividualAdequate A r u z → individualCost c y ≤ individualCost c z := by
   classical
+  letI := Fintype.ofFinite K
   obtain ⟨y, p, hy, hp, he⟩ := FiniteLP.strong
     (c := -(fun a : I × F => c a.2))
     ((individual_feasible_iff A r u v).mpr hv) ⟨0, by
@@ -269,10 +272,11 @@ section Premium
 
 variable [Fintype I] [Nonempty I] [Fintype K]
 
+omit [Fintype K] in
 /-- Both common and individualized least bills attain under feasible common
 stocks and nonnegative delivered costs. Their difference is nonnegative and
 is the exact cash premium for access, not an assumption about equal allocations. -/
-theorem attained_common_premium (A : Matrix K F ℝ) (share : I → ℝ)
+theorem attained_common_premium [Finite K] (A : Matrix K F ℝ) (share : I → ℝ)
     (r : I → K → ℝ) (u c : F → ℝ) (hs : ∀ i, 0 < share i)
     (hsum : (∑ i, share i) = 1) (hc : ∀ f, 0 ≤ c f)
     (hne : (commonMenu A share r u).Nonempty) :
@@ -285,6 +289,7 @@ theorem attained_common_premium (A : Matrix K F ℝ) (share : I → ℝ)
         Access (commonMenu A share r u) (dotProduct c)
           (cash + (dotProduct c x - individualCost c y)) grant ↔
         Access {v | IndividualAdequate A r u v} (individualCost c) cash grant := by
+  letI := Fintype.ofFinite K
   obtain ⟨x, _, _, hx, _, hmin⟩ := common_attains A share r u c hs hc hne
   obtain ⟨hv, hb⟩ := common_to_individual A share r u c x (fun i => (hs i).le) hsum hx
   obtain ⟨y, hy, hmin'⟩ := individual_attains A r u c hc hv
@@ -357,7 +362,9 @@ theorem separate_individual_bill :
   have hf : IndividualAdequate separateYield complementaryNeed (fun _ => 2) separateAllocation :=
     ⟨h.1, h.2.1, fun f => (h.2.2 f).trans (by norm_num)⟩
   refine ⟨⟨separateAllocation, hf, ?_⟩, ?_⟩
-  · norm_num [individualCost, dotProduct, separateAllocation, Fintype.sum_prod_type]
+  · simp only [individualCost, dotProduct, Fintype.sum_prod_type, Fintype.sum_bool,
+      separateAllocation]
+    norm_num
   · rintro _ ⟨v, hv, rfl⟩
     have hb := aggregate_bound separateYield complementaryNeed _ _ _ _ _ v
       separate_aggregate_match hv
@@ -374,7 +381,7 @@ theorem separate_common_bill :
   · rintro _ ⟨x, hx, rfl⟩
     have h := separate_common_match.optimal.1 x ((commonMenu_iff _ _ _ _ _ hs).mp hx)
     norm_num [dotProduct] at h
-    exact h
+    simpa [dotProduct] using h
 
 /-- The old aggregate nutrient support prices exactly certify the two-unit
 common-meal premium in this instance, with unchanged stocks. -/
