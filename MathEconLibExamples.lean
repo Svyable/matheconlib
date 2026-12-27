@@ -14,6 +14,7 @@ public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
 public import MathEconLibExamples.Choice.DietPrices
 public import MathEconLibExamples.Choice.EquitableReserve
 public import MathEconLibExamples.Choice.NoHarmReserve
+public import MathEconLibExamples.Choice.NoHarmService
 public import MathEconLibExamples.Choice.Optimality
 public import MathEconLibExamples.Choice.RegionalReserve
 public import MathEconLibExamples.Choice.RetailerSubstitution
