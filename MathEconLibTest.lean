@@ -88,6 +88,7 @@ import MathEconLibTest.GameTheory.MixedDeviationIntegrability
 import MathEconLibTest.GameTheory.OrderedPayoffs
 import MathEconLibTest.GameTheory.PointwiseInterim
 import MathEconLibTest.GameTheory.PointwiseInterimNonintegrability
+import MathEconLibTest.GameTheory.ReferralOccupation
 import MathEconLibTest.GameTheory.RockPaperScissors
 import MathEconLibTest.GameTheory.StateOutcomeEvaluation
 import MathEconLibTest.GameTheory.Stochastic.Machine
