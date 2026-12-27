@@ -366,4 +366,31 @@ theorem binary_ball {u o r t : ℝ} (hu : 0 ≤ u) (ho : 0 ≤ o) (hr : 0 ≤ r)
   simp only [max_def, min_def]
   split_ifs <;> linarith
 
+/-- One deterministic map need not suffice. Starting from certain zero demand,
+a radius of 3/4 permits positive regret but cannot move the entire atom. -/
+theorem splitting_required :
+    let w := fun _ : Fin 2 ↦ (1 : ℝ)
+    let p := binary 1 zero_le_one le_rfl
+    worst p 1 w 1 1 0 (3/4) = 1/2 ∧
+      ∀ f : Fin 2 → Fin 2, wasserstein p (p.map f) w ≤ 3/4 →
+        ∀ y, risk (p.map f) 1 w 1 1 0 ≤ risk (p.map f) 1 w 1 1 y := by
+  intro w p
+  obtain ⟨q, _, _, h, _⟩ := binary_ball (u := 1) (o := 1) (r := 3/4)
+    zero_le_one zero_le_one (by norm_num) zero_le_one (le_refl 1)
+  constructor
+  · norm_num at h
+    exact h
+  intro f hf y
+  have hp (i : Fin 2) : p i = if i = 0 then 1 else 1 - 1 := rfl
+  have hz : f 0 = 0 := by
+    by_contra hn
+    rw [wasserstein, quantile_lineCost] at hf
+    norm_num [belowMass, w, map_apply, sum_filter, Fin.sum_univ_two, hp, hn] at hf
+  unfold risk
+  rw [expect_map, expect_map]
+  simp only [FinDist.expect, smul_eq_mul, pmf_eq_coe, Fin.sum_univ_two, hp, Function.comp_apply,
+    hz, demand, w]
+  norm_num [loss]
+  exact add_nonneg (le_max_right _ _) (le_max_right _ _)
+
 end MathEconLib.Examples.InventoryTransport
