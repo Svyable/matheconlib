@@ -1,0 +1,55 @@
+name: Coupled Leontief focused audit
+on:
+  push:
+    branches: [audit/leontief-coupled-feedback]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: cb81017998822c44c6a5f136b63081c4b15cf4c9
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "cb81017998822c44c6a5f136b63081c4b15cf4c9"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean
+          lake --wfail build +MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
+          #print axioms MathEconLibExamples.Leontief.feedbackGain_nonneg
+          #print axioms MathEconLibExamples.Leontief.feedback_update_nonneg
+          #print axioms MathEconLibExamples.Leontief.feedback_lift
+          #print axioms MathEconLibExamples.Leontief.feedback_productive_iff
+          #print axioms MathEconLibExamples.Leontief.feedback_output
+          #print axioms MathEconLibExamples.Leontief.feedback_inverse
+          #print axioms MathEconLibExamples.Leontief.separate_shocks_not_joint
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLibExamples.Leontief.feedbackGain_nonneg MathEconLibExamples.Leontief.feedback_update_nonneg MathEconLibExamples.Leontief.feedback_lift MathEconLibExamples.Leontief.feedback_productive_iff MathEconLibExamples.Leontief.feedback_output MathEconLibExamples.Leontief.feedback_inverse MathEconLibExamples.Leontief.separate_shocks_not_joint".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
