@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ea4856a5f92ae3f444e04973b7b41a141a304506
+          ref: e514b209e931dbba8e79f2ad016eebec4081543d
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ea4856a5f92ae3f444e04973b7b41a141a304506"
+          test "$(git rev-parse HEAD)" = "e514b209e931dbba8e79f2ad016eebec4081543d"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean
           lake --wfail build +MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
           lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean
