@@ -101,7 +101,7 @@ theorem nominal_score (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
   apply Finset.sum_congr rfl
   intro i _
   rw [binaryLaw_pmf, growerPrior_pmf, symmetricForecast_pmf]
-  cases i <;> (simp; ring)
+  cases i <;> norm_num
 
 private theorem no_both {g : ℝ} (hg : g < 1) {a : Bool → ℝ} (ha : Feasible g a) :
     ¬ (Success false a ∧ Success true a) := by
