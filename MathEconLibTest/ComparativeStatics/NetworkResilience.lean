@@ -66,7 +66,8 @@ example : ∀ g : Finset (Fin 4), Resistant market g →
 example :
     minimumTargetCost market protectionPrice {2} ∅ =
       (({0, 1, 2} : Finset (Fin 4)).image fun i =>
-        protectionPrice i + minimumTargetCost market protectionPrice {2} (insert i ∅)).min' (by decide) := by
+        protectionPrice i + minimumTargetCost market protectionPrice {2} (insert i ∅)).min'
+        (by decide) := by
   exact minimumTargetCost_eq_min_protect market protectionPrice market_mono
     (by decide) (by unfold Resistant; decide) (by decide) (by decide)
 
@@ -80,15 +81,15 @@ example :
       recoveredCritical ({0} ∪ {1}) + recoveredCritical ({0} ∩ {1}) := by decide
 
 private def mutualLinks (i j : Fin 2) : ℕ := if i = j then 0 else 1
-private def mutual := threshold mutualLinks (fun _ => (1 : ℕ))
+private def mutualMarket := threshold mutualLinks (fun _ => (1 : ℕ))
 
 private def forwardFailures (willing : Finset (Fin 2) → Finset (Fin 2)) : ℕ → Finset (Fin 2)
   | 0 => ∅
   | n + 1 => forwardFailures willing n ∪ (willing (forwardFailures willing n)ᶜ)ᶜ
 
 -- From fully healthy each firm supports the other. From fully failed neither boots.
-example : forwardFailures mutual 2 = ∅ := by decide
-example : persistentDisruption mutual ∅ = univ := by decide
+example : forwardFailures mutualMarket 2 = ∅ := by decide
+example : persistentDisruption mutualMarket ∅ = univ := by decide
 
 private def weakTie := threshold (fun _ _ : Fin 1 => (0 : ℕ)) (fun _ => 0)
 private def strictTie (s : Finset (Fin 1)) : Finset (Fin 1) :=
