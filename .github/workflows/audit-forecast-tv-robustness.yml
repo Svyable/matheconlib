@@ -1,0 +1,67 @@
+name: Forecast TV robustness focused audit
+on:
+  push:
+    branches: [audit/forecast-tv-robustness]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 7b367a346909f6b0f4f9dad66bae293e904d482c
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7b367a346909f6b0f4f9dad66bae293e904d482c"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/GameTheory/ForecastFundingRobustness.lean
+          test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = "af527c499c2d5de0aa0013b6b644493583fd2f5a"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Probability/FinDist/DecisionRobustness.lean
+          lake --wfail build +MathEconLib.Probability.FinDist.DecisionRobustness +MathEconLibExamples.GameTheory.ForecastFundingRobustness
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/DecisionRobustness.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/GameTheory/ForecastFundingRobustness.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Probability.FinDist.DecisionRobustness
+          import MathEconLibExamples.GameTheory.ForecastFundingRobustness
+          #print axioms MathEconLib.Probability.FinDist.abs_optimal_expect_sub_le_tv
+          #print axioms MathEconLib.Probability.FinDist.expect_regret_le_two_tv
+          #print axioms MathEconLib.Probability.FinDist.expect_ge_of_tv_margin
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.jointForecast_pmf
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.policyIndicator_unit
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.deterministicSuccess_eq_expect
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.optimalSuccess_abs_sub_le_tv
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.nominal_regret_le_two_tv
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.nominal_policy_safe
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.Sharp.balanced_marginals
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.Sharp.balanced_tv
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.Sharp.guess_payoffs
+          #print axioms MathEconLib.Examples.ForecastFunding.Chance.Sharp.sharp_bounds
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Probability.FinDist.abs_optimal_expect_sub_le_tv MathEconLib.Probability.FinDist.expect_regret_le_two_tv MathEconLib.Probability.FinDist.expect_ge_of_tv_margin MathEconLib.Examples.ForecastFunding.Chance.jointForecast_pmf MathEconLib.Examples.ForecastFunding.Chance.policyIndicator_unit MathEconLib.Examples.ForecastFunding.Chance.deterministicSuccess_eq_expect MathEconLib.Examples.ForecastFunding.Chance.optimalSuccess_abs_sub_le_tv MathEconLib.Examples.ForecastFunding.Chance.nominal_regret_le_two_tv MathEconLib.Examples.ForecastFunding.Chance.nominal_policy_safe MathEconLib.Examples.ForecastFunding.Chance.Sharp.balanced_marginals MathEconLib.Examples.ForecastFunding.Chance.Sharp.balanced_tv MathEconLib.Examples.ForecastFunding.Chance.Sharp.guess_payoffs MathEconLib.Examples.ForecastFunding.Chance.Sharp.sharp_bounds".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.DecisionRobustness
+          lake env leanchecker --fresh MathEconLibExamples.GameTheory.ForecastFundingRobustness
