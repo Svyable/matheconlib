@@ -245,7 +245,7 @@ theorem individual_attains [Finite K] (A : Matrix K F ℝ) (r : I → K → ℝ)
     ∃ y, IndividualAdequate A r u y ∧
       ∀ z, IndividualAdequate A r u z → individualCost c y ≤ individualCost c z := by
   classical
-  letI := Fintype.ofFinite K
+  let := Fintype.ofFinite K
   obtain ⟨y, p, hy, hp, he⟩ := FiniteLP.strong
     (c := -(fun a : I × F => c a.2))
     ((individual_feasible_iff A r u v).mpr hv) ⟨0, by
@@ -289,7 +289,7 @@ theorem attained_common_premium [Finite K] (A : Matrix K F ℝ) (share : I → �
         Access (commonMenu A share r u) (dotProduct c)
           (cash + (dotProduct c x - individualCost c y)) grant ↔
         Access {v | IndividualAdequate A r u v} (individualCost c) cash grant := by
-  letI := Fintype.ofFinite K
+  let := Fintype.ofFinite K
   obtain ⟨x, _, _, hx, _, hmin⟩ := common_attains A share r u c hs hc hne
   obtain ⟨hv, hb⟩ := common_to_individual A share r u c x (fun i => (hs i).le) hsum hx
   obtain ⟨y, hy, hmin'⟩ := individual_attains A r u c hc hv
