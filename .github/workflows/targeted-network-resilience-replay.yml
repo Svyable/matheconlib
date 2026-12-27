@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7c6998079f766fb39fc6746f021c3cdb45dd5961
+          ref: c1804087a56666b7d2ff582a809d5ae6bf293bed
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -22,10 +22,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "7c6998079f766fb39fc6746f021c3cdb45dd5961"
+          test "$(git rev-parse HEAD)" = "c1804087a56666b7d2ff582a809d5ae6bf293bed"
           lib=MathEconLib/ComparativeStatics/NetworkResilience.lean
           client=MathEconLibTest/ComparativeStatics/NetworkResilience.lean
-          test "$(git hash-object "$lib")" = "6c5ba97ceaa05d98102a7d96600501d8cf3279bb"
+          test "$(git hash-object "$lib")" = "12d2708dec6d9a48525b3f60bedb4d2d2623b291"
           test "$(git hash-object "$client")" = "b5641118e8f36c89f96d5f7e24b02eb1839e45ad"
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
           bash scripts/update-imports.sh --check

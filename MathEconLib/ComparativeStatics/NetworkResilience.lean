@@ -33,56 +33,56 @@ variable {ι : Type*} [DecidableEq ι] [Fintype ι]
 
 /-- Descending failed groups after simultaneous recovery rounds.
 All unprotected firms start failed; already recovered firms stay operational. -/
-def failedGroups (protected : Finset ι) : ℕ → Finset ι
-  | 0 => protectedᶜ
-  | n + 1 => failedGroups protected n \ willing (failedGroups protected n)ᶜ
+def failedGroups (protection : Finset ι) : ℕ → Finset ι
+  | 0 => protectionᶜ
+  | n + 1 => failedGroups protection n \ willing (failedGroups protection n)ᶜ
 
 /-- The failed group can only decrease in a recovery round. -/
-theorem failedGroups_step_subset (protected : Finset ι) (n : ℕ) :
-    failedGroups willing protected (n+1) ⊆ failedGroups willing protected n := by
+theorem failedGroups_step_subset (protection : Finset ι) (n : ℕ) :
+    failedGroups willing protection (n+1) ⊆ failedGroups willing protection n := by
   rw [failedGroups]
   exact sdiff_subset
 
 /-- Exact round-by-round complement of the existing adoption process. -/
-theorem failedGroups_eq_compl_users (protected : Finset ι) (n : ℕ) :
-    failedGroups willing protected n = (users willing protected n)ᶜ := by
+theorem failedGroups_eq_compl_users (protection : Finset ι) (n : ℕ) :
+    failedGroups willing protection n = (users willing protection n)ᶜ := by
   induction n with
   | zero => rfl
   | succ n ih =>
     simp [failedGroups, users, ih, compl_union, sdiff_eq_inter_compl]
 
 /-- Failed firms remaining after the finite recovery schedule. -/
-def persistentDisruption (protected : Finset ι) : Finset ι :=
-  failedGroups willing protected (Fintype.card ι - protected.card)
+def persistentDisruption (protection : Finset ι) : Finset ι :=
+  failedGroups willing protection (Fintype.card ι - protection.card)
 
 /-- The final failed group is the complement of the existing adoption outcome. -/
-theorem persistentDisruption_eq_compl_outcome (protected : Finset ι) :
-    persistentDisruption willing protected = (outcome willing protected)ᶜ := by
-  exact failedGroups_eq_compl_users willing protected _
+theorem persistentDisruption_eq_compl_outcome (protection : Finset ι) :
+    persistentDisruption willing protection = (outcome willing protection)ᶜ := by
+  exact failedGroups_eq_compl_users willing protection _
 
 /-- The final failed group is the greatest resistant group missed by protection. -/
-theorem greatest_persistentDisruption (hm : Monotone willing) (protected : Finset ι) :
-    IsGreatest {g : Finset ι | Disjoint protected g ∧ Resistant willing g}
-      (persistentDisruption willing protected) := by
+theorem greatest_persistentDisruption (hm : Monotone willing) (protection : Finset ι) :
+    IsGreatest {g : Finset ι | Disjoint protection g ∧ Resistant willing g}
+      (persistentDisruption willing protection) := by
   rw [persistentDisruption_eq_compl_outcome]
-  exact greatest_holdouts willing hm protected
+  exact greatest_holdouts willing hm protection
 
 /-- A critical set is safe exactly when no critical firm remains failed. -/
-def criticalSafe (target protected : Finset ι) : Prop :=
-  Disjoint target (persistentDisruption willing protected)
+def criticalSafe (target protection : Finset ι) : Prop :=
+  Disjoint target (persistentDisruption willing protection)
 
 /-- Safety of the target is equivalent to full recovery of its members. -/
-theorem criticalSafe_iff_subset (target protected : Finset ι) :
-    criticalSafe willing target protected ↔ target ⊆ outcome willing protected := by
+theorem criticalSafe_iff_subset (target protection : Finset ι) :
+    criticalSafe willing target protection ↔ target ⊆ outcome willing protection := by
   rw [criticalSafe, persistentDisruption_eq_compl_outcome,
     ← subset_compl_iff_disjoint_right, compl_compl]
 
 /-- A targeted intervention need hit only resistant groups meeting the target.
 Non-disjointness entails that such a group is nonempty. -/
-theorem criticalSafe_iff_hits (hm : Monotone willing) (target protected : Finset ι) :
-    criticalSafe willing target protected ↔
-      ∀ g : Finset ι, Resistant willing g → ¬ Disjoint target g → ¬ Disjoint protected g := by
-  have best := greatest_persistentDisruption willing hm protected
+theorem criticalSafe_iff_hits (hm : Monotone willing) (target protection : Finset ι) :
+    criticalSafe willing target protection ↔
+      ∀ g : Finset ι, Resistant willing g → ¬ Disjoint target g → ¬ Disjoint protection g := by
+  have best := greatest_persistentDisruption willing hm protection
   unfold criticalSafe
   constructor
   · intro hs g hr hg hp
@@ -94,9 +94,9 @@ theorem criticalSafe_iff_hits (hm : Monotone willing) (target protected : Finset
 break-even adoption rule. -/
 theorem criticalSafe_threshold_iff {R : Type*} [AddCommMonoid R] [LinearOrder R]
     [AddLeftMono R] (benefit : ι → ι → R) (cost : ι → R)
-    (hb : ∀ i j, 0 ≤ benefit i j) (target protected : Finset ι) :
-    criticalSafe (threshold benefit cost) target protected ↔
-      ∀ g : Finset ι, ¬ Disjoint target g → Disjoint protected g →
+    (hb : ∀ i j, 0 ≤ benefit i j) (target protection : Finset ι) :
+    criticalSafe (threshold benefit cost) target protection ↔
+      ∀ g : Finset ι, ¬ Disjoint target g → Disjoint protection g →
         ∃ i ∈ g, cost i ≤ ∑ j ∈ gᶜ, benefit i j := by
   rw [criticalSafe_iff_hits _ (threshold_mono benefit cost hb)]
   constructor
