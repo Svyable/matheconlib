@@ -43,6 +43,8 @@ import MathEconLibTest.DynamicProgramming.AverageReward
 import MathEconLibTest.DynamicProgramming.AverageRewardPublicImport
 import MathEconLibTest.DynamicProgramming.Bellman
 import MathEconLibTest.DynamicProgramming.StochasticBellman
+import MathEconLibTest.DynamicProgramming.VanishingDiscount
+import MathEconLibTest.DynamicProgramming.VanishingDiscountPublicImport
 import MathEconLibTest.Econometrics.BoundedExclusion
 import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
