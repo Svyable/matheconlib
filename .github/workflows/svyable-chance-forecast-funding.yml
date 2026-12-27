@@ -1,0 +1,86 @@
+name: Chance forecast funding exact proof
+on:
+  push:
+    branches: ['ci/chance-forecast-funding']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 7c151cf0bd7b20ef6ca621c84559b9d696775f1c
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "7c151cf0bd7b20ef6ca621c84559b9d696775f1c"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLibExamples.GameTheory.ChanceForecastFunding
+          lake env lean -DwarningAsError=true MathEconLibExamples/GameTheory/ChanceForecastFunding.lean
+          lake build MathEconLibTest.GameTheory.ChanceForecastFunding
+          lake env lean -DwarningAsError=true MathEconLibTest/GameTheory/ChanceForecastFunding.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLibExamples/GameTheory/ChanceForecastFunding.lean MathEconLibTest/GameTheory/ChanceForecastFunding.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.ForecastFunding.Chance
+          #print axioms sum_reportMass
+          #print axioms score_le_reportMass
+          #print axioms deterministic_le_optimal
+          #print axioms exists_deterministic_optimal
+          #print axioms randomized_le_optimal
+          #print axioms exists_randomized_optimal
+          #print axioms optimal_le_one
+          #print axioms optimal_mono_menu
+          #print axioms score_garbling
+          #print axioms optimal_garbling_le
+          #print axioms chance_iff
+          #print axioms score_eq_mass_iff
+          #print axioms optimal_eq_one_iff_guarantees
+          #print axioms exists_least_finite_grant
+          #print axioms GrowerChance.covers_iff
+          #print axioms GrowerChance.growerPrior_pmf
+          #print axioms GrowerChance.symmetricForecast_pmf
+          #print axioms GrowerChance.binary_score
+          #print axioms GrowerChance.score_le_fixed_grant
+          #print axioms GrowerChance.target_feasible
+          #print axioms GrowerChance.target_score_eq
+          #print axioms GrowerChance.deterministic_le_best
+          #print axioms GrowerChance.target_best
+          #print axioms GrowerChance.randomized_le_best
+          #print axioms GrowerChance.grower_chance_iff
+          #print axioms GrowerChance.minimum_grant
+          #print axioms GrowerChance.zero_risk_iff_guarantees
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==27,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLibExamples.GameTheory.ChanceForecastFunding
+          lake env leanchecker --verbose MathEconLibTest.GameTheory.ChanceForecastFunding
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
