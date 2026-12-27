@@ -127,7 +127,7 @@ theorem le_valueFunction_of_le_bellman (β : ℝ≥0) (hβ : β < 1) {u : S → 
 
 /-- Applying the discounted operator to an average-reward bias produces a
 residual of size at most `(1 - β)` times the bias range. No mixing is used. -/
-theorem bellman_bias_bounds [Nonempty S] (β : ℝ≥0) (hβ : (β : ℝ) ≤ 1)
+theorem bellman_bias_bounds (β : ℝ≥0) (hβ : (β : ℝ) ≤ 1)
     (w : S → ℝ) (g l u : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hl : ∀ i, l ≤ w i) (hu : ∀ i, w i ≤ u) (s : S) :
     w s + g - (1 - (β : ℝ)) * u ≤ bellman M β w s ∧
@@ -161,7 +161,7 @@ theorem bellman_bias_bounds [Nonempty S] (β : ℝ≥0) (hβ : (β : ℝ) ≤ 1)
 /-- **Uniform gain approximation.** If `w` solves the average-reward equation
 and `l ≤ w ≤ u`, then `|(1 - β) V_β(s) - g| ≤ (1 - β) (u - l)`. Mixing is not
 required. -/
-theorem discounted_gain_approx [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
+theorem discounted_gain_approx (β : ℝ≥0) (hβ : β < 1)
     (w : S → ℝ) (g l u : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hl : ∀ i, l ≤ w i) (hu : ∀ i, w i ≤ u) (s : S) :
     |(1 - (β : ℝ)) * valueFunction M β hβ s - g| ≤ (1 - (β : ℝ)) * (u - l) := by
@@ -219,7 +219,7 @@ theorem discounted_gain_approx [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
     linarith only [hupper, this]
 
 /-- The same bound written with a span hypothesis. -/
-theorem discounted_gain_approx_span [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
+theorem discounted_gain_approx_span (β : ℝ≥0) (hβ : β < 1)
     (w : S → ℝ) (g D : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hD : ∀ i j, w i - w j ≤ D) (s : S) :
     |(1 - (β : ℝ)) * valueFunction M β hβ s - g| ≤ (1 - (β : ℝ)) * D := by
@@ -235,15 +235,14 @@ theorem discounted_gain_approx_span [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
   exact this.trans (mul_le_mul_of_nonneg_left hspan hβ0)
 
 /-- Normalized discounted values converge to the gain as `β → 1⁻`. -/
-theorem discounted_gain_tendsto [Nonempty S] (w : S → ℝ) (g D : ℝ)
+theorem discounted_gain_tendsto (w : S → ℝ) (g D : ℝ)
     (sol : ∀ i, bellman M 1 w i = w i + g) (hD : ∀ i j, w i - w j ≤ D)
     (s : S) :
     Tendsto (fun β : ℝ≥0 =>
         if hβ : β < 1 then (1 - (β : ℝ)) * valueFunction M β hβ s else g)
       (𝓝[<] 1) (𝓝 g) := by
   have hDnn : 0 ≤ D := by
-    obtain ⟨i⟩ := ‹Nonempty S›
-    linarith only [hD i i]
+    linarith only [hD s s]
   have hD1 : 0 < D + 1 := by linarith
   refine Metric.tendsto_nhds.2 fun ε hε => ?_
   let δ : ℝ := min 1 (ε / (D + 1))
@@ -397,7 +396,7 @@ theorem discounted_bias_approx {k : ℝ} (hk : 0 ≤ k) (mix : RowBound M k)
   dsimp only [err]
 
 /-- Uniform convergence of normalized discounted bias as `β → 1⁻`. -/
-theorem discounted_bias_tendsto [Nonempty S] {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1)
+theorem discounted_bias_tendsto {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1)
     (mix : RowBound M k) (w : S → ℝ) (g D : ℝ)
     (sol : ∀ i, bellman M 1 w i = w i + g) (hD : ∀ i j, w i - w j ≤ D)
     (s o : S) :

@@ -40,26 +40,26 @@ example (β : ℝ≥0) (hβ : β < 1) {u : S → ℝ}
     u s ≤ valueFunction M β hβ s :=
   le_valueFunction_of_le_bellman M β hβ h s
 
-example [Nonempty S] (β : ℝ≥0) (hβ : (β : ℝ) ≤ 1)
+example (β : ℝ≥0) (hβ : (β : ℝ) ≤ 1)
     (w : S → ℝ) (g l u : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hl : ∀ i, l ≤ w i) (hu : ∀ i, w i ≤ u) (s : S) :
     w s + g - (1 - (β : ℝ)) * u ≤ bellman M β w s ∧
       bellman M β w s ≤ w s + g - (1 - (β : ℝ)) * l :=
   bellman_bias_bounds M β hβ w g l u sol hl hu s
 
-example [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
+example (β : ℝ≥0) (hβ : β < 1)
     (w : S → ℝ) (g l u : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hl : ∀ i, l ≤ w i) (hu : ∀ i, w i ≤ u) (s : S) :
     |(1 - (β : ℝ)) * valueFunction M β hβ s - g| ≤ (1 - (β : ℝ)) * (u - l) :=
   discounted_gain_approx M β hβ w g l u sol hl hu s
 
-example [Nonempty S] (β : ℝ≥0) (hβ : β < 1)
+example (β : ℝ≥0) (hβ : β < 1)
     (w : S → ℝ) (g D : ℝ) (sol : ∀ i, bellman M 1 w i = w i + g)
     (hD : ∀ i j, w i - w j ≤ D) (s : S) :
     |(1 - (β : ℝ)) * valueFunction M β hβ s - g| ≤ (1 - (β : ℝ)) * D :=
   discounted_gain_approx_span M β hβ w g D sol hD s
 
-example [Nonempty S] (w : S → ℝ) (g D : ℝ)
+example (w : S → ℝ) (g D : ℝ)
     (sol : ∀ i, bellman M 1 w i = w i + g) (hD : ∀ i j, w i - w j ≤ D)
     (s : S) :
     Tendsto (fun β : ℝ≥0 =>
@@ -97,7 +97,7 @@ example {k : ℝ} (hk : 0 ≤ k) (mix : RowBound M k)
         (β : ℝ) :=
   discounted_bias_approx M hk mix β hβ hβ0 hc w g D sol hD hD0 s o
 
-example [Nonempty S] {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1)
+example {k : ℝ} (hk : 0 ≤ k) (hk1 : k < 1)
     (mix : RowBound M k) (w : S → ℝ) (g D : ℝ)
     (sol : ∀ i, bellman M 1 w i = w i + g) (hD : ∀ i j, w i - w j ≤ D)
     (s o : S) :
