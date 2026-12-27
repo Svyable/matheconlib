@@ -351,6 +351,11 @@ theorem occupation_entry (hn : NoTrap P c) (j : S) :
         transfer P c (fun r => (1 - referralMatrix P c)⁻¹ r j) i := by
   have h := (solution_iff_inverse P c hc hn
     ((1 - referralMatrix P c)⁻¹ *ᵥ Pi.single j 1) (Pi.single j 1)).mpr rfl
-  simpa only [Matrix.mulVec_single_one, Matrix.col] using h
+  rw [Matrix.mulVec_single_one] at h
+  have he : ((1 - referralMatrix P c)⁻¹).col j =
+      fun r => (1 - referralMatrix P c)⁻¹ r j := by
+    funext r
+    simp only [Matrix.col, Matrix.transpose_apply]
+  rwa [he] at h
 
 end MathEconLib.Examples.ReferralOccupation
