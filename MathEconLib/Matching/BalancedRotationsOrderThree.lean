@@ -37,7 +37,7 @@ def affine (z : Fin 4 × Fin 3) (i j : Fin 3) : Fin 3 :=
 
 /-- For each cell and symbol, exactly one intercept in a slope family fits. -/
 def intercept (s : Fin 4) (i j k : Fin 3) : Fin 3 :=
-  k - rowSlope s * i - colSlope s * j
+  k + 2 * rowSlope s * i + 2 * colSlope s * j
 
 theorem affine_isLatin : ∀ z, Marginals.IsLatin (affine z) := by decide
 
@@ -72,7 +72,8 @@ theorem exists_affine (L : Marginals.LatinSquare 3) :
   have he : complete (L.1 0 0) (L.1 0 1) (L.1 1 0) (L.1 1 1) = L.1 := by
     funext i j
     fin_cases i <;> fin_cases j <;> simp [complete, row, col]
-  obtain ⟨z, hz⟩ := complete_classification (L.1 0 0) (L.1 0 1) (L.1 1 0) (L.1 1 1) (by rw [he]; exact L.2)
+  obtain ⟨z, hz⟩ := complete_classification (L.1 0 0) (L.1 0 1) (L.1 1 0) (L.1 1 1)
+    (by rw [he]; exact L.2)
   exact ⟨z, hz.trans he⟩
 
 /-- The twelve coordinates label exactly the states of the existing lottery. -/
@@ -94,8 +95,8 @@ theorem marginal_eq_tableOf (d : FinDist (Marginals.LatinSquare 3)) (i j k : Fin
   rw [Finset.sum_filter, ← Equiv.sum_comp affineEquiv]
   rw [Fintype.sum_prod_type]
   refine sum_congr rfl fun s _ ↦ ?_
-  simp only [affineEquiv, Equiv.ofBijective_apply, affine_eq_iff]
-  simp
+  change (∑ x : Fin 3, if affine (s, x) i j = k then d.pmf (affineEquiv (s, x)) else 0) = _
+  simp [affine_eq_iff]
 
 /-- Normalized overlap with the affine rotation of the specified family. -/
 def overlap (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (s : Fin 4) (c : Fin 3) : ℝ :=
@@ -103,6 +104,7 @@ def overlap (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (s : Fin 4) (c : Fin 3) : �
 
 /-- The overlap coordinates recover any balanced table, not just a mixture of
 complete rotations. This is an identity on the eight-dimensional affine space. -/
+set_option maxHeartbeats 3000000 in
 theorem recover (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.Tristochastic w)
     (i j k : Fin 3) :
     w i j k = (∑ s : Fin 4, overlap w s (intercept s i j k)) - 1 := by
@@ -138,7 +140,8 @@ theorem recover (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.Tris
     linarith
 
 /-- Each overlap family sums to one when cells have unit symbol sum. -/
-theorem overlap_sum (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.Tristochastic w) (s : Fin 4) :
+theorem overlap_sum (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
+    (h : Marginals.Full.Tristochastic w) (s : Fin 4) :
     ∑ c : Fin 3, overlap w s c = 1 := by
   have h00 := h.symbol 0 0
   have h01 := h.symbol 0 1
@@ -155,6 +158,7 @@ theorem overlap_sum (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.
 /-- Different affine slope classes agree in three of nine cells; equal classes
 with different intercepts are disjoint. Hence the overlap is the state's
 own mass plus one third of the mass carried by all other classes. -/
+set_option maxHeartbeats 2000000 in
 theorem overlap_tableOf (p : (Fin 4 × Fin 3) → ℝ)
     (hp : (∑ s : Fin 4, ∑ c : Fin 3, p (s, c)) = 1) (s : Fin 4) (c : Fin 3) :
     overlap (tableOf p) s c = p (s, c) + (1 - ∑ x : Fin 3, p (s, x)) / 3 := by
@@ -205,10 +209,10 @@ theorem exists_lottery_iff (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
       rw [← hc, ← hw, overlap_tableOf p hp]
       have hn : 0 ≤ p (s,c) := d.nonneg _
       linarith
-    have hs := sum_le_sum (fun s (_ : s ∈ (univ : Finset (Fin 4))) ↦ hmin s)
-    simp only [sum_div, sum_sub_distrib, sum_const, card_univ, Fintype.card_fin,
-      nsmul_eq_mul, Nat.cast_ofNat, hp] at hs
-    linarith
+    have hs : (∑ s : Fin 4, (1 - ∑ c : Fin 3, p (s,c)) / 3) ≤
+        ∑ s : Fin 4, leastOverlap w s := sum_le_sum (fun s _ ↦ hmin s)
+    simp only [Fin.sum_univ_four, Fin.sum_univ_three] at hp hs ⊢
+    linarith only [hp, hs]
   · intro hmin
     let extra : ℝ := ((∑ s : Fin 4, leastOverlap w s) - 1) / 4
     let p : Fin 4 × Fin 3 → ℝ := fun z ↦ overlap w z.1 z.2 - leastOverlap w z.1 + extra
@@ -220,6 +224,7 @@ theorem exists_lottery_iff (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
       simp only [p, sum_add_distrib, sum_sub_distrib, overlap_sum w h, sum_const,
         card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat]
       dsimp [extra]
+      rw [← sum_mul]
       ring
     let d : FinDist (Marginals.LatinSquare 3) :=
       ⟨fun L ↦ p (affineEquiv.symm L), fun L ↦ hn _, by
