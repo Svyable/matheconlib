@@ -39,19 +39,38 @@ noncomputable def ray (t : ℝ) (i j k : Fin 3) : ℝ :=
 theorem ray_balanced (t : ℝ) : Marginals.Full.Tristochastic (ray t) := by
   constructor
   · intro i j
-    fin_cases i <;> fin_cases j <;> norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
+    fin_cases i <;> fin_cases j <;>
+      norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
   · intro i k
-    fin_cases i <;> fin_cases k <;> norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
+    fin_cases i <;> fin_cases k <;>
+      norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
   · intro j k
-    fin_cases j <;> fin_cases k <;> norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
+    fin_cases j <;> fin_cases k <;>
+      norm_num [ray, threeTable, threeNumerator, Fin.sum_univ_three] <;> ring
 
 theorem ray_leastOverlap (t : ℝ) (ht : 0 ≤ t) (s : Fin 4) :
     leastOverlap (ray t) s = 1 / 3 - t / 6 := by
-  fin_cases s <;>
-    norm_num [leastOverlap, overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
-      Fin.sum_univ_three] <;>
-    (repeat' first | rw [min_eq_left (by linarith)] | rw [min_eq_right (by linarith)]) <;>
-    ring
+  have lower (c : Fin 3) : 1 / 3 - t / 6 ≤ overlap (ray t) s c := by
+    fin_cases s <;> fin_cases c <;>
+      norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
+        Fin.sum_univ_three] <;> linarith only [ht]
+  have attained : ∃ c : Fin 3, overlap (ray t) s c = 1 / 3 - t / 6 := by
+    fin_cases s
+    · refine ⟨1, ?_⟩
+      norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
+        Fin.sum_univ_three] <;> ring
+    · refine ⟨2, ?_⟩
+      norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
+        Fin.sum_univ_three] <;> ring
+    · refine ⟨2, ?_⟩
+      norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
+        Fin.sum_univ_three] <;> ring
+    · refine ⟨1, ?_⟩
+      norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
+        Fin.sum_univ_three] <;> ring
+  obtain ⟨c, hc⟩ := attained
+  exact le_antisymm ((leastOverlap_le _ s c).trans (le_of_eq hc))
+    (le_min (lower 0) (le_min (lower 1) (lower 2)))
 
 /-- The endpoint 1/2 is included, and every larger nonnegative ray parameter
 is impossible. In particular, positive table entries alone cannot imply realizability. -/
@@ -70,7 +89,8 @@ theorem ray_strict_positive (t : ℝ) (ht : 0 ≤ t) (ht' : t < 1) (i j k : Fin 
   exact add_pos_of_pos_of_nonneg h1 (mul_nonneg ht (threeTable_nonneg i j k))
 
 theorem ray_half_attains :
-    ∃ d : FinDist (Marginals.LatinSquare 3), ∀ i j k, rotationMarginal d i j k = ray (1 / 2) i j k :=
+    ∃ d : FinDist (Marginals.LatinSquare 3),
+      ∀ i j k, rotationMarginal d i j k = ray (1 / 2) i j k :=
   (ray_realizable_iff_half _ (by norm_num)).2 le_rfl
 
 theorem ray_three_quarters_obstruction :

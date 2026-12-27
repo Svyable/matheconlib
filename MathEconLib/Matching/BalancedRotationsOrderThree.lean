@@ -102,9 +102,10 @@ theorem marginal_eq_tableOf (d : FinDist (Marginals.LatinSquare 3)) (i j k : Fin
 def overlap (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (s : Fin 4) (c : Fin 3) : ℝ :=
   (∑ i : Fin 3, ∑ j : Fin 3, w i j (affine (s, c) i j)) / 9
 
+set_option maxHeartbeats 3000000 in
+-- Twenty-seven finite linear identities share the line-sum equations.
 /-- The overlap coordinates recover any balanced table, not just a mixture of
 complete rotations. This is an identity on the eight-dimensional affine space. -/
-set_option maxHeartbeats 3000000 in
 theorem recover (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.Tristochastic w)
     (i j k : Fin 3) :
     w i j k = (∑ s : Fin 4, overlap w s (intercept s i j k)) - 1 := by
@@ -136,8 +137,8 @@ theorem recover (w : Fin 3 → Fin 3 → Fin 3 → ℝ) (h : Marginals.Full.Tris
   have h122 := h.column 2 2
   have h222 := h.row 2 2
   fin_cases i <;> fin_cases j <;> fin_cases k <;>
-    norm_num [overlap, affine, intercept, rowSlope, colSlope, Fin.sum_univ_four, Fin.sum_univ_three] at * <;>
-    linarith
+    norm_num [overlap, affine, intercept, rowSlope, colSlope,
+      Fin.sum_univ_four, Fin.sum_univ_three] at * <;> linarith
 
 /-- Each overlap family sums to one when cells have unit symbol sum. -/
 theorem overlap_sum (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
@@ -155,10 +156,11 @@ theorem overlap_sum (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
   fin_cases s <;>
     norm_num [overlap, affine, rowSlope, colSlope, Fin.sum_univ_three] at * <;> linarith
 
+set_option maxHeartbeats 2000000 in
+-- The twelve finite overlap identities expand nine assignments each.
 /-- Different affine slope classes agree in three of nine cells; equal classes
 with different intercepts are disjoint. Hence the overlap is the state's
 own mass plus one third of the mass carried by all other classes. -/
-set_option maxHeartbeats 2000000 in
 theorem overlap_tableOf (p : (Fin 4 × Fin 3) → ℝ)
     (hp : (∑ s : Fin 4, ∑ c : Fin 3, p (s, c)) = 1) (s : Fin 4) (c : Fin 3) :
     overlap (tableOf p) s c = p (s, c) + (1 - ∑ x : Fin 3, p (s, x)) / 3 := by
@@ -224,7 +226,7 @@ theorem exists_lottery_iff (w : Fin 3 → Fin 3 → Fin 3 → ℝ)
       simp only [p, sum_add_distrib, sum_sub_distrib, overlap_sum w h, sum_const,
         card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat]
       dsimp [extra]
-      rw [← sum_mul]
+      rw [← mul_sum]
       ring
     let d : FinDist (Marginals.LatinSquare 3) :=
       ⟨fun L ↦ p (affineEquiv.symm L), fun L ↦ hn _, by
