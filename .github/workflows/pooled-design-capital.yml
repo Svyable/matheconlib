@@ -36,6 +36,8 @@ jobs:
             lake env leanchecker -v "$module"
           done
           bash scripts/update-imports.sh --check
+          grep -Fx 'public import MathEconLibExamples.Choice.PooledDesignCapital' MathEconLibExamples.lean
+          rm -f .lake/build/lib/lean/MathEconLibExamples.olean* .lake/build/lib/lean/MathEconLibExamples.ilean
           lake build MathEconLibExamples
           audit=PooledDesignCapitalExactAudit.lean
           cat > "$audit" <<'LEAN'

@@ -280,7 +280,8 @@ theorem sharp (n : ℕ) :
       change jointOpt bool_nonempty (exampleNeed n) hj ≤ pool bool_nonempty (exampleNeed n)
         (fun _ => true) at h
       simpa [example_pool] using h
-    · obtain ⟨d, _, he⟩ := Finset.exists_mem_eq_inf' hj (reserve bool_nonempty (totalNeed (exampleNeed n)))
+    · obtain ⟨d, _, he⟩ := Finset.exists_mem_eq_inf' hj
+        (reserve bool_nonempty (totalNeed (exampleNeed n)))
       change jointOpt bool_nonempty (exampleNeed n) hj = pool bool_nonempty (exampleNeed n) d at he
       rw [he, example_pool]
       split <;> omega
