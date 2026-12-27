@@ -359,13 +359,13 @@ theorem target_score_eq (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
   have hs : Success s (targetAllocation g s) := by simp [Success, targetAllocation]
   have ht : Success (!s) (targetAllocation g s) ↔ 1 ≤ g := by
     cases s <;> simp [Success, targetAllocation]
-  rw [if_pos hs]
+  rw [ite_eq_left hs]
   by_cases hg : g = 1
   · have ht' : Success (!s) (targetAllocation g s) := ht.mpr (by rw [hg])
-    rw [if_pos ht', if_pos hg]
+    rw [ite_eq_left ht', ite_eq_left hg]
     ring
   · have hnot : ¬ 1 ≤ g := not_le_of_gt (lt_of_le_of_ne hg₁ hg)
-    rw [if_neg (fun h => hnot (ht.mp h)), if_neg hg]
+    rw [ite_eq_right (fun h => hnot (ht.mp h)), ite_eq_right hg]
     ring
 
 /-- The exact optimal success curve on the normalized grant interval. -/
