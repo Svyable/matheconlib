@@ -32,14 +32,16 @@ example (x : T → ℝ) :
 example (x : T → ℝ) :
     0 < min (∑ i, max (x i) 0) (∑ i, max (-x i) 0) ↔
       (∃ i, 0 < x i) ∧ ∃ j, x j < 0 := by
+  change 0 < min (∑ i, (x i)⁺) (∑ i, (x i)⁻) ↔ _
   simpa only [Finset.mem_univ, true_and] using matched_pos_iff Finset.univ x
 
 /-- Backhaul: the same accounting prices reductions in absolute imbalance twice. -/
 example (a b : ℝ) :
     2 * min (max a 0 + max b 0) (max (-a) 0 + max (-b) 0) =
       |a| + |b| - |a + b| := by
-  simpa only [Fintype.sum_bool] using
-    two_mul_matched_eq_abs Finset.univ (fun t : Bool ↦ if t then b else a)
+  change 2 * min (a⁺ + b⁺) (a⁻ + b⁻) = |a| + |b| - |a + b|
+  simpa [Fintype.sum_bool] using
+    two_mul_matched_eq_abs Finset.univ (fun t : Bool ↦ if t then a else b)
 
 /-- Exact matching and strictness on a deficit of five and spare capacity of three. -/
 example : min (∑ t : Bool, max (if t then (5 : ℝ) else -3) 0)

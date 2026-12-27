@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e2933e4fb9d64b5b2db7f65d77f3557f8c315330
+          ref: a635bc0604437d3811fbfaec80d8b06a2b4335c8
           persist-credentials: false
       - name: Confirm exact source and headers
         run: |
-          test "$(git rev-parse HEAD)" = "e2933e4fb9d64b5b2db7f65d77f3557f8c315330"
+          test "$(git rev-parse HEAD)" = "a635bc0604437d3811fbfaec80d8b06a2b4335c8"
           bash scripts/check-headers.sh
       - uses: leanprover/lean-action@v1
         with:
