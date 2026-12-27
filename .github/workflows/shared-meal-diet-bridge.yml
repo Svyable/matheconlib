@@ -1,0 +1,81 @@
+name: Shared meal diet bridge replay
+on:
+  push:
+    branches: [research/shared-meal-diet-bridge]
+  pull_request:
+    paths:
+      - MathEconLibExamples/Choice/SharedMealDiet.lean
+      - .github/workflows/shared-meal-diet-bridge.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build scoped proof, replay dependencies, and audit public examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          src=MathEconLibExamples/Choice/SharedMealDiet.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src"; then exit 1; fi
+          lake build MathEconLibExamples.Choice.SharedMealDiet
+          lake env lean -DwarningAsError=true "$src"
+          for module in MathEconLib.ForMathlib.LinearAlgebra.Farkas MathEconLib.Optimization.FiniteLP MathEconLibExamples.Choice.DietPrices MathEconLibExamples.Choice.SeasonalNutrition MathEconLibExamples.Choice.SharedMeal MathEconLibExamples.Choice.SharedMealDiet; do
+            lake env leanchecker -v "$module"
+          done
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibExamples
+          audit=SharedMealDietExactAudit.lean
+          cat > "$audit" <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.SharedMealDiet
+          #print axioms commonMenu_iff
+          #print axioms requiredTotal_mono
+          #print axioms common_attains
+          #print axioms access_iff_matched
+          #print axioms common_old_price_lower
+          #print axioms nonneg_scaled_price
+          #print axioms common_sensitivity
+          #print axioms aggregate_yield
+          #print axioms aggregate_cost
+          #print axioms individual_to_aggregate
+          #print axioms allocate_aggregate
+          #print axioms allocate_yield
+          #print axioms common_to_individual
+          #print axioms individual_attains
+          #print axioms aggregate_bound
+          #print axioms attained_common_premium
+          #print axioms separate_individual_one
+          #print axioms separate_common_one_impossible
+          #print axioms separate_aggregate_match
+          #print axioms separate_common_match
+          #print axioms separate_individual_bill
+          #print axioms separate_common_bill
+          #print axioms separate_price_gap
+          #print axioms aggregate_false_positive
+          LEAN
+          lake env lean -DwarningAsError=true "$audit" | tee audit.log
+          rm "$audit"
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          names=["commonMenu_iff","requiredTotal_mono","common_attains","access_iff_matched","common_old_price_lower","nonneg_scaled_price","common_sensitivity","aggregate_yield","aggregate_cost","individual_to_aggregate","allocate_aggregate","allocate_yield","common_to_individual","individual_attains","aggregate_bound","attained_common_premium","separate_individual_one","separate_common_one_impossible","separate_aggregate_match","separate_common_match","separate_individual_bill","separate_common_bill","separate_price_gap","aggregate_false_positive"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if not m: raise SystemExit('missing audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise SystemExit(str((n,axioms)))
+          print('PASS: all twenty-four named endpoints standard-only')
+          PY
