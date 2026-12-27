@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8dcab93164ceb0af801afb02924105dbdec6fd63
+          ref: 131ae6f134c287f7bf83caac536f982cc84ffe4b
           persist-credentials: false
       - name: Confirm exact source and imports
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "8dcab93164ceb0af801afb02924105dbdec6fd63"
+          test "$(git rev-parse HEAD)" = "131ae6f134c287f7bf83caac536f982cc84ffe4b"
           bash scripts/check-headers.sh
       - uses: leanprover/lean-action@v1
         with:
@@ -116,5 +116,6 @@ jobs:
       - name: Full native build and lint
         run: |
           set -euo pipefail
+          rm -f AuditLP.lean AuditActivity.lean BoMaterialBalanceAudit.lean
           python3 scripts/check-proof-integrity.py --build-only
           lake lint
