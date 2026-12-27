@@ -7,6 +7,7 @@ module
 
 public import MathEconLibExamples.Choice.SeasonalNutrition
 public import Mathlib.Algebra.Order.Field.Basic
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -138,10 +139,10 @@ theorem finite_menu_premium (A : Set X) (C : Set Y)
   have hx' := (Choice.mem_maximizers_ofUtility _).mp hx
   have hy' := (Choice.mem_maximizers_ofUtility _).mp hy
   have minA (x' : X) (h : x' ∈ A) : costA x ≤ costA x' := by
-    have h' := hx'.2 x' h
+    have h' := hx'.2 h
     linarith
   have minC (y' : Y) (h : y' ∈ C) : costC y ≤ costC y' := by
-    have h' := hy'.2 y' h
+    have h' := hy'.2 h
     linarith
   refine ⟨x, hx'.1, y, hy'.1, minA, minC,
     sub_nonneg.mpr ((minC (lift x) (hmap x hx'.1)).trans (hcost x hx'.1)), ?_⟩
@@ -234,7 +235,7 @@ theorem complementary_no_shared_access (cost : (Bool → ℝ) → ℝ) (cash : �
 /-- The individualized allocation is available under the same stock and
 satisfies every minimum; it is accessible at zero cost with no cash or grant. -/
 theorem complementary_individual_access :
-    Access (menu individualOneUnitStock (fun x p => x p.1 p.2)
+    Access (menu individualOneUnitStock (fun x (p : Bool × Bool) => x p.1 p.2)
       (fun p => complementaryNeed p.1 p.2)) (fun _ => 0) 0 0 := by
   refine ⟨le_rfl, complementaryNeed, ⟨?_, fun _ => le_rfl⟩, by norm_num⟩
   refine ⟨?_, ?_⟩
@@ -312,6 +313,8 @@ theorem complementary_cost_premium (cash grant : ℝ) :
       norm_num [recipeCost] at h
   subst x
   subst y
-  simpa [recipeCost] using hiff cash grant
+  have h := hiff cash grant
+  norm_num [recipeCost] at h ⊢
+  exact h
 
 end MathEconLib.Examples.SharedMeal
