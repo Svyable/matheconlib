@@ -126,6 +126,7 @@ import MathEconLibTest.Mechanism.TruthfulNash
 import MathEconLibTest.Mechanism.TwoGoodEfficiency
 import MathEconLibTest.Mechanism.Utility
 import MathEconLibTest.Namespace
+import MathEconLibTest.Optimization.Edmonds
 import MathEconLibTest.Preferences.Basic
 import MathEconLibTest.Preferences.Complete
 import MathEconLibTest.Preferences.Profile
