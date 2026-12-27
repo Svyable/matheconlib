@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 149592f3214f35e9a5f48d721463e70e114aab3e
+          ref: 06103749f533e84b6e1c89af0b4e45ba5684190e
           persist-credentials: false
       - name: Confirm exact source and imports
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "149592f3214f35e9a5f48d721463e70e114aab3e"
+          test "$(git rev-parse HEAD)" = "06103749f533e84b6e1c89af0b4e45ba5684190e"
           bash scripts/check-headers.sh
       - uses: leanprover/lean-action@v1
         with:
