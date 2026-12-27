@@ -1,0 +1,66 @@
+name: Shared meal repair focused audit
+on:
+  push:
+    branches: [audit/shared-meal-repair]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 08cd2a5c242c81624314d054b4efa1fe2be4ffeb
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "08cd2a5c242c81624314d054b4efa1fe2be4ffeb"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Choice/SharedMealRepair.lean
+          test "$(git hash-object MathEconLibExamples/Choice/DietRepair.lean)" = "cf82faac9630183653586937e8fd3ebeee25e520"
+          test "$(git hash-object MathEconLibExamples/Choice/SharedMealDiet.lean)" = "08d4058f084772985402be1ead63c6825e9df175"
+          lake build +MathEconLibExamples.Choice.SharedMealRepair
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/SharedMealRepair.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLibExamples.Choice.SharedMealRepair
+          #print axioms MathEconLib.Examples.SharedMealRepair.common_repair_iff
+          #print axioms MathEconLib.Examples.SharedMealRepair.common_price_lower
+          #print axioms MathEconLib.Examples.SharedMealRepair.common_minimum_repair
+          #print axioms MathEconLib.Examples.SharedMealRepair.common_impossible_iff
+          #print axioms MathEconLib.Examples.SharedMealRepair.common_to_individual_repair
+          #print axioms MathEconLib.Examples.SharedMealRepair.reservoir_stock_update
+          #print axioms MathEconLib.Examples.SharedMealRepair.individual_lift
+          #print axioms MathEconLib.Examples.SharedMealRepair.individual_project
+          #print axioms MathEconLib.Examples.SharedMealRepair.individual_repair_iff
+          #print axioms MathEconLib.Examples.SharedMealRepair.individual_minimum_repair
+          #print axioms MathEconLib.Examples.SharedMealRepair.individual_minimum_le_common
+          #print axioms MathEconLib.Examples.SharedMealRepair.separate_individual_repair_iff
+          #print axioms MathEconLib.Examples.SharedMealRepair.separate_common_repair_iff
+          #print axioms MathEconLib.Examples.SharedMealRepair.separate_no_supply_impossible
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Examples.SharedMealRepair.common_repair_iff MathEconLib.Examples.SharedMealRepair.common_price_lower MathEconLib.Examples.SharedMealRepair.common_minimum_repair MathEconLib.Examples.SharedMealRepair.common_impossible_iff MathEconLib.Examples.SharedMealRepair.common_to_individual_repair MathEconLib.Examples.SharedMealRepair.reservoir_stock_update MathEconLib.Examples.SharedMealRepair.individual_lift MathEconLib.Examples.SharedMealRepair.individual_project MathEconLib.Examples.SharedMealRepair.individual_repair_iff MathEconLib.Examples.SharedMealRepair.individual_minimum_repair MathEconLib.Examples.SharedMealRepair.individual_minimum_le_common MathEconLib.Examples.SharedMealRepair.separate_individual_repair_iff MathEconLib.Examples.SharedMealRepair.separate_common_repair_iff MathEconLib.Examples.SharedMealRepair.separate_no_supply_impossible".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLibExamples.Choice.DietRepair
+          lake env leanchecker --fresh MathEconLibExamples.Choice.SharedMealRepair
