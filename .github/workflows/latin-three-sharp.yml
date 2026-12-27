@@ -1,0 +1,61 @@
+name: Order-three balanced rotation replay
+on:
+  push:
+    branches: [research/latin-three-sharp]
+  pull_request:
+    paths:
+      - MathEconLib/Matching/BalancedRotationsOrderThree.lean
+      - MathEconLibTest/Matching/BalancedRotationsOrderThree.lean
+      - .github/workflows/latin-three-sharp.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build public endpoint and independently replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$(git -C .lake/packages/latinMarginals rev-parse HEAD)" = 1c34ac9f98e24d4dc28f9fb3ab5b3979ed467dda
+          lib=MathEconLib/Matching/BalancedRotationsOrderThree.lean
+          client=MathEconLibTest/Matching/BalancedRotationsOrderThree.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.Matching.BalancedRotationsOrderThree
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/Matching/BalancedRotationsOrderThreeFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.Matching.BalancedRotationsOrderThree/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibTest.Matching.BalancedRotationsOrderThree
+          lake env lean -DwarningAsError=true "$client" | tee audits.log
+          for module in Statement Averaging Duality LatinCore LatinSquares FactorPairing FactorCore OneFactorizations Checks; do
+            lake env leanchecker -v "Marginals.$module"
+          done
+          lake env leanchecker -v MathEconLib.Matching.BalancedRotations
+          lake env leanchecker -v MathEconLib.Matching.BalancedRotationsOrderThree
+          lake env leanchecker -v MathEconLibTest.Matching.BalancedRotationsOrderThree
+          python3 - <<'PY'
+          import re
+          text=open('audits.log').read()
+          names=['affine_isLatin','exists_affine','affineEquiv','marginal_eq_tableOf','recover','overlap_sum','overlap_tableOf','exists_lottery_iff','ray_realizable_iff_half','ray_half_attains','ray_three_quarters_obstruction']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise RuntimeError((n,axioms))
+          print('PASS: all eleven named endpoints audited')
+          PY
