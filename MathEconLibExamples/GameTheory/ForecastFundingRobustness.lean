@@ -46,6 +46,7 @@ open Classical in
 def policyIndicator (success : Ω → A → Prop) (a : S → A) (z : Ω × S) : ℝ :=
   if success z.1 (a z.2) then 1 else 0
 
+omit [Fintype Ω] [Fintype S] in
 theorem policyIndicator_unit (success : Ω → A → Prop) (a : S → A) (z : Ω × S) :
     0 ≤ policyIndicator success a z ∧ policyIndicator success a z ≤ 1 := by
   unfold policyIndicator
@@ -119,7 +120,9 @@ namespace Sharp
 marginals are uniform, for every `0 ≤ t ≤ 1/2`. -/
 def balanced (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) : FinDist (Bool × Bool) :=
   ⟨fun z ↦ if z.1 = z.2 then 1 / 4 + t / 2 else 1 / 4 - t / 2,
-    fun z ↦ by split <;> linarith, by
+    fun z ↦ by
+      change 0 ≤ if z.1 = z.2 then 1 / 4 + t / 2 else 1 / 4 - t / 2
+      split <;> linarith, by
     rw [Fintype.sum_prod_type]
     simp only [Fintype.sum_bool, Bool.false_eq_true, Bool.true_eq_false, ite_false, ite_true,
       eq_self]
@@ -132,7 +135,8 @@ theorem balanced_pmf (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) (z : Bool × Bo
 theorem balanced_marginals (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) (i : Bool) :
     (∑ j : Bool, (balanced t h0 h1).pmf (i, j)) = 1 / 2 ∧
       (∑ j : Bool, (balanced t h0 h1).pmf (j, i)) = 1 / 2 := by
-  cases i <;> constructor <;> simp [Fintype.sum_bool, balanced_pmf] <;> ring
+  cases i <;> constructor <;> simp only [Fintype.sum_bool, balanced_pmf] <;>
+    norm_num <;> ring
 
 theorem balanced_tv (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) :
     (balanced 0 (by norm_num) (by norm_num)).tv (balanced t h0 h1) = t := by
@@ -153,8 +157,8 @@ def guess (agree : Bool) (z : Bool × Bool) : ℝ :=
 theorem guess_payoffs (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) :
     (balanced t h0 h1).expect (guess true) = 1 / 2 + t ∧
       (balanced t h0 h1).expect (guess false) = 1 / 2 - t := by
-  constructor <;> simp [FinDist.expect_eq_sum, Fintype.sum_prod_type, Fintype.sum_bool,
-    balanced_pmf, guess, smul_eq_mul] <;> ring
+  constructor <;> simp only [FinDist.expect_eq_sum, Fintype.sum_prod_type, Fintype.sum_bool,
+    balanced_pmf, smul_eq_mul] <;> norm_num [guess] <;> ring
 
 /-- Both constants are attained for every radius up to one half, with
 unchanged state and report marginals. The nominal optimizer has a tie. -/
@@ -174,6 +178,7 @@ theorem sharp_bounds (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) :
     cases a
     · exact le_rfl
     · rw [hp₁, hp₀]
+      norm_num
   · intro a
     cases a
     · rw [hq₀, hq₁]
