@@ -275,6 +275,8 @@ class DocumentationTest(unittest.TestCase):
         self.build()
         actual = json.loads((self.output / "lake-manifest.json").read_text())
         self.assertIn(nested, actual["packages"])
+        fingerprint = docs.fingerprint(self.repo, actual)
+        self.assertEqual(fingerprint["dependency_subdirs"], {"nested": "projects/lean"})
         for subdir in (None, "different/project"):
             with self.subTest(subdir=subdir):
                 changed = dict(actual, packages=[
@@ -283,6 +285,7 @@ class DocumentationTest(unittest.TestCase):
                 ])
                 with self.assertRaisesRegex(ValueError, "dependency nested differs from the root manifest"):
                     docs.verify_dependencies(self.root_manifest, changed, DOCGEN_REV)
+                self.assertNotEqual(docs.fingerprint(self.repo, changed), fingerprint)
 
     def test_docgen_release_follows_toolchain(self):
         for toolchain, release in [("leanprover/lean4:v4.28.0", "v4.28.0"),

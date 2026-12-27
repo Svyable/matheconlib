@@ -136,6 +136,12 @@ def fingerprint(repo: Path, manifest: dict) -> dict:
             for p in manifest["packages"] if p["type"] == "git"
         ),
     }
+    # Do not reuse documentation produced for another project at the same
+    # repository revision. Preserve existing fingerprints for root-only projects.
+    subdirs = {package_name(p): p["subDir"] for p in manifest["packages"]
+               if p["type"] == "git" and p.get("subDir")}
+    if subdirs:
+        state["dependency_subdirs"] = subdirs
     if state["source_links"] in ("file", "vscode"):
         # Local source URLs embed real paths, including symlinked packages.
         state["source_paths"] = {
