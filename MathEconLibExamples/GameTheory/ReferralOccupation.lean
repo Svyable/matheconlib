@@ -103,11 +103,14 @@ theorem propagate_transfer (n : ℕ) (f : S → ℝ) :
     propagate P c n (transfer P c f) = propagate P c (n + 1) f := by
   induction n with
   | zero => rfl
-  | succ n ih => rw [propagate, ih, propagate]
+  | succ n ih =>
+    change transfer P c (propagate P c n (transfer P c f)) =
+      transfer P c (propagate P c (n + 1) f)
+    rw [ih]
 
+include hc in
 /-- The unit workload is at least one even for state-dependent forwarding
 probabilities that can equal one. -/
-include hc in
 theorem unit_ge_one (hn : NoTrap P c) {v : S → ℝ}
     (hv : ∀ i, v i = 1 + transfer P c v i) : (1 : S → ℝ) ≤ v := by
   have h0 : (0 : S → ℝ) ≤ v := by
@@ -125,9 +128,9 @@ theorem unit_ge_one (hn : NoTrap P c) {v : S → ℝ}
   rw [hv i]
   exact le_add_of_nonneg_right (hT i)
 
+include hc in
 /-- A finite nonempty network has an attained maximum workload M and a
 common rate 1 - 1/M controlling the positive transfer operator. -/
-include hc in
 theorem exists_workload_rate [Nonempty S] (hn : NoTrap P c) :
     ∃ (v : S → ℝ) (m : ℝ) (q : ℝ), (∀ i, v i = 1 + transfer P c v i) ∧
       (∀ i, 1 ≤ v i ∧ v i ≤ m) ∧ (∃ i, v i = m) ∧
@@ -149,9 +152,9 @@ theorem exists_workload_rate [Nonempty S] (hn : NoTrap P c) :
   rw [sub_mul, one_mul, hmul]
   linarith
 
+include hc in
 /-- The weighted contraction iterates exactly without subtracting
 infinities or inserting a uniform bound on individual forwarding rates. -/
-include hc in
 theorem propagate_weight_le {v : S → ℝ} {q : ℝ} (hq : 0 ≤ q)
     (h : transfer P c v ≤ q • v) (n : ℕ) :
     propagate P c n v ≤ q ^ n • v := by
@@ -163,9 +166,9 @@ theorem propagate_weight_le {v : S → ℝ} {q : ℝ} (hq : 0 ≤ q)
     rw [transfer_smul, pow_succ, mul_smul]
     exact fun i => mul_le_mul_of_nonneg_left (h i) (pow_nonneg hq n)
 
+include hc in
 /-- Every signed cost solution is bounded by B times the unit workload
 when each local charge has absolute value at most B. -/
-include hc in
 theorem solution_abs_le (hn : NoTrap P c) {v u k : S → ℝ} (B : ℝ)
     (hv : ∀ i, v i = 1 + transfer P c v i)
     (hu : ∀ i, u i = k i + transfer P c u i) (hk : ∀ i, |k i| ≤ B) :
@@ -210,9 +213,9 @@ theorem solution_unroll {u k : S → ℝ}
     rw [occupation, Finset.sum_range_succ, add_assoc, ← hn]
     exact ih
 
+include hc in
 /-- A finite truncation error has a geometric bound from the unit workload
 rate, uniformly over all signed local charges with the stated bound. -/
-include hc in
 theorem residual_abs_le (hn : NoTrap P c) {v u k : S → ℝ} {B q : ℝ}
     (hB : 0 ≤ B) (hq : 0 ≤ q) (hv : ∀ i, v i = 1 + transfer P c v i)
     (hw : transfer P c v ≤ q • v)
@@ -243,9 +246,9 @@ theorem residual_abs_le (hn : NoTrap P c) {v u k : S → ℝ} {B q : ℝ}
       _ ≤ B * (q ^ n * v i) := mul_le_mul_of_nonneg_left hw' hB
       _ = B * q ^ n * v i := by ring
 
+include hc in
 /-- When the common workload rate is strictly below one, the finite
 occupation totals converge to the exact signed cost table. -/
-include hc in
 theorem occupation_tendsto (hn : NoTrap P c) {v u k : S → ℝ} {B q : ℝ}
     (hB : 0 ≤ B) (hq₀ : 0 ≤ q) (hq₁ : q < 1)
     (hv : ∀ i, v i = 1 + transfer P c v i) (hw : transfer P c v ≤ q • v)
@@ -260,8 +263,8 @@ theorem occupation_tendsto (hn : NoTrap P c) {v u k : S → ℝ} {B q : ℝ}
   rw [Real.dist_eq, abs_sub_comm]
   exact residual_abs_le P c hc hn hB hq₀ hv hw hu hk n i
 
-/-- A live mass is in [0,1] at any finite horizon. -/
 include hc in
+/-- A live mass is in [0,1] at any finite horizon. -/
 theorem survival_bounds (n : ℕ) (i : S) :
     0 ≤ propagate P c n 1 i ∧ propagate P c n 1 i ≤ 1 := by
   have h0 := propagate_mono P c hc n (show (0 : S → ℝ) ≤ 1 from fun _ => zero_le_one)
@@ -277,8 +280,8 @@ theorem survival_bounds (n : ℕ) (i : S) :
       exact fun j => (ht j).trans (hc j).2
   exact h n i
 
-/-- Surviving path mass decays at the same weighted rate. -/
 include hc in
+/-- Surviving path mass decays at the same weighted rate. -/
 theorem survival_le {v : S → ℝ} {q : ℝ} (hn : NoTrap P c)
     (hq : 0 ≤ q) (hv : ∀ i, v i = 1 + transfer P c v i)
     (hw : transfer P c v ≤ q • v) (n : ℕ) (i : S) :
@@ -300,8 +303,8 @@ include hc in
 theorem matrix_nonnegative (i j : S) : 0 ≤ referralMatrix P c i j :=
   mul_nonneg (hc i).1 ((P i).nonneg j)
 
-/-- The combinatorial no-trap condition is exactly Leontief productivity. -/
 include hc in
+/-- The combinatorial no-trap condition is exactly Leontief productivity. -/
 theorem noTrap_iff_productive :
     NoTrap P c ↔ MathEconLibExamples.Leontief.Productive (referralMatrix P c) := by
   constructor
@@ -309,7 +312,7 @@ theorem noTrap_iff_productive :
     obtain ⟨v, hv⟩ := (noTrap_iff_unit P c hc).mp hn
     have hunit : ∀ i, v i = 1 + transfer P c v i := hv
     have h1 := unit_ge_one P c hc hn hunit
-    refine ⟨v, fun i => by linarith [h1 i], ?_⟩
+    refine ⟨v, fun i => zero_lt_one.trans_le (h1 i), ?_⟩
     rw [matrix_mulVec]
     exact fun i => by linarith [hunit i]
   · intro hp
@@ -320,13 +323,13 @@ theorem noTrap_iff_productive :
     rw [matrix_mulVec] at hv
     have hi := congrFun hv i
     change v i = transfer P c v i + 1 at hi
-    linarith
+    exact hi.trans (add_comm _ _)
 
 variable [DecidableEq S]
 
+include hc in
 /-- One inverse prices the unique signed continuation table for every
 vector of per-visit charges. -/
-include hc in
 theorem solution_iff_inverse (hn : NoTrap P c) (u k : S → ℝ) :
     (∀ i, u i = k i + transfer P c u i) ↔
       u = (1 - referralMatrix P c)⁻¹ *ᵥ k := by
@@ -340,14 +343,14 @@ theorem solution_iff_inverse (hn : NoTrap P c) (u k : S → ℝ) :
   · intro h i
     exact (congrFun h i).trans (add_comm _ _)
 
-/-- An inverse entry prices a single unit charge at the named agent. -/
 include hc in
+/-- An inverse entry prices a single unit charge at the named agent. -/
 theorem occupation_entry (hn : NoTrap P c) (j : S) :
     ∀ i, (1 - referralMatrix P c)⁻¹ i j =
       (Pi.single j 1 : S → ℝ) i +
         transfer P c (fun r => (1 - referralMatrix P c)⁻¹ r j) i := by
   have h := (solution_iff_inverse P c hc hn
     ((1 - referralMatrix P c)⁻¹ *ᵥ Pi.single j 1) (Pi.single j 1)).mpr rfl
-  simpa only [Matrix.mulVec_single_one] using h
+  simpa only [Matrix.mulVec_single_one, Matrix.col] using h
 
 end MathEconLib.Examples.ReferralOccupation
