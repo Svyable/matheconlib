@@ -26,12 +26,13 @@ open scoped InnerProductSpace
 variable {I T : Type*} [Fintype I] [Fintype T]
 
 /-- Intercept and one unrestricted intercept adjustment per unit. -/
-def controls (I T : Type*) [Fintype I] [Fintype T] :
+def controls (I T : Type*) :
     (ℝ × (I → ℝ)) →ₗ[ℝ] EuclideanSpace ℝ (I × T) where
   toFun a := WithLp.toLp 2 fun it ↦ a.1 + a.2 it.1
   map_add' a b := by ext; simp; ring
   map_smul' r a := by ext; simp [mul_add]
 
+omit [Fintype I] [Fintype T] in
 theorem shift_mem_ker (r : ℝ) :
     (r, fun _ ↦ -r) ∈ LinearMap.ker (controls I T) := by
   rw [LinearMap.mem_ker]
