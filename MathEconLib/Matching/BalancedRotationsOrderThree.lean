@@ -10,7 +10,7 @@ public import MathEconLib.Matching.BalancedRotations
 /-!
 # Exact order-three balanced rotation lotteries
 
-Three workers, periods and projects admit twelve complete rotations. Their affine
+Three workers, periods and projects have twelve complete rotations. Their affine
 coordinate families give an explicit finite criterion for prescribed marginal
 tables, including tables with zero entries. This is a separate specialization
 from Emma Vine's even-order interior bound, using her Latin-square carrier at
