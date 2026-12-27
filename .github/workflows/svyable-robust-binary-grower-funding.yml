@@ -1,0 +1,70 @@
+name: Robust binary grower funding exact proof
+on:
+  push:
+    branches: ['ci/robust-binary-grower-funding']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: fcea16dec2fdc0c5c88e9f4c6cafc57d088bc3d2
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "fcea16dec2fdc0c5c88e9f4c6cafc57d088bc3d2"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLibExamples.GameTheory.RobustBinaryGrowerFunding
+          lake env lean -DwarningAsError=true MathEconLibExamples/GameTheory/RobustBinaryGrowerFunding.lean
+          lake build MathEconLibTest.GameTheory.RobustBinaryGrowerFunding
+          lake env lean -DwarningAsError=true MathEconLibTest/GameTheory/RobustBinaryGrowerFunding.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLibExamples/GameTheory/RobustBinaryGrowerFunding.lean MathEconLibTest/GameTheory/RobustBinaryGrowerFunding.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.ForecastFunding.Chance.GrowerRobust
+          #print axioms binaryLaw_pmf
+          #print axioms nominal_admissible
+          #print axioms nominal_score
+          #print axioms follow_robust
+          #print axioms deterministic_robust_upper
+          #print axioms fair_randomized
+          #print axioms nominal_randomized
+          #print axioms randomized_robust_upper
+          #print axioms randomized_robust_attained
+          #print axioms full_funding
+          #print axioms fixed_prior_constant
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==11,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLibExamples.GameTheory.RobustBinaryGrowerFunding
+          lake env leanchecker --verbose MathEconLibTest.GameTheory.RobustBinaryGrowerFunding
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
