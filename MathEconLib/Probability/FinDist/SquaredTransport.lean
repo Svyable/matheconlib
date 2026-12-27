@@ -156,8 +156,9 @@ theorem quantile_squared_optimal (p q : FinDist I) (x y : I → ℝ)
     (hl : c.map Prod.fst = p) (hr : c.map Prod.snd = q) :
     (p.quantileCoupling q).expect (fun z ↦ (x z.1 - y z.2)^2) ≤
       c.expect (fun z ↦ (x z.1 - y z.2)^2) := by
-  refine squaredCost_le _ _ (fun z ↦ x z.1) (fun z ↦ y z.2)
-    (fun z ↦ x z.1) (fun z ↦ y z.2) ?_ ?_ ?_
+  refine squaredCost_le (p.quantileCoupling q) c
+    (fun z : I × I ↦ x z.1) (fun z : I × I ↦ y z.2)
+    (fun z : I × I ↦ x z.1) (fun z : I × I ↦ y z.2) ?_ ?_ ?_
   · intro i j hi hj hlt
     exact hy (quantileCoupling_noncrossing p q i.1 i.2 j.1 j.2 hi hj
       (lt_of_not_ge fun h ↦ hlt.not_ge (hx h)))
