@@ -30,6 +30,7 @@ import MathEconLibTest.Choice.WeakPreferencesPublicImport
 import MathEconLibTest.ComparativeStatics.Compatibility
 import MathEconLibTest.ComparativeStatics.Counterexamples
 import MathEconLibTest.ComparativeStatics.MinimumRecruitment
+import MathEconLibTest.ComparativeStatics.NetworkResilience
 import MathEconLibTest.ComparativeStatics.ThresholdCascade
 import MathEconLibTest.ComparativeStatics.Topkis
 import MathEconLibTest.Competition.Cap
