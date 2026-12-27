@@ -204,9 +204,10 @@ theorem feasible_iff_cap [Fintype F] (m : Market Ω I K F) (h : IsGreatest B c) 
 
 /-- Move exactly d probability from successes to one failing scenario.
 That scenario may have zero nominal probability. -/
-theorem move_to_failure {w : Ω} (hw : ¬ E b w) {d : ℝ} (hd : 0 ≤ d)
-    (hle : d ≤ chance E p b) :
-    ∃ r : FinDist Ω, p.tv r = d ∧ chance E r b = chance E p b - d := by
+theorem move_payoff {w : Ω} (hw : ¬ E b w) {d : ℝ} (hd : 0 ≤ d)
+    (hle : d ≤ chance E p b)
+    (g : Ω → ℝ) (rate : ℝ) (hvalue : ∀ i, E b i → g i = rate) (hwg : g w = 0) :
+    ∃ r : FinDist Ω, p.tv r = d ∧ r.expect g = p.expect g - d * rate := by
   classical
   by_cases hz : d = 0
   · subst d
@@ -243,13 +244,25 @@ theorem move_to_failure {w : Ω} (hw : ¬ E b w) {d : ℝ} (hd : 0 ≤ d)
         rw [h0, add_zero, add_zero, sub_sub_cancel, abs_of_nonneg (ht i)]
     simp only [FinDist.tv, step, Finset.sum_add_distrib, st, sg]
     linarith
-  · have step (i) : r.pmf i * score E b i = p.pmf i * score E b i - take i := by
+  · have step (i) : r.pmf i * g i = p.pmf i * g i - take i * rate := by
       rw [mass]
       by_cases hi : E b i
       · have hne : i ≠ w := fun he => hw (he ▸ hi)
-        simp [score, hi, give, hne]
-      · simp [take, score, hi]
-    simp only [chance, FinDist.expect, smul_eq_mul, step, Finset.sum_sub_distrib, st]
+        simp [give, hne, hvalue i hi, sub_mul]
+      · by_cases he : i = w
+        · subst i
+          simp [take, score, hw, hwg]
+        · simp [take, score, hi, give, he]
+    simp only [FinDist.expect, smul_eq_mul, step, Finset.sum_sub_distrib, ← Finset.sum_mul, st]
+
+/-- Move exactly d probability from successes to one failing scenario.
+That scenario may have zero nominal probability. -/
+theorem move_to_failure {w : Ω} (hw : ¬ E b w) {d : ℝ} (hd : 0 ≤ d)
+    (hle : d ≤ chance E p b) :
+    ∃ r : FinDist Ω, p.tv r = d ∧ chance E r b = chance E p b - d := by
+  simpa only [chance, mul_one] using
+    move_payoff E p hw hd hle (score E b) 1 (fun i hi => by simp [score, hi])
+      (by simp [score, hw])
 
 /-- Exact robust test for positive confidence. Full scenario coverage is the
 only exception to the nominal margin, even when the shifted target exceeds one. -/
