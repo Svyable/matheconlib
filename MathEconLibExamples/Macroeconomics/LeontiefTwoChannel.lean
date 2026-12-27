@@ -73,8 +73,12 @@ theorem twoChannel_productive_iff (B : Matrix Bool Bool ℝ) (hb : ∀ i j, 0 �
     have hmul := (mul_le_mul_of_nonneg_right h0'.le
       (mul_nonneg (hb true false) (hw false).le)).trans_lt
       (mul_lt_mul_of_pos_left h1' hp0)
-    apply (mul_lt_mul_right₀ (mul_pos (hw false) (hw true))).mp
-    convert hmul using 1 <;> ring
+    by_contra! hbad
+    have hle := mul_le_mul_of_nonneg_right hbad (mul_nonneg (hw false).le (hw true).le)
+    have hlt : (B false true * B true false) * (w false * w true) <
+        ((1 - B false false) * (1 - B true true)) * (w false * w true) := by
+      convert hmul using 1 <;> ring
+    exact (not_lt_of_ge hle) hlt
   · rintro ⟨h0, h1, hm⟩
     refine ⟨twoChannelPlan B, twoChannel_plan_pos B hb h0 h1, ?_⟩
     intro i
