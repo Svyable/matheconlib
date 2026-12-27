@@ -138,6 +138,7 @@ lifted to the reservoir and allocation coordinates. -/
 def reservoirSupply (B : Matrix F K ℝ) : Matrix ((I × F) ⊕ F) K ℝ :=
   Matrix.of fun a j ↦ Sum.elim (fun l ↦ B l.2 j) (fun f ↦ B f j) a
 
+omit [Fintype I] [Fintype F] in
 theorem reservoir_stock_update (u : F → ℝ) (B : Matrix F K ℝ) (z : K → ℝ) :
     reservoirStock (I := I) (u + B.mulVec z) =
       reservoirStock u + (reservoirSupply B).mulVec z := by
