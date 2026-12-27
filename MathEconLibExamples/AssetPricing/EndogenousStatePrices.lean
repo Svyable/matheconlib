@@ -136,6 +136,37 @@ theorem equilibriumPrice_nonneg_of_support {T : ℝ} {M f : Ω → ℝ}
       mul_nonneg (hM w (Finset.mem_filter.mp hw).2) (hf w (Finset.mem_filter.mp hw).2))
   rwa [π.expect_const] at h
 
+/-- A state claim is priced by its probability times the affine density. -/
+theorem equilibriumPrice_singleton [DecidableEq Ω] (T : ℝ) (M : Ω → ℝ) (w : Ω) :
+    equilibriumPrice π T M (fun v ↦ if v = w then 1 else 0) =
+      π.pmf w * affineDensity π T M w := by
+  rw [equilibriumPrice_expect_density, π.expect_eq_sum]
+  simp only [smul_eq_mul]
+  calc
+    _ = ∑ v : Ω, if v = w then π.pmf w * affineDensity π T M w else 0 := by
+      apply Finset.sum_congr rfl
+      intro v _
+      by_cases h : v = w
+      · subst v
+        simp
+      · simp [h]
+    _ = _ := by simp
+
+/-- In a complete claim space the density sign condition is necessary as well
+as sufficient. Null states impose no restriction on the density. -/
+theorem equilibriumPrice_nonneg_iff [DecidableEq Ω] {T : ℝ} {M : Ω → ℝ} :
+    (∀ f : Ω → ℝ, (∀ w, 0 < π.pmf w → 0 ≤ f w) →
+      0 ≤ equilibriumPrice π T M f) ↔
+      ∀ w, 0 < π.pmf w → 0 ≤ affineDensity π T M w := by
+  constructor
+  · intro h w hw
+    have h' := h (fun v ↦ if v = w then 1 else 0) (fun v _ ↦ by split <;> norm_num)
+    rw [equilibriumPrice_singleton] at h'
+    by_contra! hn
+    exact (not_lt_of_ge h') (mul_neg_of_pos_of_neg hw hn)
+  · intro h f hf
+    exact equilibriumPrice_nonneg_of_support π h hf
+
 /-- Construct clearing optimal allocations for the complete financed payoff space.
 This is an existence result for payoff-space prices, not an asset-holdings model.
 It does not assert absence of arbitrage, which requires a separate positivity test. -/
@@ -165,6 +196,10 @@ theorem endogenous_clearing {I : Type*} [Fintype I] [Nonempty I]
   · rw [cov_comm π _ d, map_smul, smul_eq_mul, cov_comm π d m,
       show cov π m d = cov π M d from cov_financed_left π T M M d, ← hM d hd]
     field_simp [hT.ne', (hγ i).ne'] <;> ring
-  · rw [← Finset.sum_smul, ← Finset.sum_div, div_self hT.ne', one_smul]
+  · rw [← Finset.sum_smul]
+    have he : (∑ i, (γ i)⁻¹ / T) = 1 := by
+      simp only [div_eq_mul_inv, ← Finset.sum_mul]
+      exact mul_inv_cancel₀ hT.ne'
+    rw [he, one_smul]
 
 end MathEconLibExamples.PortfolioAllocation
