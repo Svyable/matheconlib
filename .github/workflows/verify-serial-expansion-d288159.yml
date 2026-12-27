@@ -1,0 +1,57 @@
+name: Serial expansion reviewer regression verification
+on:
+  push:
+    branches: [verify/serial-expansion-d288159]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  serial-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Replay exact reviewed source and audit public entry point
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = d2881590f9692cb328b0a6f42bae3b2dd5092aed
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/verify-serial-expansion-d288159.yml"
+          src=MathEconLibExamples/Choice/SerialExpansion.lean
+          test "$(git hash-object "$src")" = 25d65e3e90ac3a11f6cae38bbca0cd40f041a45f
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src"; then exit 1; fi
+          lake build MathEconLibExamples.Choice.SerialExpansion
+          lake env lean -DwarningAsError=true "$src"
+          lake env leanchecker -v MathEconLibExamples.Choice.SerialExpansion
+          lake build MathEconLibExamples
+          audit=SerialExpansionExactAudit.lean
+          cat > "$audit" <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.Choice.SerialExpansion Finset
+          #print axioms mem_attainable_iff
+          #print axioms mem_attainable_iff_bounds
+          #print axioms exists_attainable_bound
+          #print axioms mem_maximizers_iff
+          #print axioms rate_change_le
+          LEAN
+          lake env lean -DwarningAsError=true "$audit" | tee audit.log
+          rm "$audit"
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          names=['mem_attainable_iff','mem_attainable_iff_bounds','exists_attainable_bound','mem_maximizers_iff','rate_change_le']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if not m: raise SystemExit('missing axiom audit: '+n)
+              axioms={x.strip() for x in m.group(1).split(',') if x.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise SystemExit(str((n, axioms)))
+          print('PASS: all five original public declarations at exact reviewed source are standard-only')
+          PY
