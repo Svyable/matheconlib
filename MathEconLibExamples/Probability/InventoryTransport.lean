@@ -59,12 +59,26 @@ variable {α : Type*} [Fintype α] [LinearOrder α]
 def demand (b : ℝ) (w : α → ℝ) (i : α) : ℝ :=
   b - ∑ a, w a * (if i < a then 1 else 0)
 
-private theorem distance_le (b : ℝ) (w : α → ℝ) (hw : ∀ a, 0 ≤ w a) (i j : α) :
-    |demand b w i - demand b w j| ≤ ∑ a, w a * |cutSign a i j| := by
-  rw [demand, demand, sub_sub_sub_cancel_left, abs_sub_comm, ← sum_sub_distrib]
-  refine (abs_sum_le_sum_abs _ _).trans (le_of_eq (sum_congr rfl fun a _ ↦ ?_))
-  rw [← mul_sub, abs_mul, abs_of_nonneg (hw a)]
-  rfl
+private theorem gap (b : ℝ) (w : α → ℝ) {i j : α} (h : i ≤ j) :
+    demand b w j - demand b w i = ∑ a, w a * |cutSign a i j| := by
+  rw [demand, demand, sub_sub_sub_cancel_left, ← sum_sub_distrib]
+  refine sum_congr rfl fun a _ ↦ ?_
+  have hn : 0 ≤ cutSign a i j := by
+    by_cases hj : j < a
+    · simp [cutSign, hj, lt_of_le_of_lt h hj]
+    · simp [cutSign, hj]; split <;> norm_num
+  rw [abs_of_nonneg hn, cutSign, mul_sub]
+
+/-- The path metric used by quantile transport is the ordinary absolute
+difference in demand, including when adjacent labels coincide. -/
+theorem distance_eq (b : ℝ) (w : α → ℝ) (hw : ∀ a, 0 ≤ w a) (i j : α) :
+    |demand b w i - demand b w j| = ∑ a, w a * |cutSign a i j| := by
+  have hn (k l : α) : 0 ≤ ∑ a, w a * |cutSign a k l| :=
+    sum_nonneg fun a _ ↦ mul_nonneg (hw a) (abs_nonneg _)
+  rcases le_total i j with h | h
+  · rw [abs_sub_comm, gap b w h, abs_of_nonneg (hn i j)]
+  · rw [gap b w h, abs_of_nonneg (hn j i)]
+    exact sum_congr rfl fun a _ ↦ by rw [cutSign, cutSign, abs_sub_comm]
 
 /-- Expected inventory loss under a finite demand law. -/
 def risk (p : FinDist α) (b : ℝ) (w : α → ℝ) (u o x : ℝ) : ℝ :=
@@ -90,11 +104,11 @@ theorem transfer (p q : FinDist α) (b : ℝ) (w : α → ℝ) (hw : ∀ a, 0 �
     rw [expect_map, expect_map]
     let f := fun z : α × α ↦ ∑ a, w a * |cutSign a z.1 z.2|
     have hc : c.lineCost w = c.expect f := by
-      simp only [FinDist.expect, Fintype.sum_prod_type, smul_eq_mul, lineCost, f]
+      simp only [FinDist.expect, Fintype.sum_prod_type, smul_eq_mul, pmf_eq_coe, lineCost, f]
     rw [hc, ← smul_eq_mul, ← expect_smul, ← expect_add]
     refine c.expect_mono _ _ fun ⟨i, j⟩ ↦ ?_
     exact (comparison hu ho x y (demand b w i) (demand b w j)).trans (add_le_add le_rfl
-      (mul_le_mul_of_nonneg_left (distance_le b w hw i j) (add_nonneg hu ho)))
+      (mul_le_mul_of_nonneg_left (distance_eq b w hw i j).le (add_nonneg hu ho)))
   simpa only [c, g, quantileCoupling_snd, quantileCoupling_fst, expect_sub, risk,
     wasserstein] using h
 
@@ -112,15 +126,20 @@ def binary (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) : FinDist (Fin 2) :=
     by_cases hi : i = 0 <;> simp [hi, ht, ht'], by
     simp [Fin.sum_univ_two]⟩
 
+private theorem binary_apply (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) (i : Fin 2) :
+    binary t ht ht' i = if i = 0 then t else 1 - t := rfl
+
 private theorem binary_risk (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) (u o x : ℝ) :
     risk (binary t ht ht') 1 (fun _ ↦ 1) u o x =
       t * loss u o x 0 + (1 - t) * loss u o x 1 := by
-  norm_num [risk, FinDist.expect, binary, Fin.sum_univ_two, demand, Fin.lt_def]
+  simp only [risk, FinDist.expect, Fin.sum_univ_two, demand, smul_eq_mul, pmf_eq_coe,
+    binary_apply]
+  norm_num
 
 private theorem binary_distance (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) :
     wasserstein (binary t ht ht') (binary 0 le_rfl zero_le_one) (fun _ ↦ 1) = t := by
   rw [wasserstein, quantile_lineCost]
-  norm_num [belowMass, sum_filter, binary, Fin.sum_univ_two, Fin.lt_def, abs_of_nonneg ht]
+  norm_num [belowMass, sum_filter, binary_apply, Fin.sum_univ_two, abs_of_nonneg ht]
 
 /-- For any positive rates and any nominal mass at zero at least the critical
 fractile, zero is optimal even among all real stocks. The true law demands one.
@@ -136,13 +155,14 @@ theorem binary_certificate {u o t : ℝ} (hu : 0 < u) (ho : 0 < o)
     risk q 1 w u o 0 - risk q 1 w u o 1 = u := by
   intro p q w
   simp only [p, q, w, binary_risk, binary_distance]
-  refine ⟨fun x ↦ ?_, fun x ↦ ?_, rfl, ?_⟩
+  refine ⟨fun x ↦ ?_, fun x ↦ ?_, trivial, ?_⟩
   · have h₁ : t * (o * max (x - 0) 0) ≥ (1 - t) * u * max x 0 := by
       rw [sub_zero, ← mul_assoc]
       exact mul_le_mul_of_nonneg_right (by linarith) (le_max_right _ _)
     have h₂ := mul_le_mul_of_nonneg_left
       (show 1 ≤ max x 0 + max (1 - x) 0 by
-        linarith [le_max_left x (0 : ℝ), le_max_left (1 - x) (0 : ℝ)]) (mul_nonneg (sub_nonneg.mpr ht') hu.le)
+        linarith [le_max_left x (0 : ℝ), le_max_left (1 - x) (0 : ℝ)])
+      (mul_nonneg (sub_nonneg.mpr ht') hu.le)
     have h₃ := mul_nonneg ht (mul_nonneg hu.le (le_max_right (0 - x) 0))
     have h₄ := mul_nonneg (sub_nonneg.mpr ht') (mul_nonneg ho.le (le_max_right (x - 1) 0))
     norm_num [loss] at h₁ h₂ h₃ h₄ ⊢
@@ -157,6 +177,7 @@ theorem sharp {u o : ℝ} (hu : 0 < u) (ho : 0 < o) :
     let w := fun _ : Fin 2 ↦ (1 : ℝ)
     ∃ p q : FinDist (Fin 2), (∀ x, risk p 1 w u o 0 ≤ risk p 1 w u o x) ∧
       (∀ x, risk q 1 w u o 1 ≤ risk q 1 w u o x) ∧ 0 < wasserstein p q w ∧
+      risk p 1 w u o 0 = risk p 1 w u o 1 ∧
       risk q 1 w u o 0 - risk q 1 w u o 1 = (u + o) * wasserstein p q w := by
   intro w
   have hs := add_pos hu ho
@@ -164,7 +185,11 @@ theorem sharp {u o : ℝ} (hu : 0 < u) (ho : 0 < o) :
   have hl : u / (u + o) ≤ 1 := (div_le_one hs).mpr (le_add_of_nonneg_right ho.le)
   have he : (u + o) * (u / (u + o)) = u := mul_div_cancel₀ _ hs.ne'
   obtain ⟨hp, hq, hd, hr⟩ := binary_certificate hu ho ht.le hl he.ge
-  exact ⟨_, _, hp, hq, ht.trans_eq hd.symm, hr.trans (by rw [hd, he])⟩
+  refine ⟨_, _, hp, hq, ht.trans_eq hd.symm, ?_, hr.trans (by rw [hd, he])⟩
+  unfold w
+  rw [binary_risk, binary_risk]
+  norm_num [loss]
+  linarith
 
 /-- A strictly optimal forecast decision still rules out every smaller positive
 coefficient. The perturbation moves the mass at zero above the critical fractile. -/
