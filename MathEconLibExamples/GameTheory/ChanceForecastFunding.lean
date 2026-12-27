@@ -24,7 +24,7 @@ full-support prior and a baseline-feasible menu even for empty reports.
 
 @[expose] public noncomputable section
 
-open scoped BigOperators Classical
+open scoped BigOperators
 
 namespace MathEconLib.Examples.ForecastFunding.Chance
 
@@ -32,6 +32,7 @@ open Probability Finset
 
 variable {Ω S T A B : Type*} [Fintype Ω] [Fintype S]
 
+open Classical in
 /-- Joint success mass attributable to one report and its proposed allocation. -/
 def score (prior : FinDist Ω) (P : Ω → FinDist S) (success : Ω → A → Prop)
     (s : S) (a : A) : ℝ :=
@@ -46,15 +47,18 @@ theorem sum_reportMass (prior : FinDist Ω) (P : Ω → FinDist S) :
   unfold reportMass
   rw [Finset.sum_comm]
   simp_rw [← Finset.mul_sum, FinDist.sum_one, mul_one]
+  exact prior.sum_one
 
 theorem score_le_reportMass (prior : FinDist Ω) (P : Ω → FinDist S)
     (success : Ω → A → Prop) (s : S) (a : A) :
     score prior P success s a ≤ reportMass prior P s := by
+  classical
   apply Finset.sum_le_sum
   intro ω _
   by_cases h : success ω a
   · simp [h]
-  · simp [h, mul_nonneg (prior.nonneg ω) ((P ω).nonneg s)]
+  · simp only [h, ite_false, mul_zero]
+    exact mul_nonneg (prior.nonneg ω) ((P ω).nonneg s)
 
 /-- The optimal success curve at a grant with a nonempty common menu. -/
 def optimalSuccess (prior : FinDist Ω) (P : Ω → FinDist S) (success : Ω → A → Prop)
@@ -111,13 +115,14 @@ theorem exists_randomized_optimal (prior : FinDist Ω) (P : Ω → FinDist S)
     (success : Ω → A → Prop) {M : Finset A} (hM : M.Nonempty) :
     ∃ ρ : S → FinDist M, randomizedSuccess prior P success ρ
       (fun _ b => b.val) = optimalSuccess prior P success M hM := by
+  classical
   obtain ⟨a, ha⟩ := exists_deterministic_optimal prior P success hM
   refine ⟨fun s => FinDist.pure (a s), ?_⟩
   rw [← ha]
   unfold randomizedSuccess deterministicSuccess
   apply Finset.sum_congr rfl
   intro s _
-  simp [FinDist.pure_pmf, ite_mul]
+  simp [ite_mul]
 
 /-- Success never exceeds probability one. -/
 theorem optimal_le_one (prior : FinDist Ω) (P : Ω → FinDist S)
@@ -193,6 +198,7 @@ theorem score_eq_mass_iff (prior : FinDist Ω) (P : Ω → FinDist S)
     (success : Ω → A → Prop) (hfull : ∀ ω, 0 < prior.pmf ω) (s : S) (a : A) :
     score prior P success s a = reportMass prior P s ↔
       ∀ ω ∈ cell P s, success ω a := by
+  classical
   constructor
   · intro he ω hω
     have hz : (∑ i, (prior.pmf i * (P i).pmf s -
@@ -203,7 +209,8 @@ theorem score_eq_mass_iff (prior : FinDist Ω) (P : Ω → FinDist S)
         prior.pmf i * (P i).pmf s * (if success i a then 1 else 0) := by
       by_cases hi : success i a
       · simp [hi]
-      · simp [hi, mul_nonneg (prior.nonneg i) ((P i).nonneg s)]
+      · simp only [hi, ite_false, mul_zero, sub_zero]
+        exact mul_nonneg (prior.nonneg i) ((P i).nonneg s)
     have hzero := (Finset.sum_eq_zero_iff_of_nonneg (fun i _ => hn i)).mp hz ω (mem_univ _)
     by_contra hfail
     simp only [hfail, ite_false, mul_zero, sub_zero] at hzero
@@ -214,7 +221,7 @@ theorem score_eq_mass_iff (prior : FinDist Ω) (P : Ω → FinDist S)
     by_cases hp : 0 < (P ω).pmf s
     · simp [h ω hp]
     · have hz : (P ω).pmf s = 0 := le_antisymm (le_of_not_gt hp) ((P ω).nonneg s)
-      simp [hz]
+      rw [hz, mul_zero, zero_mul]
 
 omit [Fintype T] in
 /-- At zero risk, reportwise covering with baseline feasible allocations
@@ -282,37 +289,40 @@ theorem covers_iff (C : Set Bool) (g : ℝ) :
   simp only [Growers.covers, Feasible, Success, and_assoc]
 
 def growerPrior : FinDist Bool :=
-  ⟨fun _ => 1/2, fun _ => by norm_num, by rw [Fintype.sum_bool]; norm_num⟩
+  ⟨fun _ => 1 / 2, fun _ => by norm_num, by rw [Fintype.sum_bool]; norm_num⟩
 
-theorem growerPrior_pmf (i : Bool) : growerPrior.pmf i = 1/2 := rfl
+theorem growerPrior_pmf (i : Bool) : growerPrior.pmf i = 1 / 2 := rfl
 
 /-- The symmetric binary forecast with error probability q. -/
-def symmetricForecast (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (i : Bool) :
+def symmetricForecast (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (i : Bool) :
     FinDist Bool :=
   ⟨fun s => if i = s then 1 - q else q,
-    fun s => by split <;> linarith,
-    by cases i <;> simp [Fintype.sum_bool]⟩
+    fun s => by change 0 ≤ if i = s then 1 - q else q; split <;> linarith,
+    by cases i <;> simp⟩
 
-theorem symmetricForecast_pmf (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (i s : Bool) :
+theorem symmetricForecast_pmf (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (i s : Bool) :
     (symmetricForecast q hq₀ hq₁ i).pmf s = if i = s then 1 - q else q := rfl
 
+open Classical in
 /-- Conditional success expressed as joint mass; no posterior is assigned
 to a zero-mass cell. -/
-theorem binary_score (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem binary_score (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (s : Bool) (a : Bool → ℝ) :
     score growerPrior (symmetricForecast q hq₀ hq₁) Success s a =
-      (1-q)/2 * (if Success s a then 1 else 0) +
-        q/2 * (if Success (!s) a then 1 else 0) := by
+      (1 - q) / 2 * (if Success s a then 1 else 0) +
+        q / 2 * (if Success (!s) a then 1 else 0) := by
+  classical
   cases s <;> simp only [score, Fintype.sum_bool, growerPrior_pmf, symmetricForecast_pmf,
     Bool.false_eq_true, Bool.true_eq_false, ite_true, ite_false, Bool.not_false, Bool.not_true,
     eq_self] <;> ring
 
 /-- Neither continuous allocation freedom nor fractional payments can
 cover both growers at a grant below one. -/
-theorem score_le_fixed_grant (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem score_le_fixed_grant (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (g : ℝ) (hg₁ : g ≤ 1) (s : Bool) (a : Bool → ℝ) (ha : Feasible g a) :
     score growerPrior (symmetricForecast q hq₀ hq₁) Success s a ≤
-      if g = 1 then 1/2 else (1-q)/2 := by
+      if g = 1 then 1 / 2 else (1 - q) / 2 := by
+  classical
   rw [binary_score]
   by_cases hg : g = 1
   · simp only [hg, ite_true]
@@ -336,35 +346,40 @@ def targetAllocation (g : ℝ) (s i : Bool) : ℝ := if i = s then 1 else g
 theorem target_feasible (g : ℝ) (hg₀ : 0 ≤ g) (hg₁ : g ≤ 1) (s : Bool) :
     Feasible g (targetAllocation g s) := by
   refine ⟨?_, hg₀, ?_⟩
-  · cases s <;> simp [targetAllocation, Fintype.sum_bool, add_comm]
+  · cases s <;> simp [targetAllocation, add_comm]
   · intro i
     by_cases hi : i = s <;> simp [targetAllocation, hi, hg₀, hg₁]
 
-theorem target_score_eq (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem target_score_eq (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (g : ℝ) (hg₁ : g ≤ 1) (s : Bool) :
     score growerPrior (symmetricForecast q hq₀ hq₁) Success s (targetAllocation g s) =
-      if g = 1 then 1/2 else (1-q)/2 := by
+      if g = 1 then 1 / 2 else (1 - q) / 2 := by
+  classical
   rw [binary_score]
   have hs : Success s (targetAllocation g s) := by simp [Success, targetAllocation]
   have ht : Success (!s) (targetAllocation g s) ↔ 1 ≤ g := by
     cases s <;> simp [Success, targetAllocation]
+  rw [if_pos hs]
   by_cases hg : g = 1
-  · simp [hs, ht, hg]; ring
+  · have ht' : Success (!s) (targetAllocation g s) := ht.mpr (by rw [hg])
+    rw [if_pos ht', if_pos hg]
+    ring
   · have hnot : ¬ 1 ≤ g := not_le_of_gt (lt_of_le_of_ne hg₁ hg)
-    simp [hs, ht, hg, hnot]
+    rw [if_neg (fun h => hnot (ht.mp h)), if_neg hg]
+    ring
 
 /-- The exact optimal success curve on the normalized grant interval. -/
-def best (q g : ℝ) : ℝ := if g = 1 then 1 else 1-q
+def best (q g : ℝ) : ℝ := if g = 1 then 1 else 1 - q
 
-theorem deterministic_le_best (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem deterministic_le_best (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (g : ℝ) (hg₁ : g ≤ 1) (a : Bool → Bool → ℝ) (ha : ∀ s, Feasible g (a s)) :
     deterministicSuccess growerPrior (symmetricForecast q hq₀ hq₁) Success a ≤ best q g := by
   calc
-    _ ≤ ∑ _s : Bool, (if g = 1 then 1/2 else (1-q)/2) :=
+    _ ≤ ∑ _s : Bool, (if g = 1 then 1 / 2 else (1 - q) / 2) :=
       Finset.sum_le_sum fun s _ => score_le_fixed_grant q hq₀ hq₁ g hg₁ s (a s) (ha s)
     _ = _ := by rw [Fintype.sum_bool]; unfold best; split_ifs <;> ring
 
-theorem target_best (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem target_best (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (g : ℝ) (hg₁ : g ≤ 1) :
     deterministicSuccess growerPrior (symmetricForecast q hq₀ hq₁) Success
       (targetAllocation g) = best q g := by
@@ -377,30 +392,30 @@ theorem target_best (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
 /-- Finite lotteries of continuous feasible allocations cannot improve
 this sharp fixed-grant success curve. -/
 theorem randomized_le_best {B : Type*} [Fintype B]
-    (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (g : ℝ) (hg₁ : g ≤ 1)
+    (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (g : ℝ) (hg₁ : g ≤ 1)
     (ρ : Bool → FinDist B) (a : Bool → B → Bool → ℝ)
     (ha : ∀ s b, Feasible g (a s b)) :
     randomizedSuccess growerPrior (symmetricForecast q hq₀ hq₁) Success ρ a ≤ best q g := by
   have h (s : Bool) :
       ∑ b, (ρ s).pmf b * score growerPrior (symmetricForecast q hq₀ hq₁) Success s (a s b) ≤
-        if g = 1 then 1/2 else (1-q)/2 := by
+        if g = 1 then 1 / 2 else (1 - q) / 2 := by
     calc
-      _ ≤ ∑ b, (ρ s).pmf b * (if g = 1 then 1/2 else (1-q)/2) :=
+      _ ≤ ∑ b, (ρ s).pmf b * (if g = 1 then 1 / 2 else (1 - q) / 2) :=
         Finset.sum_le_sum fun b _ => mul_le_mul_of_nonneg_left
           (score_le_fixed_grant q hq₀ hq₁ g hg₁ s (a s b) (ha s b)) ((ρ s).nonneg b)
       _ = _ := by rw [← Finset.sum_mul, (ρ s).sum_one, one_mul]
   calc
-    _ ≤ ∑ _s : Bool, (if g = 1 then 1/2 else (1-q)/2) :=
+    _ ≤ ∑ _s : Bool, (if g = 1 then 1 / 2 else (1 - q) / 2) :=
       Finset.sum_le_sum fun s _ => h s
     _ = _ := by rw [Fintype.sum_bool]; unfold best; split_ifs <;> ring
 
-def ChanceFeasible (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (g ε : ℝ) : Prop :=
+def ChanceFeasible (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (g ε : ℝ) : Prop :=
   ∃ a : Bool → Bool → ℝ, (∀ s, Feasible g (a s)) ∧
     1 - ε ≤ deterministicSuccess growerPrior (symmetricForecast q hq₀ hq₁) Success a
 
-theorem grower_chance_iff (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (g ε : ℝ)
+theorem grower_chance_iff (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (g ε : ℝ)
     (hg₀ : 0 ≤ g) (hg₁ : g ≤ 1) :
-    ChanceFeasible q hq₀ hq₁ g ε ↔ 1-ε ≤ best q g := by
+    ChanceFeasible q hq₀ hq₁ g ε ↔ 1 - ε ≤ best q g := by
   constructor
   · rintro ⟨a, ha, h⟩
     exact h.trans (deterministic_le_best q hq₀ hq₁ g hg₁ a ha)
@@ -410,7 +425,7 @@ theorem grower_chance_iff (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (g ε 
 
 /-- The exact minimum grant is zero if the report error fits the accepted
 risk, and one otherwise. This is an attained threshold, not a limit. -/
-theorem minimum_grant (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (ε : ℝ) (hε : 0 ≤ ε) :
+theorem minimum_grant (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2) (ε : ℝ) (hε : 0 ≤ ε) :
     IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible q hq₀ hq₁ g ε}
       (if q ≤ ε then 0 else 1) := by
   by_cases hqε : q ≤ ε
@@ -431,7 +446,7 @@ theorem minimum_grant (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2) (ε : ℝ)
 
 /-- In the actual continuous model, zero tolerated failure recovers the
 original guarantee, at every grant in the feasible normalized interval. -/
-theorem zero_risk_iff_guarantees (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1/2)
+theorem zero_risk_iff_guarantees (q : ℝ) (hq₀ : 0 ≤ q) (hq₁ : q ≤ 1 / 2)
     (g : ℝ) (hg₀ : 0 ≤ g) (hg₁ : g ≤ 1) :
     ChanceFeasible q hq₀ hq₁ g 0 ↔ Guarantees Growers.covers
       (symmetricForecast q hq₀ hq₁) g := by

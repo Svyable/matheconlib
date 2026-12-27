@@ -12,7 +12,7 @@ import Mathlib.Tactic.NormNum
 
 open MathEconLib.Probability MathEconLib.Examples.ForecastFunding
   MathEconLib.Examples.ForecastFunding.Chance
-open scoped BigOperators Classical
+open scoped BigOperators
 
 namespace MathEconLibTest.GameTheory.ChanceForecastFunding
 
@@ -71,13 +71,13 @@ example : ¬ ∃ a ∈ (∅ : Finset Unit), ∀ ω ∈ (∅ : Set Bool), onlyFal
 
 open GrowerChance
 
-example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1/10)
-    (by norm_num) (by norm_num) g (1/10)} 0 := by
-  simpa using minimum_grant (1/10) (by norm_num) (by norm_num) (1/10) (by norm_num)
+example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1 / 10)
+    (by norm_num) (by norm_num) g (1 / 10)} 0 := by
+  simpa using minimum_grant (1 / 10) (by norm_num) (by norm_num) (1 / 10) (by norm_num)
 
-example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1/10)
-    (by norm_num) (by norm_num) g (1/20)} 1 := by
-  simpa using minimum_grant (1/10) (by norm_num) (by norm_num) (1/20) (by norm_num)
+example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1 / 10)
+    (by norm_num) (by norm_num) g (1 / 20)} 1 := by
+  simpa using minimum_grant (1 / 10) (by norm_num) (by norm_num) (1 / 20) (by norm_num)
 
 example : ChanceFeasible 0 (by norm_num) (by norm_num) 0 0 ↔
     Guarantees Growers.covers
