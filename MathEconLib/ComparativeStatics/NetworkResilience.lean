@@ -49,7 +49,7 @@ theorem failedGroups_eq_compl_users (protection : Finset ι) (n : ℕ) :
   induction n with
   | zero => rfl
   | succ n ih =>
-    simp [failedGroups, users, ih, compl_union, sdiff_eq_inter_compl]
+    simp [failedGroups, users, ih, sdiff_eq_inter_compl]
 
 /-- Failed firms remaining after the finite recovery schedule. -/
 def persistentDisruption (protection : Finset ι) : Finset ι :=
@@ -87,7 +87,8 @@ theorem criticalSafe_iff_hits (hm : Monotone willing) (target protection : Finse
   constructor
   · intro hs g hr hg hp
     exact hg (hs.mono_right (best.2 ⟨hp, hr⟩))
-  · intro h hs
+  · intro h
+    by_contra hs
     exact h _ best.1.2 hs best.1.1
 
 /-- Boundary benefit test for the critical-service target, with the existing
