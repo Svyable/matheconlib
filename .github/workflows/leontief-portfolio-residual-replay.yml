@@ -1,0 +1,51 @@
+name: Exact Leontief portfolio residual replay
+on:
+  push:
+    branches: ['verification/leontief-portfolio-residual']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 338bb3fbf7c3d3dec6ef6c0d0c604d60587e221f
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Strict source audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "338bb3fbf7c3d3dec6ef6c0d0c604d60587e221f"
+          leaf=MathEconLibExamples/AssetPricing/LeontiefPortfolioResidual.lean
+          test "$(git hash-object "$leaf")" = "efc0f03952257c3a709b301cf382257262869dc8"
+          test "$(git hash-object MathEconLibExamples/AssetPricing/LeontiefPortfolio.lean)" = "b53d435b6b9dbad3c0e9e534846aa28a0636489a"
+          test "$(git hash-object MathEconLibExamples.lean)" = "5fc45b8d113990791d220aec8aea78499b81478b"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$leaf"; then exit 1; fi
+          bash scripts/update-imports.sh --check
+          test -z "$(git status --porcelain --untracked-files=no)"
+          lake build MathEconLibExamples.AssetPricing.LeontiefPortfolioResidual
+          lake env lean -DwarningAsError=true "$leaf" | tee /tmp/residual-proof.log
+          if grep -n 'warning:' /tmp/residual-proof.log; then exit 1; fi
+          lake build MathEconLibExamples
+          printf '%s\n' 'import MathEconLibExamples' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.orderPrice_error' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.induced_price_error' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.abs_induced_price_error_le' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.budget_bound_residual' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.stateMarginal_expect' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.batched_vecMul' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.orderResidual_batched' '#print axioms MathEconLibExamples.NetworkPortfolio.Economy.orderPrice_batched' '#print axioms MathEconLibExamples.NetworkPortfolio.pointwise_cash_risk' > /tmp/ResidualAudit.lean
+          lake env lean -DwarningAsError=true /tmp/ResidualAudit.lean | tee /tmp/residual-audit.log
+          python3 - <<'PY'
+          import re
+          expected=set("MathEconLibExamples.NetworkPortfolio.Economy.orderPrice_error MathEconLibExamples.NetworkPortfolio.Economy.induced_price_error MathEconLibExamples.NetworkPortfolio.Economy.abs_induced_price_error_le MathEconLibExamples.NetworkPortfolio.Economy.budget_bound_residual MathEconLibExamples.NetworkPortfolio.Economy.stateMarginal_expect MathEconLibExamples.NetworkPortfolio.Economy.batched_vecMul MathEconLibExamples.NetworkPortfolio.Economy.orderResidual_batched MathEconLibExamples.NetworkPortfolio.Economy.orderPrice_batched MathEconLibExamples.NetworkPortfolio.pointwise_cash_risk".split())
+          text=open('/tmp/residual-audit.log').read()
+          rows=re.findall(r"'(MathEconLibExamples\.[^']+)' depends on axioms: \[([^\]]*)\]",text)
+          rows += [(n,"") for n in re.findall(r"'(MathEconLibExamples\.[^']+)' does not depend on any axioms",text)]
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+          print('Exact umbrella endpoint audits:',len(rows))
+          PY
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.LeontiefPortfolio
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.LeontiefPortfolioResidual
