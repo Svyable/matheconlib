@@ -1,0 +1,72 @@
+name: Shared meal exact feasibility replay
+on:
+  push:
+    branches: [research/shared-meal-feasibility]
+  pull_request:
+    paths:
+      - MathEconLibExamples/Choice/SharedMeal.lean
+      - MathEconLibExamples.lean
+      - .github/workflows/shared-meal-feasibility.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build the source and public examples and replay the kernel
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          src=MathEconLibExamples/Choice/SharedMeal.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src"; then exit 1; fi
+          lake build MathEconLibExamples.Choice.SharedMeal
+          lake env lean -DwarningAsError=true "$src"
+          lake env leanchecker -v MathEconLibExamples.Choice.SeasonalNutrition
+          lake env leanchecker -v MathEconLibExamples.Choice.SharedMeal
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibExamples
+          audit=SharedMealExactAudit.lean
+          cat > "$audit" <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.SharedMeal
+          #print axioms adequate_iff
+          #print axioms sharedMenu_eq
+          #print axioms sum_portions
+          #print axioms sum_need_le
+          #print axioms shared_mem_individual_menu
+          #print axioms access_of_menu_map
+          #print axioms finite_menu_premium
+          #print axioms supplement_iff
+          #print axioms supplement_budget_iff
+          #print axioms complementary_required_total
+          #print axioms complementary_stock_map
+          #print axioms complementary_no_shared_access
+          #print axioms complementary_individual_access
+          #print axioms complementary_supplement_threshold
+          #print axioms complementary_cost_premium
+          LEAN
+          lake env lean -DwarningAsError=true "$audit" | tee audit.log
+          rm "$audit"
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          names=["adequate_iff","sharedMenu_eq","sum_portions","sum_need_le","shared_mem_individual_menu","access_of_menu_map","finite_menu_premium","supplement_iff","supplement_budget_iff","complementary_required_total","complementary_stock_map","complementary_no_shared_access","complementary_individual_access","complementary_supplement_threshold","complementary_cost_premium"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if not m: raise SystemExit('missing audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise SystemExit(str((n,axioms)))
+          print('PASS: all fifteen public theorem endpoints standard-only')
+          PY
