@@ -79,7 +79,7 @@ theorem credit_eq_scenario_gap (d : I → A) :
       ScenarioRegret.separate hs (fun x i s => (need i (x i) s : ℤ)) d -
         ScenarioRegret.joint hs (fun x i s => (need i (x i) s : ℤ)) d := by
   have castSup (g : S → ℕ) :
-      (states.sup' hs g : ℤ) = states.sup' hs (fun s => (g s : ℤ)) := by
+      ((states.sup' hs g : ℕ) : ℤ) = states.sup' hs (fun s => (g s : ℤ)) := by
     obtain ⟨s, hs', he⟩ := Finset.exists_mem_eq_sup' hs g
     apply le_antisymm
     · rw [he]
@@ -243,7 +243,8 @@ def exampleNeed (n : ℕ) (i a s : Bool) : ℕ :=
   if i then (if s then n + 1 else 0)
   else if a then (if s then 0 else n + 1) else n
 
-private theorem bool_nonempty : ({true, false} : Finset Bool).Nonempty := ⟨true, by simp⟩
+/-- The two-state menu used in the sharp controls is nonempty. -/
+theorem bool_nonempty : ({true, false} : Finset Bool).Nonempty := ⟨true, by simp⟩
 
 private theorem example_local_reserve (n : ℕ) (i a : Bool) :
     reserve bool_nonempty (exampleNeed n i) a = if i || a then n + 1 else n := by
@@ -253,7 +254,7 @@ private theorem example_local_reserve (n : ℕ) (i a : Bool) :
 private theorem example_pool (n : ℕ) (d : Bool → Bool) :
     pool bool_nonempty (exampleNeed n) d = if d false then n + 1 else 2 * n + 1 := by
   rw [pool, reserve, Finset.sup'_insert (Finset.singleton_nonempty _)]
-  cases hd : d false <;> simp [totalNeed, Fintype.sum_bool, exampleNeed, hd] <;> omega
+  cases hd : d false <;> simp [totalNeed, exampleNeed, hd]; omega
 
 /-- A single unit of local design regret can buy an arbitrarily large gain
 in common operating capital, even with just two projects and two states. -/
@@ -270,7 +271,7 @@ theorem sharp (n : ℕ) :
     rw [Finset.inf'_insert (Finset.singleton_nonempty _)]
     cases i <;> simp [example_local_reserve]
   have hb : benchmark bool_nonempty (exampleNeed n) hm = 2 * n + 1 := by
-    simp [benchmark, Fintype.sum_bool, hloc]
+    simp [benchmark, hloc]
     omega
   have hp : jointOpt bool_nonempty (exampleNeed n) hj = n + 1 := by
     apply le_antisymm
@@ -322,7 +323,8 @@ theorem procurement_demand (purchase : S → ℕ) (s : S) :
         VerificationExpenditure.supported, ConflictRepair.repairs], rfl⟩
   have hz : upfront (procurementDesign purchase) = 0 :=
     Nat.eq_zero_of_le_zero (by simpa [fixedBill] using h)
-  simp [demand, hz, contingent, procurementDesign, PaymentLiquidity.funding, PaymentLiquidity.serial]
+  rw [demand, hz]
+  simp [contingent, procurementDesign, PaymentLiquidity.funding, PaymentLiquidity.serial]
 
 /-- The sharp example is realized by actual native SharedCapital designs. -/
 theorem sharp_operating_need (n : ℕ) :
@@ -339,7 +341,18 @@ theorem constrained_counterexample :
     let need := fun (_ : Unit) (a : Bool) (_ : Bool) => if a then 1 else 0
     benchmark bool_nonempty need hm = 0 ∧ jointOpt bool_nonempty need hj = 1 := by
   intro hm hj need
-  simp [benchmark, localOpt, committed, jointOpt, reserve, totalNeed, need,
-    Finset.inf'_insert (Finset.singleton_nonempty _)]
+  have hr (a : Bool) : reserve bool_nonempty (need ()) a = if a then 1 else 0 := by
+    rw [reserve, Finset.sup'_insert (Finset.singleton_nonempty _)]
+    cases a <;> simp [need]
+  have hlocal : localOpt bool_nonempty need hm () = 0 := by
+    unfold localOpt committed
+    rw [Finset.inf'_insert (Finset.singleton_nonempty _)]
+    simp [hr]
+  constructor
+  · simpa [benchmark] using hlocal
+  · change ( {fun _ : Unit => true} : Finset (Unit → Bool)).inf' hj
+      (reserve bool_nonempty (totalNeed need)) = 1
+    rw [Finset.inf'_singleton, reserve, Finset.sup'_insert (Finset.singleton_nonempty _)]
+    simp [totalNeed, need]
 
 end MathEconLib.Examples.Choice.PooledDesignCapital
