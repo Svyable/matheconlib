@@ -167,6 +167,7 @@ import MathEconLibTest.Probability.FinDistMultichainRisk
 import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistPoisson
 import MathEconLibTest.Probability.FinDistProductPure
+import MathEconLibTest.Probability.FinDistRegimeEntry
 import MathEconLibTest.Probability.FinDistRewardVariance
 import MathEconLibTest.Probability.FinDistStationaryEnergy
 import MathEconLibTest.Probability.FinDistStochasticDominance
