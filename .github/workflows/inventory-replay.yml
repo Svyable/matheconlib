@@ -1,0 +1,42 @@
+name: Inventory kernel replay
+on:
+  push:
+    branches: [ci/inventory-55f17d8fe]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 55f17d8fe36590d0d5a0a59cd9d9c1f23355948f
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = 55f17d8fe36590d0d5a0a59cd9d9c1f23355948f
+          test "$(git rev-parse HEAD^{tree})" = 0215743ed656289acfbde4d711a878b9ed066ad0
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-github-cache: false
+          mk_all-check: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Verify sharp inventory regret
+        run: |
+          set -euo pipefail
+          mod=MathEconLibExamples.Probability.InventoryTransport
+          file=MathEconLibExamples/Probability/InventoryTransport.lean
+          if grep -En '\b(sorry|admit|axiom|native_decide|sorryAx)\b' "$file"; then exit 1; fi
+          lake build "$mod"
+          lake env lean -DwarningAsError=true "$file"
+          lake env leanchecker -v MathEconLib.Probability.FinDist.QuantileCoupling
+          lake env leanchecker -v "$mod"
+          echo "import $mod" > /tmp/Audit.lean
+          for t in comparison wasserstein_le transfer regret binary_certificate sharp sharp_strict; do
+            echo "#print axioms MathEconLib.Examples.InventoryTransport.$t" >> /tmp/Audit.lean
+          done
+          lake env lean /tmp/Audit.lean | tee /tmp/result
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' /tmp/result)" = 7
