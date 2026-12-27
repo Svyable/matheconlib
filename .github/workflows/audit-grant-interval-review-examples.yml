@@ -1,0 +1,55 @@
+name: Grant interval reviewer-example audit
+on:
+  push:
+    branches: [audit/grant-interval-review-examples]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: f5ad980161236925f1c40cdab367cc7779954c7f
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f5ad980161236925f1c40cdab367cc7779954c7f"
+          test "$(git hash-object MathEconLibExamples/GameTheory/GrantInterval.lean)" = "0295c64e9cac573aa5b48fd29aeb62e45e34d4b8"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/GameTheory/GrantInterval.lean
+          lake --wfail build +MathEconLibExamples.GameTheory.GrantInterval
+          lake env lean -DwarningAsError=true MathEconLibExamples/GameTheory/GrantInterval.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLibExamples.GameTheory.GrantInterval
+          #print axioms MathEconLib.Examples.GrantInterval.program
+          #print axioms MathEconLib.Examples.GrantInterval.feasible_iff
+          #print axioms MathEconLib.Examples.GrantInterval.Funds
+          #print axioms MathEconLib.Examples.GrantInterval.exists_iff
+          #print axioms MathEconLib.Examples.GrantInterval.grant_interval
+          #print axioms MathEconLib.Examples.GrantInterval.Growers.outside
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Examples.GrantInterval.program MathEconLib.Examples.GrantInterval.feasible_iff MathEconLib.Examples.GrantInterval.Funds MathEconLib.Examples.GrantInterval.exists_iff MathEconLib.Examples.GrantInterval.grant_interval MathEconLib.Examples.GrantInterval.Growers.outside".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibExamples.GameTheory.GrantInterval
