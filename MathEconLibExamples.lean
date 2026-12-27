@@ -14,6 +14,7 @@ public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
 public import MathEconLibExamples.Choice.CommitmentCapital
 public import MathEconLibExamples.Choice.ConflictRepair
 public import MathEconLibExamples.Choice.PaymentLiquidity
+public import MathEconLibExamples.Choice.PooledDesignCapital
 public import MathEconLibExamples.Choice.ScenarioRegret
 public import MathEconLibExamples.Choice.SharedCapital
 public import MathEconLibExamples.Choice.VerificationExpenditure
