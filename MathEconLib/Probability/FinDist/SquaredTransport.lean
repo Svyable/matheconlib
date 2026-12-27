@@ -62,10 +62,10 @@ private theorem envelope (s : Finset I) (x y : I → ℝ) (M : ℝ)
         have hq := mul_le_mul_of_nonneg_left (le_max_left (v - y a) 0) hd
         have ht := mul_le_mul_of_nonneg_right (show d u ≤ x a - b from min_le_right _ _)
           (le_max_right (v - y a) 0)
-        dsimp only
         linarith only [hub (u - d u) v hv, hq, ht]
       · intro i hi
-        dsimp only
+        change x i * y i = f (x i - d (x i)) + d (x i) * y a +
+          (g (y i) + (x a - b) * max (y i - y a) 0)
         rw [max_eq_right (sub_nonpos.mpr (top i hi).2)]
         by_cases e : i = a
         · subst i
@@ -75,7 +75,8 @@ private theorem envelope (s : Finset I) (x y : I → ℝ) (M : ℝ)
           rw [db _ (hb i hi'), sub_zero]
           linarith only [he i hi']
       · intro v hv
-        dsimp only
+        change x a * v = f (x a - d (x a)) + d (x a) * y a +
+          (g v + (x a - b) * max (v - y a) 0)
         rw [da, sub_sub_cancel, max_eq_left (sub_nonneg.mpr (hv a ha))]
         linarith only [hr v (fun k hk ↦ hv k (mem_of_mem_erase hk))]
     · refine ⟨fun u ↦ |u - x a| * M, fun v ↦ x a * v, x a, ?_, ?_,
@@ -84,7 +85,6 @@ private theorem envelope (s : Finset I) (x y : I → ℝ) (M : ℝ)
         have hp := le_trans (le_abs_self ((u - x a) * v))
           (by rw [abs_mul]; exact mul_le_mul_of_nonneg_left hv (abs_nonneg _)
             : |(u - x a) * v| ≤ |u - x a| * M)
-        dsimp only
         linarith
       · intro i hi
         have e : i = a := by
@@ -115,22 +115,59 @@ theorem squaredCost_le (p : FinDist I) (q : FinDist J) (x y : I → ℝ) (u v : 
   let G := fun a ↦ a^2 - 2 * g a
   calc
     _ = p.expect (fun i ↦ F (x i)) + p.expect (fun i ↦ G (y i)) := by
-      simp only [expect, smul_eq_mul, ← sum_add_distrib]
+      simp only [expect, pmf_eq_coe, smul_eq_mul, ← sum_add_distrib]
       refine sum_congr rfl fun i hi ↦ ?_
-      rcases (p.nonneg i).eq_or_lt with hz | hp
+      rcases (show 0 ≤ p i from p.nonneg i).eq_or_lt with hz | hp
       · simp [← hz]
       rw [← mul_add]
       congr 1
       unfold F G
       linarith only [he i (mem_filter.mpr ⟨hi, hp⟩)]
-    _ = q.expect (fun j ↦ F (u j)) + q.expect (fun j ↦ G (v j)) := congrArg₂ (· + ·) (hx F) (hy G)
+    _ = q.expect (fun j ↦ F (u j)) + q.expect (fun j ↦ G (v j)) := by rw [hx F, hy G]
     _ ≤ _ := by
-      simp only [expect, smul_eq_mul, ← sum_add_distrib]
+      simp only [expect, pmf_eq_coe, smul_eq_mul, ← sum_add_distrib]
       refine sum_le_sum fun j hj ↦ ?_
       rw [← mul_add]
       apply mul_le_mul_of_nonneg_left _ (q.nonneg j)
       unfold F G
       linarith only [hub (u j) (v j) (single_le_sum (f := fun k ↦ |v k|)
         (fun k _ ↦ abs_nonneg _) hj)]
+
+variable [LinearOrder I]
+
+/-- Positive quantile cells cannot cross, even with empty bins. -/
+theorem quantileCoupling_noncrossing (p q : FinDist I) (i j k l : I)
+    (h : 0 < p.quantileCoupling q (i, j)) (h' : 0 < p.quantileCoupling q (k, l))
+    (hik : i < k) : j ≤ l := by
+  have overlap (a b : I) (hp : 0 < p.quantileCoupling q (a, b)) :
+      max (p.belowMass a) (q.belowMass b) <
+        min (p.belowMass a + p a) (q.belowMass b + q b) := by
+    change 0 < p.quantileCell q a b at hp
+    unfold quantileCell at hp
+    exact sub_pos.mp ((lt_max_iff.mp hp).resolve_left (lt_irrefl _))
+  by_contra! hlj
+  have h₁ := (le_max_right _ _).trans_lt ((overlap i j h).trans_le (min_le_left _ _))
+  have h₂ := (le_max_left _ _).trans_lt ((overlap k l h').trans_le (min_le_right _ _))
+  exact (h₁.trans_le (p.bin_le hik)).not_ge (h₂.le.trans (q.bin_le hlj))
+
+/-- The bin-overlap plan is optimal for squared distances after monotone recoding. -/
+theorem quantile_squared_optimal (p q : FinDist I) (x y : I → ℝ)
+    (hx : Monotone x) (hy : Monotone y) (c : FinDist (I × I))
+    (hl : c.map Prod.fst = p) (hr : c.map Prod.snd = q) :
+    (p.quantileCoupling q).expect (fun z ↦ (x z.1 - y z.2)^2) ≤
+      c.expect (fun z ↦ (x z.1 - y z.2)^2) := by
+  refine squaredCost_le _ _ (fun z ↦ x z.1) (fun z ↦ y z.2)
+    (fun z ↦ x z.1) (fun z ↦ y z.2) ?_ ?_ ?_
+  · intro i j hi hj hlt
+    exact hy (quantileCoupling_noncrossing p q i.1 i.2 j.1 j.2 hi hj
+      (lt_of_not_ge fun h ↦ hlt.not_ge (hx h)))
+  · intro f
+    have e := congrArg (fun d : FinDist I ↦ d.expect (f ∘ x))
+      ((p.quantileCoupling_fst q).trans hl.symm)
+    simpa only [expect_map, Function.comp_def] using e
+  · intro f
+    have e := congrArg (fun d : FinDist I ↦ d.expect (f ∘ y))
+      ((p.quantileCoupling_snd q).trans hr.symm)
+    simpa only [expect_map, Function.comp_def] using e
 
 end MathEconLib.Probability.FinDist

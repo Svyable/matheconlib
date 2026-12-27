@@ -30,7 +30,8 @@ def belowMass (i : α) : ℝ := ∑ x with x < i, p x
 private theorem below_nonneg (i : α) : 0 ≤ p.belowMass i :=
   sum_nonneg fun x _ ↦ p.nonneg x
 
-private theorem bin_le {i j : α} (h : i < j) :
+/-- Ordered labels have disjoint bin interiors. -/
+theorem bin_le {i j : α} (h : i < j) :
     p.belowMass i + p i ≤ p.belowMass j := by
   unfold belowMass
   rw [add_comm, ← sum_insert (by simp : i ∉ univ.filter (· < i))]
