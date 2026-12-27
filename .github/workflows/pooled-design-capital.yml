@@ -1,0 +1,73 @@
+name: Pooled design capital replay
+on:
+  push:
+    branches: [research/pooled-design-capital]
+  pull_request:
+    paths:
+      - MathEconLibExamples/Choice/PooledDesignCapital.lean
+      - .github/workflows/pooled-design-capital.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build scoped proof, replay dependencies, and audit public examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          src=MathEconLibExamples/Choice/PooledDesignCapital.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src"; then exit 1; fi
+          lake build MathEconLibExamples.Choice.PooledDesignCapital
+          lake env lean -DwarningAsError=true "$src"
+          for module in MathEconLibExamples.Choice.CommitmentCapital MathEconLibExamples.Choice.ScenarioRegret MathEconLibExamples.Choice.SharedCapital MathEconLibExamples.Choice.PooledDesignCapital; do
+            lake env leanchecker -v "$module"
+          done
+          bash scripts/update-imports.sh --check
+          lake build MathEconLibExamples
+          audit=PooledDesignCapitalExactAudit.lean
+          cat > "$audit" <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Examples.PooledDesignCapital
+          #print axioms pool_le_ringFence
+          #print axioms credit_nonneg
+          #print axioms credit_eq_scenario_gap
+          #print axioms regret_nonneg
+          #print axioms regret_sum
+          #print axioms tuple_gain
+          #print axioms maximum_gain
+          #print axioms gain_attained
+          #print axioms fee_iff
+          #print axioms joint_le_of_compatible_minimizers
+          #print axioms operating_state_iff
+          #print axioms operating_joint_budget
+          #print axioms sharp
+          #print axioms procurement_demand
+          #print axioms sharp_operating_need
+          #print axioms constrained_counterexample
+          LEAN
+          lake env lean -DwarningAsError=true "$audit" | tee audit.log
+          rm "$audit"
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          names=["pool_le_ringFence","credit_nonneg","credit_eq_scenario_gap","regret_nonneg","regret_sum","tuple_gain","maximum_gain","gain_attained","fee_iff","joint_le_of_compatible_minimizers","operating_state_iff","operating_joint_budget","sharp","procurement_demand","sharp_operating_need","constrained_counterexample"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if not m: raise SystemExit('missing audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise SystemExit(str((n,axioms)))
+          print('PASS: all sixteen named endpoints standard-only')
+          PY
