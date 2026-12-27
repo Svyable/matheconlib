@@ -63,5 +63,6 @@ jobs:
       - name: Full native build and lint
         run: |
           set -euo pipefail
+          rm -f AuditLP.lean
           python3 scripts/check-proof-integrity.py --build-only
           lake lint
