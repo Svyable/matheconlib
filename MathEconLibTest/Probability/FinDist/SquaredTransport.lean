@@ -10,8 +10,10 @@ import MathEconLibExamples.Econometrics.SyntheticDiD.QuantileSquaredTransport
 open MathEconLib.Probability
 open MathEconLib.Examples.Econometrics.SyntheticDiD.Quantile
 
-#check FinDist.quantile_squared_optimal
-#check isFit_iff_transport
+#print axioms FinDist.squaredCost_le
+#print axioms FinDist.quantile_squared_optimal
+#print axioms loss_le_squaredCost
+#print axioms isFit_iff_transport
 
 -- Reversing the target preserves its equal-mass law but loses optimality.
 example : ((0 - 1 : ℝ)^2 + (2 - 3 : ℝ)^2) / 2 = 1 ∧

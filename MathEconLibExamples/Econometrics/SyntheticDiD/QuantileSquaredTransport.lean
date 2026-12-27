@@ -24,13 +24,15 @@ namespace MathEconLib.Examples.Econometrics.SyntheticDiD.Quantile
 
 universe r
 
-variable {C J : Type*} {K : Type r} [Fintype C] [Fintype K] [LinearOrder K] [Fintype J]
+variable {C J : Type*} {K : Type r} [Fintype C] [Fintype K] [Fintype J]
     (μ : FinDist K) (x : C → K → ℝ) (y : K → ℝ) (w : FinDist C)
 
 /-- The common rank coupling realizes the estimator's objective exactly. -/
 theorem loss_eq_squaredCost :
     loss μ x y w = μ.expect (fun k ↦ (barycenter w x k - y k)^2) := by
   simp only [loss, barycenter, FinDist.expect, smul_eq_mul, FinDist.pmf_eq_coe]
+
+variable [LinearOrder K]
 
 /-- No other finite pairing of the two payoff laws reduces the rank-grid loss. -/
 theorem loss_le_squaredCost (hx : ∀ c, Monotone (x c)) (hy : Monotone y)
