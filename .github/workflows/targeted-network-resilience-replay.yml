@@ -1,0 +1,53 @@
+name: Exact targeted network resilience source replay
+on:
+  push:
+    branches: ['verification/targeted-network-resilience']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7c6998079f766fb39fc6746f021c3cdb45dd5961
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Strict protected import check and exact proof replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7c6998079f766fb39fc6746f021c3cdb45dd5961"
+          lib=MathEconLib/ComparativeStatics/NetworkResilience.lean
+          client=MathEconLibTest/ComparativeStatics/NetworkResilience.lean
+          test "$(git hash-object "$lib")" = "6c5ba97ceaa05d98102a7d96600501d8cf3279bb"
+          test "$(git hash-object "$client")" = "b5641118e8f36c89f96d5f7e24b02eb1839e45ad"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          bash scripts/update-imports.sh --check
+          test "$(git hash-object MathEconLib.lean)" = "2b3cbe02798d1abae89e8d0f73a38d47a7f2ff08"
+          test "$(git hash-object MathEconLibTest.lean)" = "8c2f412ee3e49d6c534ff0a5b5407470b36b75de"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          lake build MathEconLib.ComparativeStatics.NetworkResilience MathEconLibTest.ComparativeStatics.NetworkResilience
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          lake build MathEconLib
+          printf '%s\n' 'import MathEconLib' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.failedGroups_step_subset' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.failedGroups_eq_compl_users' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.persistentDisruption_eq_compl_outcome' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.greatest_persistentDisruption' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_iff_subset' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_iff_hits' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_threshold_iff' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.mem_targetPlans' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.targetPlans_nonempty' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.targetPlans_univ' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_univ' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_attained' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le_iff' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.mem_targetPlans_iff_hits' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_isLeast' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le_protect' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_eq_zero' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_eq_min_protect' '#print axioms MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_of_failure' > /tmp/ResilienceAudit.lean
+          lake env lean -DwarningAsError=true /tmp/ResilienceAudit.lean | tee /tmp/resilience-audit.log
+          python3 - <<'PY'
+          import re
+          expected=set("MathEconLib.ComparativeStatics.ThresholdCascade.failedGroups_step_subset MathEconLib.ComparativeStatics.ThresholdCascade.failedGroups_eq_compl_users MathEconLib.ComparativeStatics.ThresholdCascade.persistentDisruption_eq_compl_outcome MathEconLib.ComparativeStatics.ThresholdCascade.greatest_persistentDisruption MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_iff_subset MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_iff_hits MathEconLib.ComparativeStatics.ThresholdCascade.criticalSafe_threshold_iff MathEconLib.ComparativeStatics.ThresholdCascade.mem_targetPlans MathEconLib.ComparativeStatics.ThresholdCascade.targetPlans_nonempty MathEconLib.ComparativeStatics.ThresholdCascade.targetPlans_univ MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_univ MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_attained MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le_iff MathEconLib.ComparativeStatics.ThresholdCascade.mem_targetPlans_iff_hits MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_isLeast MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_le_protect MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_eq_zero MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_eq_min_protect MathEconLib.ComparativeStatics.ThresholdCascade.minimumTargetCost_of_failure".split())
+          text=open('/tmp/resilience-audit.log').read()
+          rows=re.findall(r"'(MathEconLib\.ComparativeStatics\.ThresholdCascade\.[^']+)' depends on axioms: \[([^\]]*)\]",text)
+          rows += [(n,"") for n in re.findall(r"'(MathEconLib\.ComparativeStatics\.ThresholdCascade\.[^']+)' does not depend on any axioms",text)]
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected, rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (n,a)
+          print('Exact public umbrella endpoint audits:',len(rows))
+          PY
+          lake env leanchecker -v MathEconLib.ComparativeStatics.NetworkResilience
+          lake env leanchecker -v MathEconLibTest.ComparativeStatics.NetworkResilience
