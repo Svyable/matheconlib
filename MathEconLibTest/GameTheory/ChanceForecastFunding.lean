@@ -10,6 +10,8 @@ import Mathlib.Tactic.NormNum
 
 /-! Public umbrella controls for chance-constrained forecast funding. -/
 
+set_option linter.privateModule false
+
 open MathEconLib.Probability MathEconLib.Examples.ForecastFunding
   MathEconLib.Examples.ForecastFunding.Chance
 open scoped BigOperators
@@ -43,13 +45,12 @@ example :
     optimalSuccess (FinDist.pure false) silentForecast onlyFalse oneMenu (by simp [oneMenu]) = 1 ∧
       ¬ Guarantees (fun C _ => ∃ a ∈ oneMenu, ∀ ω ∈ C, onlyFalse ω a) silentForecast 0 := by
   constructor
-  · simp [optimalSuccess, score, silentForecast, onlyFalse, oneMenu, Fintype.sum_bool,
-      FinDist.pure_pmf]
+  · simp [optimalSuccess, score, silentForecast, onlyFalse, oneMenu]
   · intro h
     obtain ⟨a, _, hs⟩ := h false
     have ht : true ∈ cell silentForecast false := by
-      simp [cell, silentForecast, FinDist.pure_pmf]
-    exact Bool.true_ne_false (hs true ht)
+      simp [cell, silentForecast]
+    exact (by decide : true ≠ false) (hs true ht)
 
 -- The empty report still admits a baseline feasible allocation, and the
 -- exact support-to-guarantee bridge accounts for it.
@@ -77,7 +78,9 @@ example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1 / 10)
 
 example : IsLeast {g : ℝ | 0 ≤ g ∧ g ≤ 1 ∧ ChanceFeasible (1 / 10)
     (by norm_num) (by norm_num) g (1 / 20)} 1 := by
-  simpa using minimum_grant (1 / 10) (by norm_num) (by norm_num) (1 / 20) (by norm_num)
+  have h := minimum_grant (1 / 10) (by norm_num) (by norm_num) (1 / 20) (by norm_num)
+  rw [ite_eq_right (show ¬ (1 / 10 : ℝ) ≤ 1 / 20 by norm_num)] at h
+  exact h
 
 example : ChanceFeasible 0 (by norm_num) (by norm_num) 0 0 ↔
     Guarantees Growers.covers
