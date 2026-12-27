@@ -58,16 +58,20 @@ theorem ray_leastOverlap (t : ℝ) (ht : 0 ≤ t) (s : Fin 4) :
     fin_cases s
     · refine ⟨1, ?_⟩
       norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
-        Fin.sum_univ_three] <;> ring
+        Fin.sum_univ_three]
+      ring
     · refine ⟨2, ?_⟩
       norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
-        Fin.sum_univ_three] <;> ring
+        Fin.sum_univ_three]
+      ring
     · refine ⟨2, ?_⟩
       norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
-        Fin.sum_univ_three] <;> ring
+        Fin.sum_univ_three]
+      ring
     · refine ⟨1, ?_⟩
       norm_num [overlap, ray, threeTable, threeNumerator, affine, rowSlope, colSlope,
-        Fin.sum_univ_three] <;> ring
+        Fin.sum_univ_three]
+      ring
   obtain ⟨c, hc⟩ := attained
   exact le_antisymm ((leastOverlap_le _ s c).trans (le_of_eq hc))
     (le_min (lower 0) (le_min (lower 1) (lower 2)))
