@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 08cd2a5c242c81624314d054b4efa1fe2be4ffeb
+          ref: e3a45195cb9e88fef868fdf3bc108743318f9a29
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "08cd2a5c242c81624314d054b4efa1fe2be4ffeb"
+          test "$(git rev-parse HEAD)" = "e3a45195cb9e88fef868fdf3bc108743318f9a29"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Choice/SharedMealRepair.lean
           test "$(git hash-object MathEconLibExamples/Choice/DietRepair.lean)" = "cf82faac9630183653586937e8fd3ebeee25e520"
           test "$(git hash-object MathEconLibExamples/Choice/SharedMealDiet.lean)" = "08d4058f084772985402be1ead63c6825e9df175"

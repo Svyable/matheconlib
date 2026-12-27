@@ -175,7 +175,7 @@ theorem individual_lift (A : Matrix N F ℝ) (r : I → N → ℝ) (u : F → �
     · rw [reservoir_person_row]
       exact hv.2.1 i n
     · rw [reservoir_stock_row]
-      simpa only [reservoirNeed, Sum.elim_inr, Pi.zero_apply, Sum.elim_inl, sub_self]
+      exact sub_nonneg.mpr (le_refl (aggregateBasket v f))
   · rintro (⟨i, f⟩ | f)
     · exact (Finset.single_le_sum (f := fun j ↦ v (j, f))
         (fun j _ ↦ hv.1 (j, f)) (mem_univ i)).trans (hv.2.2 f)
@@ -230,14 +230,16 @@ theorem individual_minimum_repair (A : Matrix N F ℝ) (r : I → N → ℝ) (u 
   exact ⟨fun a ↦ w (.inl a), z, p, q, hz, individual_project A r _ w hw, ht, he,
     fun t ↦ (individual_repair_iff A r u B k t).trans (hm t)⟩
 
+omit [Fintype N] in
 /-- With normalized positive shares and a feasible common repair, both
 minimum bills attain and the individualized bill is no larger. -/
-theorem individual_minimum_le_common [Nonempty I] (A : Matrix N F ℝ) (share : I → ℝ)
+theorem individual_minimum_le_common [Nonempty I] [Finite N] (A : Matrix N F ℝ) (share : I → ℝ)
     (r : I → N → ℝ) (u : F → ℝ) (B : Matrix F K ℝ) (k : K → ℝ) (budget : ℝ)
     (hs : ∀ i, 0 < share i) (hsum : ∑ i, share i = 1) (hk : ∀ j, 0 ≤ k j)
     (h : CommonCanFund A share r u B k budget) :
     ∃ c d : ℝ, IsLeast {t | CommonCanFund A share r u B k t} c ∧
       IsLeast {t | IndividualCanFund A r u B k t} d ∧ d ≤ c := by
+  let := Fintype.ofFinite N
   obtain ⟨x, z, p, q, hz, hx, ht, he, hm⟩ :=
     common_minimum_repair A share r u B k budget hs hk h
   obtain ⟨v, w, p', q', hw, hv, ht', he', hn⟩ :=
