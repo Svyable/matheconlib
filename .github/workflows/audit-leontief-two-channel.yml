@@ -1,0 +1,56 @@
+name: Two-channel Leontief focused audit
+on:
+  push:
+    branches: [audit/leontief-two-channel]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5ab1ca62b6b6170fbd52b8c067b04c900c646dca
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5ab1ca62b6b6170fbd52b8c067b04c900c646dca"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Macroeconomics/LeontiefTwoChannel.lean
+          lake --wfail build +MathEconLibExamples.Macroeconomics.LeontiefTwoChannel
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefTwoChannel.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLibExamples.Macroeconomics.LeontiefTwoChannel
+          #print axioms MathEconLibExamples.Leontief.twoChannel_surplus
+          #print axioms MathEconLibExamples.Leontief.twoChannel_plan_pos
+          #print axioms MathEconLibExamples.Leontief.twoChannel_productive_iff
+          #print axioms MathEconLibExamples.Leontief.twoChannel_fixed_boundary
+          #print axioms MathEconLibExamples.Leontief.feedback_singular_lift
+          #print axioms MathEconLibExamples.Leontief.coupled_two_channels_iff
+          #print axioms MathEconLibExamples.Leontief.coupled_two_channels_boundary
+          #print axioms MathEconLibExamples.Leontief.twoChannel_diagonals_false_safe
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLibExamples.Leontief.twoChannel_surplus MathEconLibExamples.Leontief.twoChannel_plan_pos MathEconLibExamples.Leontief.twoChannel_productive_iff MathEconLibExamples.Leontief.twoChannel_fixed_boundary MathEconLibExamples.Leontief.feedback_singular_lift MathEconLibExamples.Leontief.coupled_two_channels_iff MathEconLibExamples.Leontief.coupled_two_channels_boundary MathEconLibExamples.Leontief.twoChannel_diagonals_false_safe".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.LeontiefTwoChannel
