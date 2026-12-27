@@ -1,0 +1,120 @@
+name: Review activity network repair (verification only)
+on:
+  push:
+    branches: [audit/1363-native-matrix]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d35ee92b9f037f83b062fc2db8036f07f12d780b
+          persist-credentials: false
+      - name: Confirm exact source and imports
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d35ee92b9f037f83b062fc2db8036f07f12d780b"
+          bash scripts/check-headers.sh
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Verify generated import lists
+        run: bash scripts/update-imports.sh --check
+      - name: Build native module first
+        run: |
+          set -euo pipefail
+          lake build MathEconLib.Optimization.FiniteLP
+          lake env lean -DwarningAsError=true MathEconLib/Optimization/FiniteLP.lean
+          cat > AuditLP.lean <<'LEAN'
+          import MathEconLib.Optimization.FiniteLP
+          #print axioms MathEconLib.Optimization.FiniteLP.accounting
+          #print axioms MathEconLib.Optimization.FiniteLP.weak
+          #print axioms MathEconLib.Optimization.FiniteLP.prices
+          #print axioms MathEconLib.Optimization.FiniteLP.strong
+          #print axioms MathEconLib.Optimization.FiniteLP.weak_mixed
+          #print axioms MathEconLib.Optimization.FiniteLP.gap_mixed
+          #print axioms MathEconLib.Optimization.FiniteLP.eq_iff_complementary_slackness_mixed
+          #print axioms MathEconLib.Optimization.FiniteLP.strong_mixed
+          LEAN
+          lake env lean -DwarningAsError=true AuditLP.lean | tee "$RUNNER_TEMP/lp.log"
+          lake env leanchecker -v MathEconLib.Optimization.FiniteLP
+          python3 - "$RUNNER_TEMP/lp.log" <<'PY'
+          import re,sys
+          rows=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",open(sys.argv[1]).read())
+          names={'MathEconLib.Optimization.FiniteLP.accounting','MathEconLib.Optimization.FiniteLP.weak','MathEconLib.Optimization.FiniteLP.prices','MathEconLib.Optimization.FiniteLP.strong','MathEconLib.Optimization.FiniteLP.weak_mixed','MathEconLib.Optimization.FiniteLP.gap_mixed','MathEconLib.Optimization.FiniteLP.eq_iff_complementary_slackness_mixed','MathEconLib.Optimization.FiniteLP.strong_mixed'}
+          assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+          assert all({a.strip() for a in b.split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'} for _,b in rows),rows
+          print('FINITE_LP_AUDIT_PASS',len(rows))
+          PY
+      - name: Build and independently replay activity network
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.Process.ActivityNetwork
+          lake env lean -DwarningAsError=true MathEconLibExamples/Process/ActivityNetwork.lean
+          cat > AuditActivity.lean <<'LEAN'
+          import MathEconLibExamples.Process.ActivityNetwork
+          #print axioms MathEconLibExamples.ActivityNetwork.feasible_iff
+          #print axioms MathEconLibExamples.ActivityNetwork.solution_iff
+          #print axioms MathEconLibExamples.ActivityNetwork.exists_supported
+          #print axioms MathEconLibExamples.ActivityNetwork.gap
+          #print axioms MathEconLibExamples.ActivityNetwork.equality_iff
+          #print axioms MathEconLibExamples.ActivityNetwork.reprice
+          #print axioms MathEconLibExamples.ActivityNetwork.leontief
+          #print axioms MathEconLibExamples.ActivityNetwork.leontief_iff
+          #print axioms MathEconLibExamples.ActivityNetwork.Loop.optimum
+          #print axioms MathEconLibExamples.ActivityNetwork.Loop.negative
+          #print axioms MathEconLibExamples.ActivityNetwork.Loop.profit_upper
+          #print axioms MathEconLibExamples.ActivityNetwork.Loop.attainment
+          LEAN
+          lake env lean -DwarningAsError=true AuditActivity.lean | tee "$RUNNER_TEMP/activity.log"
+          lake env leanchecker -v MathEconLibExamples.Process.ActivityNetwork
+          python3 - "$RUNNER_TEMP/activity.log" <<'PY'
+          import re,sys
+          rows=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",open(sys.argv[1]).read())
+          names=set(["MathEconLibExamples.ActivityNetwork.feasible_iff","MathEconLibExamples.ActivityNetwork.solution_iff","MathEconLibExamples.ActivityNetwork.exists_supported","MathEconLibExamples.ActivityNetwork.gap","MathEconLibExamples.ActivityNetwork.equality_iff","MathEconLibExamples.ActivityNetwork.reprice","MathEconLibExamples.ActivityNetwork.leontief","MathEconLibExamples.ActivityNetwork.leontief_iff","MathEconLibExamples.ActivityNetwork.Loop.optimum","MathEconLibExamples.ActivityNetwork.Loop.negative","MathEconLibExamples.ActivityNetwork.Loop.profit_upper","MathEconLibExamples.ActivityNetwork.Loop.attainment"])
+          assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+          assert all({a.strip() for a in b.split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'} for _,b in rows),rows
+          print('ACTIVITY_AUDIT_PASS',len(rows))
+          PY
+      - name: Check pinned Bo material-balance client without changing its branch
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://raw.githubusercontent.com/matheconlib/matheconlib/14f5de44480ce2d51e968dc2fd1bc9de58f3e4ae/MathEconLibExamples/Process/MaterialBalance.lean' > BoMaterialBalanceAudit.lean
+          test "$(git hash-object BoMaterialBalanceAudit.lean)" = f9fa171c47633b63726aec70a555a3fd1c07a38b
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('BoMaterialBalanceAudit.lean')
+          s=p.read_text()
+          a=s.index('open Optimization.FiniteLP (Balanced strong_mixed total) in')
+          b=s.index('private theorem two_feed_feasible',a)
+          s=s[:a]+"open Optimization.FiniteLP (Balanced strong_mixed total) in\n/-- A feasible order admits a feasible operating plan and signed supporting material prices. -/\ntheorem exists_supported_of_feasible (c : J → ℝ) (hfeas : (feasible A d u).Nonempty) :\n    ∃ x ∈ feasible A d u, ∃ p, Supports A u c p x := by\n  classical\n  let cap : Matrix J J ℝ := fun j k ↦ if k = j then 1 else 0\n  have cap_eval (j : J) (z : J → ℝ) : (cap.mulVec z) j = z j := by\n    simp [Matrix.mulVec, dotProduct, cap, ite_mul]\n  have balanced_iff_feasible (z : J → ℝ) : Balanced cap u A d z ↔ z ∈ feasible A d u := by\n    constructor\n    · intro hz\n      exact ⟨fun j ↦ ⟨hz.1.1 j, by simpa only [cap_eval] using hz.1.2 j⟩, hz.2⟩\n    · intro hz\n      exact ⟨⟨fun j ↦ (hz.1 j).1, fun j ↦ by simpa only [cap_eval] using (hz.1 j).2⟩, hz.2⟩\n  obtain ⟨z, hz⟩ := hfeas\n  have hbound (y : J → ℝ) (hy : Balanced cap u A d y) : total (-c) y ≤ ∑ j, |c j| * u j := by\n    refine Finset.sum_le_sum fun j _ ↦ ?_\n    have hj := ((balanced_iff_feasible y).mp hy).1 j\n    exact (mul_le_mul_of_nonneg_right (neg_le_abs (c j)) hj.1).trans\n      (mul_le_mul_of_nonneg_left hj.2 (abs_nonneg _))\n  obtain ⟨x, k, q, hx, hp, hgap⟩ := strong_mixed ((balanced_iff_feasible z).mpr hz) ⟨_, hbound⟩\n  have hplan := (balanced_iff_feasible x).mp hx\n  let m : I → ℝ := -q\n  have hcap (j : J) : (cap.transpose.mulVec k) j = k j := by\n    simp [cap, Matrix.mulVec, Matrix.transpose_apply, dotProduct, ite_mul]\n  have hm (j : J) : reduced A c m j = c j + (Matrix.mulVec (Matrix.transpose A) q) j := by\n    simp [m, reduced, Matrix.mulVec, Matrix.transpose_apply, dotProduct,\n      Finset.sum_neg_distrib, mul_comm]\n  have hcover (j : J) : 0 ≤ reduced A c m j + k j := by\n    have hj := hp.2 j\n    rw [hcap] at hj\n    rw [hm]\n    change -(c j) ≤ k j + (Matrix.mulVec (Matrix.transpose A) q) j at hj\n    linarith only [hj]\n  have slack := (Optimization.FiniteLP.eq_iff_complementary_slackness_mixed hx hp).mp hgap\n  have hrow (j : J) : (u j - x j) * k j = 0 := by\n    simpa only [cap_eval] using slack.1 j\n  have hcol (j : J) : (reduced A c m j + k j) * x j = 0 := by\n    have h := slack.2 j\n    rw [hcap] at h\n    change (k j + (Matrix.mulVec (Matrix.transpose A) q) j - -(c j)) * x j = 0 at h\n    rw [show reduced A c m j + k j = k j + (Matrix.mulVec (Matrix.transpose A) q) j - -(c j) by\n      rw [hm]\n      ring]\n    exact h\n  refine ⟨x, hplan, m, fun j ↦ ⟨?_, ?_⟩⟩\n  · intro hj\n    exact (mul_eq_zero.mp (hcol j)).resolve_left (ne_of_gt (add_pos_of_pos_of_nonneg hj (hp.1 j)))\n  · intro hj\n    have hpos : 0 < k j := by linarith only [hcover j, hj]\n    exact (sub_eq_zero.mp ((mul_eq_zero.mp (hrow j)).resolve_right hpos.ne')).symm\n\n"+s[b:]
+          s+='\n#print axioms MathEconLibExamples.MaterialBalance.exists_supported_of_feasible\n'
+          p.write_text(s)
+          PY
+          lake build MathEconLib.Choice.Maximizers
+          lake env lean -DwarningAsError=true BoMaterialBalanceAudit.lean | tee "$RUNNER_TEMP/bo.log"
+          python3 - "$RUNNER_TEMP/bo.log" <<'PY'
+          import sys,re
+          t=open(sys.argv[1]).read(); r=re.search(r"'MathEconLibExamples.MaterialBalance.exists_supported_of_feasible' depends on axioms: \[([^\]]*)\]",t)
+          assert r and {a.strip() for a in r[1].split(',')}<={'propext','Classical.choice','Quot.sound'},t
+          print('BO_CLIENT_PASS')
+          PY
+      - name: Compile public-only compatibility pins
+        run: |
+          set -euo pipefail
+          lake build MathEconLibTest.Optimization.FiniteLP
+          lake env lean -DwarningAsError=true MathEconLibTest/Optimization/FiniteLP.lean
+      - name: Full native build and lint
+        run: |
+          set -euo pipefail
+          python3 scripts/check-proof-integrity.py --build-only
+          lake lint
