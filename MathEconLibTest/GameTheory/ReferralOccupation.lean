@@ -18,7 +18,7 @@ open Matrix
 
 private noncomputable def route (i : Bool) : FinDist Bool := FinDist.pure (!i)
 
-private def forwardRate (i : Bool) : ℝ := if i then 1 / 2 else 1
+private noncomputable def forwardRate (i : Bool) : ℝ := if i then 1 / 2 else 1
 
 private theorem rateBounds (i : Bool) : forwardRate i ∈ Set.Icc (0 : ℝ) 1 := by
   cases i <;> norm_num [forwardRate]
@@ -55,17 +55,18 @@ private theorem weightedRate :
     transfer route forwardRate workload ≤ (3 / 4 : ℝ) • workload := by
   intro i
   cases i <;>
-    norm_num [transfer, forwardRate, route, FinDist.expect_pure, workload, Pi.smul_apply, smul_eq_mul]
+    norm_num [transfer, forwardRate, route, FinDist.expect_pure, workload, Pi.smul_apply,
+      smul_eq_mul]
 
 example (n : ℕ) :
     |priced false - occupation route forwardRate price n false| ≤ 5 * (3 / 4 : ℝ) ^ n * 4 := by
-  simpa only [workload] using residual_abs_le route forwardRate rateBounds hn
+  simpa [workload] using residual_abs_le route forwardRate rateBounds hn
     (B := 5) (q := 3 / 4) (by norm_num) (by norm_num) workload_eq weightedRate priced_eq
     (fun i => by cases i <;> norm_num [price]) n false
 
 example (n : ℕ) :
     propagate route forwardRate n 1 true ≤ (3 / 4 : ℝ) ^ n * 3 := by
-  simpa only [workload] using survival_le route forwardRate rateBounds hn (q := 3 / 4)
+  simpa [workload] using survival_le route forwardRate rateBounds hn (q := 3 / 4)
     (by norm_num) workload_eq weightedRate n true
 
 example : MathEconLibExamples.Leontief.Productive (referralMatrix route forwardRate) :=
