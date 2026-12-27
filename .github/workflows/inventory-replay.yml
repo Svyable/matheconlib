@@ -1,0 +1,43 @@
+name: Inventory kernel replay
+on:
+  push:
+    branches: [ci/inventory-e5a9afd54]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e5a9afd542b13f6a941bfb273df6f30dd0bf3831
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = e5a9afd542b13f6a941bfb273df6f30dd0bf3831
+          test "$(git rev-parse HEAD^{tree})" = 0a0349cbc3c126e2847afa27df5e141cffff430a
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-github-cache: false
+          mk_all-check: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Verify sharp inventory regret
+        run: |
+          set -euo pipefail
+          mod=MathEconLibExamples.Probability.InventoryBall
+          file=MathEconLibExamples/Probability/InventoryBall.lean
+          if grep -En '\b(sorry|admit|axiom|native_decide|sorryAx)\b' "$file"; then exit 1; fi
+          lake build "$mod"
+          lake env lean -DwarningAsError=true "$file"
+          lake env leanchecker -v MathEconLib.Probability.FinDist.QuantileCoupling
+          lake env leanchecker -v MathEconLibExamples.Probability.InventoryTransport
+          lake env leanchecker -v "$mod"
+          echo "import $mod" > /tmp/Audit.lean
+          for t in two_actions envelope_bound attain robust_eq grid_order worst_exact worst_le binary_ball splitting_required; do
+            echo "#print axioms MathEconLib.Examples.InventoryTransport.$t" >> /tmp/Audit.lean
+          done
+          lake env lean /tmp/Audit.lean | tee /tmp/result
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' /tmp/result)" = 9
