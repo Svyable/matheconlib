@@ -54,9 +54,10 @@ theorem twoChannel_productive_iff (B : Matrix Bool Bool ℝ) (hb : ∀ i j, 0 �
     Productive B ↔ B false false < 1 ∧ B true true < 1 ∧ 0 < twoChannelMargin B := by
   constructor
   · rintro ⟨w, hw, hs⟩
-    have h0 := hs false
-    have h1 := hs true
-    simp [mulVec, dotProduct] at h0 h1
+    have h0 : B false false * w false + B false true * w true < w false := by
+      simpa [mulVec, dotProduct, add_comm] using hs false
+    have h1 : B true false * w false + B true true * w true < w true := by
+      simpa [mulVec, dotProduct, add_comm] using hs true
     have h0' : B false true * w true <
         (1 - B false false) * w false := by linarith
     have h1' : B true false * w false <
