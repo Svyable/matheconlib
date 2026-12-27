@@ -136,7 +136,7 @@ theorem balanced_marginals (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) (i : Bool
     (∑ j : Bool, (balanced t h0 h1).pmf (i, j)) = 1 / 2 ∧
       (∑ j : Bool, (balanced t h0 h1).pmf (j, i)) = 1 / 2 := by
   cases i <;> constructor <;> simp only [Fintype.sum_bool, balanced_pmf] <;>
-    norm_num <;> ring
+    norm_num
 
 theorem balanced_tv (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1 / 2) :
     (balanced 0 (by norm_num) (by norm_num)).tv (balanced t h0 h1) = t := by

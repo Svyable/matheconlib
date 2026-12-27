@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 7784c0eeb9f1fba6c5909d9b2a87f09b28f917f6
+          ref: bdeddcc07bde3832932841055aa8f2c4deada622
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "7784c0eeb9f1fba6c5909d9b2a87f09b28f917f6"
+          test "$(git rev-parse HEAD)" = "bdeddcc07bde3832932841055aa8f2c4deada622"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/GameTheory/ForecastFundingRobustness.lean
           test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = "af527c499c2d5de0aa0013b6b644493583fd2f5a"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Probability/FinDist/DecisionRobustness.lean
