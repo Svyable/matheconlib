@@ -69,6 +69,7 @@ import MathEconLibTest.GameTheory.BayesCorrelatedNull
 import MathEconLibTest.GameTheory.BayesCorrelatedPublicImport
 import MathEconLibTest.GameTheory.BestResponseEncoding
 import MathEconLibTest.GameTheory.CandidateValidity
+import MathEconLibTest.GameTheory.ChanceForecastFunding
 import MathEconLibTest.GameTheory.Choice
 import MathEconLibTest.GameTheory.ConditionalBeliefs
 import MathEconLibTest.GameTheory.ExplicitComparisonValidity
