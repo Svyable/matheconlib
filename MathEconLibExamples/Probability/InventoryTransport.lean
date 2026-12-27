@@ -90,7 +90,7 @@ theorem transfer (p q : FinDist α) (b : ℝ) (w : α → ℝ) (hw : ∀ a, 0 �
     rw [expect_map, expect_map]
     let f := fun z : α × α ↦ ∑ a, w a * |cutSign a z.1 z.2|
     have hc : c.lineCost w = c.expect f := by
-      simp only [expect, Fintype.sum_prod_type, smul_eq_mul, lineCost, f]
+      simp only [FinDist.expect, Fintype.sum_prod_type, smul_eq_mul, lineCost, f]
     rw [hc, ← smul_eq_mul, ← expect_smul, ← expect_add]
     refine c.expect_mono _ _ fun ⟨i, j⟩ ↦ ?_
     exact (comparison hu ho x y (demand b w i) (demand b w j)).trans (add_le_add le_rfl
@@ -108,13 +108,14 @@ theorem regret (p q : FinDist α) (b : ℝ) (w : α → ℝ) (hw : ∀ a, 0 ≤ 
 
 /-- Demand zero with probability t and one otherwise. -/
 def binary (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) : FinDist (Fin 2) :=
-  ⟨fun i ↦ if i = 0 then t else 1 - t, fun _ ↦ by split <;> linarith, by
+  ⟨fun i ↦ if i = 0 then t else 1 - t, fun i ↦ by
+    by_cases hi : i = 0 <;> simp [hi, ht, ht'], by
     simp [Fin.sum_univ_two]⟩
 
 private theorem binary_risk (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) (u o x : ℝ) :
     risk (binary t ht ht') 1 (fun _ ↦ 1) u o x =
       t * loss u o x 0 + (1 - t) * loss u o x 1 := by
-  norm_num [risk, expect, binary, Fin.sum_univ_two, demand, Fin.lt_def]
+  norm_num [risk, FinDist.expect, binary, Fin.sum_univ_two, demand, Fin.lt_def]
 
 private theorem binary_distance (t : ℝ) (ht : 0 ≤ t) (ht' : t ≤ 1) :
     wasserstein (binary t ht ht') (binary 0 le_rfl zero_le_one) (fun _ ↦ 1) = t := by
@@ -133,15 +134,15 @@ theorem binary_certificate {u o t : ℝ} (hu : 0 < u) (ho : 0 < o)
     (∀ x, risk q 1 w u o 1 ≤ risk q 1 w u o x) ∧
     wasserstein p q w = t ∧
     risk q 1 w u o 0 - risk q 1 w u o 1 = u := by
-  dsimp only
-  simp only [binary_risk, binary_distance]
+  intro p q w
+  simp only [p, q, w, binary_risk, binary_distance]
   refine ⟨fun x ↦ ?_, fun x ↦ ?_, rfl, ?_⟩
   · have h₁ : t * (o * max (x - 0) 0) ≥ (1 - t) * u * max x 0 := by
       rw [sub_zero, ← mul_assoc]
       exact mul_le_mul_of_nonneg_right (by linarith) (le_max_right _ _)
     have h₂ := mul_le_mul_of_nonneg_left
-      (show 1 ≤ max x 0 + max (1 - x) 0 by linarith [le_max_left x (0 : ℝ),
-        le_max_left (1 - x) (0 : ℝ)]) (mul_nonneg (sub_nonneg.mpr ht') hu.le)
+      (show 1 ≤ max x 0 + max (1 - x) 0 by
+        linarith [le_max_left x (0 : ℝ), le_max_left (1 - x) (0 : ℝ)]) (mul_nonneg (sub_nonneg.mpr ht') hu.le)
     have h₃ := mul_nonneg ht (mul_nonneg hu.le (le_max_right (0 - x) 0))
     have h₄ := mul_nonneg (sub_nonneg.mpr ht') (mul_nonneg ho.le (le_max_right (x - 1) 0))
     norm_num [loss] at h₁ h₂ h₃ h₄ ⊢
@@ -164,5 +165,43 @@ theorem sharp {u o : ℝ} (hu : 0 < u) (ho : 0 < o) :
   have he : (u + o) * (u / (u + o)) = u := mul_div_cancel₀ _ hs.ne'
   obtain ⟨hp, hq, hd, hr⟩ := binary_certificate hu ho ht.le hl he.ge
   exact ⟨_, _, hp, hq, ht.trans_eq hd.symm, hr.trans (by rw [hd, he])⟩
+
+/-- A strictly optimal forecast decision still rules out every smaller positive
+coefficient. The perturbation moves the mass at zero above the critical fractile. -/
+theorem sharp_strict {u o C : ℝ} (hu : 0 < u) (ho : 0 < o)
+    (hC : 0 < C) (hsmall : C < u + o) :
+    let w := fun _ : Fin 2 ↦ (1 : ℝ)
+    ∃ p q : FinDist (Fin 2), (∀ x : ℝ, x ≠ 0 → risk p 1 w u o 0 < risk p 1 w u o x) ∧
+      (∀ x, risk q 1 w u o 1 ≤ risk q 1 w u o x) ∧ 0 < wasserstein p q w ∧
+      C * wasserstein p q w < risk q 1 w u o 0 - risk q 1 w u o 1 := by
+  intro w
+  have hs := add_pos hu ho
+  have hl : u / (u + o) < min 1 (u / C) :=
+    lt_min ((div_lt_one hs).mpr (by linarith)) (div_lt_div_of_pos_left hu hC hsmall)
+  obtain ⟨t, ht, ht'⟩ := exists_between hl
+  have ht0 := (div_pos hu hs).trans ht
+  have ht1 := (lt_min_iff.mp ht').1
+  have hh := (div_lt_iff₀ hs).mp ht
+  have hc := (lt_div_iff₀ hC).mp (lt_min_iff.mp ht').2
+  obtain ⟨_, hq, hd, hr⟩ := binary_certificate hu ho ht0.le ht1.le (by linarith)
+  refine ⟨binary t ht0.le ht1.le, binary 0 le_rfl zero_le_one, ?_, hq,
+    ht0.trans_eq hd.symm, ?_⟩
+  · intro x hx
+    unfold w
+    rw [binary_risk, binary_risk]
+    have hb := mul_le_mul_of_nonneg_left (le_max_left (1 - x) (0 : ℝ))
+      (mul_nonneg (sub_nonneg.mpr ht1.le) hu.le)
+    have hz := mul_nonneg (sub_nonneg.mpr ht1.le) (mul_nonneg ho.le (le_max_right (x - 1) 0))
+    have ha := mul_nonneg ht0.le (mul_nonneg hu.le (le_max_right (0 - x) 0))
+    rcases lt_or_gt_of_ne hx with hn | hp
+    · have h₁ := mul_pos (mul_pos (sub_pos.mpr ht1) hu) (neg_pos.mpr hn)
+      norm_num [loss, max_eq_right hn.le] at ha ⊢
+      linarith
+    · have h₁ := mul_pos (sub_pos.mpr hh) hp
+      norm_num [loss, max_eq_left hp.le] at ha ⊢
+      linarith
+  · unfold w
+    rw [hd, hr, mul_comm]
+    exact hc
 
 end MathEconLib.Examples.InventoryTransport
