@@ -140,10 +140,12 @@ theorem finite_menu_premium (A : Set X) (C : Set Y)
   have hy' := (Choice.mem_maximizers_ofUtility _).mp hy
   have minA (x' : X) (h : x' ∈ A) : costA x ≤ costA x' := by
     have h' := hx'.2 h
-    linarith
+    change -costA x' ≤ -costA x at h'
+    linarith only [h']
   have minC (y' : Y) (h : y' ∈ C) : costC y ≤ costC y' := by
     have h' := hy'.2 h
-    linarith
+    change -costC y' ≤ -costC y at h'
+    linarith only [h']
   refine ⟨x, hx'.1, y, hy'.1, minA, minC,
     sub_nonneg.mpr ((minC (lift x) (hmap x hx'.1)).trans (hcost x hx'.1)), ?_⟩
   intro cash grant
