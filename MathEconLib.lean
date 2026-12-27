@@ -224,12 +224,15 @@ public import MathEconLib.Probability.FinDist.Instruments
 public import MathEconLib.Probability.FinDist.Kernel
 public import MathEconLib.Probability.FinDist.Lorenz
 public import MathEconLib.Probability.FinDist.Map
+public import MathEconLib.Probability.FinDist.MarkovGain
 public import MathEconLib.Probability.FinDist.Measure
 public import MathEconLib.Probability.FinDist.MonotoneTransition
 public import MathEconLib.Probability.FinDist.MultichainRisk
 public import MathEconLib.Probability.FinDist.ObservableMixture
+public import MathEconLib.Probability.FinDist.Poisson
 public import MathEconLib.Probability.FinDist.RewardVariance
 public import MathEconLib.Probability.FinDist.Simplex
+public import MathEconLib.Probability.FinDist.StationaryEnergy
 public import MathEconLib.Probability.FinDist.StochasticDominance
 public import MathEconLib.RevealedPreference
 public import MathEconLib.RevealedPreference.Afriat
