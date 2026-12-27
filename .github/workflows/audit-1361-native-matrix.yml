@@ -18,7 +18,6 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "149592f3214f35e9a5f48d721463e70e114aab3e"
           bash scripts/check-headers.sh
-          bash scripts/update-imports.sh --check
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -28,6 +27,8 @@ jobs:
           use-github-cache: false
           use-mathlib-cache: true
           mk_all-check: false
+      - name: Verify generated import lists
+        run: bash scripts/update-imports.sh --check
       - name: Build native module first
         run: |
           set -euo pipefail
