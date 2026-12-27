@@ -39,6 +39,7 @@ public import MathEconLibExamples.Econometrics.PricingErrors
 public import MathEconLibExamples.Econometrics.FrischWaughLovell
 public import MathEconLibExamples.Econometrics.LinearIdentification
 public import MathEconLibExamples.GameTheory.BayesCorrelated
+public import MathEconLibExamples.GameTheory.ChanceForecastFunding
 public import MathEconLibExamples.GameTheory.ExplicitComparisons
 public import MathEconLibExamples.GameTheory.ForecastFunding
 public import MathEconLibExamples.GameTheory.RockPaperScissors
