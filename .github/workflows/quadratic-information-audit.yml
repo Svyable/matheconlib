@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 4fa47d37e9185f67b81c954c52ed90a885594860
+          ref: 61496a87d56dfa8c937d8ffef1abae372277ef27
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "4fa47d37e9185f67b81c954c52ed90a885594860"
+          test "$(git rev-parse HEAD)" = "61496a87d56dfa8c937d8ffef1abae372277ef27"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Decision/QuadraticInformation.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Decision/QuadraticInformation.lean
           lake build +MathEconLib.Decision.QuadraticInformation +MathEconLibTest.Decision.QuadraticInformation
