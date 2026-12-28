@@ -48,7 +48,7 @@ theorem segmentation_loss_nonneg {k : ℕ} (x : I → E) (c : Fin k → E) (g : 
 theorem segmentation_loss_eq_zero_iff {k : ℕ} (x : I → E)
     (c : Fin k → E) (g : I → Fin k) :
     (∑ i, dist (x i) (c (g i)) ^ 2) = 0 ↔ ∀ i, x i = c (g i) := by
-  rw [Finset.sum_eq_zero_iff_of_nonneg (fun i _ ↦ sq_nonneg _)]
+  rw [Finset.sum_eq_zero_iff_of_nonneg (fun _i _ ↦ sq_nonneg _)]
   simp only [Finset.mem_univ, forall_const]
   constructor
   · intro h i
@@ -96,9 +96,11 @@ theorem exists_segmentation_zero_iff [DecidableEq E] [Nonempty E] (x : I → E) 
     have hi : ∃ z : s, e z = e (a i) := ⟨a i, rfl⟩
     have he : Classical.choose hi = a i := e.injective (Classical.choose_spec hi)
     change x i = c (e (a i))
-    simp [c, hi, he, a]
+    unfold c
+    rw [dite_eq_left hi, he] <;> rfl
 
 /-- Too few labels force a collision among distinct observed values. -/
+omit [MetricSpace E] in
 theorem exists_distinct_same_label [DecidableEq E] {k : ℕ} (x : I → E)
     (g : I → Fin k) (h : k < (Finset.univ.image x).card) :
     ∃ i j, x i ≠ x j ∧ g i = g j := by
