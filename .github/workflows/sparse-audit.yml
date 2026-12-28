@@ -1,0 +1,29 @@
+name: Sparse industry replay
+on:
+  push:
+    branches: [audit/sparse-23e409a6b]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 23e409a6b4aa28591c1aa6ec1c2cb71c5df67399
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "23e409a6b4aa28591c1aa6ec1c2cb71c5df67399"
+          test "$(git rev-parse HEAD^{tree})" = "b05c9e6030de3fc6cfeea7b35bfad1686b8150d3"
+          lake build MathEconLibExamples.Competition.SparseIndustry
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/SparseIndustry.lean
+          echo 'import MathEconLibExamples.Competition.SparseIndustry' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.compact_hull MathEconLibExamples.SparseIndustry.boundary_mix MathEconLibExamples.SparseIndustry.sparse MathEconLibExamples.SparseIndustry.attain MathEconLibExamples.SparseIndustry.integral_feasible MathEconLibExamples.SparseIndustry.optimal_mix MathEconLibExamples.SparseIndustry.axes_compact MathEconLibExamples.SparseIndustry.axes_infinite MathEconLibExamples.SparseIndustry.uniform_optimal MathEconLibExamples.SparseIndustry.support_lower; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SparseIndustry
