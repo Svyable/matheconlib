@@ -71,7 +71,8 @@ theorem growth_loss_eq (p q a : FinDist α) (hq : p.support ⊆ q.support)
     FinDist.klDivReal_eq_sum, ← Finset.sum_sub_distrib]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rcases eq_or_lt_of_le (p.nonneg i) with hp | hp
-  · simp [hp.symm]
+  · have hp0 : p i = 0 := hp.symm
+    simp [hp0]
   · have hi := (FinDist.mem_support p).2 hp
     have hqi := (FinDist.mem_support q).1 (hq hi)
     have hai := (FinDist.mem_support a).1 (ha hi)
@@ -109,8 +110,8 @@ theorem growthLoss_eq_klDiv (p q a : FinDist α) (hq : p.support ⊆ q.support) 
     growthLoss p q a hq = FinDist.klDiv p a := by
   classical
   by_cases ha : p.support ⊆ a.support
-  · rw [growthLoss, dif_pos ha, growth_loss_eq p q a hq ha, FinDist.klDiv_eq_ofReal ha]
-  · rw [growthLoss, dif_neg ha, FinDist.klDiv_of_not_support_subset ha]
+  · rw [growthLoss, dite_eq_left ha, growth_loss_eq p q a hq ha, FinDist.klDiv_eq_ofReal ha]
+  · rw [growthLoss, dite_eq_right ha, FinDist.klDiv_of_not_support_subset ha]
 
 /-- Infinite loss is equivalent to an actual positive-probability zero-wealth
 outcome, not simply to a zero coordinate anywhere. -/
@@ -122,7 +123,7 @@ theorem growthLoss_top_iff (p q a : FinDist α) (hq : p.support ⊆ q.support) :
     have hsub : ¬ p.support ⊆ a.support := fun hs ↦
       ((FinDist.klDiv_ne_top_iff p a).2 hs) h
     rw [FinDist.support_subset_iff] at hsub
-    push_neg at hsub
+    push Not at hsub
     obtain ⟨i, ha, hp⟩ := hsub
     exact ⟨i, lt_of_le_of_ne (p.nonneg i) (Ne.symm hp), ha⟩
   · rintro ⟨i, hp, ha⟩
