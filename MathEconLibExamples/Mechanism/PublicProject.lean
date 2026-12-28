@@ -153,7 +153,7 @@ theorem cost_shares_fund (C : ℝ) (d : FinDist (OrderOf (Fin 2))) :
       (Fin.val_injective.comp r.injective) univ
     have hne : (∅ : Finset (Fin 2)) ≠ univ := by decide
     have hu : unanimityCost C univ = C := by
-      simp only [unanimityCost, ite_eq_left rfl]
+      simp [unanimityCost]
     have he : unanimityCost C ∅ = 0 := by
       simp only [unanimityCost, ite_eq_right hne]
     rw [hu, he, sub_zero] at h

@@ -135,8 +135,10 @@ theorem funding_deficit :
       have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
       have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
       have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
-      simp only [unanimityCost, ite_eq_right h0, ite_eq_right h1,
-        ite_eq_right he, ite_eq_left hp]
+      rw [show unanimityCost 10 {0} = 0 by simp only [unanimityCost, ite_eq_right h0],
+        show unanimityCost 10 {1} = 0 by simp only [unanimityCost, ite_eq_right h1],
+        show unanimityCost 10 ∅ = 0 by simp only [unanimityCost, ite_eq_right he],
+        show unanimityCost 10 {0,1} = 10 by rw [hp]; simp [unanimityCost]]
       norm_num
     · change fair.expect (fun p => pay (unanimityCost 10) p 1) = 5
       rw [share1]
@@ -144,8 +146,10 @@ theorem funding_deficit :
       have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
       have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
       have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
-      simp only [unanimityCost, ite_eq_right h0, ite_eq_right h1,
-        ite_eq_right he, ite_eq_left hp]
+      rw [show unanimityCost 10 {0} = 0 by simp only [unanimityCost, ite_eq_right h0],
+        show unanimityCost 10 {1} = 0 by simp only [unanimityCost, ite_eq_right h1],
+        show unanimityCost 10 ∅ = 0 by simp only [unanimityCost, ite_eq_right he],
+        show unanimityCost 10 {0,1} = 10 by rw [hp]; simp [unanimityCost]]
       norm_num
 
 end MathEconLibTest.PublicProject
