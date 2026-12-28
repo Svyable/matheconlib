@@ -15,6 +15,7 @@ public import MathEconLibExamples.Choice.DietPrices
 public import MathEconLibExamples.Choice.DisasterCapital
 public import MathEconLibExamples.Choice.DisasterCoverage
 public import MathEconLibExamples.Choice.EquitableReserve
+public import MathEconLibExamples.Choice.InternationalReserve
 public import MathEconLibExamples.Choice.NoHarmReserve
 public import MathEconLibExamples.Choice.NoHarmService
 public import MathEconLibExamples.Choice.Optimality
