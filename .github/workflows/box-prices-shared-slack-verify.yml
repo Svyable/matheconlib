@@ -1,0 +1,47 @@
+name: Box prices shared slack verification
+on:
+  push:
+    branches: ["verify/box-prices-shared-slack-20261227"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e50cdd21f76474d34b76369eb4541312727ebf5c
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          leanchecker: false
+          use-github-cache: false
+      - name: Exact source, kernel and regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "e50cdd21f76474d34b76369eb4541312727ebf5c"
+          lake exe cache get
+          lake build MathEconLib.Optimization.BoxPrices MathEconLibTest.Optimization.BoxPrices
+          lake env lean -DwarningAsError=true MathEconLib/Optimization/BoxPrices.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Optimization/BoxPrices.lean
+          cat >/tmp/BoxPriceAudit.lean <<'EOF'
+          import MathEconLib.Optimization.BoxPrices
+          #print axioms MathEconLib.Optimization.FiniteLP.tight_at_equality
+          #print axioms MathEconLib.Optimization.FiniteLP.box_prices
+          EOF
+          lake env lean /tmp/BoxPriceAudit.lean | tee /tmp/audit.log
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/audit.log').read()
+          found=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(found)==2, s
+          for axioms in found:
+              assert set(x.strip() for x in axioms.split(',')) <= {'propext','Classical.choice','Quot.sound'}, axioms
+          PY
+          lake env leanchecker -v MathEconLib.Optimization.BoxPrices
+          lake env leanchecker -v MathEconLibTest.Optimization.BoxPrices
