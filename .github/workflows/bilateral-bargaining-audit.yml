@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: f8803a88f52d48a5df870ac4dc01ef306079ca12
+          ref: 2ae29f77b9d5fe6b71832a7d72e5749d55eb4e97
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f8803a88f52d48a5df870ac4dc01ef306079ca12"
+          test "$(git rev-parse HEAD)" = "2ae29f77b9d5fe6b71832a7d72e5749d55eb4e97"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Competition/BilateralExternality.lean
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Competition/BilateralBargaining.lean
           lake build +MathEconLib.Competition.BilateralBargaining +MathEconLibExamples.Competition.BilateralExternality
