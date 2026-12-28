@@ -8,6 +8,7 @@ module
 public import MathEconLib.Choice.OrganizationBoundary
 public import Mathlib.Logic.Relation
 import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -36,7 +37,7 @@ namespace MathEconLib.Choice.OrganizationBoundary
 variable {I : Type*} [Fintype I]
 
 /-- Average the prices of both orientations, retaining ordered-pair summation. -/
-def averaged (f : I × I → ℝ) (e : I × I) : ℝ :=
+noncomputable def averaged (f : I × I → ℝ) (e : I × I) : ℝ :=
   (f e + f e.swap) / 2
 
 /-- A diagonal relationship must be internal regardless of its external price. -/
@@ -64,7 +65,8 @@ theorem cost_averaged_eq (g t : I × I → ℝ) (p : Setoid I) :
   have hswap : (∑ e : I × I, pairCost g t p e.swap) = ∑ e : I × I, pairCost g t p e := by
     simp only [Fintype.sum_prod_type, Prod.swap_prod_mk]
     rw [sum_comm]
-  simp only [cost, hpair, sum_div, sum_add_distrib, hswap]
+  simp only [cost, hpair]
+  rw [← sum_div, sum_add_distrib, hswap]
   ring
 
 /-- The pairwise floor computed after enforcing symmetry and reflexivity. -/
@@ -92,6 +94,7 @@ noncomputable def penalty (w : I × I → ℝ) (p : Setoid I) : ℝ :=
   ∑ e, (positiveCharge w p e + negativeCharge w p e)
 
 /-- Positive separation charges are nonnegative. -/
+omit [Fintype I] in
 theorem positiveCharge_nonneg (w : I × I → ℝ) (p : Setoid I) (e : I × I) :
     0 ≤ positiveCharge w p e := by
   classical
@@ -99,6 +102,7 @@ theorem positiveCharge_nonneg (w : I × I → ℝ) (p : Setoid I) (e : I × I) :
   split_ifs <;> simp
 
 /-- Negative integration charges are nonnegative. -/
+omit [Fintype I] in
 theorem negativeCharge_nonneg (w : I × I → ℝ) (p : Setoid I) (e : I × I) :
     0 ≤ negativeCharge w p e := by
   classical
@@ -167,6 +171,7 @@ theorem exists_cost_eq_signedFloor_iff (g t : I × I → ℝ) :
     obtain ⟨hi, he⟩ := (penalty_eq_zero_iff _ _).mp hz
     apply he i j hw
     change EqvGen (fun a b => 0 < signedWeight g t (a,b)) i j at hc
+    clear hw
     induction hc with
     | rel a b h => exact hi a b h
     | refl => exact p.iseqv.refl _
@@ -188,8 +193,8 @@ noncomputable def cutCost (w : I × I → ℝ) (S : Finset I) : ℝ :=
 noncomputable def negativeTotal (w : I × I → ℝ) : ℝ :=
   ∑ e, max (-w e) 0
 
-/-- A class of a separating partition gives a cut with no larger positive charge. -/
 open Classical in
+/-- A class of a separating partition gives a cut with no larger positive charge. -/
 theorem cutCost_le_of_class (w : I × I → ℝ) (p : Setoid I) (s : I) :
     cutCost w (univ.filter fun i => p.r s i) ≤ ∑ e, positiveCharge w p e := by
   classical
@@ -207,9 +212,9 @@ theorem cutCost_le_of_class (w : I × I → ℝ) (p : Setoid I) (s : I) :
     unfold positiveCharge
     split_ifs <;> simp
 
+open Classical in
 /-- For a single possible negative unordered pair, every integrated
 organization pays the full negative charge, and every separating one pays none. -/
-open Classical in
 theorem sum_negativeCharge_of_single_pair (w : I × I → ℝ) (p : Setoid I) (s t : I)
     (h : ∀ e : I × I, w e < 0 → e = (s,t) ∨ e = (t,s)) :
     (∑ e, negativeCharge w p e) = if p.r s t then negativeTotal w else 0 := by
@@ -247,8 +252,7 @@ theorem penalty_eq_cutCost (w : I × I → ℝ) {s t : I} (S : Finset I)
 theorem penalty_universal (w : I × I → ℝ) :
     penalty w (Setoid.ker fun _ : I => ()) = negativeTotal w := by
   classical
-  have h (e : I × I) : (Setoid.ker fun _ : I => ()).r e.1 e.2 := rfl
-  simp [penalty, positiveCharge, negativeCharge, h, negativeTotal]
+  simp [penalty, positiveCharge, negativeCharge, negativeTotal]
 
 /-- Any separating cut of minimum positive weight certifies the exact optimal
 partition penalty: the cheaper of full integration and that cut. -/
@@ -262,7 +266,7 @@ theorem single_pair_optimal_penalty (w : I × I → ℝ) {s t : I} (S : Finset I
   · by_cases hc : negativeTotal w ≤ cutCost w S
     · rw [min_eq_left hc]
       exact ⟨Setoid.ker fun _ : I => (), penalty_universal w⟩
-    · rw [min_eq_right (le_of_not_gt hc)]
+    · rw [min_eq_right (le_of_lt (lt_of_not_ge hc))]
       exact ⟨cutPartition S, penalty_eq_cutCost w S hs ht h⟩
   · rintro x ⟨p, rfl⟩
     by_cases hp : p.r s t
@@ -271,7 +275,7 @@ theorem single_pair_optimal_penalty (w : I × I → ℝ) {s t : I} (S : Finset I
       unfold penalty
       simp only [sum_add_distrib, sum_negativeCharge_of_single_pair w p s t h, hp, ite_true]
       exact (min_le_left _ _).trans (by linarith)
-    · have hcs : s ∈ univ.filter (fun i => p.r s i) := by simp [p.iseqv.refl]
+    · have hcs : s ∈ univ.filter (fun i => p.r s i) := by simp
       have hct : t ∉ univ.filter (fun i => p.r s i) := by simp [hp]
       have hc := (hmin _ hcs hct).trans (cutCost_le_of_class w p s)
       unfold penalty
