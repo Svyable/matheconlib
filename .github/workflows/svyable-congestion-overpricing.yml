@@ -1,0 +1,56 @@
+name: Congestion overpricing exact proof
+on:
+  push:
+    branches: ['ci/congestion-overpricing-sharp']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 648a5c8bf14b2d9fb1ab926714891fed951b8f5a
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "648a5c8bf14b2d9fb1ab926714891fed951b8f5a"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Competition.CongestionOverpricing
+          lake env lean -DwarningAsError=true MathEconLib/Competition/CongestionOverpricing.lean
+          lake build MathEconLibTest.Competition.CongestionOverpricing
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/CongestionOverpricing.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Competition/CongestionOverpricing.lean MathEconLibTest/Competition/CongestionOverpricing.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Competition.CongestionPricing
+          #print axioms full_price_load_unique
+          #print axioms one_le_overpriceFactor
+          #print axioms overpriceFactor_mono
+          #print axioms overprice_gap_eq
+          #print axioms overprice_bound
+          #print axioms overprice_two_queue_sharp
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==6,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Competition.CongestionOverpricing
+          lake env leanchecker --verbose MathEconLibTest.Competition.CongestionOverpricing
