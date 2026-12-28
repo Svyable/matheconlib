@@ -51,12 +51,19 @@ jobs:
           #print axioms MathEconLib.Competition.BilateralBargaining.frictionless_iff
           #print axioms MathEconLib.Examples.DevelopmentFinance.sponsor_iff
           #print axioms MathEconLib.Examples.DevelopmentFinance.joint_iff
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.P
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.Q
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.pooled_budget
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.lossy_earmarks_infeasible
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.exact_topup
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.attained_topup
+          #print axioms MathEconLib.Examples.EarmarkedFinanceTest.frictionless_feasible
           LEAN
           lake env lean /tmp/EarmarkedAudit.lean | tee /tmp/earmarked-audit.log
           python3 - <<'PY'
           import re
           text = open('/tmp/earmarked-audit.log').read()
-          expected = ["MathEconLib.Examples.EarmarkedFinance.Earmarked","MathEconLib.Examples.EarmarkedFinance.earmarked_iff","MathEconLib.Examples.EarmarkedFinance.residual_iff","MathEconLib.Examples.EarmarkedFinance.topup_iff","MathEconLib.Examples.EarmarkedFinance.least_topup","MathEconLib.Examples.EarmarkedFinance.pooled_of_earmarked","MathEconLib.Examples.EarmarkedFinance.frictionless_pooling","MathEconLib.Competition.BilateralBargaining.implementable_iff","MathEconLib.Competition.BilateralBargaining.gross_gain_nonneg","MathEconLib.Competition.BilateralBargaining.frictionless_iff","MathEconLib.Examples.DevelopmentFinance.sponsor_iff","MathEconLib.Examples.DevelopmentFinance.joint_iff"]
+          expected = ["MathEconLib.Examples.EarmarkedFinance.Earmarked","MathEconLib.Examples.EarmarkedFinance.earmarked_iff","MathEconLib.Examples.EarmarkedFinance.residual_iff","MathEconLib.Examples.EarmarkedFinance.topup_iff","MathEconLib.Examples.EarmarkedFinance.least_topup","MathEconLib.Examples.EarmarkedFinance.pooled_of_earmarked","MathEconLib.Examples.EarmarkedFinance.frictionless_pooling","MathEconLib.Competition.BilateralBargaining.implementable_iff","MathEconLib.Competition.BilateralBargaining.gross_gain_nonneg","MathEconLib.Competition.BilateralBargaining.frictionless_iff","MathEconLib.Examples.DevelopmentFinance.sponsor_iff","MathEconLib.Examples.DevelopmentFinance.joint_iff","MathEconLib.Examples.EarmarkedFinanceTest.P","MathEconLib.Examples.EarmarkedFinanceTest.Q","MathEconLib.Examples.EarmarkedFinanceTest.pooled_budget","MathEconLib.Examples.EarmarkedFinanceTest.lossy_earmarks_infeasible","MathEconLib.Examples.EarmarkedFinanceTest.exact_topup","MathEconLib.Examples.EarmarkedFinanceTest.attained_topup","MathEconLib.Examples.EarmarkedFinanceTest.frictionless_feasible"]
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           for name in expected:
               m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
