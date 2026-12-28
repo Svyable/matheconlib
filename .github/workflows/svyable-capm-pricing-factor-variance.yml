@@ -1,0 +1,66 @@
+name: Pricing factor variance exact proof
+on:
+  push:
+    branches: ['ci/capm-pricing-factor-variance']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 9036af0d2aa6676b70f50314e14810e6cd00af41
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "9036af0d2aa6676b70f50314e14810e6cd00af41"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLibExamples.AssetPricing.PricingFactorVariance
+          lake env lean -DwarningAsError=true MathEconLibExamples/AssetPricing/PricingFactorVariance.lean
+          lake build MathEconLibTest.AssetPricing.PricingFactorVariance
+          lake env lean -DwarningAsError=true MathEconLibTest/AssetPricing/PricingFactorVariance.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLibExamples/AssetPricing/PricingFactorVariance.lean MathEconLibTest/AssetPricing/PricingFactorVariance.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLibExamples.PortfolioAllocation
+          #print axioms affineDensity_variance
+          #print axioms pricingFactor_variance_decomposition
+          #print axioms pricingFactor_variance_le
+          #print axioms affineDensity_minimum
+          #print axioms pricingFactor_variance_eq_iff
+          #print axioms nonnegative_pricingFactor_variance_penalty
+          #print axioms nonnegative_pricingFactor_strict_gap
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==7,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLibExamples.AssetPricing.PricingFactorVariance
+          lake env leanchecker --verbose MathEconLibTest.AssetPricing.PricingFactorVariance
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
