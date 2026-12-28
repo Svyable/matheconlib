@@ -44,11 +44,12 @@ jobs:
               simp only [Set.mem_ofPred_eq, Set.mem_compl_iff, Set.mem_inter_iff]
               constructor
               · rintro ⟨δ, h⟩ hall
-                exact h ((forall_slopes_subset_region_iff.mpr hall) δ)
+                exact h ((forall_slopes_subset_region_iff.mpr (and_assoc.mp hall)) δ)
               · intro h
                 by_contra hn
                 apply h
-                apply forall_slopes_subset_region_iff.mp
+                apply and_assoc.mpr
+                apply (forall_slopes_subset_region_iff (p := p) (r := r s) (x := x s)).mp
                 intro δ
                 by_contra hδ
                 exact hn ⟨δ, hδ⟩
@@ -59,8 +60,8 @@ jobs:
             have h5 : Measurable (fun s => |p.2 * (x s).1 - p.1 * (x s).2|) := by fun_prop
             have h6 : Measurable (fun s => |p.2| * (r s).1 + |p.1| * (r s).2) := by fun_prop
             rw [hs]
-            exact ((measurableSet_le h1 h2).inter
-              ((measurableSet_le h3 h4).inter (measurableSet_le h5 h6))).compl
+            exact (((measurableSet_le h1 h2).inter
+              (measurableSet_le h3 h4)).inter (measurableSet_le h5 h6)).compl
           
           theorem actual_failure_measurable {Ω S : Type*} [Fintype Ω]
               (D : BinaryInstrumentData Ω) [MeasurableSpace S]
