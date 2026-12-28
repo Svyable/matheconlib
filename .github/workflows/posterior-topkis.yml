@@ -1,0 +1,48 @@
+name: Posterior Topkis replay
+on:
+  push:
+    branches:
+      - research/posterior-topkis
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay posterior comparative statics and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lib=MathEconLib/ComparativeStatics/PosteriorTopkis.lean
+          client=MathEconLibTest/ComparativeStatics/PosteriorTopkis.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.ComparativeStatics.PosteriorTopkis
+          lake env lean -DwarningAsError=true "$lib"
+          lake build MathEconLibTest.ComparativeStatics.PosteriorTopkis
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.ComparativeStatics.PosteriorTopkis
+          lake env leanchecker -v MathEconLibTest.ComparativeStatics.PosteriorTopkis
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['posterior_expect_supermodular','posterior_expect_increasingDifferences','monotone_gain_iff_all_stochasticLE','strongSetLE_posterior_of_supermodular','greatest_posterior_optimal_le','least_posterior_optimal_le','posterior_eq_pure','posterior_choice_rises','dominance_alone_fails']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all nine named endpoints audited')
+          PY
