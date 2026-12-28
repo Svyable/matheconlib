@@ -164,11 +164,12 @@ private theorem unique_of_sum_log {R : ℝ} {w : ℝ → ℝ} (S : Finset ℝ) (
           R / M * levelValue logRatio j i := fun i ↦ by
         rw [levelValue_succ, hscale, mul_assoc]
       constructor
-      · rw [Fin.univ_succ, Finset.image_cons, Finset.cons_eq_insert, Finset.map_eq_image,
-          Finset.image_image, levelValue_zero, mul_one, ← huR]
-        congr 1
-        rw [hset]
-        exact Finset.image_congr fun i _ ↦ (hlevel i).symm
+      · ext y
+        simp only [Finset.mem_insert, Finset.mem_image, Finset.mem_univ, true_and,
+          Fin.exists_fin_succ, hlevel, levelValue_zero, mul_one]
+        rw [← huR, hset]
+        simp only [Finset.mem_image, Finset.mem_univ, true_and]
+        exact or_congr_left eq_comm
       · intro i
         induction i using Fin.cases with
         | zero =>

@@ -23,9 +23,10 @@ jobs:
       - name: Build the price-level modules
         run: |
           status=0
-          for m in Basic LogSurplus LogUniqueness PowerMean Surplus; do
+          for m in Basic LogSurplus LogUniqueness PowerMean SellerProfit Surplus; do
             lake build "MathEconLib.ValueDistribution.PriceLevels.$m" || status=1
           done
+          lake build MathEconLibTest.ValueDistribution.PriceLevels || status=1
           exit $status
       - name: Print statements and axioms
         run: |

@@ -249,6 +249,12 @@ public import MathEconLib.ValueDistribution.ExpectedPayment
 public import MathEconLib.ValueDistribution.PostedPrice
 public import MathEconLib.ValueDistribution.PostedPriceFirstOrder
 public import MathEconLib.ValueDistribution.PostedPriceOptimality
+public import MathEconLib.ValueDistribution.PriceLevels.Basic
+public import MathEconLib.ValueDistribution.PriceLevels.LogSurplus
+public import MathEconLib.ValueDistribution.PriceLevels.LogUniqueness
+public import MathEconLib.ValueDistribution.PriceLevels.PowerMean
+public import MathEconLib.ValueDistribution.PriceLevels.SellerProfit
+public import MathEconLib.ValueDistribution.PriceLevels.Surplus
 public import MathEconLib.ValueDistribution.SellerProfit
 public import MathEconLib.ValueDistribution.SingleParameter
 public import MathEconLib.ValueDistribution.StochasticDominance

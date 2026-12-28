@@ -6,6 +6,7 @@ Authors: Sven Benson
 import MathEconLib.ValueDistribution.PriceLevels.LogSurplus
 import MathEconLib.ValueDistribution.PriceLevels.LogUniqueness
 import MathEconLib.ValueDistribution.PriceLevels.PowerMean
+import MathEconLib.ValueDistribution.PriceLevels.SellerProfit
 import MathEconLib.ValueDistribution.PriceLevels.Surplus
 
 /-! Prints the statements and the axioms of the main price-level results. -/
@@ -32,3 +33,4 @@ open MathEconLib.PriceLevels
 #print axioms valueMass_eq_of_expect_log_eq
 #print axioms expect_log_lt_of_card_le
 #print axioms exists_price_ge_exp_neg_one_add_inv
+#print axioms exists_sellerProfit_ge_geometric_mean
