@@ -5,8 +5,8 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLib.Matching.HousingMarket.CoalitionIncentives
-import MathEconLibExamples.Matching.HousingMarket
+public import MathEconLib.Matching.HousingMarket.CoalitionIncentives
+public import MathEconLibExamples.Matching.HousingMarket
 
 /-! # Coalition incentive boundary controls -/
 
