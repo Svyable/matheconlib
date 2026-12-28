@@ -269,8 +269,9 @@ theorem tendsto_surplusExcess {r : ℝ} (h0 : 0 < r) (h1 : r ≤ 1) :
   have ht0 : 0 ≤ t := neg_nonneg.mpr (log_nonpos h0.le h1)
   have hlower : Tendsto (fun k : ℕ ↦ t / (1 + t * (k : ℝ)⁻¹)) atTop (𝓝 t) := by
     have h := ((tendsto_inv_atTop_nhds_zero_nat (𝕜 := ℝ)).const_mul t).const_add 1
-    have h' := (tendsto_const_nhds (x := t)).div h (by simp)
-    simpa using h'
+    have h' : Tendsto (fun k : ℕ ↦ t / (1 + t * (k : ℝ)⁻¹)) atTop (𝓝 (t / (1 + t * 0))) :=
+      tendsto_const_nhds.div h (by simp)
+    rwa [mul_zero, add_zero, div_one] at h'
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hlower tendsto_const_nhds ?_
     (Eventually.of_forall fun k ↦ surplusExcess_le_neg_log k h0 h1)
   filter_upwards [eventually_gt_atTop 0] with k hk

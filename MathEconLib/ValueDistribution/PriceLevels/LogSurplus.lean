@@ -7,7 +7,6 @@ module
 
 public import MathEconLib.ValueDistribution.PriceLevels.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-public import Mathlib.Topology.Algebra.Order.LiminfLimsup
 
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
 import Mathlib.Analysis.SpecificLimits.Basic
@@ -48,6 +47,7 @@ gives the exact constant for each number of levels and a distribution attaining 
 
 * `expect_log_le`: the upper bound.
 * `exists_price_ge_geometric_mean`: a realized value that earns the guaranteed share.
+* `exists_price_ge_exp_neg_one_add_inv`: the same with the closed-form share `exp (-1 + 1 / n)`.
 * `expect_log_levelDist`: the extremal distribution attains the bound.
 * `isGreatest_logGap`: `logGap k` is the exact constant for `k + 1` levels.
 * `one_sub_logGap_mem_Icc`: the shortfall from `1`.
@@ -97,6 +97,38 @@ theorem logGap_lt_one (k : ℕ) : logGap k < 1 := by
 
 /-! ### The upper bound -/
 
+/-- One value: its log is at most log revenue per unit of mass. -/
+theorem mul_log_le_base {k : ℕ} {R u c : ℝ} (hu : 0 < u) (hc : 0 < c) (huc : u * c ≤ R) :
+    c * log u ≤ c * (log (R / c) + logGap k) := by
+  refine mul_le_mul_of_nonneg_left ?_ hc.le
+  have := log_le_log hu ((le_div_iff₀ hc).mpr huc)
+  linarith [logGap_nonneg k]
+
+/-- Adding a value `u` with mass `c` below values of total mass `M`. -/
+theorem mul_log_add_le_step {k : ℕ} {R u c M : ℝ} (hu : 0 < u) (hc : 0 < c) (hM : 0 < M)
+    (huT : u * (c + M) ≤ R) :
+    c * log u + M * (log (R / M) + logGap k) ≤
+      (c + M) * (log (R / (c + M)) + logGap (k + 1)) := by
+  have hT : 0 < c + M := by positivity
+  have hR : 0 < R := (mul_pos hu hT).trans_le huT
+  have hlogu : log u ≤ log (R / (c + M)) := log_le_log hu ((le_div_iff₀ hT).mpr huT)
+  have hsplit : log (R / M) = log (R / (c + M)) + log ((c + M) / M) := by
+    rw [← log_mul (by positivity) (by positivity)]
+    congr 1
+    field_simp
+  have hz : log ((c + M) / M) + logGap k ≤ (c + M) / M * exp (logGap k - 1) := by
+    have h := log_le_sub_one_of_pos
+      (show 0 < (c + M) / M * exp (logGap k - 1) by positivity)
+    rw [log_mul (by positivity) (exp_pos _).ne', log_exp] at h
+    linarith
+  have hz' : M * (log ((c + M) / M) + logGap k) ≤ (c + M) * exp (logGap k - 1) := by
+    calc M * (log ((c + M) / M) + logGap k)
+        ≤ M * ((c + M) / M * exp (logGap k - 1)) := mul_le_mul_of_nonneg_left hz hM.le
+      _ = (c + M) * exp (logGap k - 1) := by field_simp
+  have hcu := mul_le_mul_of_nonneg_left hlogu hc.le
+  rw [logGap_succ, hsplit]
+  linarith
+
 /-- With at most `k + 1` positive values, none of which earns more than `R` as a price, expected
 log value is at most `log R + logGap k`. -/
 theorem expect_log_le (d : FinDist α) (v : α → ℝ) (hv : ∀ a ∈ d.support, 0 < v a) {R : ℝ}
@@ -104,32 +136,9 @@ theorem expect_log_le (d : FinDist α) (v : α → ℝ) (hv : ∀ a ∈ d.suppor
     {k : ℕ} (hcard : #(d.support.image v) ≤ k + 1) :
     d.expect (fun a ↦ log (v a)) ≤ log R + logGap k := by
   have h := expect_le_of_backward (f := log) (B := fun k M ↦ M * (log (R / M) + logGap k))
-    (R := R) ?_ ?_ d v hv hrev hcard
-  · simpa using h
-  · intro k u c hu hc huc
-    refine mul_le_mul_of_nonneg_left ?_ hc.le
-    have := log_le_log hu ((le_div_iff₀ hc).mpr huc)
-    linarith [logGap_nonneg k]
-  · intro k u c M hu hc hM huT
-    have hT : 0 < c + M := by positivity
-    have hR : 0 < R := (mul_pos hu hT).trans_le huT
-    have hlogu : log u ≤ log (R / (c + M)) := log_le_log hu ((le_div_iff₀ hT).mpr huT)
-    have hsplit : log (R / M) = log (R / (c + M)) + log ((c + M) / M) := by
-      rw [← log_mul (by positivity) (by positivity)]
-      congr 1
-      field_simp
-    have hz : log ((c + M) / M) + logGap k ≤ (c + M) / M * exp (logGap k - 1) := by
-      have h := log_le_sub_one_of_pos
-        (show 0 < (c + M) / M * exp (logGap k - 1) by positivity)
-      rw [log_mul (by positivity) (exp_pos _).ne', log_exp] at h
-      linarith
-    have hz' : M * (log ((c + M) / M) + logGap k) ≤ (c + M) * exp (logGap k - 1) := by
-      calc M * (log ((c + M) / M) + logGap k)
-          ≤ M * ((c + M) / M * exp (logGap k - 1)) := mul_le_mul_of_nonneg_left hz hM.le
-        _ = (c + M) * exp (logGap k - 1) := by field_simp
-    have hcu := mul_le_mul_of_nonneg_left hlogu hc.le
-    simp only [logGap_succ, hsplit]
-    nlinarith [hz', hcu]
+    (R := R) (fun _ _ _ hu hc huc ↦ mul_log_le_base hu hc huc)
+    (fun _ _ _ _ hu hc hM huT ↦ mul_log_add_le_step hu hc hM huT) d v hv hrev hcard
+  simpa using h
 
 /-- **Price guarantee against the geometric mean.** If the buyer's value has at most `k + 1`
 realizations, all positive, then some realized value, posted as a price, earns at least the share
@@ -254,6 +263,20 @@ theorem one_sub_logGap_mem_Icc (k : ℕ) :
     rw [inv_inv] at h
     refine h.trans_eq ?_
     field_simp
+
+/-- **Closed-form price guarantee.** With at most `n` positive values, `n ≥ 1`, some realized value,
+posted as a price, earns at least the share `exp (-1 + 1 / n)` of the geometric mean of the value.
+This improves the share `exp (-1)`, which holds for every distribution. -/
+theorem exists_price_ge_exp_neg_one_add_inv (d : FinDist α) (v : α → ℝ)
+    (hv : ∀ a ∈ d.support, 0 < v a) {n : ℕ} (hn : 0 < n) (hcard : #(d.support.image v) ≤ n) :
+    ∃ a ∈ d.support,
+      exp (-1 + 1 / n) * exp (d.expect fun a ↦ log (v a)) ≤ postedRevenue d v (v a) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨a, ha, h⟩ := exists_price_ge_geometric_mean d v hv hcard
+  refine ⟨a, ha, le_trans (mul_le_mul_of_nonneg_right (exp_le_exp.mpr ?_) (exp_pos _).le) h⟩
+  have := (one_sub_logGap_mem_Icc k).1
+  push_cast
+  linarith
 
 /-- As the number of levels grows, the exact gap increases to Tamuz's constant. -/
 theorem tendsto_logGap : Tendsto logGap atTop (𝓝 1) := by

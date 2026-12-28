@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Benson
 -/
 import MathEconLib.ValueDistribution.PriceLevels.LogSurplus
+import MathEconLib.ValueDistribution.PriceLevels.LogUniqueness
 import MathEconLib.ValueDistribution.PriceLevels.PowerMean
 import MathEconLib.ValueDistribution.PriceLevels.Surplus
 
@@ -25,3 +26,9 @@ open MathEconLib.PriceLevels
 #print axioms tendsto_surplusExcess
 #print axioms postedRevenue_levelDist_levelValue
 #print axioms levelValue_strictMono
+#check @support_eq_of_expect_log_eq
+#check @valueMass_eq_of_expect_log_eq
+#print axioms support_eq_of_expect_log_eq
+#print axioms valueMass_eq_of_expect_log_eq
+#print axioms expect_log_lt_of_card_le
+#print axioms exists_price_ge_exp_neg_one_add_inv
