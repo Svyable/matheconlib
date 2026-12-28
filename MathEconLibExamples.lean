@@ -13,6 +13,7 @@ public import MathEconLibExamples.AssetPricing.DynamicTrading
 public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
 public import MathEconLibExamples.Choice.DietPrices
 public import MathEconLibExamples.Choice.DisasterCapital
+public import MathEconLibExamples.Choice.DisasterContributions
 public import MathEconLibExamples.Choice.DisasterCoverage
 public import MathEconLibExamples.Choice.EquitableReserve
 public import MathEconLibExamples.Choice.InternationalReserve
