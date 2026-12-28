@@ -51,7 +51,9 @@ private def marketNull (b : Bool) : ℝ := if b then 3 else -100
 example : ¬ ∃ z, NonnegativePricingFactor lawNull marketNull 0 z := by
   intro h
   obtain ⟨l, _, hl, _, hle, _⟩ := (nonnegativePricingFactor_exists_iff lawNull marketNull 0).mp h
-  cases l <;> norm_num [lawNull, FinDist.pure_pmf, marketNull] at hl hle
+  cases l
+  · norm_num [lawNull, FinDist.pure_pmf] at hl
+  · norm_num [marketNull] at hle
 
 /-- A singleton supported payoff still has an attained optimum by the
 general endpoint construction, even if a null state's payoff differs. -/
