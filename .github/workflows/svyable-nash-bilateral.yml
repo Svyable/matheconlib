@@ -1,0 +1,58 @@
+name: Bilateral Nash product exact proof
+on:
+  push:
+    branches: ['ci/nash-bilateral-bargaining']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: e246811ce760d54cce149d572b017a69b5ff47f3
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "e246811ce760d54cce149d572b017a69b5ff47f3"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Competition.NashBilateralBargaining
+          lake env lean -DwarningAsError=true MathEconLib/Competition/NashBilateralBargaining.lean
+          lake build MathEconLibTest.Competition.NashBilateralBargaining
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/NashBilateralBargaining.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Competition/NashBilateralBargaining.lean MathEconLibTest/Competition/NashBilateralBargaining.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Competition.BilateralBargaining
+          #print axioms productTransfer_feasible
+          #print axioms productTransfer_eq_clip
+          #print axioms gainProduct_gap_eq
+          #print axioms gainProduct_gap_lower
+          #print axioms productTransfer_unique
+          #print axioms zero_delivery_product_gap
+          #print axioms gainProduct_pos_iff
+          #print axioms frictionless_product_optimum
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==8,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Competition.NashBilateralBargaining
+          lake env leanchecker --verbose MathEconLibTest.Competition.NashBilateralBargaining
