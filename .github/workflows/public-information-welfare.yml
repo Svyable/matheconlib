@@ -1,0 +1,58 @@
+name: Public information joint welfare focused verification
+on:
+  push:
+    branches: [research/public-information-welfare]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Build focused native consumers, audit, replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Welfare.PublicInformation MathEconLibTest.Welfare.PublicInformation
+          lake env lean -DwarningAsError=true MathEconLib/Welfare/PublicInformation.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Welfare/PublicInformation.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibTest.Welfare.PublicInformation
+          #print axioms MathEconLib.Welfare.PublicInformation.individualOptima_exists
+          #print axioms MathEconLib.Welfare.PublicInformation.policyValue_eq_expect
+          #print axioms MathEconLib.Welfare.PublicInformation.regret_nonneg
+          #print axioms MathEconLib.Welfare.PublicInformation.regret_zero_iff
+          #print axioms MathEconLib.Welfare.PublicInformation.simultaneous_optima_iff
+          #print axioms MathEconLib.Welfare.PublicInformation.policyValue_refines
+          #print axioms MathEconLib.Welfare.PublicInformation.kernelValue_garbling
+          #print axioms MathEconLibTest.Welfare.PublicInformation.utility_sum
+          #print axioms MathEconLibTest.Welfare.PublicInformation.common_sum
+          #print axioms MathEconLibTest.Welfare.PublicInformation.separate_optima
+          #print axioms MathEconLibTest.Welfare.PublicInformation.constant_half
+          #print axioms MathEconLibTest.Welfare.PublicInformation.no_joint_optimum
+          #print axioms MathEconLibTest.Welfare.PublicInformation.pooled_pareto
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/stable-audit.log"
+          python3 - <<'PY'
+          import os,re
+          s=open(os.path.join(os.environ['RUNNER_TEMP'],'stable-audit.log')).read()
+          groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==13,s
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.PublicInformation
+          lake env leanchecker -v MathEconLibTest.Welfare.PublicInformation
