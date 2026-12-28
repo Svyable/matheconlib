@@ -1,0 +1,65 @@
+name: Focused squared-distance segmentation verification
+on:
+  push:
+    branches: ['research/squared-distance-segmentation-zero']
+permissions:
+  contents: read
+concurrency:
+  group: segmentation-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch targeted Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t roots < <(sed -nE 's/^(public )?import (Mathlib(\.[[:alnum:]_]+)*)[[:space:]]*$/\2/p' \
+            MathEconLib/Statistics/SquaredDistanceSegmentation.lean \
+            MathEconLibTest/Statistics/SquaredDistanceSegmentation.lean | sort -u)
+          lake exe cache get "${roots[@]}"
+      - name: Build native source and concrete regression, warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lake build MathEconLibTest.Statistics.SquaredDistanceSegmentation
+          lake env lean -DwarningAsError=true MathEconLib/Statistics/SquaredDistanceSegmentation.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Statistics/SquaredDistanceSegmentation.lean
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/SquaredDistanceSegmentationAudit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/SquaredDistanceSegmentationAudit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target-module replay (sequential)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.Statistics.SquaredDistanceSegmentation
+          lake env leanchecker --verbose MathEconLibTest.Statistics.SquaredDistanceSegmentation

@@ -1,0 +1,17 @@
+import MathEconLibTest.Statistics.SquaredDistanceSegmentation
+#print axioms MathEconLib.Statistics.segmentation_loss_nonneg
+#print axioms MathEconLib.Statistics.segmentation_loss_eq_zero_iff
+#print axioms MathEconLib.Statistics.card_image_le_of_segmentation_zero
+#print axioms MathEconLib.Statistics.exists_segmentation_zero_iff
+#print axioms MathEconLib.Statistics.exists_distinct_same_label
+#print axioms MathEconLib.Statistics.same_label_squared_loss_lower
+#print axioms MathEconLib.Statistics.exists_uniform_positive_segmentation_gap
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.prices
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.one_label_lower
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.one_label_attained
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.one_label_no_zero
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.two_labels_zero
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.repeatedPrices
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.repeated_values_zero
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.empty_zero_labels
+#print axioms MathEconLibTest.Statistics.SquaredDistanceSegmentation.nonempty_zero_labels_impossible
