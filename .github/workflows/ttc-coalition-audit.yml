@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 5e43e560ac30d59250effad05b3fa596d963b7c6
+          ref: 8b83681270d58d457b3923f8b8c481c421254177
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "5e43e560ac30d59250effad05b3fa596d963b7c6"
+          test "$(git rev-parse HEAD)" = "8b83681270d58d457b3923f8b8c481c421254177"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Matching/HousingMarketCoalition.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Matching/HousingMarket/CoalitionIncentives.lean
           lake build +MathEconLib.Matching.HousingMarket.CoalitionIncentives +MathEconLibTest.Matching.HousingMarketCoalition
