@@ -1,0 +1,30 @@
+name: Industry replay
+on:
+  push:
+    branches: [audit/industry-025d2aa8e]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 025d2aa8e1a98b4e5985cf37a6286cc5f7aefd5d
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "025d2aa8e1a98b4e5985cf37a6286cc5f7aefd5d"
+          test "$(git rev-parse HEAD^{tree})" = "d828ca5bd5ba6888400d47ac884d61cd0e2b96ea"
+          lake build MathEconLibExamples.Competition.ProductionTail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ProductionTail.lean
+          echo 'import MathEconLibExamples.Competition.ProductionTail' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Industry.Technology.floor_cost MathEconLibExamples.Industry.Technology.human_vanishes MathEconLibExamples.Industry.Technology.exponent_error MathEconLibExamples.Industry.Technology.production MathEconLibExamples.Industry.Technology.cost_limit MathEconLibExamples.Industry.Technology.lower MathEconLibExamples.Industry.Technology.capacity; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScaleConcentration
+          lake env leanchecker -v MathEconLibExamples.Competition.ProductionTail
