@@ -66,9 +66,9 @@ jobs:
             have hB := (eq_div_iff hd1).mp h10
             field_simp [hx.ne',hy.ne'] at hA hB
             have hA' : x*a*(x+3*y) = x*(4/7)*(3*y) := by
-              nlinarith only [hA]
+              linear_combination (x/7)*hA
             have hB' : x*b*(2*x+y) = y*(3/7)*y := by
-              nlinarith only [hB]
+              linear_combination (1/7 : ℝ)*hB
             have hC : x*a+x*b=x*(4/7) := by
               linear_combination x*hclear
             have hImport : x*b*(x+3*y)=x*x*(4/7) := by
