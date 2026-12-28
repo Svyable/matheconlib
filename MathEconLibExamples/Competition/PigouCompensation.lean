@@ -88,8 +88,11 @@ theorem strict_reversal (B : ℝ) (hB : 0 ≤ B) (h : B < 1) :
   constructor
   · ext x
     cases x
-    · simp [baseline_financed B hB]
-    · simp [expansion_iff B, not_le.mpr h]
+    · change false ∈ financedPolicies problem share 0 B emissions Set.univ ↔ false = false
+      exact ⟨fun _ => rfl, fun _ => baseline_financed B hB⟩
+    · change true ∈ financedPolicies problem share 0 B emissions Set.univ ↔ true = false
+      rw [expansion_iff B]
+      exact iff_of_false (not_le.mpr h) (by decide)
   · rw [welfare_values.1, welfare_values.2]
     norm_num
 

@@ -194,7 +194,8 @@ theorem pareto_of_no_harm (P : Problem I) (share base e t : I → ℝ) (B : ℝ)
       exact (not_le_of_gt hsum) (sum_le_sum fun i _ => hn i)
     obtain ⟨i, hi⟩ := hex
     refine ⟨i, ?_⟩
-    change account P share base i + 0 < account P share e i + t i
+    rw [preferences, MathEconLib.Preferences.Preference.ofUtility_lt_iff]
+    change account P share base i + (0 : ℝ) < account P share e i + t i
     simpa only [add_zero] using hi
 
 /-- A supported native Pigouvian tax-response optimum can be retained with
@@ -221,7 +222,7 @@ theorem mem_financedPolicies_iff {X : Type*} (P : Problem I) (share floor : I �
       x ∈ F ∧ e x ∈ feasibleProfiles I ∧
       shortfall (account P share (e x)) floor ≤ B ∧ (∑ i, floor i) ≤ P.welfare (e x) := by
   unfold financedPolicies
-  rw [Set.mem_setOf_eq, compensated_floor_iff P share (e x) floor B hshare]
+  rw [Set.mem_ofPred_eq, compensated_floor_iff P share (e x) floor B hshare]
 
 /-- On a finite nonempty compensated menu an aggregate-welfare optimum
 and a floor-respecting transfer are attained together. -/
