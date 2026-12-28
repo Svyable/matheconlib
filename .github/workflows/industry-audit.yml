@@ -1,0 +1,32 @@
+name: Industry replay
+on:
+  push:
+    branches: [audit/industry-91df686a0]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 91df686a09fb7b6c1db809df64abbb72f178edf7
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "91df686a09fb7b6c1db809df64abbb72f178edf7"
+          test "$(git rev-parse HEAD^{tree})" = "2236f18bc4f0090544b4481b6294a2584997b472"
+          lake build MathEconLibExamples.Competition.IndustryLimit
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ProductionTail.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/IndustryLimit.lean
+          echo 'import MathEconLibExamples.Competition.IndustryLimit' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Industry.Technology.floor_cost MathEconLibExamples.Industry.Technology.human_vanishes MathEconLibExamples.Industry.Technology.exponent_error MathEconLibExamples.Industry.Technology.production MathEconLibExamples.Industry.Technology.cost_limit MathEconLibExamples.Industry.Technology.lower MathEconLibExamples.Industry.Technology.capacity MathEconLibExamples.Industry.Technology.machine_match MathEconLibExamples.Industry.Markets.growth MathEconLibExamples.Industry.Markets.benchmark MathEconLibExamples.Industry.Markets.supercritical MathEconLibExamples.Industry.Markets.bounded MathEconLibExamples.Industry.Markets.subcritical MathEconLibExamples.Industry.Markets.subcritical_index MathEconLibExamples.Industry.Markets.proposition_three MathEconLibExamples.Industry.slow_drift; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScaleConcentration
+          lake env leanchecker -v MathEconLibExamples.Competition.ProductionTail
+          lake env leanchecker -v MathEconLibExamples.Competition.IndustryLimit
