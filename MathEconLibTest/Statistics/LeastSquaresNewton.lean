@@ -36,7 +36,9 @@ def weightedDesign : ℝ →ₗ[ℝ] ℝ := 2 • LinearMap.id
 theorem weighted_increment (b : ℝ) :
     IsNewtonIncrement weightedDesign 6 b (3 - b) := by
   intro v
-  simp [weightedDesign, LinearMap.smul_apply, smul_eq_mul, RCLike.inner_apply] <;> ring
+  have he : weightedDesign (3 - b) = 6 - weightedDesign b := by
+    simp [weightedDesign]; ring
+  rw [he]
 
 /-- This is a true one-step global certificate regardless of initialization. -/
 theorem weighted_optimal (b c : ℝ) :
@@ -50,7 +52,7 @@ theorem affine_score (t : ℝ) :
   have h := score (fun (_ : Unit) (_ : Unit) => (2 : ℝ))
     (fun _ x => x - 3) (fun _ => 1) t
     (fun _ => (hasDerivAt_id' t).sub_const 3)
-  convert h using 1 <;> simp <;> ring
+  convert h using 1 <;> (simp; ring)
 
 /-- The exact second derivative from Mustafa's existing curvature theorem. -/
 theorem affine_curvature (t : ℝ) :
@@ -69,7 +71,7 @@ theorem affine_one_step (t : ℝ) :
     IsNewtonIncrement weightedDesign 6 t (-(4 * (t - 3)) / 4) := by
   constructor
   · ring
-  · convert weighted_increment t using 1 <;> ring
+  · convert weighted_increment t using 1; ring
 
 /-- Rank deficiency: every correction solves the zero-design normal equation.
 The optimal residual is nonzero, although the excess objective vanishes. -/
@@ -86,7 +88,7 @@ theorem singular_boundary :
 theorem nonlinear_score :
     HasDerivAt (fun x : ℝ => (x ^ 2) ^ 2 / 2) 2 1 := by
   have hr : HasDerivAt (fun x : ℝ => x ^ 2) 2 1 := by
-    convert (hasDerivAt_id' (1 : ℝ)).fun_pow 2 using 1 <;> norm_num
+    convert (hasDerivAt_id' (1 : ℝ)).fun_pow 2 using 1; norm_num
   have h := score (fun (_ : Unit) (_ : Unit) => (1 : ℝ))
     (fun _ x => x ^ 2) (fun _ => 2) 1 (fun _ => hr)
   convert h using 1 <;> norm_num
