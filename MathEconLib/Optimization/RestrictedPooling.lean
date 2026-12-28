@@ -53,6 +53,11 @@ open Classical in
 def neighbors (R : I → J → Prop) (B : Finset J) : Finset I :=
   univ.filter fun i ↦ ∃ j ∈ B, R i j
 
+private theorem mem_neighbors (R : I → J → Prop) (B : Finset J) (i : I) :
+    i ∈ neighbors R B ↔ ∃ j ∈ B, R i j := by
+  classical
+  simp [neighbors]
+
 /-- Target demand that cannot be supplied from its accessible sources. -/
 def cutDeficit (p : I → ℝ) (q : J → ℝ) (R : I → J → Prop) (B : Finset J) : ℝ :=
   (∑ j ∈ B, q j) - ∑ i ∈ neighbors R B, p i
@@ -132,6 +137,7 @@ private theorem dummyRel_some (R : I → J → Prop) (i : I) (C : Finset (Option
     · exact ⟨none, h, trivial⟩
     · exact ⟨some j, hj, hr⟩
 
+open Classical in
 /-- Raw cut inequalities after adding unused-supply and unmet-demand
 vertices. This includes cuts containing only the dummy target. -/
 private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → Prop) (m : ℝ)
@@ -155,7 +161,7 @@ private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → 
         (if none ∈ C then (∑ i, p i) - m else 0) + ∑ j ∈ B, q j := by
     have he : (∑ b ∈ C, addDummy q ((∑ i, p i) - m) b) =
         ∑ b, if b ∈ C then addDummy q ((∑ i, p i) - m) b else 0 := by
-      simp [← sum_filter]
+      simp
     rw [he, Fintype.sum_option]
     simp only [addDummy, Option.elim_none, Option.elim_some, B, sum_filter]
   rw [ht, sum_filter, Fintype.sum_option]
@@ -188,7 +194,8 @@ private def normalized {X : Type*} [Fintype X] (v : X → ℝ) (W : ℝ)
 private theorem row_mass {X Y : Type*} [Fintype X] [Fintype Y] [DecidableEq X]
     (d : FinDist (X × Y)) (x : X) : d.map Prod.fst x = ∑ y, d (x, y) := by
   classical
-  simp [FinDist.map_apply, sum_filter, Fintype.sum_prod_type]
+  rw [FinDist.map_apply, sum_filter, Fintype.sum_prod_type, sum_comm]
+  simp
 
 private theorem col_mass {X Y : Type*} [Fintype X] [Fintype Y] [DecidableEq Y]
     (d : FinDist (X × Y)) (y : Y) : d.map Prod.snd y = ∑ x, d (x, y) := by
@@ -256,12 +263,16 @@ theorem exists_flow_of_cuts (p : I → ℝ) (q : J → ℝ) (R : I → J → Pro
   let f : I → J → ℝ := fun i j ↦ W * γ (some i, some j)
   have hrow (i : I) : W * γ (some i, none) + ∑ j, f i j = p i := by
     dsimp [f]
-    rw [← mul_sum, ← mul_add, ← Fintype.sum_option]
-    exact hr (some i)
+    rw [← mul_sum, ← mul_add]
+    have he := hr (some i)
+    rw [Fintype.sum_option] at he
+    exact he
   have hcol (j : J) : W * γ (none, some j) + ∑ i, f i j = q j := by
     dsimp [f]
-    rw [← mul_sum, ← mul_add, ← Fintype.sum_option]
-    exact hc (some j)
+    rw [← mul_sum, ← mul_add]
+    have he := hc (some j)
+    rw [Fintype.sum_option] at he
+    exact he
   have hdummy : W * (∑ i : I, γ (some i, none)) = P - m := by
     have he := hc none
     rw [Fintype.sum_option, hz, zero_add] at he
@@ -273,9 +284,11 @@ theorem exists_flow_of_cuts (p : I → ℝ) (q : J → ℝ) (R : I → J → Pro
       exact fun h ↦ hij (hR (some i) (some j) h)
     simp [f, he]
   · intro i
-    linarith [hrow i, mul_nonneg hW.le (γ.nonneg (some i, none))]
+    exact (le_add_of_nonneg_left (mul_nonneg hW.le (γ.nonneg (some i, none)))).trans_eq
+      (hrow i)
   · intro j
-    linarith [hcol j, mul_nonneg hW.le (γ.nonneg (none, some j))]
+    exact (le_add_of_nonneg_left (mul_nonneg hW.le (γ.nonneg (none, some j)))).trans_eq
+      (hcol j)
   have hsum : (∑ i, (W * γ (some i, none) + ∑ j, f i j)) = ∑ i, p i :=
     sum_congr rfl fun i _ ↦ hrow i
   rw [sum_add_distrib, ← mul_sum] at hsum
@@ -331,14 +344,16 @@ theorem complete_pooling (p : I → ℝ) (q : J → ℝ) (hp : ∀ i, 0 ≤ p i)
           exact mem_univ _
         · intro _
           obtain ⟨j, hj⟩ := hB
-          exact mem_filter.mpr ⟨mem_univ _, j, hj, trivial⟩
+          exact (mem_neighbors _ _ _).mpr ⟨j, hj, trivial⟩
       rw [cutDeficit, he]
       have hb := sum_le_sum_of_subset_of_nonneg (subset_univ B) (fun j _ _ ↦ hq j)
       linarith [min_le_left (∑ i, p i) (∑ j, q j)]
     · have he : B = ∅ := not_nonempty_iff_eq_empty.mp hB
-      rw [he]
-      simp only [cutDeficit, neighbors, not_mem_empty, false_and, exists_false,
-        filter_false, sum_empty, sub_zero]
+      have he' : neighbors (I := I) (fun _ (_ : J) ↦ True) ∅ = ∅ := by
+        ext i
+        rw [mem_neighbors]
+        simp
+      rw [he, cutDeficit, he', sum_empty, sum_empty, sub_zero]
       exact sub_nonneg.mpr (min_le_right _ _)
   obtain ⟨f, hf, he⟩ := exists_flow_of_cuts p q (fun _ _ ↦ True) m hp hq hm0
     (min_le_left _ _) (min_le_right _ _) hcut
