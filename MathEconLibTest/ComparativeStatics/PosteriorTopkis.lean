@@ -21,7 +21,8 @@ state dependence reverses unique optimal actions despite the same beliefs.
 
 set_option linter.privateModule false
 
-open MathEconLib MathEconLib.Probability MathEconLib.ComparativeStatics MathEconLib.Choice MeasureTheory
+open MathEconLib MathEconLib.Probability MathEconLib.ComparativeStatics
+open MathEconLib.Choice MeasureTheory
 
 namespace MathEconLibTest.PosteriorTopkis
 
@@ -53,8 +54,11 @@ theorem posterior_eq_pure (t : Fin 2) : post t = FinDist.pure t := by
   apply FinDist.ext
   intro j
   rw [FinDist.pmf_eq_coe, post, FinDist.conditionalOn_apply, FinDist.pure_pmf]
-  simp [FinDist.condProb, event_mass, ← FinDist.pmf_eq_coe, prior_mass]
-  split <;> norm_num [eq_comm] at *
+  by_cases h : j = t
+  · subst j
+    norm_num [FinDist.condProb, event_mass, ← FinDist.pmf_eq_coe, prior_mass]
+  · have h' : t ≠ j := Ne.symm h
+    simp [FinDist.condProb, event_mass, h, h']
 
 private theorem ordered_post (s t : Fin 2) (h : s ≤ t) :
     StochasticLE (post s).toMeasure (post t).toMeasure := by
