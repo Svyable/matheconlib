@@ -92,7 +92,9 @@ theorem reportStable_refines (markets : Ω → MarriageMarket M W) (prior : FinD
     (h : ReportStable markets prior coarse policy) :
     ReportStable markets prior fine (policy ∘ forget) := by
   intro ω hp
-  exact (hrefine ω) ▸ h ω hp
+  change (markets ω).IsStableMatching (policy (forget (fine ω)))
+  rw [← hrefine ω]
+  exact h ω hp
 
 /-- Positive-mass conditioning retains exactly the positive-mass states
 inside the conditioning event. Uses the native finite conditional law. -/
