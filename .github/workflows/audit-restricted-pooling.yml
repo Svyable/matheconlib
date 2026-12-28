@@ -1,0 +1,66 @@
+name: Restricted pooling focused audit
+on:
+  push:
+    branches: [audit/restricted-resource-pooling]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5d0ac6ed04954f3079863531ac025bcc10fc42e6
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5d0ac6ed04954f3079863531ac025bcc10fc42e6"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Choice/RestrictedIrrigation.lean
+          test "$(git hash-object MathEconLib/Probability/FinDist/SupportedCoupling.lean)" = "7d99e3d3f3326643546d3a9d5862d6fff8174eef"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Optimization/RestrictedPooling.lean
+          lake build +MathEconLib.Optimization.RestrictedPooling +MathEconLibExamples.Choice.RestrictedIrrigation
+          lake env lean -DwarningAsError=true MathEconLib/Optimization/RestrictedPooling.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/RestrictedIrrigation.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Optimization.RestrictedPooling
+          import MathEconLibExamples.Choice.RestrictedIrrigation
+          #print axioms MathEconLib.Optimization.RestrictedPooling.cut_le_worst
+          #print axioms MathEconLib.Optimization.RestrictedPooling.exists_worst_cut
+          #print axioms MathEconLib.Optimization.RestrictedPooling.worst_nonneg
+          #print axioms MathEconLib.Optimization.RestrictedPooling.served_le_cut
+          #print axioms MathEconLib.Optimization.RestrictedPooling.exists_flow_of_cuts
+          #print axioms MathEconLib.Optimization.RestrictedPooling.max_served
+          #print axioms MathEconLib.Optimization.RestrictedPooling.complete_pooling
+          #print axioms MathEconLib.Optimization.RestrictedPooling.no_access
+          #print axioms MathEconLib.Examples.RestrictedIrrigation.singleton_cuts_pass
+          #print axioms MathEconLib.Examples.RestrictedIrrigation.joint_cut_deficit
+          #print axioms MathEconLib.Examples.RestrictedIrrigation.only_one_served
+          #print axioms MathEconLib.Examples.RestrictedIrrigation.both_served_with_access
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Optimization.RestrictedPooling.cut_le_worst MathEconLib.Optimization.RestrictedPooling.exists_worst_cut MathEconLib.Optimization.RestrictedPooling.worst_nonneg MathEconLib.Optimization.RestrictedPooling.served_le_cut MathEconLib.Optimization.RestrictedPooling.exists_flow_of_cuts MathEconLib.Optimization.RestrictedPooling.max_served MathEconLib.Optimization.RestrictedPooling.complete_pooling MathEconLib.Optimization.RestrictedPooling.no_access MathEconLib.Examples.RestrictedIrrigation.singleton_cuts_pass MathEconLib.Examples.RestrictedIrrigation.joint_cut_deficit MathEconLib.Examples.RestrictedIrrigation.only_one_served MathEconLib.Examples.RestrictedIrrigation.both_served_with_access".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Optimization.RestrictedPooling
+          lake env leanchecker --fresh MathEconLibExamples.Choice.RestrictedIrrigation
