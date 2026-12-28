@@ -48,6 +48,7 @@ def IndividualOptima (prior : FinDist Ω) (signal : Ω → R)
   ∀ i r, best i r ∈ Choice.maximizers
     (Preference.ofUtility (cellUtility prior signal u i r)) F
 
+omit [Fintype R] in
 /-- Each individual benchmark exists on a finite nonempty feasible action set. -/
 theorem individualOptima_exists (prior : FinDist Ω) (signal : Ω → R)
     (u : I → Ω → A → ℝ) {F : Set A} (hF : F.Finite) (hne : F.Nonempty) :

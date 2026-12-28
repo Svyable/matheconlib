@@ -65,7 +65,11 @@ theorem no_joint_optimum (p : Bool → Bool) :
 theorem revealed_mass (r : Bool) : mass prior id r = 1/2 := by
   unfold mass prior
   rw [FinDist.probEvent_uniform]
-  cases r <;> norm_num [Fintype.univ_bool]
+  have hf : (Finset.univ.filter (fun ω : Bool ↦ ω ∈ {ω | id ω = r})) = {r} := by
+    ext ω
+    simp
+  rw [hf]
+  norm_num
 
 theorem revealed_cell_value (i r a : Bool) :
     cellUtility prior id utility i r a = utility i r a := by
@@ -88,7 +92,8 @@ theorem individual_benchmarks :
 
 theorem no_common_cells :
     ¬ (∀ r, 0 < mass prior id r → ∃ a ∈ (Set.univ : Set Bool), ∀ i,
-      a ∈ Choice.maximizers (Preference.ofUtility (cellUtility prior id utility i r)) Set.univ) := by
+      a ∈ Choice.maximizers
+        (Preference.ofUtility (cellUtility prior id utility i r)) Set.univ) := by
   intro h
   obtain ⟨p, _, hp⟩ :=
     (simultaneous_optima_iff prior id utility Set.univ_nonempty individual_benchmarks).mpr h
