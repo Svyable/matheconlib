@@ -1,0 +1,65 @@
+name: Poset edge kernel replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/ForMathlib/Order/PosetPolytopeEdges.lean
+      - MathEconLibTest/ForMathlib/Order/PosetPolytopeEdges.lean
+      - .github/workflows/poset-edge-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build, replay and audit the component-cube module and its client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/ForMathlib/Order/PosetPolytopeEdges.lean
+          client=MathEconLibTest/ForMathlib/Order/PosetPolytopeEdges.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.ForMathlib.Order.PosetPolytopeEdges
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+          ns=MathEconLib.Order
+          t=MathEconLibTest.Order.PosetPolytopeEdges
+          names="$ns.isExposed_segment_iff_connected $ns.not_isExposed_segment_of_split
+            $ns.mem_segment_of_edgeGap_eq_zero $ns.isExposed_orderPolytope_segment_iff
+            $ns.isExposed_orderPolytope_segment_iff_nested $ns.isExposed_chainPolytope_segment_iff
+            $t.orderEdgeCriterion_holds $t.chainEdgeCriterion_holds $t.cube_hypothesis_needed
+            $t.tight_hypothesis_needed $t.chain_edge_needs_comparability"
+          {
+            echo "import MathEconLibTest.ForMathlib.Order.PosetPolytopeEdges"
+            for n in $names; do echo "#print axioms $n"; done
+          } > /tmp/EdgeAudit.lean
+          lake env lean /tmp/EdgeAudit.lean | tee edge-audit.log
+          lake env leanchecker -v MathEconLib.ForMathlib.Order.PosetPolytopeEdges
+          lake env leanchecker -v MathEconLibTest.ForMathlib.Order.PosetPolytopeEdges
+          NAMES="$names" python3 - <<'PY'
+          import os, re
+          text = open('edge-audit.log').read()
+          names = os.environ['NAMES'].split()
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
