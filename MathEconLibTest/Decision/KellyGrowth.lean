@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLib.Decision.KellyGrowth
+public import MathEconLib.Decision.KellyGrowth
 
 /-!
 # Logarithmic growth controls
@@ -25,7 +25,8 @@ open scoped ENNReal
 
 namespace MathEconLibTest.Decision.Kelly
 
-private theorem support_pure_subset_uniform :
+/-- The deterministic true law is supported by the fair reference. -/
+theorem support_pure_subset_uniform :
     (FinDist.pure true).support ⊆ (FinDist.uniform : FinDist Bool).support := by
   intro i hi
   rw [FinDist.support_pure, Finset.mem_singleton] at hi
