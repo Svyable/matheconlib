@@ -154,10 +154,11 @@ theorem equilibriumPrice_singleton [DecidableEq Ω] (T : ℝ) (M : Ω → ℝ) (
 
 /-- In a complete claim space the density sign condition is necessary as well
 as sufficient. Null states impose no restriction on the density. -/
-theorem equilibriumPrice_nonneg_iff [DecidableEq Ω] {T : ℝ} {M : Ω → ℝ} :
+theorem equilibriumPrice_nonneg_iff {T : ℝ} {M : Ω → ℝ} :
     (∀ f : Ω → ℝ, (∀ w, 0 < π.pmf w → 0 ≤ f w) →
       0 ≤ equilibriumPrice π T M f) ↔
       ∀ w, 0 < π.pmf w → 0 ≤ affineDensity π T M w := by
+  classical
   constructor
   · intro h w hw
     have h' := h (fun v ↦ if v = w then 1 else 0) (fun v _ ↦ by split <;> norm_num)
@@ -195,7 +196,7 @@ theorem endogenous_clearing {I : Type*} [Fintype I] [Nonempty I]
     (demand_iff π S (hγ i).le _).2 ⟨S.smul_mem _ hm, fun d hd ↦ ?_⟩, ?_⟩
   · rw [cov_comm π _ d, map_smul, smul_eq_mul, cov_comm π d m,
       show cov π m d = cov π M d from cov_financed_left π T M M d, ← hM d hd]
-    field_simp [hT.ne', (hγ i).ne'] <;> ring
+    field_simp [hT.ne', (hγ i).ne']
   · rw [← Finset.sum_smul]
     have he : (∑ i, (γ i)⁻¹ / T) = 1 := by
       simp only [div_eq_mul_inv, ← Finset.sum_mul]
