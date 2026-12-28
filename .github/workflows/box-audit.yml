@@ -1,0 +1,31 @@
+name: Box regret replay
+on:
+  push:
+    branches: [audit/box-1e7498116]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 1e7498116b1a5768feb0bd09f34738a0627b8279
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1e7498116b1a5768feb0bd09f34738a0627b8279"
+          test "$(git rev-parse HEAD^{tree})" = "fc02de57e18c09c6ae25e8933f4fbf4e55b3b66f"
+          lake build MathEconLib.Choice.BoxRegret
+          lake env lean -DwarningAsError=true MathEconLib/Choice/BoxRegret.lean
+          
+          echo 'import MathEconLib.Choice.BoxRegret' >/tmp/Test.lean
+          for decl in MathEconLib.Choice.BoxRegret.gap_corner MathEconLib.Choice.BoxRegret.robust_iff MathEconLib.Choice.BoxRegret.worst_attained MathEconLib.Choice.BoxRegret.radius; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean | tee /tmp/axioms
+          lake env leanchecker -v MathEconLib.Choice.BoxRegret
+          
