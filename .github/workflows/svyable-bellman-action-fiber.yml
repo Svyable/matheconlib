@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 7bb1ee27be0dc2f9d3f949a37e84f670578d0217
+          ref: b17b1000efa5e2b4011daeaa8a2edb599e52ce52
       - name: Exact source head and Lean
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "7bb1ee27be0dc2f9d3f949a37e84f670578d0217"
+          test "$(git rev-parse HEAD)" = "b17b1000efa5e2b4011daeaa8a2edb599e52ce52"
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Warning-fatal proof and actual umbrella controls

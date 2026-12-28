@@ -85,7 +85,7 @@ private def tieSymmetry : ActionFiberTransport tieModel tieModel id where
     intro u
     cases u
     rw [FinDist.pmf_eq_coe, FinDist.map_apply]
-    simp [tieModel, FinDist.pure_pmf]
+    simp [tieModel]
 
 /-- Every deterministic stationary selector violates the action symmetry, even
 though the exact native model and the value are invariant. -/
@@ -103,6 +103,7 @@ example : (FinDist.uniform : FinDist Bool).map flipState = FinDist.uniform := by
   rw [FinDist.pmf_eq_coe, FinDist.map_apply]
   cases b <;> norm_num [Finset.sum_filter, Fintype.sum_bool, ← FinDist.pmf_eq_coe,
     FinDist.uniform_pmf, flipState, Finset.filter_insert]
+  all_goals decide
 
 private def missingLiftModel : Model Bool Bool where
   menu s := if s then Finset.univ else {false}
