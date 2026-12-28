@@ -1,8 +1,20 @@
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
 module
 
 public import MathEconLib.Welfare.FloorSum
 public import Mathlib.Tactic
 public import Mathlib.Algebra.BigOperators.Fin
+
+/-!
+# Worst-off welfare regression
+
+Two alternatives have utilities `(0,1)` and `(0,2)`. The first is maximin but dominated;
+the aggregate tie-break retains only the second.
+-/
 
 @[expose] public section
 
