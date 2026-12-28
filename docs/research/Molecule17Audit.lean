@@ -1,0 +1,25 @@
+import MathEconLibTest.Probability.FinDist.ReportMomentFeasibility
+#print axioms MathEconLib.Probability.FinDist.reportMomentMatrix
+#print axioms MathEconLib.Probability.FinDist.reportMomentTarget
+#print axioms MathEconLib.Probability.FinDist.ImplementsMoments
+#print axioms MathEconLib.Probability.FinDist.implements_iff_rows
+#print axioms MathEconLib.Probability.FinDist.exists_implementation_iff_rows
+#print axioms MathEconLib.Probability.FinDist.reportKernel
+#print axioms MathEconLib.Probability.FinDist.lawFromReportKernel
+#print axioms MathEconLib.Probability.FinDist.reportKernel_weighted
+#print axioms MathEconLib.Probability.FinDist.lawFromReportKernel_eq
+#print axioms MathEconLib.Probability.FinDist.exists_implementation_iff_kernel
+#print axioms MathEconLib.Probability.FinDist.exists_implementation_iff_prices
+#print axioms MathEconLib.Probability.FinDist.not_implements_iff_obstruction
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.fair
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.statistic
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.target
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.individual_feasible
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.jointly_impossible
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.obstruction_exists
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.explicit_obstruction
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.onlyZero
+#print axioms MathEconLibTest.Probability.ReportMomentFeasibility.null_target_ignored
+#print axioms Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg
+#print axioms MathEconLib.Optimization.FiniteLP.accounting
+
