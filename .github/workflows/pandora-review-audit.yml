@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 9bfbc6bec849ac7b13d26ebcac95342f45d745aa
+          ref: 84ae6c12aa23f18328f90d4e4eaad26a04f08679
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9bfbc6bec849ac7b13d26ebcac95342f45d745aa"
+          test "$(git rev-parse HEAD)" = "84ae6c12aa23f18328f90d4e4eaad26a04f08679"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Choice/Pandora.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Choice/Pandora.lean
           lake build +MathEconLib.Choice.Pandora +MathEconLibTest.Choice.Pandora
