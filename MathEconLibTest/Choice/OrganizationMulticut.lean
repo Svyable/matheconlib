@@ -41,11 +41,32 @@ private theorem positive_formula (p : Setoid (Fin 4)) :
 
 private theorem cut_first_cost : cutCost pathWeight ({0} : Finset (Fin 4)) = 1 := by
   rw [cutCost, positive_formula]
-  norm_num [cutPartition, Setoid.ker]
+  have h01 : ¬ (cutPartition ({0} : Finset (Fin 4))).r 0 1 := by
+    change ¬ ((0 : Fin 4) ∈ ({0} : Finset (Fin 4))) = ((1 : Fin 4) ∈ ({0} : Finset (Fin 4)))
+    simp
+  have h12 : (cutPartition ({0} : Finset (Fin 4))).r 1 2 := by
+    change ((1 : Fin 4) ∈ ({0} : Finset (Fin 4))) = ((2 : Fin 4) ∈ ({0} : Finset (Fin 4)))
+    simp
+  have h23 : (cutPartition ({0} : Finset (Fin 4))).r 2 3 := by
+    change ((2 : Fin 4) ∈ ({0} : Finset (Fin 4))) = ((3 : Fin 4) ∈ ({0} : Finset (Fin 4)))
+    simp
+  norm_num [h01, h12, h23]
 
 private theorem cut_last_cost : cutCost pathWeight ({0,1,2} : Finset (Fin 4)) = 1 := by
   rw [cutCost, positive_formula]
-  norm_num [cutPartition, Setoid.ker]
+  have h01 : (cutPartition ({0,1,2} : Finset (Fin 4))).r 0 1 := by
+    change ((0 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4))) =
+      ((1 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4)))
+    simp
+  have h12 : (cutPartition ({0,1,2} : Finset (Fin 4))).r 1 2 := by
+    change ((1 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4))) =
+      ((2 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4)))
+    simp
+  have h23 : ¬ (cutPartition ({0,1,2} : Finset (Fin 4))).r 2 3 := by
+    change ¬ ((2 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4))) =
+      ((3 : Fin 4) ∈ ({0,1,2} : Finset (Fin 4)))
+    simp
+  norm_num [h01, h12, h23]
 
 private theorem first_cut_min (S : Finset (Fin 4)) (hs : 0 ∈ S) (ht : 2 ∉ S) :
     cutCost pathWeight ({0} : Finset (Fin 4)) ≤ cutCost pathWeight S := by
@@ -54,7 +75,6 @@ private theorem first_cut_min (S : Finset (Fin 4)) (hs : 0 ∈ S) (ht : 2 ∉ S)
   have h02 : ¬ p.r 0 2 := fun h => ht (Eq.mp h hs)
   rw [cut_first_cost, cutCost, positive_formula]
   split_ifs with h01 h12 h23 <;> norm_num
-  all_goals exact (h02 (p.iseqv.trans h01 h12)).elim
 
 private theorem last_cut_min (S : Finset (Fin 4)) (hs : 1 ∈ S) (ht : 3 ∉ S) :
     cutCost pathWeight ({0,1,2} : Finset (Fin 4)) ≤ cutCost pathWeight S := by
@@ -63,7 +83,6 @@ private theorem last_cut_min (S : Finset (Fin 4)) (hs : 1 ∈ S) (ht : 3 ∉ S) 
   have h13 : ¬ p.r 1 3 := fun h => ht (Eq.mp h hs)
   rw [cut_last_cost, cutCost, positive_formula]
   split_ifs with h01 h12 h23 <;> norm_num
-  all_goals exact (h13 (p.iseqv.trans h12 h23)).elim
 
 /-- Both single-pair minimum cuts have exact cost one. -/
 example :
@@ -86,7 +105,7 @@ private theorem joint_lower (p : Setoid (Fin 4)) (hp : Separates conflicts p) :
   · have h01 : ¬ p.r 0 1 := fun h => h02 (p.iseqv.trans h h12)
     have h23 : ¬ p.r 2 3 := fun h => h13 (p.iseqv.trans h12 h)
     norm_num [h12, h01, h23]
-  · simp only [if_neg h12]
+  · simp only [ite_eq_right h12]
     split_ifs <;> norm_num
 
 /-- The joint optimum of two is attained by the three-block partition. -/
@@ -97,8 +116,8 @@ example : IsLeast ((fun p => ∑ e, positiveCharge pathWeight p e) ''
     else if i = 3 then 2 else 1
   have hp : Separates conflicts p := by
     intro e he
-    simp [conflicts] at he
-    rcases he with rfl | rfl <;> norm_num [p, Setoid.ker]
+    have he' : e = (0,2) ∨ e = (1,3) := by simpa [conflicts] using he
+    rcases he' with rfl | rfl <;> norm_num [p, Setoid.ker]
   refine ⟨⟨p, hp, ?_⟩, ?_⟩
   · change (∑ e, positiveCharge pathWeight p e) = 2
     rw [positive_formula]
