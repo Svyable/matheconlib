@@ -1,0 +1,48 @@
+name: Nested panel variation replay
+on:
+  push:
+    branches:
+      - research/nested-panel-variation
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay residual identification and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lib=MathEconLib/Statistics/NestedPanelVariation.lean
+          client=MathEconLibTest/Statistics/NestedPanelVariation.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.Statistics.NestedPanelVariation
+          lake env lean -DwarningAsError=true "$lib"
+          lake build MathEconLibTest.Statistics.NestedPanelVariation
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.Statistics.NestedPanelVariation
+          lake env leanchecker -v MathEconLibTest.Statistics.NestedPanelVariation
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['nested_unitDemean_sum_sq','nested_unitDemean_sum_sq_le','nested_unitDemean_sum_sq_eq_iff','unequal_strata_exact','equal_centroid_weights_false']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all five named endpoints audited')
+          PY
