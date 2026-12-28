@@ -1,0 +1,43 @@
+import MathEconLibTest.Optimization.SharedPublicGood
+open MathEconLib.Examples.SharedPublicGood
+open MathEconLibTest.SharedPublicGood
+#print axioms Col
+#print axioms Row
+#print axioms PlanFeasible
+#print axioms PriceFeasible
+#print axioms welfare
+#print axioms bill
+#print axioms Slackness
+#print axioms welfare_le_bill
+#print axioms exists_matching
+#print axioms exists_canonical_matching
+#print axioms matching_iff_slackness
+#print axioms welfare_gap
+#print axioms samuelson_sum
+#print axioms beneficiary_prices
+#print axioms samuelson_interval
+#print axioms samuelson_interior_interval
+#print axioms unsaturated_samuelson
+#print axioms cap
+#print axioms val
+#print axioms service
+#print axioms access
+#print axioms saturation
+#print axioms accessInterior
+#print axioms saturationInterior
+#print axioms demo_plan
+#print axioms demo_prices
+#print axioms demo_welfare
+#print axioms demo_bill
+#print axioms demo_optimal
+#print axioms demo_unique_level
+#print axioms alone_loses
+#print axioms together_gains
+#print axioms interior_plan
+#print axioms interior_prices
+#print axioms interior_bill
+#print axioms interior_support
+#print axioms zero_gap
+#print axioms MathEconLib.Optimization.FiniteLP.strong
+#print axioms MathEconLib.Optimization.FiniteLP.eq_iff_complementary_slackness
+#print axioms Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg
