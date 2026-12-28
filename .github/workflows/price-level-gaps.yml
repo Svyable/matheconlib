@@ -1,0 +1,33 @@
+name: Price-level revenue gaps replay
+on:
+  push:
+    branches: ['claude/price-level-revenue-gaps']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch dependencies
+        run: lake exe cache get
+      - name: Build the price-level modules
+        run: |
+          status=0
+          for m in Basic LogSurplus PowerMean Surplus; do
+            lake build "MathEconLib.ValueDistribution.PriceLevels.$m" || status=1
+          done
+          exit $status
+      - name: Print statements and axioms
+        run: |
+          lake env lean research/price-level-gaps/Axioms.lean | tee axioms.txt
+          ! grep -E 'sorryAx|ofReduceBool|trustCompiler' axioms.txt
