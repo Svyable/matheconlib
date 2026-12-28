@@ -1,0 +1,61 @@
+name: TTC coalition rigidity audit
+on:
+  push:
+    branches: [audit/ttc-coalition-rigidity]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 5e43e560ac30d59250effad05b3fa596d963b7c6
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5e43e560ac30d59250effad05b3fa596d963b7c6"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Matching/HousingMarketCoalition.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Matching/HousingMarket/CoalitionIncentives.lean
+          lake build +MathEconLib.Matching.HousingMarket.CoalitionIncentives +MathEconLibTest.Matching.HousingMarketCoalition
+          lake env lean -DwarningAsError=true MathEconLib/Matching/HousingMarket/CoalitionIncentives.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Matching/HousingMarketCoalition.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Matching.HousingMarket.CoalitionIncentives
+          import MathEconLibTest.Matching.HousingMarketCoalition
+          #print axioms MathEconLib.Matching.HousingMarket.earliest_le
+          #print axioms MathEconLib.Matching.HousingMarket.coalition_le
+          #print axioms MathEconLib.Matching.HousingMarket.IsInStrictCore.eq_ttcAllocation_of_coalition_weakly_prefers
+          #print axioms MathEconLib.Matching.HousingMarket.ttcAllocation_eq_of_coalition_weakly_prefers
+          #print axioms MathEconLib.Matching.HousingMarket.not_coalition_weakly_and_strictly_prefers
+          #print axioms MathEconLib.Matching.HousingMarket.ttcAllocation_eq_of_unilateral_eq
+          #print axioms MathEconLibTest.Matching.HousingMarket.dropped_weak_gain_control
+          #print axioms MathEconLibTest.Matching.HousingMarket.empty_coalition
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Matching.HousingMarket.earliest_le MathEconLib.Matching.HousingMarket.coalition_le MathEconLib.Matching.HousingMarket.IsInStrictCore.eq_ttcAllocation_of_coalition_weakly_prefers MathEconLib.Matching.HousingMarket.ttcAllocation_eq_of_coalition_weakly_prefers MathEconLib.Matching.HousingMarket.not_coalition_weakly_and_strictly_prefers MathEconLib.Matching.HousingMarket.ttcAllocation_eq_of_unilateral_eq MathEconLibTest.Matching.HousingMarket.dropped_weak_gain_control MathEconLibTest.Matching.HousingMarket.empty_coalition".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Matching.HousingMarket.CoalitionIncentives
+          lake env leanchecker --fresh MathEconLibTest.Matching.HousingMarketCoalition
