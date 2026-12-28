@@ -57,7 +57,7 @@ theorem floorScore_mono (u : I → X → ℝ) {x y : X} (h : ∀ i, u i x ≤ u 
 theorem floorScore_strict (u : I → X → ℝ) {x y : X} (h : ∀ i, u i x < u i y) :
     floorScore u x < floorScore u y := by
   unfold floorScore
-  apply Finset.lt_inf'
+  apply (Finset.lt_inf'_iff _ _).2
   intro i hi
   exact (Finset.inf'_le _ hi).trans_lt (h i)
 

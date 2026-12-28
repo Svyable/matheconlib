@@ -33,7 +33,7 @@ theorem floor_only_dominated :
     refine ⟨(unanimousPreference_le_iff demoPref false true).mpr (fun i ↦ ?_), ⟨1, ?_⟩⟩
     · change demoUtility i false ≤ demoUtility i true
       fin_cases i <;> norm_num [demoUtility]
-    · change demoUtility 1 false < demoUtility 1 true
+    · apply (show (demoPref 1).IsRepresentedBy (demoUtility 1) from fun _ _ ↦ Iff.rfl).lt_iff_lt.mpr
       norm_num [demoUtility]
   exact ⟨hmem, himp, fun he ↦ ((isParetoEfficient_iff _ _ _).mp he).2 true (Set.mem_univ _) himp⟩
 
@@ -47,10 +47,13 @@ theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
     rw [demoFloor, demoFloor]
   ext b
   cases b
-  · simp only [Set.mem_singleton_iff, Bool.false_eq_true]
-    intro h
-    have hbad : totalScore demoUtility true ≤ totalScore demoUtility false := h.2 true ht
-    norm_num [demoTotal] at hbad
+  · constructor
+    · intro h
+      have hbad : totalScore demoUtility true ≤ totalScore demoUtility false := h.2 true ht
+      norm_num [demoTotal] at hbad
+    · intro h
+      have hh : false = true := Set.mem_singleton_iff.mp h
+      cases hh
   · simp only [Set.mem_singleton_iff, iff_true]
     refine ⟨ht, fun b _ ↦ ?_⟩
     change totalScore demoUtility b ≤ totalScore demoUtility true
