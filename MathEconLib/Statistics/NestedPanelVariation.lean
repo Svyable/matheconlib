@@ -57,6 +57,7 @@ theorem nested_unitDemean_sum_sq (y : EuclideanSpace ℝ R) :
     _ = ∑ r with fine r = i, ((y r - unitMean fine y i) + d) ^ 2 := by
       apply sum_congr rfl
       intro r hr
+      simp only [Function.comp_apply]
       rw [(mem_filter.mp hr).2]
       dsimp [d]
       ring
@@ -76,10 +77,12 @@ theorem nested_unitDemean_sum_sq (y : EuclideanSpace ℝ R) :
       intro r hr
       rw [(mem_filter.mp hr).2]
 
+omit [DecidableEq I] [DecidableEq J] in
 /-- Finer within-group residuals have weakly smaller squared variation. -/
 theorem nested_unitDemean_sum_sq_le (y : EuclideanSpace ℝ R) :
     (∑ r, (unitDemean fine y r) ^ 2) ≤
       ∑ r, (unitDemean (coarse ∘ fine) y r) ^ 2 := by
+  classical
   rw [nested_unitDemean_sum_sq fine coarse]
   exact le_add_of_nonneg_right (sum_nonneg fun i _ =>
     mul_nonneg (Nat.cast_nonneg _) (sq_nonneg _))
@@ -104,7 +107,7 @@ theorem nested_unitDemean_sum_sq_eq_iff (y : EuclideanSpace ℝ R) :
     have hpos : 0 < (#{r | fine r = i} : ℝ) :=
       Nat.cast_pos.mpr (card_pos.mpr ⟨r, mem_filter.mpr ⟨mem_univ r, hr⟩⟩)
     have he : (unitMean fine y i - unitMean (coarse ∘ fine) y (coarse i)) ^ 2 ≤ 0 :=
-      nonpos_of_mul_nonpos_left hle hpos
+      nonpos_of_mul_nonpos_right hle hpos
     nlinarith
   · intro h
     have hz : (∑ j ∈ univ.image fine, (#{r | fine r = j} : ℝ) *
