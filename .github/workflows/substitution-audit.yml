@@ -1,0 +1,29 @@
+name: Substitution replay
+on:
+  push:
+    branches: [audit/substitution-9164279e2]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 9164279e2862282fb43dd0b0984a5c9d679acc71
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9164279e2862282fb43dd0b0984a5c9d679acc71"
+          test "$(git rev-parse HEAD^{tree})" = "c1c1546974860f6659932a25aacb4fadedf85091"
+          lake build MathEconLibExamples.Competition.TechnologySubstitution
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/TechnologySubstitution.lean
+          echo 'import MathEconLibExamples.Competition.TechnologySubstitution' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.Substitution.mix_apply MathEconLibExamples.SparseIndustry.Substitution.balance MathEconLibExamples.SparseIndustry.Substitution.scarce MathEconLibExamples.SparseIndustry.Substitution.cover MathEconLibExamples.SparseIndustry.Substitution.cost MathEconLibExamples.SparseIndustry.Substitution.active_iff MathEconLibExamples.SparseIndustry.Substitution.binding MathEconLibExamples.SparseIndustry.Substitution.full_count MathEconLibExamples.SparseIndustry.Substitution.count_iff MathEconLibExamples.SparseIndustry.Substitution.spare_iff MathEconLibExamples.SparseIndustry.Substitution.wages_iff MathEconLibExamples.SparseIndustry.Substitution.budget_iff MathEconLibExamples.SparseIndustry.Substitution.improvement MathEconLibExamples.SparseIndustry.Substitution.can_bind_iff MathEconLibExamples.SparseIndustry.Substitution.slack_all; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.TechnologySubstitution
