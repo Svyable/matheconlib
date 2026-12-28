@@ -86,14 +86,14 @@ theorem grand_gain_optimal (fee : F → ℝ) (hf : ∀ i, 0 ≤ fee i)
       rw [Fintype.sum_sum_type]
       simp only [plan, expand, Matrix.of_apply, Sum.elim_inl, Sum.elim_inr,
         mul_zero, sum_const_zero, zero_add, D, mul_one]
-      rw [sum_all_specialists]
+      rw [sum_all_specialists (fun j : F => if r = j then (-1 : ℝ) else 0)]
       simp
   have hv : dotProduct C plan = -(∑ i, fee i) := by
     unfold dotProduct
     rw [Fintype.sum_sum_type]
     simp only [C, plan, Sum.elim_inl, Sum.elim_inr, mul_zero, sum_const_zero,
       zero_add, mul_one]
-    rw [sum_all_specialists, sum_neg_distrib]
+    rw [sum_all_specialists (fun i : F => -fee i), sum_neg_distrib]
   have hc : Covers (expand A D s) C fee := by
     refine ⟨hf, ?_⟩
     rintro (u | j)
@@ -195,7 +195,7 @@ theorem coversCoalitions_iff (gain : ℝ) (pay : F → ℝ) :
     refine ⟨hsum, fun s => ?_⟩
     unfold collaborationWorth
     split_ifs with hs
-    · simpa [hs, hsum]
+    · simp [hs, hsum]
     · exact sum_nonneg fun i _ => hp i
 
 /-- Strict individually rational and stable transferable splits exist exactly
