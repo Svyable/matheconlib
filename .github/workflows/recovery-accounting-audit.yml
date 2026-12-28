@@ -1,0 +1,66 @@
+name: Recovery accounting focused audit
+on:
+  push:
+    branches: [audit/recovery-accounting]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: da2e221ecacf11fdb896f4f25446c53992272eea
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "da2e221ecacf11fdb896f4f25446c53992272eea"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/DynamicProgramming/RecoveryAccounting.lean
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/DynamicProgramming/RecoveryAccounting.lean
+          lake build +MathEconLib.DynamicProgramming.RecoveryAccounting +MathEconLibExamples.DynamicProgramming.RecoveryAccounting
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/RecoveryAccounting.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/DynamicProgramming/RecoveryAccounting.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.DynamicProgramming.RecoveryAccounting
+          import MathEconLibExamples.DynamicProgramming.RecoveryAccounting
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_fixed
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.eq_lifetime
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_nonneg
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_weighted
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.robust_fee_iff
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.exists_worst_valuation
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_const_successor
+          #print axioms MathEconLib.Examples.RecoveryAccounting.discount_lt
+          #print axioms MathEconLib.Examples.RecoveryAccounting.costs_nonneg
+          #print axioms MathEconLib.Examples.RecoveryAccounting.bad_improvements
+          #print axioms MathEconLib.Examples.RecoveryAccounting.bad_rejected
+          #print axioms MathEconLib.Examples.RecoveryAccounting.good_improvements
+          #print axioms MathEconLib.Examples.RecoveryAccounting.good_fee_iff
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_fixed MathEconLib.DynamicProgramming.RecoveryAccounting.eq_lifetime MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_nonneg MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_weighted MathEconLib.DynamicProgramming.RecoveryAccounting.robust_fee_iff MathEconLib.DynamicProgramming.RecoveryAccounting.exists_worst_valuation MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_const_successor MathEconLib.Examples.RecoveryAccounting.discount_lt MathEconLib.Examples.RecoveryAccounting.costs_nonneg MathEconLib.Examples.RecoveryAccounting.bad_improvements MathEconLib.Examples.RecoveryAccounting.bad_rejected MathEconLib.Examples.RecoveryAccounting.good_improvements MathEconLib.Examples.RecoveryAccounting.good_fee_iff".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.DynamicProgramming.RecoveryAccounting
+          lake env leanchecker --fresh MathEconLibExamples.DynamicProgramming.RecoveryAccounting
