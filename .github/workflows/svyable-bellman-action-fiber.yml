@@ -1,0 +1,59 @@
+name: Bellman action-fiber transport exact proof
+on:
+  push:
+    branches: ['ci/bellman-action-fiber-transport']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 1d428e551be9701c38db2ade99eb1c48bd433e8c
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "1d428e551be9701c38db2ade99eb1c48bd433e8c"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.DynamicProgramming.ActionFiberTransport
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/ActionFiberTransport.lean
+          lake build MathEconLibTest.DynamicProgramming.ActionFiberTransport
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/ActionFiberTransport.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/DynamicProgramming/ActionFiberTransport.lean MathEconLibTest/DynamicProgramming/ActionFiberTransport.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.DynamicProgramming.StochasticBellman
+          #print axioms ActionFiberTransport.score_transport
+          #print axioms ActionFiberTransport.bellman_transport
+          #print axioms ActionFiberTransport.policyStep_transport
+          #print axioms ActionFiberTransport.horizon_transport
+          #print axioms ActionFiberTransport.policyHorizon_transport
+          #print axioms ActionFiberTransport.value_transport
+          #print axioms ActionFiberTransport.optimal_iff
+          #print axioms ActionFiberTransport.horizon_invariant
+          #print axioms ActionFiberTransport.value_invariant
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==9,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.DynamicProgramming.ActionFiberTransport
+          lake env leanchecker --verbose MathEconLibTest.DynamicProgramming.ActionFiberTransport
