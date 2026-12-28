@@ -1,0 +1,34 @@
+name: Organizer replay
+on:
+  push:
+    branches: [audit/organizer-e9e6f94cb]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e9e6f94cba4f875327f829ffa5b992360ffd4f2b
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "e9e6f94cba4f875327f829ffa5b992360ffd4f2b"
+          test "$(git rev-parse HEAD^{tree})" = "5d2e2f220e004997b0ed6c0556b755054dce8048"
+          lake build MathEconLibExamples.Competition.StableIndustry
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/Organizer.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/StableIndustry.lean
+          echo 'import MathEconLibExamples.Competition.StableIndustry' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Organizer.Deal.accounting MathEconLibExamples.Organizer.Deal.matched MathEconLibExamples.Organizer.Deal.match_fee MathEconLibExamples.Organizer.Deal.fee_le MathEconLibExamples.Organizer.Deal.blocks_iff MathEconLibExamples.Organizer.Deal.stable_iff MathEconLibExamples.Organizer.Deal.rebate_stable MathEconLibExamples.Organizer.Deal.fee_cap_iff MathEconLibExamples.Organizer.Deal.implementation_iff MathEconLibExamples.Organizer.optimal_iff MathEconLibExamples.Organizer.labor_iff MathEconLibExamples.Organizer.Sequence.scarcity MathEconLibExamples.Organizer.Sequence.support MathEconLibExamples.Organizer.Sequence.concentrates MathEconLibExamples.Organizer.Sequence.limits; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScaleConcentration
+          lake env leanchecker -v MathEconLibExamples.Competition.ProductionTail
+          lake env leanchecker -v MathEconLibExamples.Competition.IndustryLimit
+          lake env leanchecker -v MathEconLibExamples.Competition.Organizer
+          lake env leanchecker -v MathEconLibExamples.Competition.StableIndustry
