@@ -62,6 +62,39 @@ theorem no_joint_optimum (p : Bool → Bool) :
   intro h
   linarith [common_sum p, h.1, h.2]
 
+theorem revealed_mass (r : Bool) : mass prior id r = 1/2 := by
+  unfold mass prior
+  rw [FinDist.probEvent_uniform]
+  cases r <;> norm_num [Fintype.univ_bool]
+
+theorem revealed_cell_value (i r a : Bool) :
+    cellUtility prior id utility i r a = utility i r a := by
+  have hr : 0 < mass prior id r := by rw [revealed_mass]; norm_num
+  change (prior.conditionalOn {ω | id ω = r} hr).expect (fun ω ↦ utility i ω a) = _
+  apply FinDist.expect_conditionalOn_of_forall_mem
+  intro ω hω
+  change ω = r at hω
+  rw [hω]
+
+theorem individual_benchmarks :
+    IndividualOptima prior id utility Set.univ (fun i r ↦ if i then !r else r) := by
+  intro i r
+  refine (Choice.mem_maximizers
+    (Preference.ofUtility (cellUtility prior id utility i r))).mpr ⟨Set.mem_univ _, fun a _ ↦ ?_⟩
+  change cellUtility prior id utility i r a ≤
+    cellUtility prior id utility i r (if i then !r else r)
+  rw [revealed_cell_value, revealed_cell_value]
+  cases i <;> cases r <;> cases a <;> norm_num [utility]
+
+theorem no_common_cells :
+    ¬ (∀ r, 0 < mass prior id r → ∃ a ∈ (Set.univ : Set Bool), ∀ i,
+      a ∈ Choice.maximizers (Preference.ofUtility (cellUtility prior id utility i r)) Set.univ) := by
+  intro h
+  obtain ⟨p, _, hp⟩ :=
+    (simultaneous_optima_iff prior id utility Set.univ_nonempty individual_benchmarks).mpr h
+  exact no_joint_optimum p
+    ⟨(hp false).trans (separate_optima false), (hp true).trans (separate_optima true)⟩
+
 theorem pooled_pareto (a : Bool) : IsParetoEfficient pref Set.univ (fun _ ↦ a) := by
   refine (isParetoEfficient_iff _ _ _).mpr ⟨Set.mem_univ _, fun p _ h ↦ ?_⟩
   have hw (i : Bool) : policyValue prior id utility i (fun _ ↦ a) ≤

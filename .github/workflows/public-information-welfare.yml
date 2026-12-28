@@ -43,6 +43,10 @@ jobs:
           #print axioms MathEconLibTest.Welfare.PublicInformation.separate_optima
           #print axioms MathEconLibTest.Welfare.PublicInformation.constant_half
           #print axioms MathEconLibTest.Welfare.PublicInformation.no_joint_optimum
+          #print axioms MathEconLibTest.Welfare.PublicInformation.revealed_mass
+          #print axioms MathEconLibTest.Welfare.PublicInformation.revealed_cell_value
+          #print axioms MathEconLibTest.Welfare.PublicInformation.individual_benchmarks
+          #print axioms MathEconLibTest.Welfare.PublicInformation.no_common_cells
           #print axioms MathEconLibTest.Welfare.PublicInformation.pooled_pareto
           EOF
           lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/stable-audit.log"
@@ -50,7 +54,7 @@ jobs:
           import os,re
           s=open(os.path.join(os.environ['RUNNER_TEMP'],'stable-audit.log')).read()
           groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
-          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==13,s
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==17,s
           for g in groups:
               assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
           PY
