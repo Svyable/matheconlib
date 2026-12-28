@@ -1,0 +1,60 @@
+name: Quadratic information refinement audit
+on:
+  push:
+    branches: [audit/quadratic-information-refinement]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 4fa47d37e9185f67b81c954c52ed90a885594860
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "4fa47d37e9185f67b81c954c52ed90a885594860"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Decision/QuadraticInformation.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Decision/QuadraticInformation.lean
+          lake build +MathEconLib.Decision.QuadraticInformation +MathEconLibTest.Decision.QuadraticInformation
+          lake env lean -DwarningAsError=true MathEconLib/Decision/QuadraticInformation.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Decision/QuadraticInformation.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Decision.QuadraticInformation
+          import MathEconLibTest.Decision.QuadraticInformation
+          #print axioms MathEconLib.Decision.QuadraticInformation.expect_mul_reportMean
+          #print axioms MathEconLib.Decision.QuadraticInformation.policy_loss_eq
+          #print axioms MathEconLib.Decision.QuadraticInformation.score_le_optimal
+          #print axioms MathEconLib.Decision.QuadraticInformation.refinement_gain_eq
+          #print axioms MathEconLib.Decision.QuadraticInformation.worth_fee_iff
+          #print axioms MathEconLib.Decision.QuadraticInformation.refinement_zero_iff
+          #print axioms MathEconLibTest.Decision.QuadraticInformation.bounded_action_falsifier
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Decision.QuadraticInformation.expect_mul_reportMean MathEconLib.Decision.QuadraticInformation.policy_loss_eq MathEconLib.Decision.QuadraticInformation.score_le_optimal MathEconLib.Decision.QuadraticInformation.refinement_gain_eq MathEconLib.Decision.QuadraticInformation.worth_fee_iff MathEconLib.Decision.QuadraticInformation.refinement_zero_iff MathEconLibTest.Decision.QuadraticInformation.bounded_action_falsifier".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Decision.QuadraticInformation
+          lake env leanchecker --fresh MathEconLibTest.Decision.QuadraticInformation
