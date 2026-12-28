@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Statistics.SquaredDistanceSegmentation
 import Mathlib.Topology.Instances.Real.Lemmas
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.FinCases
 
@@ -27,7 +28,9 @@ theorem one_label_lower (c : Fin 1 → ℝ) (g : Fin 2 → Fin 1) :
     (2 : ℝ) ≤ ∑ t, dist (prices t) (c (g t)) ^ 2 := by
   have h := same_label_squared_loss_lower prices c g (i := 0) (j := 1)
     (by decide) (Subsingleton.elim _ _)
-  norm_num [prices, Real.dist_eq] at h
+  have he : dist (prices 0) (prices 1) ^ 2 / 2 = (2 : ℝ) := by
+    norm_num [prices, Real.dist_eq]
+  rw [he] at h
   exact h
 
 /-- The midpoint representative attains that lower bound. -/
@@ -80,7 +83,7 @@ theorem empty_zero_labels :
 
 /-- With any observed row, assigning zero labels is impossible independently of loss. -/
 theorem nonempty_zero_labels_impossible :
-    ¬ ∃ g : Fin 2 → Fin 0, True := by
+    ¬ ∃ _g : Fin 2 → Fin 0, True := by
   rintro ⟨g, _⟩
   exact Fin.elim0 (g 0)
 
