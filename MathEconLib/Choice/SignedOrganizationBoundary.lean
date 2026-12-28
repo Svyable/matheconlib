@@ -327,7 +327,8 @@ theorem exists_single_pair_optimal_cost (g t : I × I → ℝ) {a b : I} (hab : 
       (∀ U : Finset I, a ∈ U → b ∉ U →
         cutCost (signedWeight g t) S ≤ cutCost (signedWeight g t) U) ∧
       IsLeast (Set.range (cost g t))
-        (signedFloor g t + min (negativeTotal (signedWeight g t)) (cutCost (signedWeight g t) S)) := by
+        (signedFloor g t +
+          min (negativeTotal (signedWeight g t)) (cutCost (signedWeight g t) S)) := by
   obtain ⟨S, ha, hb, hm⟩ := exists_min_cut (signedWeight g t) hab
   obtain ⟨⟨p, hp⟩, hle⟩ := single_pair_optimal_penalty (signedWeight g t) S ha hb h hm
   refine ⟨S, ha, hb, hm, ⟨⟨p, ?_⟩, ?_⟩⟩

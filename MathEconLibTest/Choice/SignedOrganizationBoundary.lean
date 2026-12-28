@@ -24,7 +24,8 @@ private noncomputable def w := signedWeight g t
 private theorem w_neg (e : Fin 3 × Fin 3) (h : w e < 0) : e = (0,2) ∨ e = (2,0) := by
   rcases e with ⟨i,j⟩
   fin_cases i <;> fin_cases j <;>
-    norm_num [w, signedWeight, correctedExternal, averaged, g, t] at h ⊢
+    norm_num [w, signedWeight, correctedExternal, averaged, g, t] at h
+  all_goals norm_num
 
 private theorem floor_zero : signedFloor g t = 0 := by
   classical
