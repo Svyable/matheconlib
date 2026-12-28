@@ -6,7 +6,6 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLibExamples.Process.ChainExpansionPrices
-public import MathEconLibExamples.Process.ChainExpansionRegret
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
