@@ -9,6 +9,7 @@ public import MathEconLib.Choice.OrganizationBoundary
 public import Mathlib.Logic.Relation
 import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -40,6 +41,16 @@ variable {I : Type*} [Fintype I]
 noncomputable def averaged (f : I × I → ℝ) (e : I × I) : ℝ :=
   (f e + f e.swap) / 2
 
+/-- The orientation average preserves the total price. -/
+theorem sum_averaged_eq (f : I × I → ℝ) : (∑ e, averaged f e) = ∑ e, f e := by
+  classical
+  have hswap : (∑ e : I × I, f e.swap) = ∑ e : I × I, f e := by
+    simp only [Fintype.sum_prod_type, Prod.swap_prod_mk]
+    rw [sum_comm]
+  simp only [averaged]
+  rw [← sum_div, sum_add_distrib, hswap]
+  ring
+
 /-- A diagonal relationship must be internal regardless of its external price. -/
 noncomputable def correctedExternal (g t : I × I → ℝ) (e : I × I) : ℝ := by
   classical
@@ -62,16 +73,29 @@ theorem cost_averaged_eq (g t : I × I → ℝ) (p : Setoid I) :
     · have hs : ¬ p.r e.2 e.1 := fun h => hp (p.iseqv.symm h)
       have hd : e.1 ≠ e.2 := fun h => hp (h ▸ p.iseqv.refl e.1)
       simp [pairCost, averaged, correctedExternal, hp, hs, hd]
-  have hswap : (∑ e : I × I, pairCost g t p e.swap) = ∑ e : I × I, pairCost g t p e := by
-    simp only [Fintype.sum_prod_type, Prod.swap_prod_mk]
-    rw [sum_comm]
   simp only [cost, hpair]
-  rw [← sum_div, sum_add_distrib, hswap]
-  ring
+  exact sum_averaged_eq (pairCost g t p)
 
 /-- The pairwise floor computed after enforcing symmetry and reflexivity. -/
 noncomputable def signedFloor (g t : I × I → ℝ) : ℝ :=
   pairwiseFloor (averaged g) (correctedExternal g t)
+
+/-- Aggregating directions before taking minima strengthens the original floor. -/
+theorem pairwiseFloor_le_signedFloor (g t : I × I → ℝ) :
+    pairwiseFloor g t ≤ signedFloor g t := by
+  classical
+  unfold signedFloor pairwiseFloor
+  rw [← sum_averaged_eq (fun e => min (g e) (t e))]
+  apply sum_le_sum
+  intro e _
+  have hg : averaged (fun e => min (g e) (t e)) e ≤ averaged g e := by
+    unfold averaged
+    linarith [min_le_left (g e) (t e), min_le_left (g e.swap) (t e.swap)]
+  have ht : averaged (fun e => min (g e) (t e)) e ≤ averaged t e := by
+    unfold averaged
+    linarith [min_le_right (g e) (t e), min_le_right (g e.swap) (t e.swap)]
+  apply le_min hg
+  by_cases hd : e.1 = e.2 <;> simp [correctedExternal, hd, hg, ht]
 
 /-- This floor is a valid lower bound for the original directed-cost model. -/
 theorem signedFloor_le_cost (g t : I × I → ℝ) (p : Setoid I) :
@@ -93,16 +117,16 @@ noncomputable def negativeCharge (w : I × I → ℝ) (p : Setoid I) (e : I × I
 noncomputable def penalty (w : I × I → ℝ) (p : Setoid I) : ℝ :=
   ∑ e, (positiveCharge w p e + negativeCharge w p e)
 
-/-- Positive separation charges are nonnegative. -/
 omit [Fintype I] in
+/-- Positive separation charges are nonnegative. -/
 theorem positiveCharge_nonneg (w : I × I → ℝ) (p : Setoid I) (e : I × I) :
     0 ≤ positiveCharge w p e := by
   classical
   unfold positiveCharge
   split_ifs <;> simp
 
-/-- Negative integration charges are nonnegative. -/
 omit [Fintype I] in
+/-- Negative integration charges are nonnegative. -/
 theorem negativeCharge_nonneg (w : I × I → ℝ) (p : Setoid I) (e : I × I) :
     0 ≤ negativeCharge w p e := by
   classical
@@ -282,5 +306,36 @@ theorem single_pair_optimal_penalty (w : I × I → ℝ) {s t : I} (S : Finset I
       simp only [sum_add_distrib, sum_negativeCharge_of_single_pair w p s t h, hp, ite_false,
         add_zero]
       exact (min_le_right _ _).trans hc
+
+/-- A minimum separating cut exists on any finite task set with distinct endpoints. -/
+theorem exists_min_cut (w : I × I → ℝ) {s t : I} (hst : s ≠ t) :
+    ∃ S : Finset I, s ∈ S ∧ t ∉ S ∧
+      ∀ U : Finset I, s ∈ U → t ∉ U → cutCost w S ≤ cutCost w U := by
+  classical
+  let cuts : Finset (Finset I) := univ.filter fun S => s ∈ S ∧ t ∉ S
+  have hne : cuts.Nonempty := ⟨{s}, by simp [cuts, Ne.symm hst]⟩
+  obtain ⟨S, hS, hm⟩ := cuts.exists_min_image (cutCost w) hne
+  have hx := (mem_filter.mp hS).2
+  exact ⟨S, hx.1, hx.2, fun U hu hv => hm U (mem_filter.mpr ⟨mem_univ _, hu, hv⟩)⟩
+
+/-- The exact optimal original organization cost with one possible negative
+unordered pair is the strengthened floor plus the cheaper of full integration
+and a minimum separating cut. Both alternatives are attained by actual partitions. -/
+theorem exists_single_pair_optimal_cost (g t : I × I → ℝ) {a b : I} (hab : a ≠ b)
+    (h : ∀ e : I × I, signedWeight g t e < 0 → e = (a,b) ∨ e = (b,a)) :
+    ∃ S : Finset I, a ∈ S ∧ b ∉ S ∧
+      (∀ U : Finset I, a ∈ U → b ∉ U →
+        cutCost (signedWeight g t) S ≤ cutCost (signedWeight g t) U) ∧
+      IsLeast (Set.range (cost g t))
+        (signedFloor g t + min (negativeTotal (signedWeight g t)) (cutCost (signedWeight g t) S)) := by
+  obtain ⟨S, ha, hb, hm⟩ := exists_min_cut (signedWeight g t) hab
+  obtain ⟨⟨p, hp⟩, hle⟩ := single_pair_optimal_penalty (signedWeight g t) S ha hb h hm
+  refine ⟨S, ha, hb, hm, ⟨⟨p, ?_⟩, ?_⟩⟩
+  · have he := cost_sub_signedFloor_eq g t p
+    linarith
+  · rintro _ ⟨q, rfl⟩
+    have hq := hle (Set.mem_range_self q)
+    have he := cost_sub_signedFloor_eq g t q
+    linarith
 
 end MathEconLib.Choice.OrganizationBoundary
