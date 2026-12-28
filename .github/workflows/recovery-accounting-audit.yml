@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: da2e221ecacf11fdb896f4f25446c53992272eea
+          ref: 0580b6f9fb7d72055919d80b9be34dd9d735a8c1
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "da2e221ecacf11fdb896f4f25446c53992272eea"
+          test "$(git rev-parse HEAD)" = "0580b6f9fb7d72055919d80b9be34dd9d735a8c1"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/DynamicProgramming/RecoveryAccounting.lean
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/DynamicProgramming/RecoveryAccounting.lean
           lake build +MathEconLib.DynamicProgramming.RecoveryAccounting +MathEconLibExamples.DynamicProgramming.RecoveryAccounting
@@ -41,6 +41,7 @@ jobs:
           #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_weighted
           #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.robust_fee_iff
           #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.exists_worst_valuation
+          #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.robust_strict_fee_iff
           #print axioms MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_const_successor
           #print axioms MathEconLib.Examples.RecoveryAccounting.discount_lt
           #print axioms MathEconLib.Examples.RecoveryAccounting.costs_nonneg
@@ -53,7 +54,7 @@ jobs:
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import re,sys
           log=open(sys.argv[1]).read()
-          names=set("MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_fixed MathEconLib.DynamicProgramming.RecoveryAccounting.eq_lifetime MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_nonneg MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_weighted MathEconLib.DynamicProgramming.RecoveryAccounting.robust_fee_iff MathEconLib.DynamicProgramming.RecoveryAccounting.exists_worst_valuation MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_const_successor MathEconLib.Examples.RecoveryAccounting.discount_lt MathEconLib.Examples.RecoveryAccounting.costs_nonneg MathEconLib.Examples.RecoveryAccounting.bad_improvements MathEconLib.Examples.RecoveryAccounting.bad_rejected MathEconLib.Examples.RecoveryAccounting.good_improvements MathEconLib.Examples.RecoveryAccounting.good_fee_iff".split())
+          names=set("MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_fixed MathEconLib.DynamicProgramming.RecoveryAccounting.eq_lifetime MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_nonneg MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_weighted MathEconLib.DynamicProgramming.RecoveryAccounting.robust_fee_iff MathEconLib.DynamicProgramming.RecoveryAccounting.exists_worst_valuation MathEconLib.DynamicProgramming.RecoveryAccounting.robust_strict_fee_iff MathEconLib.DynamicProgramming.RecoveryAccounting.lifetime_const_successor MathEconLib.Examples.RecoveryAccounting.discount_lt MathEconLib.Examples.RecoveryAccounting.costs_nonneg MathEconLib.Examples.RecoveryAccounting.bad_improvements MathEconLib.Examples.RecoveryAccounting.bad_rejected MathEconLib.Examples.RecoveryAccounting.good_improvements MathEconLib.Examples.RecoveryAccounting.good_fee_iff".split())
           rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
           assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
           for n,a in rows:
