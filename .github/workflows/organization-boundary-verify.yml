@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1c6907481c4a838b1e1ec6bf0d1bccab27645e95
+          ref: 392e7d8bd9652594bed38a29f3db0c2808ff8f38
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -23,7 +23,7 @@ jobs:
       - name: Exact source and public import verification
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "1c6907481c4a838b1e1ec6bf0d1bccab27645e95"
+          test "$(git rev-parse HEAD)" = "392e7d8bd9652594bed38a29f3db0c2808ff8f38"
           bash scripts/update-imports.sh --check
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/OrganizationBoundary.lean MathEconLibTest/Choice/OrganizationBoundary.lean; then exit 1; fi
           lake exe cache get
@@ -50,12 +50,13 @@ jobs:
           #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_coarsening
           #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_refinement
           #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_strict_reorganization
+          #print axioms MathEconLibTest.Choice.OrganizationBoundary.bc_globally_optimal
           LEAN
           lake env lean /tmp/OrganizationAudit.lean | tee /tmp/axioms.log
           python3 - <<'PY'
           import re
           s=open("/tmp/axioms.log").read()
-          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_eq MathEconLib.Choice.OrganizationBoundary.newlyInternal_reverse_eq_empty MathEconLib.Choice.OrganizationBoundary.merger_iff MathEconLib.Choice.OrganizationBoundary.split_iff MathEconLib.Choice.OrganizationBoundary.cost_le_of_pairwise_merger MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_cost MathEconLib.Choice.OrganizationBoundary.cost_sub_floor_eq MathEconLib.Choice.OrganizationBoundary.cost_eq_floor_of_pairwise MathEconLib.Choice.OrganizationBoundary.regret_le_disagreement MathEconLib.Choice.OrganizationBoundary.mem_maximizers_of_cost_eq_floor MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_coarsening MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_refinement MathEconLibTest.Choice.OrganizationBoundary.ab_strict_reorganization".split())
+          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_eq MathEconLib.Choice.OrganizationBoundary.newlyInternal_reverse_eq_empty MathEconLib.Choice.OrganizationBoundary.merger_iff MathEconLib.Choice.OrganizationBoundary.split_iff MathEconLib.Choice.OrganizationBoundary.cost_le_of_pairwise_merger MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_cost MathEconLib.Choice.OrganizationBoundary.cost_sub_floor_eq MathEconLib.Choice.OrganizationBoundary.cost_eq_floor_of_pairwise MathEconLib.Choice.OrganizationBoundary.regret_le_disagreement MathEconLib.Choice.OrganizationBoundary.mem_maximizers_of_cost_eq_floor MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_coarsening MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_refinement MathEconLibTest.Choice.OrganizationBoundary.ab_strict_reorganization MathEconLibTest.Choice.OrganizationBoundary.bc_globally_optimal".split())
           rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
           rows += [(n,"") for n in re.findall(r"'([^']+)' does not depend on any axioms",s)]
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected,rows
