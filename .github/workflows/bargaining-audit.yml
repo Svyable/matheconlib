@@ -1,0 +1,31 @@
+name: Bargaining replay
+on:
+  push:
+    branches: [audit/bargaining-25de00e4f]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 25de00e4fcbeeeefe1fbd0901f63daca96a5cad2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "25de00e4fcbeeeefe1fbd0901f63daca96a5cad2"
+          test "$(git rev-parse HEAD^{tree})" = "736aafc9dcbc674aefae34e25bbda4f989f88e29"
+          lake build MathEconLibExamples.Competition.AdoptionBargaining
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/AdoptionBargaining.lean
+          echo 'import MathEconLibExamples.Competition.AdoptionBargaining' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.nash_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.allocation MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.gain_nonneg MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.response_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.no_overinvestment MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.underinvest_iff; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionInvestment
+          lake env leanchecker -v MathEconLibExamples.Competition.TechnologySubstitution
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionBargaining
