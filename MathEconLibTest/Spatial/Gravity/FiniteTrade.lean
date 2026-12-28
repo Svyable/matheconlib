@@ -112,4 +112,25 @@ theorem autarky_tradeEquations {ϕ : ℝ} (hϕ : ϕ ≠ 0) {p Y : Fin 2 → ℝ}
     · simp [sales, autarky, DFunLike.coe, h]
   · simp
 
+/-- The same closed routes with unequal masses on both sides.
+Weighted income and expenditure are both 33. The unweighted totals are 13 and 16. -/
+theorem unequal_location_masses (μ : Measure (Fin 2)) (ν : Measure (Fin 3))
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν]
+    (m₀ : μ.real {0} = 2) (m₁ : μ.real {1} = 3)
+    (n₀ : ν.real {0} = 4) (n₁ : ν.real {1} = 2) (n₂ : ν.real {2} = 1) :
+    TradeEquations μ ν closedRoutes 1 ![1, 2] ![1 / 5, 1 / 2, 1 / 3] ![6, 7] ![5, 2, 9]
+      ![![1, 1, 0], ![1, 0, 3]] := by
+  refine (tradeEquations_iff_weighted_sums one_ne_zero (fun i => ?_) (fun j => ?_)
+    (fun i => ?_) (fun j => ?_)).mpr ⟨fun j => ?_, ?_, fun i => ?_⟩
+  · fin_cases i <;> norm_num
+  · fin_cases j <;> norm_num
+  · fin_cases i <;> norm_num
+  · fin_cases j <;> norm_num
+  · fin_cases j <;>
+      norm_num [closedRoutes, DFunLike.coe, Real.rpow_neg_one, Fin.sum_univ_two, m₀, m₁]
+  · funext i j
+    fin_cases i <;> fin_cases j <;>
+      norm_num [sales, closedRoutes, DFunLike.coe, Real.rpow_neg_one]
+  · fin_cases i <;> norm_num [Fin.sum_univ_three, n₀, n₁, n₂]
+
 end MathEconLibTest.Spatial.Gravity.FiniteTrade
