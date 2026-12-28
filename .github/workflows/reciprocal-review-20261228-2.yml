@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  armington_adoption:
+  panel:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           repository: matheconlib/matheconlib
-          ref: a4530471b39c83fb5f4d7358845bc40a6b1992ed
+          ref: 310b2b7658ab8dda9c3b204a3130192ed102cf15
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -24,26 +24,69 @@ jobs:
       - name: Compile exact reviewed head and scratch caller
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "a4530471b39c83fb5f4d7358845bc40a6b1992ed"
+          test "$(git rev-parse HEAD)" = "310b2b7658ab8dda9c3b204a3130192ed102cf15"
           lake exe cache get
-          lake build MathEconLibExamples.Spatial.Armington.TwoCities
+          lake build MathEconLib.Statistics.Panel
           cat > /tmp/Review.lean <<'LEAN'
-          import MathEconLibExamples.Spatial.Armington.TwoCities
+          import MathEconLib.Statistics.Panel
+          import Mathlib.Tactic
           
-          open MathEconLib.Examples.Spatial.Armington
+          open Finset MathEconLib.Statistics.Panel
           
-          #print axioms import_spending_eq
-          #print axioms relative_price_unique
-          #print axioms benchmark_prices_eq
+          theorem within_pairwise_sq {R I : Type*} [Fintype R] [DecidableEq I]
+              (unit : R → I) (y : EuclideanSpace ℝ R) (i : I) :
+              let S := univ.filter fun r => unit r = i
+              2 * (S.card : ℝ) * (∑ r ∈ S, (unitDemean unit y r)^2) =
+                ∑ r ∈ S, ∑ s ∈ S, (y r - y s)^2 := by
+            intro S
+            let z : R → ℝ := fun r => unitDemean unit y r
+            have he (r : R) (hr : r ∈ S) : unit r = i := (mem_filter.mp hr).2
+            have hmean : unitMean unit y i = (∑ r ∈ S, y r) / S.card := rfl
+            have hsum : ∑ r ∈ S, z r = 0 := by
+              calc
+                _ = ∑ r ∈ S, (y r - unitMean unit y i) := by
+                  apply sum_congr rfl
+                  intro r hr
+                  simp [z, unitDemean_apply, he r hr]
+                _ = 0 := by
+                  by_cases hs : S.Nonempty
+                  · obtain ⟨r, hr⟩ := hs
+                    have hn : (S.card : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (card_ne_zero_of_mem hr)
+                    rw [sum_sub_distrib, sum_const, nsmul_eq_mul, hmean, mul_div_cancel₀ _ hn, sub_self]
+                  · rw [not_nonempty_iff_eq_empty.mp hs, sum_empty]
+            have hrow (r : R) :
+                (∑ s ∈ S, (z r - z s)^2) =
+                  (S.card : ℝ) * (z r)^2 + (∑ s ∈ S, (z s)^2) := by
+              calc
+                _ = ∑ s ∈ S, ((z r)^2 + (z s)^2 - 2 * z r * z s) := by
+                  apply sum_congr rfl
+                  intro s _
+                  ring
+                _ = _ := by
+                  rw [sum_sub_distrib, sum_add_distrib, sum_const, nsmul_eq_mul, ← mul_sum, hsum]
+                  ring
+            calc
+              _ = ∑ r ∈ S, ∑ s ∈ S, (z r - z s)^2 := by
+                simp only [hrow, sum_add_distrib, sum_const, nsmul_eq_mul, ← mul_sum]
+                ring
+              _ = _ := by
+                apply sum_congr rfl
+                intro r hr
+                apply sum_congr rfl
+                intro s hs
+                simp only [z, unitDemean_apply, he r hr, he s hs]
+                ring
+          
+          #print axioms within_pairwise_sq
           LEAN
-          lake env lean -DwarningAsError=true MathEconLibExamples/Spatial/Armington/TwoCities.lean
+          lake env lean -DwarningAsError=true MathEconLib/Statistics/Panel.lean
           lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
           python3 - <<'PY'
           import re
           s=open("/tmp/review.log").read()
           rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
-          assert len(rows)==3,rows
+          assert len(rows)==1,rows
           for _,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
           PY
-          lake env leanchecker -v MathEconLibExamples.Spatial.Armington.TwoCities
+          lake env leanchecker -v MathEconLib.Statistics.Panel
           git diff --exit-code
