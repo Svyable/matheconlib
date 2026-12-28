@@ -103,7 +103,7 @@ example : (FinDist.uniform : FinDist Bool).map flipState = FinDist.uniform := by
   rw [FinDist.pmf_eq_coe, FinDist.map_apply]
   cases b <;> norm_num [Finset.sum_filter, Fintype.sum_bool, ← FinDist.pmf_eq_coe,
     FinDist.uniform_pmf, flipState, Finset.filter_insert]
-  all_goals decide
+  decide
 
 private def missingLiftModel : Model Bool Bool where
   menu s := if s then Finset.univ else {false}
