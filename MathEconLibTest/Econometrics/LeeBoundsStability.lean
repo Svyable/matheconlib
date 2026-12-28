@@ -24,7 +24,7 @@ private theorem map_id_eq : d.map id = d := by
   apply FinDist.ext
   intro a
   rw [FinDist.pmf_eq_coe, FinDist.map_apply, FinDist.pmf_eq_coe]
-  simp
+  cases a <;> simp
 
 private theorem bottom_zero : d.bottomMass zeroPayoff (1 / 2) = 0 := by
   rw [d.bottomMass_cutoff_eq zeroPayoff (t := 0)]
