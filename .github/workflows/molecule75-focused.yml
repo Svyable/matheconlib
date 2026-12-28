@@ -1,0 +1,98 @@
+name: Focused binary contingent claim coupling verification
+on:
+  push:
+    branches: ['research/binary-coupling-claim-prices']
+permissions:
+  contents: read
+concurrency:
+  group: molecule75-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch targeted Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get \
+            Mathlib.Algebra.Order.Group.Pointwise.Bounds \
+            Mathlib.Algebra.Order.Module.Field \
+            Mathlib.Algebra.Order.Pi \
+            Mathlib.Analysis.Convex.Cone.Dual \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Fin.VecNotation \
+            Mathlib.Data.Fintype.BigOperators \
+            Mathlib.Data.Fintype.Fin \
+            Mathlib.Data.Fintype.Option \
+            Mathlib.Geometry.Convex.ConvexSpace.CompactSpaceStdSimplex \
+            Mathlib.LinearAlgebra.Basis.VectorSpace \
+            Mathlib.LinearAlgebra.Isomorphisms \
+            Mathlib.LinearAlgebra.Matrix.DotProduct \
+            Mathlib.LinearAlgebra.Matrix.Dual \
+            Mathlib.LinearAlgebra.Matrix.ToLin \
+            Mathlib.LinearAlgebra.Pi \
+            Mathlib.LinearAlgebra.Prod \
+            Mathlib.Tactic.FinCases \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum \
+            Mathlib.Tactic.Ring \
+            Mathlib.Topology.Algebra.Module.FiniteDimension \
+            Mathlib.Topology.Algebra.Ring.Real \
+            Mathlib.Topology.Instances.Real.Lemmas \
+            Mathlib.Topology.Order.Basic
+      - name: Build native source and concrete regression, warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/BinaryCoupling.lean')" = "f2cc9a88a97a321f7221f6f06447490b1f3416fe"
+          test "$(git hash-object --no-filters 'MathEconLibTest/AssetMarket/BinaryCoupling.lean')" = "ad29e76c07856e8185c3a850eb98ff396d0fa56d"
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/ClaimPricing.lean')" = "b32f8c53a3b6ee9375b5334fc8d192455d4aa1f0"
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/Pricing.lean')" = "5ed43d869442ccfd8d0935aa674f957752658708"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/PositiveExtension.lean')" = "2e4af1ace82936b1ca80f7bddb7460c37e1dda16"
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/Basic.lean')" = "7a005f4cf385a001a742b0e983c9bd681f2234c5"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/PositiveValuation.lean')" = "a94c9c9c825558436c4147c7dd40ef02dbbcbb72"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/Stiemke.lean')" = "58262f256099f1a50032b7e249c82f617393b116"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          lake build MathEconLibTest.AssetMarket.BinaryCoupling
+          lake env lean -DwarningAsError=true MathEconLib/AssetMarket/BinaryCoupling.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/AssetMarket/BinaryCoupling.lean
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/Molecule75Audit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/Molecule75Audit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target-module replay (sequential)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.AssetMarket.BinaryCoupling
+          lake env leanchecker --verbose MathEconLibTest.AssetMarket.BinaryCoupling
