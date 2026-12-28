@@ -79,7 +79,7 @@ theorem pricingFactor_variance_decomposition (T : ℝ) (M z : Ω → ℝ)
     have he : (fun w => (m w - 1) * r w) =
         (-T⁻¹) • (fun w => r w * M w - (mean π M • r) w) := by
       funext w
-      simp only [m, affineDensity, Pi.smul_apply, Pi.sub_apply, smul_eq_mul, div_eq_mul_inv]
+      simp only [m, affineDensity, Pi.smul_apply, smul_eq_mul, div_eq_mul_inv]
       ring
     rw [he, π.expect_smul, π.expect_sub, π.expect_smul, hrM, hr, smul_zero, sub_self, smul_zero]
   have hsq : (fun w => (z w - 1) ^ 2) =
