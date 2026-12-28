@@ -1,0 +1,62 @@
+import MathEconLib.Welfare.FloorSum
+import Mathlib.Tactic
+import Mathlib.Algebra.BigOperators.Fin
+
+namespace MathEconLibTest.Welfare.FloorSum
+open MathEconLib MathEconLib.Welfare MathEconLib.Preferences
+
+noncomputable def demoUtility (i : Fin 2) (b : Bool) : ℝ :=
+  if i = 0 then 0 else if b then 2 else 1
+
+noncomputable def demoPref (i : Fin 2) : Preference Bool :=
+  Preference.ofUtility (demoUtility i)
+
+theorem demoFloor (b : Bool) : floorScore demoUtility b = 0 := by
+  apply le_antisymm
+  · calc
+      floorScore demoUtility b ≤ demoUtility 0 b := Finset.inf'_le _ (Finset.mem_univ _)
+      _ = 0 := by simp [demoUtility]
+  · unfold floorScore
+    apply Finset.le_inf'
+    intro i _
+    fin_cases i <;> cases b <;> norm_num [demoUtility]
+
+theorem floor_only_dominated :
+    false ∈ floorMaximizers demoUtility Set.univ ∧
+      ParetoImprovement demoPref false true ∧
+      ¬ IsParetoEfficient demoPref Set.univ false := by
+  have hmem : false ∈ floorMaximizers demoUtility Set.univ := by
+    refine ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
+    change floorScore demoUtility b ≤ floorScore demoUtility false
+    rw [demoFloor, demoFloor]
+  have himp : ParetoImprovement demoPref false true := by
+    refine ⟨(unanimousPreference_le_iff demoPref false true).mpr (fun i ↦ ?_), ⟨1, ?_⟩⟩
+    · change demoUtility i false ≤ demoUtility i true
+      fin_cases i <;> norm_num [demoUtility]
+    · change demoUtility 1 false < demoUtility 1 true
+      norm_num [demoUtility]
+  exact ⟨hmem, himp, fun he ↦ ((isParetoEfficient_iff _ _ _).mp he).2 true (Set.mem_univ _) himp⟩
+
+theorem demoTotal (b : Bool) : totalScore demoUtility b = if b then 2 else 1 := by
+  cases b <;> norm_num [totalScore, Fin.sum_univ_two, demoUtility]
+
+theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
+  have ht : true ∈ floorMaximizers demoUtility Set.univ := by
+    refine ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
+    change floorScore demoUtility b ≤ floorScore demoUtility true
+    rw [demoFloor, demoFloor]
+  ext b
+  cases b
+  · simp only [Set.mem_singleton_iff, Bool.false_eq_true]
+    intro h
+    have hbad : totalScore demoUtility true ≤ totalScore demoUtility false := h.2 true ht
+    norm_num [demoTotal] at hbad
+  · simp only [Set.mem_singleton_iff, iff_true]
+    refine ⟨ht, fun b _ ↦ ?_⟩
+    change totalScore demoUtility b ≤ totalScore demoUtility true
+    cases b <;> norm_num [demoTotal]
+
+theorem refined_efficient : IsParetoEfficient demoPref Set.univ true :=
+  floorSum_pareto (fun _ _ _ ↦ Iff.rfl) (by rw [refined_unique]; exact Set.mem_singleton true)
+
+end MathEconLibTest.Welfare.FloorSum
