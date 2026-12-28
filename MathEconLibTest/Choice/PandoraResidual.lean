@@ -95,31 +95,31 @@ theorem conditional_zero :
   cases i
   · have h₀ := hg (false, false, false) (false, true, false) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₁ := hg (false, false, true) (false, true, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₂ := hg (true, false, false) (true, true, false) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₃ := hg (true, false, true) (true, true, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     rw [average, average]
     norm_num [prizes, excess, max_def, h₀, h₁, h₂, h₃]
     ring
   · have h₀ := hg (false, false, false) (false, false, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₁ := hg (false, true, false) (false, true, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₂ := hg (true, false, false) (true, false, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     have h₃ := hg (true, true, false) (true, true, true) (by
       intro j _ hj
-      cases j <;> simp_all [prizes])
+      cases j <;> first | exact False.elim (hj rfl) | rfl)
     rw [average, average]
     norm_num [prizes, excess, max_def, h₀, h₁, h₂, h₃]
     ring
