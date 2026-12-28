@@ -78,8 +78,8 @@ theorem fair_is_uniform : fair = FinDist.uniform := by
   intro r
   rw [FinDist.uniform_pmf, hc]
   rcases all_orders r with rfl | rfl
-  · norm_num [fair, half, FinDist.mixture_pmf, FinDist.pure_pmf, r0_ne_r1, Ne.symm r0_ne_r1]
-  · norm_num [fair, half, FinDist.mixture_pmf, FinDist.pure_pmf, r0_ne_r1, Ne.symm r0_ne_r1]
+  · norm_num [fair, half, ← FinDist.pmf_eq_coe, FinDist.mixture_pmf, FinDist.pure_pmf, r0_ne_r1, Ne.symm r0_ne_r1]
+  · norm_num [fair, half, ← FinDist.pmf_eq_coe, FinDist.mixture_pmf, FinDist.pure_pmf, r0_ne_r1, Ne.symm r0_ne_r1]
 
 private theorem prior00 : prior (fun j => (r0 j).val) univ 0 = ∅ := by
   ext j
@@ -151,15 +151,19 @@ theorem duplicate_vs_independent :
   refine ⟨vd0.trans vi0.symm, vd1.trans vi1.symm, vd01, vi01, ?_, ?_⟩
   · intro i
     fin_cases i
-    · rw [share0, vd0, vd1, vd01, show vd ∅ = 0 from discoveryValue_empty μ dup 1]
+    · change fair.expect (fun r => pay vd r 0) = 1 / 4
+      rw [share0, vd0, vd1, vd01, show vd ∅ = 0 from discoveryValue_empty μ dup 1]
       norm_num
-    · rw [share1, vd0, vd1, vd01, show vd ∅ = 0 from discoveryValue_empty μ dup 1]
+    · change fair.expect (fun r => pay vd r 1) = 1 / 4
+      rw [share1, vd0, vd1, vd01, show vd ∅ = 0 from discoveryValue_empty μ dup 1]
       norm_num
   · intro i
     fin_cases i
-    · rw [share0, vi0, vi1, vi01, show vi ∅ = 0 from discoveryValue_empty μ ind 1]
+    · change fair.expect (fun r => pay vi r 0) = 3 / 8
+      rw [share0, vi0, vi1, vi01, show vi ∅ = 0 from discoveryValue_empty μ ind 1]
       norm_num
-    · rw [share1, vi0, vi1, vi01, show vi ∅ = 0 from discoveryValue_empty μ ind 1]
+    · change fair.expect (fun r => pay vi r 1) = 3 / 8
+      rw [share1, vi0, vi1, vi01, show vi ∅ = 0 from discoveryValue_empty μ ind 1]
       norm_num
 
 end MathEconLibTest.DiscoverySharing
