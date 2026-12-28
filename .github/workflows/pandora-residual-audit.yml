@@ -1,0 +1,62 @@
+name: Pandora conditional residual audit
+on:
+  push:
+    branches: [audit/pandora-conditional-residual]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 4b64bfaef47c47c43f31ca5ebbf31f98eb9d6d34
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "4b64bfaef47c47c43f31ca5ebbf31f98eb9d6d34"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Choice/PandoraResidual.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Choice/PandoraResidual.lean
+          lake build +MathEconLib.Choice.PandoraResidual +MathEconLibTest.Choice.PandoraResidual
+          lake env lean -DwarningAsError=true MathEconLib/Choice/PandoraResidual.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/PandoraResidual.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Choice.PandoraResidual
+          import MathEconLibTest.Choice.PandoraResidual
+          #print axioms MathEconLib.Pandora.excessResidual_zero_of_independent
+          #print axioms MathEconLib.Pandora.inspection_iff_on_menu
+          #print axioms MathEconLib.Pandora.reprice_residual
+          #print axioms MathEconLib.Pandora.residualLedger_sub_le
+          #print axioms MathEconLib.Pandora.regret_le_residual
+          #print axioms MathEconLib.Pandora.optimal_of_conditional_excess
+          #print axioms MathEconLib.Pandora.ResidualRegression.residual
+          #print axioms MathEconLib.Pandora.ResidualRegression.sharp
+          #print axioms MathEconLib.Pandora.ResidualRegression.dependent_zero_excess
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Pandora.excessResidual_zero_of_independent MathEconLib.Pandora.inspection_iff_on_menu MathEconLib.Pandora.reprice_residual MathEconLib.Pandora.residualLedger_sub_le MathEconLib.Pandora.regret_le_residual MathEconLib.Pandora.optimal_of_conditional_excess MathEconLib.Pandora.ResidualRegression.residual MathEconLib.Pandora.ResidualRegression.sharp MathEconLib.Pandora.ResidualRegression.dependent_zero_excess".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Choice.PandoraResidual
+          lake env leanchecker --fresh MathEconLibTest.Choice.PandoraResidual
