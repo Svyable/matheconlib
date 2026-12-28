@@ -9,6 +9,7 @@ public import MathEconLib.AssetMarket.ClaimPricing
 public import MathEconLib.Probability.FinDist.Expect
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.FieldSimp
 
 /-!
 # Finite mean-square hedging and arbitrage-free claim quotes
@@ -66,12 +67,16 @@ theorem hedgeLoss_gap_of_orthogonal (π : FinDist Ω) (y : Ω → ℝ) (θ η : 
     simp only [hedgeResidual, map_sub, Pi.sub_apply]
     ring
   unfold hedgeLoss
-  rw [heq, FinDist.expect_add, FinDist.expect_add]
+  rw [heq]
+  change π.expect ((fun ω ↦ M.hedgeResidual y θ ω ^ 2) +
+    (fun ω ↦ M.delivery (θ - η) ω ^ 2) +
+    (fun ω ↦ 2 * (M.hedgeResidual y θ ω * M.delivery (θ - η) ω))) = _
+  rw [FinDist.expect_add, FinDist.expect_add]
   have hmul : π.expect (fun ω ↦ 2 * (M.hedgeResidual y θ ω * M.delivery (θ - η) ω)) =
       2 * π.expect (fun ω ↦ M.hedgeResidual y θ ω * M.delivery (θ - η) ω) := by
-    change π.expect
-      (2 • (fun ω ↦ M.hedgeResidual y θ ω * M.delivery (θ - η) ω)) = _
-    rw [FinDist.expect_smul, smul_eq_mul]
+    simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun ω _ ↦ ?_
+    ring
   rw [hmul, h (θ - η), mul_zero, add_zero]
 
 /-- The orthogonal hedge minimizes squared-loss over every native
@@ -99,12 +104,45 @@ theorem hedgeVariance_min_of_orthogonal (π : FinDist Ω) (y : Ω → ℝ)
     (θ η cash : A → ℝ) (hc : M.delivery cash = 1)
     (h : ∀ ξ, π.expect (fun ω ↦ M.hedgeResidual y θ ω * M.delivery ξ ω) = 0) :
     M.hedgeVariance π y θ ≤ M.hedgeVariance π y η := by
-  have hm := h cash
-  simp [hc] at hm
+  have hm : π.expect (M.hedgeResidual y θ) = 0 := by
+    simpa only [hc, Pi.one_apply, mul_one] using h cash
   have he : M.hedgeVariance π y θ = M.hedgeLoss π y θ := by
     simp [hedgeVariance, hedgeLoss, hm]
   rw [he, ← M.hedgeLoss_cash_adjust π y η cash hc]
   exact M.hedgeLoss_min_of_orthogonal π y θ _ h
+
+/-- Adding any amount of a unit cash delivery leaves residual variance
+unchanged. -/
+theorem hedgeVariance_cash_shift (π : FinDist Ω) (y : Ω → ℝ)
+    (θ cash : A → ℝ) (hc : M.delivery cash = 1) (t : ℝ) :
+    M.hedgeVariance π y (θ + t • cash) = M.hedgeVariance π y θ := by
+  have he : M.hedgeResidual y (θ + t • cash) =
+      M.hedgeResidual y θ - (fun _ ↦ t) := by
+    funext ω
+    simp [hedgeResidual, map_add, map_smul, hc, sub_sub]
+  have hm : π.expect (M.hedgeResidual y θ - (fun _ ↦ t)) =
+      π.expect (M.hedgeResidual y θ) - t := by
+    change π.expect (fun ω ↦ M.hedgeResidual y θ ω - t) = _
+    rw [FinDist.expect_sub, FinDist.expect_const]
+  unfold hedgeVariance
+  rw [he, hm]
+  apply congrArg π.expect
+  funext ω
+  simp only [Pi.sub_apply]
+  ring
+
+/-- If the unit cash delivery has nonzero cost, identical residual variance
+is compatible with every hedge cost. Variance alone therefore cannot
+select a no-arbitrage claim quote. -/
+theorem exists_same_hedgeVariance_any_cost (π : FinDist Ω) (y : Ω → ℝ)
+    (θ cash : A → ℝ) (hc : M.delivery cash = 1) (hp : M.cost cash ≠ 0) (r : ℝ) :
+    ∃ η, M.hedgeVariance π y η = M.hedgeVariance π y θ ∧ M.cost η = r := by
+  let t := (r - M.cost θ) / M.cost cash
+  refine ⟨θ + t • cash, M.hedgeVariance_cash_shift π y θ cash hc t, ?_⟩
+  rw [map_add, map_smul, smul_eq_mul]
+  dsimp [t]
+  field_simp [hp]
+  ring
 
 /-- Under a fully supported physical law, zero squared residual is exact
 replication in the native market. -/
@@ -134,11 +172,13 @@ theorem noArbitrage_quote_of_zero_hedgeLoss (hM : M.NoArbitrage)
   M.noArbitrage_adjoinClaim_iff_of_delivery_eq hM
     ((M.hedgeLoss_zero_iff_delivery π hπ y θ).mp hzero) r
 
+omit [Fintype Ω] in
 /-- Hedging shifts the admissible quote set by the cost of the hedge,
 without removing the independent state-price value of its residual. -/
-theorem noArbitrage_quote_iff_residual (y : Ω → ℝ) (θ : A → ℝ) (r : ℝ) :
+theorem noArbitrage_quote_iff_residual [Finite Ω] (y : Ω → ℝ) (θ : A → ℝ) (r : ℝ) :
     (M.adjoinClaim y r).NoArbitrage ↔
       (M.adjoinClaim (M.hedgeResidual y θ) (r - M.cost θ)).NoArbitrage := by
+  let := Fintype.ofFinite Ω
   rw [M.noArbitrage_adjoinClaim_iff, M.noArbitrage_adjoinClaim_iff]
   constructor
   · rintro ⟨q, hq, hp, hr⟩

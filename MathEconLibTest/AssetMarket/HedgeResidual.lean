@@ -7,7 +7,7 @@ module
 
 public import MathEconLib.AssetMarket.HedgeResidual
 public import Mathlib.Data.Fintype.Fin
-import Mathlib.Data.Matrix.Notation
+public import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
@@ -62,15 +62,25 @@ theorem cash_delivery : market.delivery cash = 1 := by
 /-- A vector prices the original market iff it matches both bond and stock. -/
 theorem statePrice_iff (q : Fin 3 → ℝ) :
     market.IsStatePrice q ↔ q 0 + q 1 + q 2 = 1 ∧ q 1 + 2 * q 2 = 1 / 4 := by
-  rw [market.isStatePrice_iff_forall_asset]
   constructor
   · intro h
-    have h0 := h 0
-    have h1 := h 1
-    norm_num [market, Matrix.col, dotProduct, Fin.sum_univ_succ] at h0 h1
-    exact ⟨by linarith, by linarith⟩
-  · rintro ⟨h0, h1⟩ a
-    fin_cases a <;> norm_num [market, Matrix.col, dotProduct, Fin.sum_univ_succ] <;> linarith
+    have h0 : (1 : ℝ) = q 0 + q 1 + q 2 := by
+      simpa [cost_formula, dotProduct, Fin.sum_univ_succ, delivery_formula, add_assoc]
+        using h ![1, 0]
+    have h1 : (1 / 4 : ℝ) = q 1 + 2 * q 2 := by
+      have hh : (1 / 4 : ℝ) = q 1 + (1 + 1) * q 2 := by
+        simpa [cost_formula, dotProduct, Fin.sum_univ_succ, delivery_formula, mul_comm]
+          using h ![0, 1]
+      linarith only [hh]
+    exact ⟨h0.symm, h1.symm⟩
+  · rintro ⟨h0, h1⟩ θ
+    calc
+      market.cost θ = θ 0 * (q 0 + q 1 + q 2) + θ 1 * (q 1 + 2 * q 2) := by
+        rw [cost_formula, h0, h1]
+        ring
+      _ = q ⬝ᵥ market.delivery θ := by
+        norm_num [dotProduct, Fin.sum_univ_succ, delivery_formula]
+        ring
 
 private theorem claim_price (q : Fin 3 → ℝ) : q ⬝ᵥ claim = q 2 := by
   norm_num [claim, dotProduct, Fin.sum_univ_succ]
@@ -92,8 +102,12 @@ theorem admissible_quote_iff (r : ℝ) :
     refine ⟨q, ?_, (statePrice_iff q).2 ?_, ?_⟩
     · intro ω
       fin_cases ω <;> simp [q] <;> linarith
-    · constructor <;> norm_num [q] <;> linarith
-    · simp [claim_price, q]
+    · constructor
+      · norm_num [q]
+        linarith
+      · norm_num [q]
+    · rw [claim_price]
+      simp [q]
 
 /-- The original market has strictly positive state prices. -/
 theorem market_noArbitrage : market.NoArbitrage := by
@@ -141,5 +155,15 @@ theorem hedge_cost_not_admissible :
   refine ⟨hc, ?_⟩
   rw [admissible_quote_iff, hc]
   norm_num
+
+/-- Every real portfolio cost has a hedge attaining the same residual
+variance of 1/18. Fixing the residual mean selects the least-square hedge,
+but the chosen cost still fails the admissible quote test above. -/
+theorem any_cost_same_minimal_variance (r : ℝ) :
+    ∃ θ, market.cost θ = r ∧ market.hedgeVariance law claim θ = 1 / 18 := by
+  have hp : market.cost cash ≠ 0 := by norm_num [cash, cost_formula]
+  obtain ⟨θ, hv, hc⟩ := market.exists_same_hedgeVariance_any_cost law claim hedge cash
+    cash_delivery hp r
+  exact ⟨θ, hc, hv.trans variance_value⟩
 
 end MathEconLibTest.HedgeResidual
