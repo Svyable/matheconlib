@@ -53,6 +53,7 @@ open Classical in
 def neighbors (R : I → J → Prop) (B : Finset J) : Finset I :=
   univ.filter fun i ↦ ∃ j ∈ B, R i j
 
+omit [Fintype J] in
 private theorem mem_neighbors (R : I → J → Prop) (B : Finset J) (i : I) :
     i ∈ neighbors R B ↔ ∃ j ∈ B, R i j := by
   classical
@@ -141,8 +142,7 @@ open Classical in
 /-- Raw cut inequalities after adding unused-supply and unmet-demand
 vertices. This includes cuts containing only the dummy target. -/
 private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → Prop) (m : ℝ)
-    (hp : ∀ i, 0 ≤ p i) (hq : ∀ j, 0 ≤ q j)
-    (hm0 : 0 ≤ m) (hmP : m ≤ ∑ i, p i) (hmQ : m ≤ ∑ j, q j)
+    (hq : ∀ j, 0 ≤ q j) (hm0 : 0 ≤ m)
     (hcut : ∀ B : Finset J, cutDeficit p q R B ≤ (∑ j, q j) - m)
     (C : Finset (Option J)) :
     (∑ b ∈ C, addDummy q ((∑ i, p i) - m) b) ≤
@@ -244,7 +244,7 @@ theorem exists_flow_of_cuts (p : I → ℝ) (q : J → ℝ) (R : I → J → Pro
     change (∑ b ∈ C, addDummy q (P - m) b / W) ≤
       ∑ a with ∃ b ∈ C, dummyRel R a b, addDummy p (Q - m) a / W
     rw [← sum_div, ← sum_div]
-    exact div_le_div_of_nonneg_right (augmented_hall p q R m hp hq hm0 hmP hmQ hcut C) hW.le
+    exact div_le_div_of_nonneg_right (augmented_hall p q R m hq hm0 hcut C) hW.le
   obtain ⟨γ, hμ, hν, hR⟩ :=
     (FinDist.exists_supported_coupling_iff_sum_le (R := dummyRel R) (μ := μ) (ν := ν)).mpr hall
   have hr (a : Option I) : W * (∑ b : Option J, γ (a, b)) = addDummy p (Q - m) a := by

@@ -30,12 +30,20 @@ def access (i : Bool) (_ : Bool) : Prop := i = false
 theorem singleton_cuts_pass (j : Bool) :
     cutDeficit (fun _ : Bool ↦ 1) (fun _ : Bool ↦ 1) access {j} = 0 := by
   classical
-  norm_num [cutDeficit, neighbors, access, sum_filter, Fintype.sum_bool]
+  have h : neighbors access {j} = {false} := by
+    ext i
+    cases i <;> simp [neighbors, access]
+  rw [cutDeficit, h]
+  norm_num
 
 theorem joint_cut_deficit :
     cutDeficit (fun _ : Bool ↦ 1) (fun _ : Bool ↦ 1) access univ = 1 := by
   classical
-  norm_num [cutDeficit, neighbors, access, sum_filter, Fintype.sum_bool]
+  have h : neighbors access univ = {false} := by
+    ext i
+    cases i <;> simp [neighbors, access]
+  rw [cutDeficit, h, Fintype.sum_bool]
+  norm_num
 
 /-- The joint cut is an attaining, not just a sufficient, obstruction. -/
 theorem only_one_served :
@@ -43,8 +51,22 @@ theorem only_one_served :
       access f ∧ served f = t} 1 := by
   let f : Bool → Bool → ℝ := fun i j ↦ if i = false ∧ j = false then 1 else 0
   have hf : Feasible (fun _ : Bool ↦ 1) (fun _ : Bool ↦ 1) access f := by
-    norm_num [Feasible, access, f, Bool.forall_bool, Fintype.sum_bool]
-  refine ⟨⟨f, hf, by norm_num [served, f, Fintype.sum_bool]⟩, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro i j
+      cases i <;> cases j <;> norm_num [f]
+    · intro i j h
+      cases i
+      · exact False.elim (h rfl)
+      · simp [f]
+    · intro i
+      rw [Fintype.sum_bool]
+      cases i <;> norm_num [f]
+    · intro j
+      rw [Fintype.sum_bool]
+      cases j <;> norm_num [f]
+  refine ⟨⟨f, hf, ?_⟩, ?_⟩
+  · rw [served, Fintype.sum_bool, Fintype.sum_bool, Fintype.sum_bool]
+    norm_num [f]
   rintro _ ⟨g, hg, rfl⟩
   have h := served_le_cut hg univ
   rw [joint_cut_deficit] at h
