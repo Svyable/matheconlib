@@ -1,0 +1,57 @@
+name: Residual identification replay
+on:
+  push:
+    branches:
+      - research/residual-identification
+  pull_request:
+    paths:
+      - MathEconLib/Identification/Residual.lean
+      - MathEconLibTest/Identification/Residual.lean
+      - .github/workflows/residual-identification.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay residual identification and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/Identification/Residual.lean
+          client=MathEconLibTest/Identification/Residual.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.Identification.Residual
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/Identification/ResidualFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.Identification.Residual/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          lake build MathEconLibTest.Identification.Residual
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.Identification.Residual
+          lake env leanchecker -v MathEconLibTest.Identification.Residual
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['identifiedSet_coprod_eq_residual','identifiedSet_coprod_eq_quotient','isPointIdentified_coprod_iff_control_annihilator','first_coordinate_set','second_coordinate_identified','overpruned_residual_fails']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all six named endpoints audited')
+          PY
