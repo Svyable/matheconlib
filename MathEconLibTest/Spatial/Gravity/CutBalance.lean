@@ -1,7 +1,14 @@
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
 module
 
 public import MathEconLib.Spatial.Gravity.CutBalance
 public import MathEconLibTest.Spatial.Gravity.FiniteTrade
+
+/-! # Regression tests for local gravity cut balance -/
 
 @[expose] public section
 

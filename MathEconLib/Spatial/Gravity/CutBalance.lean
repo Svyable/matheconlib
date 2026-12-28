@@ -31,6 +31,33 @@ noncomputable def cutSales (μI : Measure I) (μJ : Measure J) (X : I → J → 
     (s : Finset I) (t : Finset J) : ℝ :=
   ∑ i ∈ s, ∑ j ∈ t, μI.real {i} * (μJ.real {j} * X i j)
 
+/-- Nonnegative kernels and positive prices imply that every aggregate cut sale is nonnegative. -/
+theorem TradeEquations.cutSales_nonneg (h : TradeEquations μI μJ K ϕ p P Y E X)
+    (s : Finset I) (t : Finset J) : 0 ≤ cutSales μI μJ X s t := by
+  unfold cutSales
+  apply Finset.sum_nonneg
+  intro i _
+  apply Finset.sum_nonneg
+  intro j _
+  apply mul_nonneg ENNReal.toReal_nonneg
+  apply mul_nonneg ENNReal.toReal_nonneg
+  rw [h.demand]
+  exact mul_nonneg (mul_nonneg (mul_nonneg (K.nonneg i j)
+    (Real.rpow_nonneg (h.p_pos i).le _)) (Real.rpow_nonneg (h.P_pos j).le _))
+    (h.E_pos j).le
+
+/-- Closing every kernel route in a rectangle eliminates expenditure through it. -/
+theorem TradeEquations.cutSales_eq_zero_of_closed (h : TradeEquations μI μJ K ϕ p P Y E X)
+    (s : Finset I) (t : Finset J) (hclosed : ∀ i ∈ s, ∀ j ∈ t, K i j = 0) :
+    cutSales μI μJ X s t = 0 := by
+  unfold cutSales
+  apply Finset.sum_eq_zero
+  intro i hi
+  apply Finset.sum_eq_zero
+  intro j hj
+  rw [h.demand]
+  simp [sales, hclosed i hi j hj]
+
 variable [Fintype I] [Fintype J] [DecidableEq I] [DecidableEq J]
 variable [MeasurableSingletonClass I] [MeasurableSingletonClass J]
 variable [IsFiniteMeasure μI] [IsFiniteMeasure μJ]
@@ -81,38 +108,14 @@ theorem TradeEquations.cut_balance (h : TradeEquations μI μJ K ϕ p P Y E X)
   rw [hrow, hcol]
   ring
 
-/-- Nonnegative kernels and positive prices imply that every aggregate cut sale is nonnegative. -/
-theorem TradeEquations.cutSales_nonneg (h : TradeEquations μI μJ K ϕ p P Y E X)
-    (s : Finset I) (t : Finset J) : 0 ≤ cutSales μI μJ X s t := by
-  unfold cutSales
-  apply Finset.sum_nonneg
-  intro i _
-  apply Finset.sum_nonneg
-  intro j _
-  apply mul_nonneg ENNReal.toReal_nonneg
-  apply mul_nonneg ENNReal.toReal_nonneg
-  rw [h.demand]
-  exact mul_nonneg (mul_nonneg (mul_nonneg (K.nonneg i j)
-    (Real.rpow_nonneg (h.p_pos i).le _)) (Real.rpow_nonneg (h.P_pos j).le _))
-    (h.E_pos j).le
-
-/-- Closing every kernel route in a rectangle eliminates expenditure through it. -/
-theorem TradeEquations.cutSales_eq_zero_of_closed (h : TradeEquations μI μJ K ϕ p P Y E X)
-    (s : Finset I) (t : Finset J) (hclosed : ∀ i ∈ s, ∀ j ∈ t, K i j = 0) :
-    cutSales μI μJ X s t = 0 := by
-  unfold cutSales
-  apply Finset.sum_eq_zero
-  intro i hi
-  apply Finset.sum_eq_zero
-  intro j hj
-  rw [h.demand]
-  simp [sales, hclosed i hi j hj]
-
 /-- If no routes export from the cut, its income cannot exceed its expenditure. -/
-theorem TradeEquations.income_le_expenditure_of_no_exports
+omit [Fintype I] [DecidableEq I] in
+theorem TradeEquations.income_le_expenditure_of_no_exports [Finite I]
     (h : TradeEquations μI μJ K ϕ p P Y E X) (s : Finset I) (t : Finset J)
     (hclosed : ∀ i ∈ s, ∀ j ∈ tᶜ, K i j = 0) :
     (∑ i ∈ s, μI.real {i} * Y i) ≤ ∑ j ∈ t, μJ.real {j} * E j := by
+  classical
+  letI : Fintype I := Fintype.ofFinite I
   have hbal := h.cut_balance s t
   rw [h.cutSales_eq_zero_of_closed s tᶜ hclosed] at hbal
   linarith [h.cutSales_nonneg sᶜ t]
@@ -129,10 +132,13 @@ theorem TradeEquations.component_balance (h : TradeEquations μI μJ K ϕ p P Y 
   simpa only [add_zero] using hbal
 
 /-- Export routes must collectively carry at least the local income surplus. -/
-theorem TradeEquations.exports_ge_surplus (h : TradeEquations μI μJ K ϕ p P Y E X)
+omit [Fintype I] [DecidableEq I] in
+theorem TradeEquations.exports_ge_surplus [Finite I] (h : TradeEquations μI μJ K ϕ p P Y E X)
     (s : Finset I) (t : Finset J) :
     (∑ i ∈ s, μI.real {i} * Y i) - (∑ j ∈ t, μJ.real {j} * E j) ≤
       cutSales μI μJ X s tᶜ := by
+  classical
+  letI : Fintype I := Fintype.ofFinite I
   linarith [h.cut_balance s t, h.cutSales_nonneg sᶜ t]
 
 /-- No combination of positive prices can realize a closed cut with unequal income and
