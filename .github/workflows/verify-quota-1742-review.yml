@@ -1,0 +1,54 @@
+name: Exact quota review repair
+on:
+  push:
+    branches: [verify/quota-1742-a8bd82b8]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a8bd82b8aafd0f6b90902b02cacc1231e5d5411d
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source, root-import test, and proof replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a8bd82b8aafd0f6b90902b02cacc1231e5d5411d"
+          src=MathEconLib/ComparativeStatics/Quota.lean
+          tst=MathEconLibTest/ComparativeStatics/Quota.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src" "$tst"; then exit 1; fi
+          test "$(grep -E '^(public )?import ' "$tst")" = 'public import MathEconLib'
+          git diff a304008cca2d542a5f2e172119e2ff5acb23bf1f HEAD -- "$src"
+          lake build MathEconLibTest.ComparativeStatics.Quota
+          lake env lean -DwarningAsError=true "$src"
+          lake env lean -DwarningAsError=true "$tst"
+          lake env leanchecker -v MathEconLib.ComparativeStatics.Quota
+          lake env leanchecker -v MathEconLibTest.ComparativeStatics.Quota
+          bash scripts/update-imports.sh --check
+          cat > ExactQuotaAudit.lean <<'LEAN'
+          module
+          import MathEconLib
+          open MathEconLib.ComparativeStatics
+          #print axioms Quota.supermodular_of_nested
+          #print axioms Quota.increasingDifferences_of_nested
+          #print axioms Quota.forall_supermodular_iff_nested
+          LEAN
+          lake env lean -DwarningAsError=true ExactQuotaAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          for n in ['supermodular_of_nested','increasingDifferences_of_nested','forall_supermodular_iff_nested']:
+              m=re.search(r"'[^']*\."+n+r"' depends on axioms: \[([^\]]*)\]",log)
+              assert m, n
+              assert set(x.strip() for x in m.group(1).split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'}
+          print('PASS three standard-only endpoint audits')
+          PY
