@@ -63,7 +63,9 @@ jobs:
                       (mkt.exitRound_ttcOwner j).symm.trans (congrArg mkt.exitRound hjs)
                     have hjlt : mkt.exitRound j < k := by rw [hjr, ← hi]; exact h
                     have hji : j = i := x.injective ((ih _ hjlt j rfl).trans hj)
-                    exact (lt_irrefl k) (by simpa [hji, hi] using hjlt)
+                    change mkt.exitRound i = k at hi
+                    rw [hji, hi] at hjlt
+                    exact (lt_irrefl k) hjlt
                   exact hs ▸ mkt.le_ttcAllocation hr
                 intro i hi
                 have hnot : ¬ mkt.lt i (x i) (mkt.ttcAllocation i) :=
@@ -125,32 +127,30 @@ jobs:
               have ht := h false true
               norm_num [before, uneven] at ht
             simp only [hneq, and_false, or_false]
+            have calcLoss (h8 : 8 / 5 < r) :
+                rivalLoss (fun k ↦ (before k : ℝ)) (fun k ↦ (uneven k : ℝ)) r <
+                  1 - (∑ k, (before k : ℝ)) ↔ 0 < 35 * r^2 - 148*r + 128 := by
+              have hp : 0 < 5*r-8 := by linarith
+              have hq : 0 < 7*r-8 := by linarith
+              have hdp : r*5-2*4 ≠ 0 := by linarith
+              have hdq : r*7*5-20*2 ≠ 0 := by linarith
+              have heq : (1/50 : ℝ) / (r*(7/20)-2/5) + (3/50) / (r*(1/4)-2/5) =
+                  ((52*r-64)/5) / ((7*r-8)*(5*r-8)) := by
+                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq]
+                <;> ring
+              norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
+              rw [heq, div_lt_iff₀ (mul_pos hq hp)]
+              constructor <;> intro h <;> nlinarith
             constructor
             · rintro ⟨h, hl⟩
               have hf := (h false).1
               norm_num [before, uneven] at hf
               have h8 : 8 / 5 < r := by linarith
-              refine ⟨h8, ?_⟩
-              have hp : 0 < 5*r-8 := by linarith
-              have hq : 0 < 7*r-8 := by linarith
-              norm_num [rivalLoss, before, uneven, Fintype.sum_bool] at hl
-              have hp' : 0 < r * (1/4) - 2/5 := by linarith
-              have hq' : 0 < r * (7/20) - 2/5 := by linarith
-              have hmul := (mul_lt_mul_of_pos_right hl (mul_pos hp' hq'))
-              field_simp [ne_of_gt hp', ne_of_gt hq'] at hmul
-              nlinarith
+              exact ⟨h8, (calcLoss h8).mp hl⟩
             · rintro ⟨h8, hpoly⟩
-              have hp : 0 < 5*r-8 := by linarith
-              have hq : 0 < 7*r-8 := by linarith
-              constructor
-              · intro k
-                cases k <;> norm_num [before, uneven] <;> linarith
-              · norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
-                have hp' : 0 < r * (1/4) - 2/5 := by linarith
-                have hq' : 0 < r * (7/20) - 2/5 := by linarith
-                apply lt_of_mul_lt_mul_right _ (le_of_lt (mul_pos hp' hq'))
-                field_simp [ne_of_gt hp', ne_of_gt hq']
-                nlinarith
+              refine ⟨?_, (calcLoss h8).mpr hpoly⟩
+              intro k
+              cases k <;> norm_num [before, uneven] <;> linarith
           
           #print axioms uneven_exact_threshold
           LEAN
