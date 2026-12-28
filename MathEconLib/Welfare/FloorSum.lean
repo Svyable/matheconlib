@@ -8,7 +8,7 @@ module
 public import MathEconLib.Choice.Maximizers
 public import MathEconLib.Welfare.Representation
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finset.Lattice.Fold
 
 /-!
@@ -74,25 +74,29 @@ theorem floorSum_nonempty (u : I → X → ℝ) {F : Set X}
 theorem floor_weakPareto {R : I → Preference X} {u : I → X → ℝ}
     (hu : ∀ i, (R i).IsRepresentedBy (u i)) {F : Set X} {x : X}
     (hx : x ∈ floorMaximizers u F) : IsWeaklyParetoEfficient R F x := by
-  refine ⟨hx.1, fun y hy himp ↦ ?_⟩
+  obtain ⟨hxf, hxmax⟩ := (Choice.mem_maximizers (Preference.ofUtility (floorScore u))).mp hx
+  refine ⟨hxf, fun y hy himp ↦ ?_⟩
   have h := floorScore_strict u (fun i ↦ (hu i).lt_iff_lt.mp (himp i))
-  exact (not_lt_of_ge (hx.2 y hy)) h
+  exact (not_lt_of_ge (show floorScore u y ≤ floorScore u x from hxmax y hy)) h
 
 /-- Aggregate welfare tie-breaking makes every selected outcome Pareto efficient. No
 finiteness of the feasible set is required once a two-stage maximizer exists. -/
 theorem floorSum_pareto {R : I → Preference X} {u : I → X → ℝ}
     (hu : ∀ i, (R i).IsRepresentedBy (u i)) {F : Set X} {x : X}
     (hx : x ∈ floorSumMaximizers u F) : IsParetoEfficient R F x := by
-  have hxfloor : x ∈ floorMaximizers u F := hx.1
-  refine (isParetoEfficient_iff R F x).mpr ⟨hxfloor.1, fun y hy himp ↦ ?_⟩
+  obtain ⟨hxfloor, hxmax⟩ := (Choice.mem_maximizers (Preference.ofUtility (totalScore u))).mp hx
+  obtain ⟨hxf, hfloorMax⟩ := (Choice.mem_maximizers (Preference.ofUtility (floorScore u))).mp hxfloor
+  refine (isParetoEfficient_iff R F x).mpr ⟨hxf, fun y hy himp ↦ ?_⟩
   have hweak (i) := (hu i x y).mp ((unanimousPreference_le_iff R x y).mp himp.1 i)
   obtain ⟨j, hj⟩ := himp.2
   have hstrict : u j x < u j y := (hu j).lt_iff_lt.mp hj
   have hfloor := floorScore_mono u hweak
   have hyfloor : y ∈ floorMaximizers u F :=
-    ⟨hy, fun z hz ↦ le_trans (hxfloor.2 z hz) hfloor⟩
+    (Choice.mem_maximizers (Preference.ofUtility (floorScore u))).mpr
+      ⟨hy, fun z hz ↦ show floorScore u z ≤ floorScore u y from
+        (show floorScore u z ≤ floorScore u x from hfloorMax z hz).trans hfloor⟩
   have hs : totalScore u x < totalScore u y :=
     Finset.sum_lt_sum (fun i _ ↦ hweak i) ⟨j, Finset.mem_univ _, hstrict⟩
-  exact (not_lt_of_ge (hx.2 y hyfloor)) hs
+  exact (not_lt_of_ge (show totalScore u y ≤ totalScore u x from hxmax y hyfloor)) hs
 
 end MathEconLib.Welfare

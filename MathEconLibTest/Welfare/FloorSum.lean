@@ -1,6 +1,10 @@
-import MathEconLib.Welfare.FloorSum
-import Mathlib.Tactic
-import Mathlib.Algebra.BigOperators.Fin
+module
+
+public import MathEconLib.Welfare.FloorSum
+public import Mathlib.Tactic
+public import Mathlib.Algebra.BigOperators.Fin
+
+@[expose] public section
 
 namespace MathEconLibTest.Welfare.FloorSum
 open MathEconLib MathEconLib.Welfare MathEconLib.Preferences
@@ -26,7 +30,7 @@ theorem floor_only_dominated :
       ParetoImprovement demoPref false true ∧
       ¬ IsParetoEfficient demoPref Set.univ false := by
   have hmem : false ∈ floorMaximizers demoUtility Set.univ := by
-    refine ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
+    refine (Choice.mem_maximizers (Preference.ofUtility (floorScore demoUtility))).mpr ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
     change floorScore demoUtility b ≤ floorScore demoUtility false
     rw [demoFloor, demoFloor]
   have himp : ParetoImprovement demoPref false true := by
@@ -49,13 +53,14 @@ theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
   cases b
   · constructor
     · intro h
-      have hbad : totalScore demoUtility true ≤ totalScore demoUtility false := h.2 true ht
+      have hbad : totalScore demoUtility true ≤ totalScore demoUtility false :=
+        ((Choice.mem_maximizers (Preference.ofUtility (totalScore demoUtility))).mp h).2 true ht
       norm_num [demoTotal] at hbad
     · intro h
       have hh : false = true := Set.mem_singleton_iff.mp h
       cases hh
   · simp only [Set.mem_singleton_iff, iff_true]
-    refine ⟨ht, fun b _ ↦ ?_⟩
+    refine (Choice.mem_maximizers (Preference.ofUtility (totalScore demoUtility))).mpr ⟨ht, fun b _ ↦ ?_⟩
     change totalScore demoUtility b ≤ totalScore demoUtility true
     cases b <;> norm_num [demoTotal]
 
