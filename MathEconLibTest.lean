@@ -22,6 +22,7 @@ import MathEconLibTest.Choice.MatchingConditionsImport
 import MathEconLibTest.Choice.Optimality
 import MathEconLibTest.Choice.OptimalityPublicImport
 import MathEconLibTest.Choice.Pandora
+import MathEconLibTest.Choice.PandoraResidual
 import MathEconLibTest.Choice.PublicImport
 import MathEconLibTest.Choice.SubstituteEnvelope
 import MathEconLibTest.Choice.Value
