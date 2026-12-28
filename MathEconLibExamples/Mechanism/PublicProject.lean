@@ -152,7 +152,12 @@ theorem cost_shares_fund (C : ℝ) (d : FinDist (OrderOf (Fin 2))) :
     have h := telescope (unanimityCost C) (fun i => (r i).val)
       (Fin.val_injective.comp r.injective) univ
     have hne : (∅ : Finset (Fin 2)) ≠ univ := by decide
-    simpa only [pay, unanimityCost, if_pos rfl, if_neg hne, sub_zero] using h
+    have hu : unanimityCost C univ = C := by
+      simp only [unanimityCost, ite_eq_left rfl]
+    have he : unanimityCost C ∅ = 0 := by
+      simp only [unanimityCost, ite_eq_right hne]
+    rw [hu, he, sub_zero] at h
+    exact h
   have he : (∑ i, d.expect fun r => pay (unanimityCost C) r i) =
       d.expect (fun r => ∑ i, pay (unanimityCost C) r i) := by
     simp only [FinDist.expect_eq_sum, smul_sum]

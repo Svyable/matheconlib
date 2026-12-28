@@ -135,14 +135,18 @@ theorem funding_deficit :
       have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
       have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
       have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
-      norm_num [unanimityCost, h0, h1, he, hp]
+      simp only [unanimityCost, ite_eq_right h0, ite_eq_right h1,
+        ite_eq_right he, ite_eq_left hp]
+      norm_num
     · change fair.expect (fun p => pay (unanimityCost 10) p 1) = 5
       rw [share1]
       have h0 : ({0} : Finset (Fin 2)) ≠ univ := by decide
       have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
       have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
       have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
-      norm_num [unanimityCost, h0, h1, he, hp]
+      simp only [unanimityCost, ite_eq_right h0, ite_eq_right h1,
+        ite_eq_right he, ite_eq_left hp]
+      norm_num
 
 end MathEconLibTest.PublicProject
 
