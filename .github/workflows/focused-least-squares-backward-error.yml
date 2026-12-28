@@ -1,0 +1,79 @@
+name: Focused least-squares backward-error certificate
+on:
+  push:
+    branches:
+      - research/least-squares-backward-error
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native focused Lake build
+        run: lake build MathEconLibTest.Statistics.LeastSquaresBackwardError
+      - name: Warning-fatal exact source and regression
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Statistics/LeastSquaresBackwardError.lean MathEconLibTest/Statistics/LeastSquaresBackwardError.lean; do
+            lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$src"
+          done
+      - name: Named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/BackwardErrorAudit.lean <<'LEAN'
+          module
+          import MathEconLib.Statistics.LeastSquaresBackwardError
+          import MathEconLibTest.Statistics.LeastSquaresBackwardError
+          #print axioms MathEconLib.Statistics.LinearRegression.backwardTarget
+          #print axioms MathEconLib.Statistics.LinearRegression.isLeastSquaresCoeff_perturbed_iff
+          #print axioms MathEconLib.Statistics.LinearRegression.backwardTarget_mem
+          #print axioms MathEconLib.Statistics.LinearRegression.backwardTarget_feasible
+          #print axioms MathEconLib.Statistics.LinearRegression.backward_cost_gap
+          #print axioms MathEconLib.Statistics.LinearRegression.exists_backward_budget_iff
+          #print axioms MathEconLib.Statistics.LinearRegression.backward_cost_eq_iff
+          #print axioms MathEconLib.Statistics.LinearRegression.backward_cost_eq_excess_loss
+          #print axioms MathEconLib.Statistics.LinearRegression.restrictedBackwardMap
+          #print axioms MathEconLib.Statistics.LinearRegression.exists_restricted_backward_iff
+          #print axioms MathEconLib.Statistics.LinearRegression.restrictedBackwardMinimum
+          #print axioms MathEconLib.Statistics.LinearRegression.restrictedBackwardMinimum_feasible
+          #print axioms MathEconLib.Statistics.LinearRegression.restricted_backward_cost_gap
+          #print axioms MathEconLib.Statistics.LinearRegression.exists_restricted_backward_budget_iff
+          #print axioms MathEconLib.Statistics.LinearRegression.restricted_backward_cost_eq_iff
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.meanDesign
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.outcome
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.normal_equation
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.unrestricted_budget
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.firstOnly
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.first_only_budget
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.unrestricted_certificate_value
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.restricted_certificate_value
+          #print axioms MathEconLibTest.LeastSquaresBackwardError.both_fixed_impossible
+          LEAN
+          lake env lean /tmp/BackwardErrorAudit.lean | tee /tmp/backward-error-audit.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/backward-error-audit.log').read()
+          expected = ["MathEconLib.Statistics.LinearRegression.backwardTarget","MathEconLib.Statistics.LinearRegression.isLeastSquaresCoeff_perturbed_iff","MathEconLib.Statistics.LinearRegression.backwardTarget_mem","MathEconLib.Statistics.LinearRegression.backwardTarget_feasible","MathEconLib.Statistics.LinearRegression.backward_cost_gap","MathEconLib.Statistics.LinearRegression.exists_backward_budget_iff","MathEconLib.Statistics.LinearRegression.backward_cost_eq_iff","MathEconLib.Statistics.LinearRegression.backward_cost_eq_excess_loss","MathEconLib.Statistics.LinearRegression.restrictedBackwardMap","MathEconLib.Statistics.LinearRegression.exists_restricted_backward_iff","MathEconLib.Statistics.LinearRegression.restrictedBackwardMinimum","MathEconLib.Statistics.LinearRegression.restrictedBackwardMinimum_feasible","MathEconLib.Statistics.LinearRegression.restricted_backward_cost_gap","MathEconLib.Statistics.LinearRegression.exists_restricted_backward_budget_iff","MathEconLib.Statistics.LinearRegression.restricted_backward_cost_eq_iff","MathEconLibTest.LeastSquaresBackwardError.meanDesign","MathEconLibTest.LeastSquaresBackwardError.outcome","MathEconLibTest.LeastSquaresBackwardError.normal_equation","MathEconLibTest.LeastSquaresBackwardError.unrestricted_budget","MathEconLibTest.LeastSquaresBackwardError.firstOnly","MathEconLibTest.LeastSquaresBackwardError.first_only_budget","MathEconLibTest.LeastSquaresBackwardError.unrestricted_certificate_value","MathEconLibTest.LeastSquaresBackwardError.restricted_certificate_value","MathEconLibTest.LeastSquaresBackwardError.both_fixed_impossible"]
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in expected:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m is None:
+                  assert ("'"+name+"' does not depend on any axioms") in text, name
+              else:
+                  axioms = {x.strip() for x in m[1].split(',') if x.strip()}
+                  assert axioms <= allowed, (name, axioms)
+          print(f'{len(expected)} exact named standard-only declarations')
+          PY
+      - name: Independent target module kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.Statistics.LeastSquaresBackwardError
+          lake env leanchecker --verbose MathEconLibTest.Statistics.LeastSquaresBackwardError
