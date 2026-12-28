@@ -2,6 +2,7 @@ module  -- shake: keep-all --deprecated_module: ignore
 
 public import MathEconLib.AssetMarket.Basic
 public import MathEconLib.AssetMarket.ClaimPricing
+public import MathEconLib.AssetMarket.HedgeResidual
 public import MathEconLib.AssetMarket.Pricing
 public import MathEconLib.Auction
 public import MathEconLib.Auction.Affiliation.Basic

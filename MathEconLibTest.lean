@@ -2,6 +2,7 @@ import MathEconLibTest.AllPurchase.PricingAxioms
 import MathEconLibTest.AllPurchase.WelfareAxioms
 import MathEconLibTest.AssetMarket.Basic
 import MathEconLibTest.AssetMarket.ClaimPricing
+import MathEconLibTest.AssetMarket.HedgeResidual
 import MathEconLibTest.AssetMarket.Pricing
 import MathEconLibTest.AssetMarket.PricingExamples
 import MathEconLibTest.Auction.AllPurchaseAccounting
