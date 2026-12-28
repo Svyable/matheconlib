@@ -1,0 +1,65 @@
+name: Stable matching information focused verification
+on:
+  push:
+    branches: [research/stable-matching-information]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Build focused native consumers, audit, replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Matching.Classical.Marriage.InformationStability MathEconLibTest.Matching.InformationStability
+          lake env lean -DwarningAsError=true MathEconLib/Matching/Classical/Marriage/InformationStability.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Matching/InformationStability.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibTest.Matching.InformationStability
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.pooledStable_of_support_subset
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.pooledStable_reportStable
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.reportStable_iff_cells
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.exists_reportStable_iff
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.reportStable_refines
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.conditional_positive_iff
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.pooledStable_conditional_iff
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.pooledStable_conditional
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.exists_reportStable_iff_conditional
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.exists_kernelStable_of_garbling
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.pure_kernelStable_iff
+          #print axioms MathEconLib.Matching.MarriageMarket.InformationStability.revealed_galeShapley
+          #print axioms MathEconLibTest.Matching.InformationStability.mutual_top_forces
+          #print axioms MathEconLibTest.Matching.InformationStability.topProfile_unique
+          #print axioms MathEconLibTest.Matching.InformationStability.uniform_bool_positive
+          #print axioms MathEconLibTest.Matching.InformationStability.revealedMatch_stable
+          #print axioms MathEconLibTest.Matching.InformationStability.revealedDA_exact
+          #print axioms MathEconLibTest.Matching.InformationStability.no_pooled_stable
+          #print axioms MathEconLibTest.Matching.InformationStability.pooled_report_impossible
+          #print axioms MathEconLibTest.Matching.InformationStability.zero_mass_state_ignored
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/stable-audit.log"
+          python3 - <<'PY'
+          import os,re
+          s=open(os.path.join(os.environ['RUNNER_TEMP'],'stable-audit.log')).read()
+          groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==20,s
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          PY
+          lake env leanchecker -v MathEconLib.Matching.Classical.Marriage.InformationStability
+          lake env leanchecker -v MathEconLibTest.Matching.InformationStability
