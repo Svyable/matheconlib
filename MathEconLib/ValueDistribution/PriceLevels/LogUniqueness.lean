@@ -166,8 +166,9 @@ private theorem unique_of_sum_log {R : ℝ} {w : ℝ → ℝ} (S : Finset ℝ) (
       constructor
       · ext y
         simp only [Finset.mem_insert, Finset.mem_image, Finset.mem_univ, true_and]
-        rw [Fin.exists_fin_succ, levelValue_zero, mul_one, ← huR, hset]
+        rw [Fin.exists_fin_succ, levelValue_zero, mul_one]
         simp only [hlevel]
+        rw [← huR, hset]
         simp only [Finset.mem_image, Finset.mem_univ, true_and]
         exact or_congr_left eq_comm
       · intro i
