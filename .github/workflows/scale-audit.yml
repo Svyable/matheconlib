@@ -1,0 +1,31 @@
+name: Coasean ceiling replay
+on:
+  push:
+    branches: [audit/scale-402a655cf]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 402a655cf6cc0278c13f278c8d8cf04aa1b02fe6
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "402a655cf6cc0278c13f278c8d8cf04aa1b02fe6"
+          test "$(git rev-parse HEAD^{tree})" = "d655897094216c03facc8a61761f44b780377540"
+          lake build MathEconLibExamples.Choice.CoaseanCeiling
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/CoaseanCeiling.lean
+          
+          echo 'import MathEconLibExamples.Choice.CoaseanCeiling' >/tmp/Test.lean
+          for decl in MathEconLibExamples.CoaseanCeiling.beats MathEconLibExamples.CoaseanCeiling.increasing MathEconLibExamples.CoaseanCeiling.subcritical MathEconLibExamples.CoaseanCeiling.no_ceiling_iff MathEconLibExamples.CoaseanCeiling.capped MathEconLibExamples.CoaseanCeiling.critical_bound MathEconLibExamples.CoaseanCeiling.machine_threshold MathEconLibExamples.CoaseanCeiling.staffing MathEconLibExamples.CoaseanCeiling.unconstrained_iff; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean | tee /tmp/axioms
+          lake env leanchecker -v MathEconLibExamples.Choice.CoaseanCeiling
+          
