@@ -1,6 +1,7 @@
 import MathEconLibTest.AllPurchase.PricingAxioms
 import MathEconLibTest.AllPurchase.WelfareAxioms
 import MathEconLibTest.AssetPricing.EndogenousStatePrices
+import MathEconLibTest.AssetPricing.PricingFactorVariance
 import MathEconLibTest.Auction.AllPurchaseAccounting
 import MathEconLibTest.Auction.AtomlessTypes
 import MathEconLibTest.Auction.CorrelatedValues
