@@ -1,0 +1,49 @@
+name: Selective reporting kernel audit
+on:
+  pull_request:
+    paths:
+      - 'research/selective-report/**'
+      - '.github/workflows/selective-report.yml'
+  push:
+    branches: ['research/selective-report-commitment']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install Lean 4.36.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Check the exact research declarations
+        working-directory: research/selective-report
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          lean -DwarningAsError=true -o SelectiveReport.olean SelectiveReport.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("SelectiveReport.lean").read_text()
+          assert not re.search(r"\b(sorry|admit|native_decide)\b", source)
+          log = Path("audit.log").read_text()
+          for name in ("selective_saddle", "signed_table_saddle", "own_upper", "randomized_upper",
+                       "no_dominated_gain", "commitment_gap", "purchase_reversal",
+                       "strict_commitment", "reversal_fixture", "commitment_fixture"):
+              m = re.search(r"'SelectiveReport\." + name + r"' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", log)
+              assert m, name
+              assert set(filter(None, (m[1] or "").split(", "))) <= {"propext", "Classical.choice", "Quot.sound"}, m[0]
+          PY
+          LEAN_PATH=. leanchecker SelectiveReport
