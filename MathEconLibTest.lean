@@ -185,6 +185,7 @@ import MathEconLibTest.RevealedPreference.WGARPCompatibility
 import MathEconLibTest.SingleParameter.BeckerCrime
 import MathEconLibTest.SingleParameter.Compatibility
 import MathEconLibTest.Spatial.Gravity.Compatibility
+import MathEconLibTest.Spatial.Gravity.CutBalance
 import MathEconLibTest.Spatial.Gravity.FiniteTrade
 import MathEconLibTest.ValueDistribution.Compatibility
 import MathEconLibTest.ValueDistribution.Examples

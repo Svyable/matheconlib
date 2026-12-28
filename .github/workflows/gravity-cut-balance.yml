@@ -1,0 +1,54 @@
+name: Gravity cut balance focused verification
+on:
+  push:
+    branches: [research/gravity-cut-balance]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Build focused native consumers, audit, replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Spatial.Gravity.CutBalance MathEconLibTest.Spatial.Gravity.CutBalance
+          lake env lean -DwarningAsError=true MathEconLib/Spatial/Gravity/CutBalance.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Spatial/Gravity/CutBalance.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibTest.Spatial.Gravity.CutBalance
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.cut_balance
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.cutSales_nonneg
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.cutSales_eq_zero_of_closed
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.income_le_expenditure_of_no_exports
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.component_balance
+          #print axioms MathEconLib.Spatial.Gravity.TradeEquations.exports_ge_surplus
+          #print axioms MathEconLib.Spatial.Gravity.no_tradeEquations_of_component_imbalance
+          #print axioms MathEconLibTest.Spatial.Gravity.CutBalance.globally_balanced_autarky_impossible
+          #print axioms MathEconLibTest.Spatial.Gravity.CutBalance.two_city_cut_ledger
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/cut-audit.log"
+          python3 - <<'PY'
+          import os,re
+          s=open(os.path.join(os.environ['RUNNER_TEMP'],'cut-audit.log')).read()
+          groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==9,s
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          PY
+          lake env leanchecker -v MathEconLib.Spatial.Gravity.CutBalance
+          lake env leanchecker -v MathEconLibTest.Spatial.Gravity.CutBalance

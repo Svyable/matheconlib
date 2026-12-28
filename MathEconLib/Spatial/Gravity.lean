@@ -5,6 +5,7 @@ Authors: Feng Lin
 -/
 module
 
+public import MathEconLib.Spatial.Gravity.CutBalance
 public import MathEconLib.Spatial.Gravity.FiniteSums
 public import MathEconLib.Spatial.Gravity.TradeEquations
 

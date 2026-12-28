@@ -258,6 +258,7 @@ public import MathEconLib.SingleParameter.Payment
 public import MathEconLib.SingleParameter.PostedPrice
 public import MathEconLib.SingleParameter.Revelation
 public import MathEconLib.Spatial.Gravity
+public import MathEconLib.Spatial.Gravity.CutBalance
 public import MathEconLib.Spatial.Gravity.FiniteSums
 public import MathEconLib.Spatial.Gravity.TradeEquations
 public import MathEconLib.Statistics.OrderStatistics
