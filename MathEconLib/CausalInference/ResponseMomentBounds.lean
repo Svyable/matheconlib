@@ -92,8 +92,9 @@ theorem exists_sharp_moment_upper (m : J → I → ℝ) (b : J → ℝ) (c : I �
     lawOfBalanced_moments m b x hx, ?_, ?_, ?_⟩
   · intro i
     have hi := hq.2 i
-    simpa [rows, Matrix.mulVec, Matrix.transpose_apply, dotProduct, Fintype.sum_sum_type,
-      mul_comm] using hi
+    change c i ≤ (∑ r : Fin 0, (0 : ℝ) * p r) +
+      ∑ k : Unit ⊕ J, rows m k i * q k at hi
+    simpa [rows, Fintype.sum_sum_type, mul_comm] using hi
   · rw [← dot_expect]
     change dotProduct c x = _
     simpa [rhs, dotProduct, Fintype.sum_sum_type, mul_comm] using he
