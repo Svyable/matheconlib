@@ -42,7 +42,7 @@ variable {I E : Type*} [Fintype I] [MetricSpace E]
 /-- Squared-distance segmentation has nonnegative loss, even with no observed rows. -/
 theorem segmentation_loss_nonneg {k : ℕ} (x : I → E) (c : Fin k → E) (g : I → Fin k) :
     0 ≤ ∑ i, dist (x i) (c (g i)) ^ 2 :=
-  Finset.sum_nonneg fun i _ ↦ sq_nonneg _
+  Finset.sum_nonneg fun _i _ ↦ sq_nonneg _
 
 /-- Zero loss means that every observed point is exactly represented. -/
 theorem segmentation_loss_eq_zero_iff {k : ℕ} (x : I → E)
@@ -97,10 +97,10 @@ theorem exists_segmentation_zero_iff [DecidableEq E] [Nonempty E] (x : I → E) 
     have he : Classical.choose hi = a i := e.injective (Classical.choose_spec hi)
     change x i = c (e (a i))
     unfold c
-    rw [dite_eq_left hi, he] <;> rfl
+    rw [dite_eq_left hi, he]
 
-/-- Too few labels force a collision among distinct observed values. -/
 omit [MetricSpace E] in
+/-- Too few labels force a collision among distinct observed values. -/
 theorem exists_distinct_same_label [DecidableEq E] {k : ℕ} (x : I → E)
     (g : I → Fin k) (h : k < (Finset.univ.image x).card) :
     ∃ i j, x i ≠ x j ∧ g i = g j := by
