@@ -1,0 +1,73 @@
+name: Endogenous CAPM state prices exact proof
+on:
+  push:
+    branches: ['ci/capm-state-prices-320']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 2fd485b638d4b263b5ada546d031cb1b9cc19b23
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "2fd485b638d4b263b5ada546d031cb1b9cc19b23"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLibExamples.AssetPricing.EndogenousStatePrices
+          lake env lean -DwarningAsError=true MathEconLibExamples/AssetPricing/EndogenousStatePrices.lean
+          lake build MathEconLibTest.AssetPricing.EndogenousStatePrices
+          lake env lean -DwarningAsError=true MathEconLibTest/AssetPricing/EndogenousStatePrices.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLibExamples/AssetPricing/EndogenousStatePrices.lean MathEconLibTest/AssetPricing/EndogenousStatePrices.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLibExamples.PortfolioAllocation
+          #print axioms equilibriumPrice
+          #print axioms financed
+          #print axioms affineDensity
+          #print axioms equilibriumPrice_const
+          #print axioms financed_price_zero
+          #print axioms equilibriumPrice_expect_density
+          #print axioms affineDensity_mean
+          #print axioms price_from_clearing
+          #print axioms affineDensity_nonneg_iff
+          #print axioms affineDensity_pos_iff
+          #print axioms equilibriumPrice_nonneg_of_support
+          #print axioms equilibriumPrice_singleton
+          #print axioms equilibriumPrice_nonneg_iff
+          #print axioms endogenous_clearing
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==14,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLibExamples.AssetPricing.EndogenousStatePrices
+          lake env leanchecker --verbose MathEconLibTest.AssetPricing.EndogenousStatePrices
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
