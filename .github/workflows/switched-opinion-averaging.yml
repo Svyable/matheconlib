@@ -1,0 +1,98 @@
+name: Switched opinion averaging focused replay
+on:
+  push:
+    branches: [research/switched-opinion-averaging]
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/SwitchedOpinion.lean
+      - MathEconLibTest/Probability/FinDistSwitchedOpinion.lean
+      - .github/workflows/switched-opinion-averaging.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused source and public import replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake exe cache get
+          lake build MathEconLib.Probability.FinDist.SwitchedOpinion MathEconLibTest.Probability.FinDistSwitchedOpinion
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/SwitchedOpinion.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistSwitchedOpinion.lean
+          ! grep -nE '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/SwitchedOpinion.lean MathEconLibTest/Probability/FinDistSwitchedOpinion.lean
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.SwitchedOpinion
+          lake env leanchecker --verbose MathEconLibTest.Probability.FinDistSwitchedOpinion
+          cat > AuditSelection.lean <<'LEAN'
+          module
+          import MathEconLibTest.Probability.FinDistSwitchedOpinion
+          open MathEconLib.Probability
+          #print axioms FinDist.expect_opinionTrace
+          #print axioms FinDist.opinionTrace_add
+          #print axioms FinDist.opinionTrace_loss
+          #print axioms FinDist.opinionTrace_block_contraction
+          #print axioms MathEconLibTest.SwitchedOpinion.stationary_rows
+          #print axioms MathEconLibTest.SwitchedOpinion.diagonal_rows
+          #print axioms MathEconLibTest.SwitchedOpinion.vector_mean
+          #print axioms MathEconLibTest.SwitchedOpinion.aggregate_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.zero_instantaneous_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.portable_bound
+          #print axioms MathEconLibTest.SwitchedOpinion.sharp_bound
+          #print axioms MathEconLibTest.SwitchedOpinion.sharp_attained
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_stationary
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_gap
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_zero_self
+          #print axioms MathEconLibTest.SwitchedOpinion.noDiagonal_failure
+          LEAN
+          lake env lean -DwarningAsError=true AuditSelection.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open('audit.log').read())
+          assert len(rows)==16,rows
+          for name,ax in rows:
+              assert set(filter(None,map(str.strip,ax.split(',')))) <= {'propext','Classical.choice','Quot.sound'}, (name,ax)
+          print("16 named standard-only audits")
+          PY
+          python3 - <<'PY'
+          from random import Random
+          rng=Random(987123)
+          def sq(x): return sum(y*y for y in x)
+          def apply(p,x): return [sum(w*y for w,y in zip(row,x)) for row in p]
+          def require(ok,why):
+              if not ok: raise AssertionError(why)
+          nonsymmetric=0
+          for _ in range(10000):
+              n=rng.randrange(3,8); m=rng.randrange(2,10); D=4
+              P=[]
+              for t in range(m):
+                  p=[[int(i==j) for j in range(n)] for i in range(n)]
+                  for k in range(3):
+                      perm=rng.sample(range(n),n)
+                      for i,j in enumerate(perm): p[i][j]+=1
+                  P.append(p)
+              if any(p[i][j]!=p[j][i] for p in P for i in range(n) for j in range(n)):
+                  nonsymmetric+=1
+              x=[rng.randrange(-9,10) for i in range(n-1)];x.append(-sum(x))
+              y=x[:]; frozen=0
+              for p in P:
+                  frozen+=D*D*sq(x)-sq(apply(p,x))
+                  z=apply(p,y)
+                  require(sum(z)==0,"stationary mean")
+                  loss=D*D*sq(y)-sq(z)
+                  require(loss>=0,"loss")
+                  require(sq([D*a-b for a,b in zip(y,z)])<=4*loss,"diagonal movement")
+                  y=z
+              require(frozen*D**(2*m-2)<=(2+4*m*(m-1))*(D**(2*m)*sq(x)-sq(y)),"block")
+          print("PASS 10000 exact switched row controls; nonsymmetric:",nonsymmetric)
+          PY

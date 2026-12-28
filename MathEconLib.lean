@@ -218,6 +218,7 @@ public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.OverlapCertificate
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
+public import MathEconLib.Probability.FinDist.SwitchedOpinion
 public import MathEconLib.Probability.ScoreRegretTotalVariation
 public import MathEconLib.Probability.TiltIdentity
 public import MathEconLib.RevealedPreference

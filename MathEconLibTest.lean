@@ -137,6 +137,7 @@ import MathEconLibTest.Probability.FinDistConditionalMeasure
 import MathEconLibTest.Probability.FinDistMixtureComposition
 import MathEconLibTest.Probability.FinDistPMFCompatibility
 import MathEconLibTest.Probability.FinDistStochasticDominance
+import MathEconLibTest.Probability.FinDistSwitchedOpinion
 import MathEconLibTest.Probability.FiniteMixturePublicImport
 import MathEconLibTest.Probability.OverlapCertificate
 import MathEconLibTest.Probability.OverlapCertificateAxioms
