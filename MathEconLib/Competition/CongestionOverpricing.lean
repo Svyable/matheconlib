@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Competition.CongestionPricing
+import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -56,7 +57,9 @@ theorem full_price_load_unique (ha : ∀ e, 0 ≤ a e)
   have hze := (sum_eq_zero_iff_of_nonneg fun i _ ↦ hnon i).mp hz e (mem_univ e)
   rcases mul_eq_zero.mp hze with hzero | hzero
   · exact (he.ne' hzero).elim
-  · have hz' : y e - x e = 0 := pow_eq_zero hzero
+  · have hz' : y e - x e = 0 := by
+      rw [pow_two] at hzero
+      exact (mul_eq_zero.mp hzero).elim id id
     linarith
 
 /-- The optimal uniform overpricing coefficient for a scalar fraction. -/
@@ -71,8 +74,10 @@ theorem overpriceFactor_mono {s t : ℝ} (hs : 1 ≤ s) (hst : s ≤ t) :
   have hs' : 0 < s := by linarith
   have ht' : 0 < t := hs'.trans_le hst
   have hst' : 0 ≤ (t - s) * (s * t - 1) := by
-    have h : 1 ≤ s * t := by nlinarith [mul_nonneg (sub_nonneg.mpr hs)
-      (sub_nonneg.mpr (hs.trans hst))]
+    have h : 1 ≤ s * t := calc
+      1 ≤ t := hs.trans hst
+      _ = 1 * t := by ring
+      _ ≤ s * t := mul_le_mul_of_nonneg_right hs ht'.le
     exact mul_nonneg (sub_nonneg.mpr hst) (sub_nonneg.mpr h)
   unfold overpriceFactor
   rw [div_le_div_iff₀ (by positivity) (by positivity)]
@@ -92,7 +97,7 @@ theorem overprice_gap_eq (θ : E → ℝ) (hθ : ∀ e, 0 < θ e) :
   intro e _
   unfold overpriceFactor
   field_simp [(hθ e).ne']
-  <;> ring
+  ring
 
 /-- Uniformly excessive prices, possibly heterogeneous across resources, satisfy
 the sharp bound with additive comparison error outside the coefficient. -/
@@ -140,17 +145,18 @@ theorem overprice_two_queue_sharp (t : ℝ) (ht : 1 ≤ t) :
   · intro i
     cases i
     · simpa [x] using sub_nonneg.mpr hm
-    · simp [x]; positivity
+    · change 0 ≤ (1 + t) / (2 * t)
+      positivity
   · simp [x]
   · simp [cost, y, a, b]
   · simp [cost, x, y, a, b, overpriceFactor]
-    field_simp [ht'.ne'] <;> ring
+    field_simp [ht'.ne']; ring
   · intro z hzn hz
     simp at hz
     have he : z false = 1 - z true := by linarith
     constructor
     · simp [q, quote, x, a, b, overpriceFactor, he]
-      field_simp [ht'.ne'] <;> ring
+      field_simp [ht'.ne']; ring
     · simp [cost, a, b, y, he]
       have hr := one_le_overpriceFactor ht'
       have hz' : z true ≤ 1 := by linarith [hzn false]
