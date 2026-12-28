@@ -76,6 +76,7 @@ theorem push_liftPartial {p : ℝ} {w : β → ℝ} (hw : w ∈ (d.map φ).parti
       rw [(Finset.mem_filter.mp ha).2]
     _ = (d.map φ).pmf b * (w b / (d.map φ).pmf b) := by
       rw [← Finset.sum_mul, FinDist.pmf_eq_coe, map_apply]
+      simp only [FinDist.pmf_eq_coe]
     _ = w b := by
       by_cases hz : (d.map φ).pmf b = 0
       · have hwz : w b = 0 := le_antisymm (hd b |>.trans_eq hz) (h0 b)
@@ -172,9 +173,9 @@ theorem abs_sub_topMass_le {p : ℝ} (hp : p ∈ Set.Icc (0 : ℝ) 1) :
   rw [d.image_partialWeights f hp] at hf
   rw [d.image_partialWeights g hp] at hg
   have h₁ := (partial_payoff_le d f g hu).trans
-    (add_le_add_right hg.2 _)
+    (add_le_add hg.2 le_rfl)
   have h₂ := (partial_payoff_le d g f hw).trans
-    (add_le_add_right hf.2 _)
+    (add_le_add hf.2 le_rfl)
   rw [eu] at h₁
   rw [ew] at h₂
   have hswap : d.expect (fun a => |g a - f a|) = d.expect (fun a => |f a - g a|) :=
