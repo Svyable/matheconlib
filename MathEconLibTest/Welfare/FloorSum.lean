@@ -30,7 +30,8 @@ theorem floor_only_dominated :
       ParetoImprovement demoPref false true ∧
       ¬ IsParetoEfficient demoPref Set.univ false := by
   have hmem : false ∈ floorMaximizers demoUtility Set.univ := by
-    refine (Choice.mem_maximizers (Preference.ofUtility (floorScore demoUtility))).mpr ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
+    refine (Choice.mem_maximizers (Preference.ofUtility (floorScore demoUtility))).mpr
+      ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
     change floorScore demoUtility b ≤ floorScore demoUtility false
     rw [demoFloor, demoFloor]
   have himp : ParetoImprovement demoPref false true := by
@@ -46,7 +47,8 @@ theorem demoTotal (b : Bool) : totalScore demoUtility b = if b then 2 else 1 := 
 
 theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
   have ht : true ∈ floorMaximizers demoUtility Set.univ := by
-    refine ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
+    refine (Choice.mem_maximizers (Preference.ofUtility (floorScore demoUtility))).mpr
+      ⟨Set.mem_univ _, fun b _ ↦ ?_⟩
     change floorScore demoUtility b ≤ floorScore demoUtility true
     rw [demoFloor, demoFloor]
   ext b
@@ -60,11 +62,12 @@ theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
       have hh : false = true := Set.mem_singleton_iff.mp h
       cases hh
   · simp only [Set.mem_singleton_iff, iff_true]
-    refine (Choice.mem_maximizers (Preference.ofUtility (totalScore demoUtility))).mpr ⟨ht, fun b _ ↦ ?_⟩
+    refine (Choice.mem_maximizers (Preference.ofUtility (totalScore demoUtility))).mpr
+      ⟨ht, fun b _ ↦ ?_⟩
     change totalScore demoUtility b ≤ totalScore demoUtility true
     cases b <;> norm_num [demoTotal]
 
 theorem refined_efficient : IsParetoEfficient demoPref Set.univ true :=
-  floorSum_pareto (fun _ _ _ ↦ Iff.rfl) (by rw [refined_unique]; exact Set.mem_singleton true)
+  floorSum_pareto (u := demoUtility) (fun _ _ _ ↦ Iff.rfl) (by rw [refined_unique]; exact Set.mem_singleton true)
 
 end MathEconLibTest.Welfare.FloorSum
