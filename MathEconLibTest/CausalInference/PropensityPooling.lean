@@ -63,7 +63,6 @@ theorem pooled_reversal : armContrast law propensity response = -4 := by
 
 /-- Standardization on the original covariate removes the Simpson reversal. -/
 theorem standardization_restores :
-    let _ := Fintype.ofFinite (Fin 2)
     (∑ j, law.probEvent {i | id i = j} *
       armContrast (law.conditionalOnOrSelf {i | id i = j}) (propensity ∘ id) response) = 1 := by
   have h0 : ∀ j, 0 < (propensity j : ℝ) := by

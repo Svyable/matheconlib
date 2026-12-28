@@ -1,0 +1,25 @@
+import MathEconLibTest.CausalInference.PropensityPooling
+#print axioms MathEconLib.CausalInference.PotentialResponse.propensityAssignment
+#print axioms MathEconLib.CausalInference.PotentialResponse.expect_propensityAssignment
+#print axioms MathEconLib.CausalInference.PotentialResponse.observedOutcome
+#print axioms MathEconLib.CausalInference.PotentialResponse.observedArmMean
+#print axioms MathEconLib.CausalInference.PotentialResponse.treated_mass
+#print axioms MathEconLib.CausalInference.PotentialResponse.control_mass
+#print axioms MathEconLib.CausalInference.PotentialResponse.treated_weighted_mean
+#print axioms MathEconLib.CausalInference.PotentialResponse.control_weighted_mean
+#print axioms MathEconLib.CausalInference.PotentialResponse.armContrast
+#print axioms MathEconLib.CausalInference.PotentialResponse.contrast_bias
+#print axioms MathEconLib.CausalInference.PotentialResponse.contrast_eq_of_constant_propensity
+#print axioms MathEconLib.CausalInference.PotentialResponse.weighted_cell_means
+#print axioms MathEconLib.CausalInference.PotentialResponse.standardized_contrast
+#print axioms MathEconLib.CausalInference.PotentialResponse.pooling_preserves_iff
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.law
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.propensity
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.response
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.true_effect
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.mean_propensity
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.treated_mean
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.control_mean
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.pooled_reversal
+#print axioms MathEconLibTest.CausalInference.PropensityPooling.standardization_restores
+

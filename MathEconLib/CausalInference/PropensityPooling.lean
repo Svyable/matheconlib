@@ -171,13 +171,10 @@ theorem contrast_eq_of_constant_propensity (d : FinDist I) (e : I → unitInterv
 
 /-- Standardization from finite report cells: the population-weighted cell means
 recover the population expectation, including zero-mass cells. -/
-theorem weighted_cell_means [DecidableEq G] [Finite G] (d : FinDist I) (g : I → G)
+theorem weighted_cell_means [DecidableEq G] [Fintype G] (d : FinDist I) (g : I → G)
     (f : I → ℝ) :
-    let _ := Fintype.ofFinite G
     (∑ j, d.probEvent {i | g i = j} *
         (d.conditionalOnOrSelf {i | g i = j}).expect f) = d.expect f := by
-  let _ := Fintype.ofFinite G
-  dsimp only
   simp_rw [← smul_eq_mul, FinDist.probEvent_smul_expect_conditionalOnOrSelf]
   simp only [FinDist.expect, smul_eq_mul, Set.mem_ofPred_eq]
   rw [Finset.sum_comm]
@@ -188,15 +185,12 @@ theorem weighted_cell_means [DecidableEq G] [Finite G] (d : FinDist I) (g : I �
 /-- With strictly interior propensity determined by the fine report, standardizing
 observed cell contrasts recovers the population average treatment effect. Empty
 cells are ignored exactly; the fallback means never receive positive weight. -/
-theorem standardized_contrast [DecidableEq G] [Finite G] (d : FinDist I) (g : I → G)
+theorem standardized_contrast [DecidableEq G] [Fintype G] (d : FinDist I) (g : I → G)
     (p : G → unitInterval) (Y : PotentialResponse Bool I ℝ)
     (hp0 : ∀ j, 0 < (p j : ℝ)) (hp1 : ∀ j, (p j : ℝ) < 1) :
-    let _ := Fintype.ofFinite G
     (∑ j, d.probEvent {i | g i = j} *
       armContrast (d.conditionalOnOrSelf {i | g i = j}) (p ∘ g) Y) =
       d.expect (fun i ↦ Y true i - Y false i) := by
-  let _ := Fintype.ofFinite G
-  dsimp only
   rw [← weighted_cell_means d g (fun i ↦ Y true i - Y false i)]
   apply Finset.sum_congr rfl
   intro j _
@@ -216,12 +210,11 @@ theorem standardized_contrast [DecidableEq G] [Finite G] (d : FinDist I) (g : I 
 /-- Full pooling preserves the standardized contrast precisely when the two
 covariance bias terms cancel. The weighting law is the population law, not the
 two distinct observed treatment-arm laws. -/
-theorem pooling_preserves_iff [DecidableEq G] [Finite G] (d : FinDist I) (g : I → G)
+theorem pooling_preserves_iff [DecidableEq G] [Fintype G] (d : FinDist I) (g : I → G)
     (p : G → unitInterval) (Y : PotentialResponse Bool I ℝ)
     (hp0 : ∀ j, 0 < (p j : ℝ)) (hp1 : ∀ j, (p j : ℝ) < 1)
     (h0 : 0 < d.expect (fun i ↦ (p (g i) : ℝ)))
     (h1 : d.expect (fun i ↦ (p (g i) : ℝ)) < 1) :
-    let _ := Fintype.ofFinite G
     let q := d.expect (fun i ↦ (p (g i) : ℝ))
     armContrast d (p ∘ g) Y =
       ∑ j, d.probEvent {i | g i = j} *
@@ -231,6 +224,7 @@ theorem pooling_preserves_iff [DecidableEq G] [Finite G] (d : FinDist I) (g : I 
   have h := standardized_contrast d g p Y hp0 hp1
   have hb := contrast_bias d (p ∘ g) Y h0 h1
   dsimp only at h hb ⊢
+  simp only [Function.comp_apply] at hb
   rw [h, ← hb, sub_eq_zero]
 
 end MathEconLib.CausalInference.PotentialResponse
