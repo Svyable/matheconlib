@@ -1,0 +1,74 @@
+name: Focused lossy earmarked finance
+on:
+  push:
+    branches:
+      - research/lossy-earmarked-finance
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact donor and toolchain identities
+        run: |
+          set -euo pipefail
+          test "$(git hash-object MathEconLibExamples/Choice/DevelopmentFinance.lean)" = bde191c55d5a0cd900a95b91f6b3f48f10371b9f
+          test "$(git hash-object MathEconLib/Competition/BilateralBargaining.lean)" = 163f272541ca36999fcd202f4e481629947acf5a
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+      - name: Native focused Lake build
+        run: lake build MathEconLibTest.Choice.EarmarkedFinance
+      - name: Warning-fatal exact source and regression
+        run: |
+          set -euo pipefail
+          for src in MathEconLibExamples/Choice/EarmarkedFinance.lean MathEconLibTest/Choice/EarmarkedFinance.lean; do
+            lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$src"
+          done
+      - name: Named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/EarmarkedAudit.lean <<'LEAN'
+          module
+          import MathEconLibExamples.Choice.EarmarkedFinance
+          import MathEconLibTest.Choice.EarmarkedFinance
+          #print axioms MathEconLib.Examples.EarmarkedFinance.Earmarked
+          #print axioms MathEconLib.Examples.EarmarkedFinance.earmarked_iff
+          #print axioms MathEconLib.Examples.EarmarkedFinance.residual_iff
+          #print axioms MathEconLib.Examples.EarmarkedFinance.topup_iff
+          #print axioms MathEconLib.Examples.EarmarkedFinance.least_topup
+          #print axioms MathEconLib.Examples.EarmarkedFinance.pooled_of_earmarked
+          #print axioms MathEconLib.Examples.EarmarkedFinance.frictionless_pooling
+          #print axioms MathEconLib.Competition.BilateralBargaining.implementable_iff
+          #print axioms MathEconLib.Competition.BilateralBargaining.gross_gain_nonneg
+          #print axioms MathEconLib.Competition.BilateralBargaining.frictionless_iff
+          #print axioms MathEconLib.Examples.DevelopmentFinance.sponsor_iff
+          #print axioms MathEconLib.Examples.DevelopmentFinance.joint_iff
+          LEAN
+          lake env lean /tmp/EarmarkedAudit.lean | tee /tmp/earmarked-audit.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/earmarked-audit.log').read()
+          expected = ["MathEconLib.Examples.EarmarkedFinance.Earmarked","MathEconLib.Examples.EarmarkedFinance.earmarked_iff","MathEconLib.Examples.EarmarkedFinance.residual_iff","MathEconLib.Examples.EarmarkedFinance.topup_iff","MathEconLib.Examples.EarmarkedFinance.least_topup","MathEconLib.Examples.EarmarkedFinance.pooled_of_earmarked","MathEconLib.Examples.EarmarkedFinance.frictionless_pooling","MathEconLib.Competition.BilateralBargaining.implementable_iff","MathEconLib.Competition.BilateralBargaining.gross_gain_nonneg","MathEconLib.Competition.BilateralBargaining.frictionless_iff","MathEconLib.Examples.DevelopmentFinance.sponsor_iff","MathEconLib.Examples.DevelopmentFinance.joint_iff"]
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in expected:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m is None:
+                  assert ("'"+name+"' does not depend on any axioms") in text, name
+              else:
+                  axioms = {x.strip() for x in m[1].split(',') if x.strip()}
+                  assert axioms <= allowed, (name, axioms)
+          print(f'{len(expected)} exact named standard-only declarations')
+          PY
+      - name: Independent fresh source and regression kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Choice.EarmarkedFinance
+          lake env leanchecker --fresh --verbose MathEconLibTest.Choice.EarmarkedFinance
