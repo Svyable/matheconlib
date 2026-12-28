@@ -57,11 +57,11 @@ jobs:
             have h10 := hs 1 0
             have hclear := hc 0
             norm_num [Fin.sum_univ_two, Real.rpow_neg_one] at h00 h10 hclear
-            change x * a = x * (4/7) * x⁻¹ / (x⁻¹ + (3*y)⁻¹) at h00
-            change x * b = y * (3/7) * (2*x)⁻¹ / ((2*x)⁻¹ + y⁻¹) at h10
+            change x * a = x * (4/7) * x⁻¹ / (x⁻¹ + y⁻¹ * (1/3)) at h00
+            change x * b = y * (3/7) * x⁻¹ * (1/2) / (x⁻¹ * (1/2) + y⁻¹) at h10
             change a+b = 4/7 at hclear
-            have hd0 : x⁻¹ + (3*y)⁻¹ ≠ 0 := by positivity
-            have hd1 : (2*x)⁻¹ + y⁻¹ ≠ 0 := by positivity
+            have hd0 : x⁻¹ + y⁻¹ * (1/3) ≠ 0 := by positivity
+            have hd1 : x⁻¹ * (1/2) + y⁻¹ ≠ 0 := by positivity
             have hA := (eq_div_iff hd0).mp h00
             have hB := (eq_div_iff hd1).mp h10
             field_simp [hx.ne',hy.ne'] at hA hB
