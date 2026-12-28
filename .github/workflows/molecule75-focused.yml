@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/BinaryCoupling.lean')" = "0cbfb52bcf3e9e4d4fd2d1d74881bf9c8e16b840"
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/BinaryCoupling.lean')" = "429049645b45735ca5bd375eefb564414f123a82"
           test "$(git hash-object --no-filters 'MathEconLibTest/AssetMarket/BinaryCoupling.lean')" = "ad29e76c07856e8185c3a850eb98ff396d0fa56d"
           test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/ClaimPricing.lean')" = "b32f8c53a3b6ee9375b5334fc8d192455d4aa1f0"
           test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/Pricing.lean')" = "5ed43d869442ccfd8d0935aa674f957752658708"

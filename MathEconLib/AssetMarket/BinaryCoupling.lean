@@ -61,12 +61,12 @@ theorem statePrice_iff (p q : ℝ) (w : Fin 4 → ℝ) :
     have h0 := h 0
     have h1 := h 1
     have h2 := h 2
-    norm_num [market, Matrix.col, Matrix.transpose_apply, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
+    rw [Matrix.col_apply'] at h0 h1 h2
+    norm_num [market, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
     exact ⟨by linarith only [h0], by linarith only [h1], by linarith only [h2]⟩
   · rintro ⟨h0, h1, h2⟩ a
-    fin_cases a <;>
-      norm_num [market, Matrix.col, Matrix.transpose_apply, dotProduct, Fin.sum_univ_succ] <;>
-      linarith
+    rw [Matrix.col_apply']
+    fin_cases a <;> norm_num [market, dotProduct, Fin.sum_univ_succ] <;> linarith
 
 /-- Every native state-price vector is exactly the one-parameter coupling. -/
 theorem statePrice_eq_coupling {p q : ℝ} {w : Fin 4 → ℝ}
