@@ -1,0 +1,71 @@
+name: Pandora reviewer focused audit
+on:
+  push:
+    branches: [audit/pandora-positive-pairwise]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ca35a56250e6c2b4ef2132b757e5683f66c19d23
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ca35a56250e6c2b4ef2132b757e5683f66c19d23"
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibTest/Choice/Pandora.lean
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/Pandora.lean
+          lake build +MathEconLib.Choice.Pandora +MathEconLibTest.Choice.Pandora
+          lake env lean -DwarningAsError=true MathEconLib/Choice/Pandora.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/Pandora.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Choice.Pandora
+          import MathEconLibTest.Choice.Pandora
+          #print axioms MathEconLib.Pandora.expected_charges
+          #print axioms MathEconLib.Pandora.reprice
+          #print axioms MathEconLib.Pandora.expected_eq
+          #print axioms MathEconLib.Pandora.optimal
+          #print axioms MathEconLib.Pandora.pathwise_le
+          #print axioms MathEconLib.Pandora.pathwise_eq
+          #print axioms MathEconLib.Pandora.inspection_iff
+          #print axioms MathEconLib.Pandora.Regression.IndependentTwo.independent
+          #print axioms MathEconLib.Pandora.Regression.IndependentTwo.reservations
+          #print axioms MathEconLib.Pandora.Regression.IndependentTwo.covered_expect
+          #print axioms MathEconLib.Pandora.Regression.IndependentTwo.rule_value
+          #print axioms MathEconLib.Pandora.Regression.IndependentTwo.any_policy_le
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.pairwise
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.reservations
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.rule_value
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.twice_value
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.strictly_suboptimal
+          #print axioms MathEconLib.Pandora.Regression.PairwiseThree.not_jointly_independent
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Pandora.expected_charges MathEconLib.Pandora.reprice MathEconLib.Pandora.expected_eq MathEconLib.Pandora.optimal MathEconLib.Pandora.pathwise_le MathEconLib.Pandora.pathwise_eq MathEconLib.Pandora.inspection_iff MathEconLib.Pandora.Regression.IndependentTwo.independent MathEconLib.Pandora.Regression.IndependentTwo.reservations MathEconLib.Pandora.Regression.IndependentTwo.covered_expect MathEconLib.Pandora.Regression.IndependentTwo.rule_value MathEconLib.Pandora.Regression.IndependentTwo.any_policy_le MathEconLib.Pandora.Regression.PairwiseThree.pairwise MathEconLib.Pandora.Regression.PairwiseThree.reservations MathEconLib.Pandora.Regression.PairwiseThree.rule_value MathEconLib.Pandora.Regression.PairwiseThree.twice_value MathEconLib.Pandora.Regression.PairwiseThree.strictly_suboptimal MathEconLib.Pandora.Regression.PairwiseThree.not_jointly_independent".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Choice.Pandora
+          lake env leanchecker --fresh MathEconLibTest.Choice.Pandora
