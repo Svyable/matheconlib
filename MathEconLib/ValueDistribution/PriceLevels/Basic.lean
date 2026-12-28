@@ -236,7 +236,7 @@ theorem levelValue_pos (hx : ∀ k, 1 < x k) (k : ℕ) (i : Fin (k + 1)) : 0 < l
 /-- The levels are listed in increasing order, so there are exactly `k + 1` of them. -/
 theorem levelValue_strictMono (hx : ∀ k, 1 < x k) (k : ℕ) : StrictMono (levelValue x k) := by
   induction k with
-  | zero => exact Subsingleton.strictMono _
+  | zero => exact fun i j hij ↦ absurd hij (by omega)
   | succ k ih =>
     intro i j hij
     induction j using Fin.cases with
@@ -290,7 +290,8 @@ theorem expect_levelDist_succ (hx : ∀ k, 1 < x k) (k : ℕ) (f : ℝ → ℝ) 
 theorem expect_levelDist_zero (hx : ∀ k, 1 < x k) (f : ℝ → ℝ) :
     (levelDist x hx 0).expect (fun i ↦ f (levelValue x 0 i)) = f 1 := by
   simp only [FinDist.expect_eq_sum, smul_eq_mul, levelDist_pmf, levelMass_level_zero,
-    levelValue_level_zero, one_mul, Finset.univ_unique, Finset.sum_singleton]
+    levelValue_level_zero, one_mul]
+  exact Fin.sum_univ_one _
 
 private theorem mul_tail_levelMass_le_one (hx : ∀ k, 1 < x k) (k : ℕ) (p : ℝ) :
     p * ∑ i, (if p ≤ levelValue x k i then levelMass x k i else 0) ≤ 1 := by
