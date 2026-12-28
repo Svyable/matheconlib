@@ -1,0 +1,63 @@
+name: Markov positive-path scrambling audit
+on:
+  push:
+    branches: [audit/markov-scrambling-paths]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 8f5e80538cf31f9004b45eadb4227e95367f0502
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "8f5e80538cf31f9004b45eadb4227e95367f0502"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Probability/FinDistMarkovScrambling.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/MarkovScrambling.lean
+          lake build +MathEconLib.Probability.FinDist.MarkovScrambling +MathEconLibTest.Probability.FinDistMarkovScrambling
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/MarkovScrambling.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDistMarkovScrambling.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Probability.FinDist.MarkovScrambling
+          import MathEconLibTest.Probability.FinDistMarkovScrambling
+          #print axioms MathEconLib.Probability.FinDist.finMixture_pmf_pos_iff
+          #print axioms MathEconLib.Probability.FinDist.iterateRow_pmf_pos_iff
+          #print axioms MathEconLib.Probability.FinDist.pow_le_iterateRow_pmf_of_path
+          #print axioms MathEconLib.Probability.FinDist.dobrushin_lt_one_iff_common_positive
+          #print axioms MathEconLib.Probability.FinDist.dobrushin_iterateRow_lt_one_iff
+          #print axioms MathEconLib.Probability.FinDist.common_path_succ
+          #print axioms MathEconLib.Probability.FinDist.dobrushin_iterateRow_le_of_positive_paths
+          #print axioms MathEconLib.Probability.FinDist.dobrushin_eq_one_iff_disjoint_support
+          #print axioms MathEconLib.Probability.FinDist.dobrushin_iterateRow_eq_one_of_two_absorbing
+          #print axioms MathEconLibTest.MarkovScrambling.sharp_delayed_scrambling
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Probability.FinDist.finMixture_pmf_pos_iff MathEconLib.Probability.FinDist.iterateRow_pmf_pos_iff MathEconLib.Probability.FinDist.pow_le_iterateRow_pmf_of_path MathEconLib.Probability.FinDist.dobrushin_lt_one_iff_common_positive MathEconLib.Probability.FinDist.dobrushin_iterateRow_lt_one_iff MathEconLib.Probability.FinDist.common_path_succ MathEconLib.Probability.FinDist.dobrushin_iterateRow_le_of_positive_paths MathEconLib.Probability.FinDist.dobrushin_eq_one_iff_disjoint_support MathEconLib.Probability.FinDist.dobrushin_iterateRow_eq_one_of_two_absorbing MathEconLibTest.MarkovScrambling.sharp_delayed_scrambling".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.MarkovScrambling
+          lake env leanchecker --fresh MathEconLibTest.Probability.FinDistMarkovScrambling
