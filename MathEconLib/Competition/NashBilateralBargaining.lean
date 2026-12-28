@@ -110,6 +110,7 @@ theorem productTransfer_unique {η x y : ℝ} (hη : 0 < η)
   · rintro rfl
     refine ⟨hh, ?_⟩
     intro u hu
+    change gainProduct η x y u ≤ gainProduct η x y (productTransfer η x y)
     have hg := gainProduct_gap_lower (x := x) (y := y) hη hu.1
     nlinarith only [hg, mul_nonneg hη.le (sq_nonneg (u - productTransfer η x y))]
 
