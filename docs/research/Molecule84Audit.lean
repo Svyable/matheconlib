@@ -1,0 +1,22 @@
+import MathEconLibTest.CausalInference.BinaryBenefitCoupling
+#print axioms MathEconLib.CausalInference.PotentialResponse.binaryPair
+#print axioms MathEconLib.CausalInference.PotentialResponse.control_success
+#print axioms MathEconLib.CausalInference.PotentialResponse.treatment_success
+#print axioms MathEconLib.CausalInference.PotentialResponse.benefit_bounds
+#print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling
+#print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_benefit
+#print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_control
+#print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_treatment
+#print axioms MathEconLib.CausalInference.PotentialResponse.exists_benefit_iff
+#print axioms MathEconLib.CausalInference.PotentialResponse.net_benefit
+#print axioms MathEconLib.CausalInference.PotentialResponse.effect_second_moment
+#print axioms MathEconLib.CausalInference.PotentialResponse.effect_second_moment_eq
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.fairLow
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.fairHigh
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.same_control
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.same_treatment
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.lower_benefit
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.upper_benefit
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.lower_variability
+#print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.upper_variability
+
