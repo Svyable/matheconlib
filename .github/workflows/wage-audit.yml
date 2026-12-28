@@ -1,0 +1,29 @@
+name: Scarcity wages replay
+on:
+  push:
+    branches: [audit/wages-8544cfd91]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 8544cfd9171214fa42b166454b01d006e1733375
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "8544cfd9171214fa42b166454b01d006e1733375"
+          test "$(git rev-parse HEAD^{tree})" = "7a4b3cd6ce8617df4107f0e0db99f95a0a33676f"
+          lake build MathEconLibExamples.Competition.ScarcityWages
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ScarcityWages.lean
+          echo 'import MathEconLibExamples.Competition.ScarcityWages' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.binding_mix MathEconLibExamples.SparseIndustry.Supports.optimal MathEconLibExamples.SparseIndustry.supporting_wages MathEconLibExamples.SparseIndustry.Supports.active MathEconLibExamples.SparseIndustry.decentralized_mix; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScarcityWages
