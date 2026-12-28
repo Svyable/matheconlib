@@ -1,0 +1,67 @@
+name: Verify organization boundary certificate (held)
+on:
+  push:
+    branches: [verification/organization-boundary]
+permissions:
+  contents: read
+jobs:
+  certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1c6907481c4a838b1e1ec6bf0d1bccab27645e95
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-github-cache: false
+      - name: Exact source and public import verification
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1c6907481c4a838b1e1ec6bf0d1bccab27645e95"
+          bash scripts/update-imports.sh --check
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/OrganizationBoundary.lean MathEconLibTest/Choice/OrganizationBoundary.lean; then exit 1; fi
+          lake exe cache get
+          lake build MathEconLib.Choice.OrganizationBoundary MathEconLibTest.Choice.OrganizationBoundary
+          lake env lean -DwarningAsError=true MathEconLib/Choice/OrganizationBoundary.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/OrganizationBoundary.lean
+          git diff --exit-code
+      - name: Named standard-only audits and independent replay
+        run: |
+          set -euo pipefail
+          cat > /tmp/OrganizationAudit.lean <<'LEAN'
+          import MathEconLibTest.Choice.OrganizationBoundary
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_nonneg
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_sub_eq
+          #print axioms MathEconLib.Choice.OrganizationBoundary.newlyInternal_reverse_eq_empty
+          #print axioms MathEconLib.Choice.OrganizationBoundary.merger_iff
+          #print axioms MathEconLib.Choice.OrganizationBoundary.split_iff
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_le_of_pairwise_merger
+          #print axioms MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_cost
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_sub_floor_eq
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_eq_floor_of_pairwise
+          #print axioms MathEconLib.Choice.OrganizationBoundary.regret_le_disagreement
+          #print axioms MathEconLib.Choice.OrganizationBoundary.mem_maximizers_of_cost_eq_floor
+          #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_coarsening
+          #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_refinement
+          #print axioms MathEconLibTest.Choice.OrganizationBoundary.ab_strict_reorganization
+          LEAN
+          lake env lean /tmp/OrganizationAudit.lean | tee /tmp/axioms.log
+          python3 - <<'PY'
+          import re
+          s=open("/tmp/axioms.log").read()
+          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_eq MathEconLib.Choice.OrganizationBoundary.newlyInternal_reverse_eq_empty MathEconLib.Choice.OrganizationBoundary.merger_iff MathEconLib.Choice.OrganizationBoundary.split_iff MathEconLib.Choice.OrganizationBoundary.cost_le_of_pairwise_merger MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_cost MathEconLib.Choice.OrganizationBoundary.cost_sub_floor_eq MathEconLib.Choice.OrganizationBoundary.cost_eq_floor_of_pairwise MathEconLib.Choice.OrganizationBoundary.regret_le_disagreement MathEconLib.Choice.OrganizationBoundary.mem_maximizers_of_cost_eq_floor MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_coarsening MathEconLibTest.Choice.OrganizationBoundary.ab_no_profitable_refinement MathEconLibTest.Choice.OrganizationBoundary.ab_strict_reorganization".split())
+          rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
+          rows += [(n,"") for n in re.findall(r"'([^']+)' does not depend on any axioms",s)]
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected,rows
+          for n,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+          lake env leanchecker -v MathEconLib.Choice.OrganizationBoundary
+          lake env leanchecker -v MathEconLibTest.Choice.OrganizationBoundary
+          git diff --exit-code
