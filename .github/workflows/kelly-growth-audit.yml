@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: fe05007951e3bd771672cd641168fd6f0c0c26c6
+          ref: 313733c424dddf72c06efca68703ed3eff90149c
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "fe05007951e3bd771672cd641168fd6f0c0c26c6"
+          test "$(git rev-parse HEAD)" = "313733c424dddf72c06efca68703ed3eff90149c"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Decision/KellyGrowth.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Decision/KellyGrowth.lean
           lake build +MathEconLib.Decision.KellyGrowth +MathEconLibTest.Decision.KellyGrowth
