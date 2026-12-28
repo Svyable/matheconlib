@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  sensitivity:
+  armington_adoption:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           repository: matheconlib/matheconlib
-          ref: 295e07c3ffc1c6d2daa7ba080ee554c195506694
+          ref: a4530471b39c83fb5f4d7358845bc40a6b1992ed
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -24,90 +24,19 @@ jobs:
       - name: Compile exact reviewed head and scratch caller
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "295e07c3ffc1c6d2daa7ba080ee554c195506694"
+          test "$(git rev-parse HEAD)" = "a4530471b39c83fb5f4d7358845bc40a6b1992ed"
           lake exe cache get
-          lake build MathEconLibExamples.Econometrics.SharpInstrumentSensitivity
+          lake build MathEconLibExamples.Spatial.Armington.TwoCities
           cat > /tmp/Review.lean <<'LEAN'
-          import MathEconLibExamples.Econometrics.SharpInstrumentSensitivity
-          import Mathlib.Tactic
+          import MathEconLibExamples.Spatial.Armington.TwoCities
           
-          open MathEconLib.Identification Matrix Set
-          open scoped Pointwise
+          open MathEconLib.Examples.Spatial.Armington
           
-          theorem fits_box_iff_dual {ι B : Type*} [Fintype ι] [AddCommGroup B] [Module ℝ B]
-              (A : B →ₗ[ℝ] ι → ℝ) (p r : ι → ℝ) (hr : ∀ i, 0 ≤ r i) :
-              (∃ b, ∀ i, |p i - A b i| ≤ r i) ↔
-              ∀ w : ι → ℝ, (∀ b, w ⬝ᵥ A b = 0) →
-                |w ⬝ᵥ p| ≤ ∑ i, |w i| * r i := by
-            classical
-            constructor
-            · rintro ⟨b, hb⟩ w hw
-              have he : w ⬝ᵥ (p - A b) = w ⬝ᵥ p := by
-                rw [dotProduct_sub, hw, sub_zero]
-              rw [← he]
-              refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
-              rw [abs_mul]
-              exact mul_le_mul_of_nonneg_left (hb i) (abs_nonneg _)
-            intro h
-            have hm : (∃ b, ∀ i, |p i - A b i| ≤ r i) ↔ ∃ b, p - A b ∈ Icc (-r) r := by
-              simp [abs_le, Pi.le_def, forall_and]
-            rw [hm, exists_sub_mem_iff_forall_dual isCompact_Icc (convex_Icc _ _)]
-            intro q hq
-            obtain ⟨w, hw⟩ := (dotProductEquiv ℝ ι).surjective q.toLinearMap
-            have hqw (y : ι → ℝ) : q y = w ⬝ᵥ y := (LinearMap.congr_fun hw y).symm
-            let e : ι → ℝ := fun i => if w i < 0 then -r i else r i
-            let R : ℝ := ∑ i, |w i| * r i
-            have he : w ⬝ᵥ e = R := Finset.sum_congr rfl fun i _ => by
-              dsimp only [e]
-              split_ifs with hi
-              · rw [abs_of_neg hi, mul_neg, neg_mul]
-              · rw [abs_of_nonneg (not_lt.mp hi)]
-            have heE : e ∈ Icc (-r) r := by
-              refine ⟨fun i => ?_, fun i => ?_⟩ <;> dsimp only [e, Pi.neg_apply] <;> split_ifs <;>
-                linarith [hr i]
-            have hnegE : -e ∈ Icc (-r) r := ⟨neg_le_neg heE.2, neg_le.mp heE.1⟩
-            have hhi : R ∈ q.toLinearMap '' Icc (-r) r := ⟨e, heE, (hqw e).trans he⟩
-            have hlo : -R ∈ q.toLinearMap '' Icc (-r) r := by
-              refine ⟨-e, hnegE, ?_⟩
-              change q (-e) = -R
-              rw [map_neg, hqw, he]
-            have hb : |q p| ≤ R := by
-              rw [hqw]
-              exact h w (fun b => (hqw _).symm.trans (hq b))
-            exact ((convex_Icc (-r) r).linear_image q.toLinearMap).ordConnected.out hlo hhi (abs_le.mp hb)
-          
-          theorem fits_relaxed_box_iff_dual {ι B : Type*} [Fintype ι] [AddCommGroup B] [Module ℝ B]
-              (A : B →ₗ[ℝ] ι → ℝ) (p r : ι → ℝ) (hr : ∀ i, 0 ≤ r i) (d : ℝ) (hd : 0 ≤ d) :
-              (∃ b, ∀ i, |p i - A b i| ≤ r i + d) ↔
-              ∀ w : ι → ℝ, (∀ b, w ⬝ᵥ A b = 0) →
-                |w ⬝ᵥ p| - ∑ i, |w i| * r i ≤ d * ∑ i, |w i| := by
-            rw [fits_box_iff_dual A p (fun i => r i + d) (fun i => add_nonneg (hr i) hd)]
-            refine forall_congr' fun w => imp_congr_right fun _ => ?_
-            simp only [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul]
-            constructor <;> intro h <;> linarith
-          
-          open MathEconLib.Examples.Econometrics.SharpInstrumentSensitivity
-          
-          theorem duplicate_stage_dual_charge (e : ℝ) (he : 0 ≤ e)
-              (h : ∃ b : Fin 3 → ℝ, ∀ z, |means z - (firstStage *ᵥ b) z| ≤ e) :
-              1 ≤ 2 * e := by
-            have hr : ∀ z : Fin 3, 0 ≤ (fun _ => e) z := fun _ => he
-            have hfit : ∃ b, ∀ z, |means z - firstStage.mulVecLin b z| ≤ e := h
-            have hd := (fits_box_iff_dual firstStage.mulVecLin means (fun _ => e) hr).mp hfit
-              ![0,1,-1] (by
-                intro b
-                rw [mulVecLin_apply, dotProduct_mulVec]
-                have hz : (![0,1,-1] : Fin 3 → ℝ) ᵥ* firstStage = 0 := by
-                  ext i
-                  fin_cases i <;> norm_num [firstStage, vecMul, dotProduct, Fin.sum_univ_three]
-                simp [hz])
-            norm_num [means, dotProduct, Fin.sum_univ_three] at hd
-            linarith
-          
-          #print axioms fits_box_iff_dual
-          #print axioms fits_relaxed_box_iff_dual
-          #print axioms duplicate_stage_dual_charge
+          #print axioms import_spending_eq
+          #print axioms relative_price_unique
+          #print axioms benchmark_prices_eq
           LEAN
+          lake env lean -DwarningAsError=true MathEconLibExamples/Spatial/Armington/TwoCities.lean
           lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
           python3 - <<'PY'
           import re
@@ -116,4 +45,5 @@ jobs:
           assert len(rows)==3,rows
           for _,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
           PY
+          lake env leanchecker -v MathEconLibExamples.Spatial.Armington.TwoCities
           git diff --exit-code
