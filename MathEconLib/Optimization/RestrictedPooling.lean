@@ -164,9 +164,13 @@ private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → 
       simp
     rw [he, Fintype.sum_option]
     simp only [addDummy, Option.elim_none, Option.elim_some, B, sum_filter]
-  rw [ht, sum_filter, Fintype.sum_option]
-  simp only [dummyRel_none, dummyRel_some, hne, ← hB, addDummy, Option.elim_none,
-    Option.elim_some]
+  have hs : (∑ a with ∃ b ∈ C, dummyRel R a b, addDummy p ((∑ j, q j) - m) a) =
+      (if B.Nonempty then (∑ j, q j) - m else 0) +
+        ∑ i, if none ∈ C ∨ ∃ j ∈ B, R i j then p i else 0 := by
+    rw [sum_filter, Fintype.sum_option]
+    simp only [dummyRel_none, dummyRel_some, hne, ← hB, addDummy, Option.elim_none,
+      Option.elim_some]
+  rw [ht, hs]
   have hqb : (∑ j ∈ B, q j) ≤ ∑ j, q j :=
     sum_le_sum_of_subset_of_nonneg (subset_univ B) fun j _ _ ↦ hq j
   by_cases hn : none ∈ C
