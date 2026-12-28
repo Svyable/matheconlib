@@ -11,6 +11,7 @@ public import MathEconLib.RevealedPreference.Basic
 public import MathEconLib.RevealedPreference.Choice
 public import MathEconLib.RevealedPreference.GARP
 public import MathEconLib.RevealedPreference.WGARP
+public import MathEconLib.RevealedPreference.WelfareIdentification
 
 /-!
 # Finite revealed preference
