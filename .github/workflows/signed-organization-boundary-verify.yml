@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 05b0131de5a97497efe93fc631641962e07bd44d
+          ref: deea905a5e73f5729047567c0d2cd2eaf49a24d3
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -23,7 +23,7 @@ jobs:
       - name: Exact source and public import verification
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "05b0131de5a97497efe93fc631641962e07bd44d"
+          test "$(git rev-parse HEAD)" = "deea905a5e73f5729047567c0d2cd2eaf49a24d3"
           bash scripts/update-imports.sh --check
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/SignedOrganizationBoundary.lean; then exit 1; fi
           lake exe cache get
