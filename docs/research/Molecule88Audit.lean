@@ -1,0 +1,19 @@
+import MathEconLibTest.CausalInference.RandomizedAdjustment
+#print axioms MathEconLib.CausalInference.PotentialResponse.trialLaw
+#print axioms MathEconLib.CausalInference.PotentialResponse.expect_trialLaw
+#print axioms MathEconLib.CausalInference.PotentialResponse.adjustedContrast
+#print axioms MathEconLib.CausalInference.PotentialResponse.contrast_unbiased
+#print axioms MathEconLib.CausalInference.PotentialResponse.contrast_mse
+#print axioms MathEconLib.CausalInference.PotentialResponse.cellMean
+#print axioms MathEconLib.CausalInference.PotentialResponse.center_orthogonal
+#print axioms MathEconLib.CausalInference.PotentialResponse.adjustment_gap
+#print axioms MathEconLib.CausalInference.PotentialResponse.refinement_mse_gap
+#print axioms MathEconLib.CausalInference.PotentialResponse.refined_mse_le
+#print axioms MathEconLib.CausalInference.PotentialResponse.refinement_no_gain_iff
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.law
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.response
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.fine_mean
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.coarse_mean
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.fine_mse
+#print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.coarse_mse
+
