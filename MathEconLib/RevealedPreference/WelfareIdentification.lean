@@ -104,10 +104,14 @@ theorem corner_welfare_ranking_reversal (D : Dataset 2 T)
   have he : 1 < e := by dsimp [e]; linarith
   have hcp : ∀ i : Fin 2, 0 < (![c, 1] : Bundle 2) i := by
     intro i
-    fin_cases i <;> simp <;> linarith
+    fin_cases i
+    · simpa using (lt_trans zero_lt_one hc)
+    · norm_num
   have hep : ∀ i : Fin 2, 0 < (![e, 1] : Bundle 2) i := by
     intro i
-    fin_cases i <;> simp <;> linarith
+    fin_cases i
+    · simpa using (lt_trans zero_lt_one he)
+    · norm_num
   obtain ⟨hu, huc, hum⟩ := dot_utility_regular _ hcp
   obtain ⟨hv, hvc, hvm⟩ := dot_utility_regular _ hep
   refine ⟨dot ![c, 1], dot ![e, 1],
