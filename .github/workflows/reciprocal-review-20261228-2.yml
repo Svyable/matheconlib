@@ -140,7 +140,8 @@ jobs:
               have hden' : (7*r-8)*(5*r-8) ≠ 0 := ne_of_gt (mul_pos hq hp)
               have heq : (1/50 : ℝ) / (r*(7/20)-2/5) + (3/50) / (r*(1/4)-2/5) =
                   ((52*r-64)/5) / ((7*r-8)*(5*r-8)) := by
-                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq, hden, hden']
+                apply (eq_div_iff hden').mpr
+                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq]
                 <;> ring
               norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
               rw [heq, div_lt_iff₀ (mul_pos hq hp)]
