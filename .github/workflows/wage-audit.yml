@@ -1,0 +1,29 @@
+name: Scarcity wages replay
+on:
+  push:
+    branches: [audit/wages-e7c56d6e0]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: e7c56d6e073acc68c3d0e518c43794a9748ea97f
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "e7c56d6e073acc68c3d0e518c43794a9748ea97f"
+          test "$(git rev-parse HEAD^{tree})" = "2788c0dabab9b49b873a5d8c33265e672952f4be"
+          lake build MathEconLibExamples.Competition.ScarcityWages
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ScarcityWages.lean
+          echo 'import MathEconLibExamples.Competition.ScarcityWages' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.binding_mix MathEconLibExamples.SparseIndustry.Supports.optimal MathEconLibExamples.SparseIndustry.supporting_wages MathEconLibExamples.SparseIndustry.Supports.active MathEconLibExamples.SparseIndustry.decentralized_mix MathEconLibExamples.SparseIndustry.Supports.saving_le MathEconLibExamples.SparseIndustry.axes_slater MathEconLibExamples.SparseIndustry.axes_binding_lower; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScarcityWages
