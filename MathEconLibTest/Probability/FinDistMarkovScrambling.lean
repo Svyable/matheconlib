@@ -27,20 +27,25 @@ def row (i : Fin 3) : FinDist (Fin 3) :=
     (FinDist.pure i) (FinDist.pure (if i = 0 then 1 else 2))
 
 private theorem row_pmf (i j : Fin 3) :
-    (row i).pmf j = (1 / 2:ℝ) * (if i = j then 1 else 0) +
-      (1 / 2:ℝ) * (if (if i = 0 then (1:Fin 3) else 2) = j then 1 else 0) := by
+    (row i).pmf j = (1 / 2 : ℝ) * (if i = j then 1 else 0) +
+      (1 / 2 : ℝ) * (if (if i = 0 then (1 : Fin 3) else 2) = j then 1 else 0) := by
   rw [row, FinDist.mixture_pmf, FinDist.pure_pmf, FinDist.pure_pmf]
   norm_num
 
+private theorem row_apply (i j : Fin 3) :
+    row i j = (1 / 2 : ℝ) * (if i = j then 1 else 0) +
+      (1 / 2 : ℝ) * (if (if i = 0 then (1 : Fin 3) else 2) = j then 1 else 0) :=
+  row_pmf i j
+
 private theorem step_lower (i j : Fin 3) (h : 0 < (row i).pmf j) :
-    (1 / 2:ℝ) ≤ (row i).pmf j := by
-  fin_cases i <;> fin_cases j <;> norm_num [row_pmf] at *
+    (1 / 2 : ℝ) ≤ (row i).pmf j := by
+  fin_cases i <;> fin_cases j <;> norm_num [row_apply] at *
 
 private theorem path_two (i : Fin 3) : FinDist.PositivePath row 2 i 2 := by
   fin_cases i
-  · exact ⟨1,⟨0, rfl, by norm_num [row_pmf]⟩, by norm_num [row_pmf]⟩
-  · exact ⟨2,⟨1, rfl, by norm_num [row_pmf]⟩, by norm_num [row_pmf]⟩
-  · exact ⟨2,⟨2, rfl, by norm_num [row_pmf]⟩, by norm_num [row_pmf]⟩
+  · exact ⟨1, ⟨0, rfl, by norm_num [row_apply]⟩, by norm_num [row_apply]⟩
+  · exact ⟨2, ⟨1, rfl, by norm_num [row_apply]⟩, by norm_num [row_apply]⟩
+  · exact ⟨2, ⟨2, rfl, by norm_num [row_apply]⟩, by norm_num [row_apply]⟩
 
 private theorem iterate_one (i : Fin 3) : FinDist.iterateRow row 1 i = row i := by
   simp [FinDist.iterateRow, FinDist.finMixture_pure_left]
@@ -50,6 +55,10 @@ private theorem iterate_two_pmf (i j : Fin 3) :
   rw [FinDist.iterateRow, Function.iterate_succ_apply']
   change (FinDist.finMixture (FinDist.iterateRow row 1 i) row).pmf j = _
   rw [iterate_one, FinDist.finMixture_pmf]
+
+private theorem iterate_two_apply (i j : Fin 3) :
+    FinDist.iterateRow row 2 i j = ∑ t, row i t * row t j :=
+  iterate_two_pmf i j
 
 /-- One step may have maximal sensitivity, whereas the two-step rate is
 strictly contractive and attains exactly the general positive-path bound
@@ -62,7 +71,7 @@ theorem sharp_delayed_scrambling :
     refine ⟨0, 2, Finset.disjoint_left.mpr ?_⟩
     intro t ht ht'
     rw [iterate_one] at ht ht'
-    fin_cases t <;> simp [FinDist.support, row_pmf] at *
+    fin_cases t <;> norm_num [FinDist.support, row_apply] at *
   · apply le_antisymm
     · have h := FinDist.dobrushin_iterateRow_le_of_positive_paths row 2
         (e := 1 / 2) (by norm_num) step_lower
@@ -71,7 +80,7 @@ theorem sharp_delayed_scrambling :
       exact h
     · have h := (FinDist.dobrushin_le_iff_overlap (FinDist.iterateRow row 2) _).mp
         le_rfl 0 2
-      norm_num [iterate_two_pmf, row_pmf, Fin.sum_univ_succ, min_def] at h
+      norm_num [iterate_two_apply, row_apply, Fin.sum_univ_succ, min_def] at h
       linarith
 
 end MathEconLibTest.MarkovScrambling
