@@ -41,3 +41,22 @@ example (ε : ℝ) :
   · intro h d hd hu
     norm_num [Fin.sum_univ_two]
     nlinarith [sq_nonneg (1 - d)]
+
+-- A varying-demand record whose sharp cut lies strictly inside the interval.
+-- At the full-mean cut d = 1 the gain is only 1/4; at d = 2/3 it is 3/4.
+example (ε : ℝ) :
+    (∃ (C : Fin 2 → ℝ → ℝ) (q : Fin 2 → Fin 2 → ℝ),
+      (∀ t i, 0 ≤ q t i) ∧ (∀ t, ∑ i, q t i = (![2, 4] : Fin 2 → ℝ) t) ∧
+      (∀ i, ConvexOn ℝ (Set.Ici 0) (C i)) ∧ (∀ i, MonotoneOn (C i) (Set.Ici 0)) ∧
+      CostRegretLE (![11 / 4, 17 / 4] : Fin 2 → ℝ) 1 C q ε) ↔ (3 / 4 : ℝ) ≤ ε := by
+  rw [exists_convex_cost_iff_cuts 2 (by decide) _ _ (by norm_num) _
+    (by intro i; fin_cases i <;> norm_num)]
+  dsimp only
+  constructor
+  · intro H
+    specialize H (2 / 3) (by norm_num) (by norm_num)
+    norm_num [Fin.sum_univ_two] at H
+    exact H
+  · intro h d _ _
+    norm_num [Fin.sum_univ_two]
+    nlinarith only [h, sq_nonneg (3 * d - 2)]
