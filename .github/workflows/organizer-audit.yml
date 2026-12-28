@@ -1,0 +1,29 @@
+name: Organizer replay
+on:
+  push:
+    branches: [audit/organizer-40acfa368]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 40acfa36805cca058c36233c9e81a2adcac241e4
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "40acfa36805cca058c36233c9e81a2adcac241e4"
+          test "$(git rev-parse HEAD^{tree})" = "792d46164661a188fc13ceb1ea54d1575f9a63a4"
+          lake build MathEconLibExamples.Competition.Organizer
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/Organizer.lean
+          echo 'import MathEconLibExamples.Competition.Organizer' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Organizer.Deal.accounting MathEconLibExamples.Organizer.Deal.matched MathEconLibExamples.Organizer.Deal.match_fee MathEconLibExamples.Organizer.Deal.fee_le MathEconLibExamples.Organizer.Deal.blocks_iff MathEconLibExamples.Organizer.Deal.stable_iff MathEconLibExamples.Organizer.Deal.rebate_stable; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.Organizer
