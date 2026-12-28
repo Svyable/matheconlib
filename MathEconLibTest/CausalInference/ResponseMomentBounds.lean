@@ -55,7 +55,10 @@ outcome is zero, but the mean treatment effects are opposite. -/
 theorem endpoint_laws :
     dmin.expect m = 1 / 2 ∧ dmax.expect m = 1 / 2 ∧
       dmin.expect c = -(1 / 2) ∧ dmax.expect c = 1 / 2 := by
-  norm_num [FinDist.expect, dmin, dmax, m, c, a, Y, Fin.sum_univ_succ, smul_eq_mul]
+  have hmin (i : Fin 4) : dmin.pmf i = (![0, 1 / 2, 1 / 2, 0] : Fin 4 → ℝ) i := rfl
+  have hmax (i : Fin 4) : dmax.pmf i = (![1 / 2, 0, 0, 1 / 2] : Fin 4 → ℝ) i := rfl
+  simp only [FinDist.expect, hmin, hmax, smul_eq_mul]
+  norm_num [m, c, a, Y, Fin.sum_univ_succ]
 
 /-- The lower and upper affine moment certificates are exact: no other
 law with the same treatment margin achieves a value outside these endpoints. -/
@@ -67,8 +70,6 @@ theorem sharp_binary_interval (e : FinDist (Fin 4)) (he : e.expect m = 1 / 2) :
   have hu := e.expect_mono c (fun i => 1 - m i) (by
     intro i
     fin_cases i <;> norm_num [c, Y, m, a])
-  change e.expect ((fun _ => (0 : ℝ)) - m) ≤ _ at hl
-  change _ ≤ e.expect ((fun _ => (1 : ℝ)) - m) at hu
   rw [FinDist.expect_sub, FinDist.expect_const, he] at hl hu
   exact ⟨by linarith, by linarith⟩
 
