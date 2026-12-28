@@ -50,7 +50,7 @@ theorem ruin_not_free :
     growthLoss (FinDist.pure true) FinDist.uniform (FinDist.pure false)
       support_pure_subset_uniform = ⊤ := by
   rw [growthLoss_top_iff]
-  exact ⟨true, by simp [FinDist.pure_pmf], by simp [FinDist.pure_pmf]⟩
+  exact ⟨true, by simp, by simp⟩
 
 /-- The correct singleton allocation has a null coordinate but no loss. -/
 theorem null_coordinate_no_loss :
