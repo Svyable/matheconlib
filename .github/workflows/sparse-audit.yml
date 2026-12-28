@@ -1,0 +1,29 @@
+name: Sparse industry replay
+on:
+  push:
+    branches: [audit/sparse-5ce6872ad]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5ce6872adb6c59bab6d68412dc12f97812b2e3a7
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5ce6872adb6c59bab6d68412dc12f97812b2e3a7"
+          test "$(git rev-parse HEAD^{tree})" = "2aaac489608534b8ef3dfee7884609ae7cec81c3"
+          lake build MathEconLibExamples.Competition.SparseIndustry
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/SparseIndustry.lean
+          echo 'import MathEconLibExamples.Competition.SparseIndustry' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.compact_hull MathEconLibExamples.SparseIndustry.boundary_mix MathEconLibExamples.SparseIndustry.sparse MathEconLibExamples.SparseIndustry.attain; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SparseIndustry
