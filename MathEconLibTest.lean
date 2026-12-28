@@ -23,6 +23,7 @@ import MathEconLibTest.Choice.Optimality
 import MathEconLibTest.Choice.OptimalityPublicImport
 import MathEconLibTest.Choice.OrganizationBoundary
 import MathEconLibTest.Choice.PublicImport
+import MathEconLibTest.Choice.SignedOrganizationBoundary
 import MathEconLibTest.Choice.SubstituteEnvelope
 import MathEconLibTest.Choice.Value
 import MathEconLibTest.Choice.WeakPreferences
