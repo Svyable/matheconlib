@@ -134,9 +134,13 @@ jobs:
               have hq : 0 < 7*r-8 := by linarith
               have hdp : r*5-2*4 ≠ 0 := by linarith
               have hdq : r*7*5-20*2 ≠ 0 := by linarith
+              have hden : 64 - r*96 + r^2*35 ≠ 0 := by
+                have hpos := mul_pos hp hq
+                nlinarith
+              have hden' : (7*r-8)*(5*r-8) ≠ 0 := ne_of_gt (mul_pos hq hp)
               have heq : (1/50 : ℝ) / (r*(7/20)-2/5) + (3/50) / (r*(1/4)-2/5) =
                   ((52*r-64)/5) / ((7*r-8)*(5*r-8)) := by
-                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq]
+                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq, hden, hden']
                 <;> ring
               norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
               rw [heq, div_lt_iff₀ (mul_pos hq hp)]
