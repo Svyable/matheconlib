@@ -1,7 +1,7 @@
 name: Storage bid comparison
 on:
   pull_request:
-    paths: ['research/storage-bids/**', '.github/workflows/storage-bids.yml']
+    paths: ['MathEconLibExamples/ComparativeStatics/PriceCut.lean', 'research/storage-bids/**', '.github/workflows/storage-bids.yml']
   workflow_dispatch:
 permissions:
   contents: read
