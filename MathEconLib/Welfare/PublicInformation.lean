@@ -71,7 +71,7 @@ theorem policyValue_eq_expect (prior : FinDist Ω) (signal : Ω → R)
   intro ω _
   rw [← Finset.mul_sum]
   congr 1
-  rw [Finset.sum_ite_eq' Finset.univ]
+  change (∑ r, if signal ω = r then u i ω (policy r) else 0) = _
   simp
 
 /-- Each feasible common policy has nonnegative regret relative to an individual benchmark. -/
@@ -182,6 +182,7 @@ noncomputable def kernelValue (prior : FinDist Ω) (experiment : Ω → FinDist 
 
 /-- A stochastic garbling can be simulated using randomization after the fine report.
 The same simulated policy preserves the payoff of every agent, not merely a scalar objective. -/
+omit [DecidableEq R] in
 theorem kernelValue_garbling {S : Type*} [Fintype S]
     (prior : FinDist Ω) (fine : Ω → FinDist R) (garble : R → FinDist S)
     (u : I → Ω → A → ℝ) (policy : S → FinDist A) (i : I) :
