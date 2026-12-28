@@ -32,11 +32,13 @@ public import MathEconLibExamples.GameTheory.ExplicitComparisons
 public import MathEconLibExamples.GameTheory.RockPaperScissors
 public import MathEconLibExamples.GameTheory.RockPaperScissorsMinimax
 public import MathEconLibExamples.GameTheory.SolanVieillePhase3
+public import MathEconLibExamples.GameTheory.SolanVieillePayoffStream
 public import MathEconLibExamples.GameTheory.TicTacToe
 public import MathEconLibExamples.Labor.EmploymentStochasticOrder
 public import MathEconLibExamples.GameTheory.MatchingPennies
 public import MathEconLibExamples.GameTheory.MatchingPenniesBestResponses
 public import MathEconLibExamples.GameTheory.MatchingPenniesMinimax
+public import MathEconLibExamples.GameTheory.MatchingPenniesPayoffStream
 public import MathEconLibExamples.Matching.CountingFoundations
 public import MathEconLibExamples.Matching.DistributiveMarriage
 public import MathEconLibExamples.Matching.Improvements
