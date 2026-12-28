@@ -116,7 +116,10 @@ theorem funding_deficit :
     (mechanism 10).payment 1 r = 4 ∧
     10 - ((mechanism 10).payment 0 r + (mechanism 10).payment 1 r) = 2 ∧
     (∀ i, FinDist.uniform.expect (fun p => pay (unanimityCost 10) p i) = 5) := by
-  have hb : build 10 r = true := by norm_num [build, total_build, r]
+  have hb : build 10 r = true := by
+    unfold build
+    rw [total_build]
+    norm_num [r]
   refine ⟨hb, ?_, ?_, ?_, ?_⟩
   · rw [payment_of_build 10 r hb, others_build]
     norm_num [r]
@@ -128,10 +131,18 @@ theorem funding_deficit :
     fin_cases i
     · change fair.expect (fun p => pay (unanimityCost 10) p 0) = 5
       rw [share0]
-      norm_num [unanimityCost, Finset.univ_fin2]
+      have h0 : ({0} : Finset (Fin 2)) ≠ univ := by decide
+      have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
+      have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
+      have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
+      norm_num [unanimityCost, h0, h1, he, hp]
     · change fair.expect (fun p => pay (unanimityCost 10) p 1) = 5
       rw [share1]
-      norm_num [unanimityCost, Finset.univ_fin2]
+      have h0 : ({0} : Finset (Fin 2)) ≠ univ := by decide
+      have h1 : ({1} : Finset (Fin 2)) ≠ univ := by decide
+      have he : (∅ : Finset (Fin 2)) ≠ univ := by decide
+      have hp : ({0,1} : Finset (Fin 2)) = univ := by decide
+      norm_num [unanimityCost, h0, h1, he, hp]
 
 end MathEconLibTest.PublicProject
 

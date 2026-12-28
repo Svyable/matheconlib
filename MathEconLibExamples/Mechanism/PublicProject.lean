@@ -79,7 +79,10 @@ theorem efficient (C : ℝ) :
   change (environment C).totalValue r o ≤ (environment C).totalValue r (build C r)
   by_cases h : 0 ≤ (environment C).totalValue r true
   · simp only [build, h, decide_true]
-    cases o <;> simp [total_cancel, h]
+    cases o
+    · rw [total_cancel]
+      exact h
+    · exact le_rfl
   · simp only [build, h, decide_false]
     cases o
     · exact le_rfl
@@ -95,7 +98,10 @@ theorem removal_maximizes (C : ℝ) (i : Fin 3) (r : Fin 3 → ℝ) :
     (environment C).welfareExcl i r (without C i r)
   by_cases h : 0 ≤ (environment C).welfareExcl i r true
   · simp only [without, h, decide_true]
-    cases o <;> simp [others_cancel, h]
+    cases o
+    · rw [others_cancel]
+      exact h
+    · exact le_rfl
   · simp only [without, h, decide_false]
     cases o
     · exact le_rfl
@@ -115,7 +121,7 @@ theorem payment_of_build (C : ℝ) (r : Fin 3 → ℝ) (hb : build C r = true)
     (mechanism C).payment i r = max 0 (-(environment C).welfareExcl i r true) := by
   rw [mechanism, payment_clarkePivot, hb]
   by_cases h : 0 ≤ (environment C).welfareExcl i r true
-  · simp [without, h, max_eq_left (neg_nonpos.mpr h)]
+  · simp only [without, h, decide_true, sub_self, max_eq_left (neg_nonpos.mpr h)]
   · simp only [without, h, decide_false, others_cancel, zero_sub]
     exact (max_eq_right (by linarith)).symm
 
@@ -126,11 +132,11 @@ theorem funding_gap (C : ℝ) (r : Fin 3 → ℝ)
     C - ((mechanism C).payment 0 r + (mechanism C).payment 1 r) =
       r 0 + r 1 - C := by
   have hb : build C r = true := by
-    simp [build, total_build, sub_nonneg.mpr hbuild]
+    simp only [build, total_build, sub_nonneg.mpr hbuild, decide_true]
   rw [payment_of_build C r hb, payment_of_build C r hb, others_build, others_build]
   norm_num
-  rw [max_eq_right (by linarith : 0 ≤ -(r 1 - C)),
-    max_eq_right (by linarith : 0 ≤ -(r 0 - C))]
+  rw [max_eq_right (by linarith : 0 ≤ C - r 1),
+    max_eq_right (by linarith : 0 ≤ C - r 0)]
   ring
 
 /-- Cost game of the two required contributors. The cost is incurred once
@@ -145,7 +151,8 @@ theorem cost_shares_fund (C : ℝ) (d : FinDist (OrderOf (Fin 2))) :
   have ht (r : OrderOf (Fin 2)) : ∑ i, pay (unanimityCost C) r i = C := by
     have h := telescope (unanimityCost C) (fun i => (r i).val)
       (Fin.val_injective.comp r.injective) univ
-    simpa [pay, unanimityCost] using h
+    have hne : (∅ : Finset (Fin 2)) ≠ univ := by decide
+    simpa only [pay, unanimityCost, if_pos rfl, if_neg hne, sub_zero] using h
   have he : (∑ i, d.expect fun r => pay (unanimityCost C) r i) =
       d.expect (fun r => ∑ i, pay (unanimityCost C) r i) := by
     simp only [FinDist.expect_eq_sum, smul_sum]
