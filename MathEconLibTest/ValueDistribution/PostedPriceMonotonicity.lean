@@ -28,13 +28,14 @@ open MathEconLib
 open MathEconLib.ValueDistribution
 open MathEconLib.SingleParameterProblem
 open MeasureTheory Set
+open scoped ENNReal
 
 namespace MathEconLibTest.PostedPriceMonotonicity
 
 /-- Equal masses at two real valuations, in the native probability-measure carrier. -/
 def twoPoint (a b : ℝ) : ValueDistribution :=
   ⟨(1 / 2 : ℝ≥0∞) • Measure.dirac a + (1 / 2 : ℝ≥0∞) • Measure.dirac b,
-    ⟨by simp [Measure.add_apply, Measure.smul_apply]; norm_num⟩⟩
+    ⟨by simp [ENNReal.inv_two_add_inv_two]⟩⟩
 
 /-- Atom-sensitive demand formula for the actual native distribution. -/
 theorem twoPoint_demand (a b p : ℝ) :
@@ -43,9 +44,10 @@ theorem twoPoint_demand (a b p : ℝ) :
   rw [probAtLeast, ← ProbabilityMeasure.measureReal_eq_coe_coeFn, measureReal_def]
   change (((1 / 2 : ℝ≥0∞) • Measure.dirac a +
     (1 / 2 : ℝ≥0∞) • Measure.dirac b) (Ici p)).toReal = _
-  rw [Measure.add_apply measurableSet_Ici, Measure.smul_apply, Measure.smul_apply]
+  simp only [add_apply, smul_apply, smul_eq_mul, Measure.dirac_apply' _ measurableSet_Ici,
+    Set.indicator_apply, Set.mem_Ici, Pi.one_apply]
   by_cases ha : p ≤ a <;> by_cases hb : p ≤ b <;>
-    norm_num [Measure.dirac_apply', measurableSet_Ici, ha, hb]
+    norm_num [ha, hb, ENNReal.inv_two_add_inv_two]
 
 /-- The second distribution is genuinely first-order stochastically larger. -/
 theorem twoPoint_fosd :
@@ -134,4 +136,36 @@ theorem regular_slopes :
     2 * atomProfit 1 3 3 = 3 ∧ 2 * atomProfit 2 3 3 = 3 := by
   norm_num [atomProfit_eq]
 
+/-- Two-price grid for a concrete tied-optimizer control. -/
+def gridPrice (x : Bool) : ℝ := if x then 3 else 1
+
+/-- At continuation value -1, both prices give the identical profit of one.
+Native value-induced choice retains both tied prices. -/
+theorem continuation_tie (x : Bool) :
+    x ∈ bestPrices (fun _ : ℝ ↦ twoPoint 1 3) gridPrice id
+      (fun _ ↦ 0) 1 3 Set.univ (-1) := by
+  unfold bestPrices
+  rw [Choice.ChoiceFunction.mem_ofValue, isMaxOn_iff]
+  refine ⟨Set.mem_univ _, fun y _ ↦ ?_⟩
+  cases x <;> cases y <;>
+    norm_num [regimeProfit, gridPrice, sellerProfit_postedPriceProblem, twoPoint_demand]
+
+/-- At continuation value zero, only the higher price remains optimal. -/
+theorem continuation_unique (x : Bool) :
+    x ∈ bestPrices (fun _ : ℝ ↦ twoPoint 1 3) gridPrice id
+      (fun _ ↦ 0) 1 3 Set.univ 0 ↔ x = true := by
+  unfold bestPrices
+  rw [Choice.ChoiceFunction.mem_ofValue, isMaxOn_iff]
+  constructor
+  · intro h
+    cases x
+    · have bad := h.2 true (Set.mem_univ _)
+      norm_num [regimeProfit, gridPrice, sellerProfit_postedPriceProblem, twoPoint_demand] at bad
+    · rfl
+  · rintro rfl
+    refine ⟨Set.mem_univ _, fun y _ ↦ ?_⟩
+    cases y <;>
+      norm_num [regimeProfit, gridPrice, sellerProfit_postedPriceProblem, twoPoint_demand]
+
 end MathEconLibTest.PostedPriceMonotonicity
+

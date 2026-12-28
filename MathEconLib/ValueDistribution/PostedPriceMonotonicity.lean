@@ -43,6 +43,7 @@ def priceGain (D : T → ValueDistribution) (p : X → ℝ)
   (p y - v t) * (D t).probAtLeast (p y) -
     (p x - v t) * (D t).probAtLeast (p x)
 
+omit [LinearOrder X] [Preorder T] in
 /-- Acquisition costs cancel exactly from the price gain. -/
 theorem regimeProfit_sub (D : T → ValueDistribution) (p : X → ℝ)
     (v c : T → ℝ) (lo hi : ℝ) (x y : X) (t : T) :
@@ -63,6 +64,7 @@ theorem increasingDifferences_iff_priceGain (D : T → ValueDistribution) (p : X
     linarith [h hxy htu, regimeProfit_sub D p v c lo hi x y t,
       regimeProfit_sub D p v c lo hi x y u]
 
+omit [LinearOrder X] [Preorder T] in
 /-- With a fixed continuation value, the exact pairwise increasing-differences
 condition is that the margin-weighted demand improvement is larger at the
 higher price. Pointwise stochastic dominance alone is not this condition. -/
@@ -119,6 +121,7 @@ theorem bestPrices_strongSetLE_fixed (D : T → ValueDistribution) (p : X → �
   · simpa only [inf_eq_left.mpr h, sup_eq_right.mpr h] using And.intro hx hy
   · simpa only [inf_eq_right.mpr h, sup_eq_left.mpr h] using And.intro hy hx
 
+omit [Preorder T] in
 /-- Every nonempty finite posted-price menu attains both price extrema among
 its native maximizers; no uniqueness of optimizer is imposed. -/
 theorem bestPrices_extrema (D : T → ValueDistribution) (p : X → ℝ)
