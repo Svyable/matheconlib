@@ -1,0 +1,39 @@
+name: Documentation subdirectory regression (verification only)
+on:
+  push:
+    branches: [verification/docs-subdir-regression]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4c328744d7d1e7a96b07a5597fb5d939a4bbdeed
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact source and regression tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "4c328744d7d1e7a96b07a5597fb5d939a4bbdeed"
+          test "$(git rev-parse HEAD^)" = "79435619d1ab3383d2ae74f86cfad4b019225113"
+          git diff-tree --no-commit-id --name-only -r HEAD | sort > /tmp/actual
+          printf '%s\n' scripts/build_docs.py scripts/tests/test_build_docs.py > /tmp/expected
+          diff -u /tmp/expected /tmp/actual
+          python3 -m unittest discover -s scripts/tests -p test_build_docs.py -v
+          git diff --exit-code
+      - name: Mutation control - previous code must fail nested-project test
+        run: |
+          set -euo pipefail
+          git show HEAD^:scripts/build_docs.py > scripts/build_docs.py
+          if python3 -m unittest discover -s scripts/tests -p test_build_docs.py -k nested_git_package_is_preserved > /tmp/mutation.log 2>&1; then
+            cat /tmp/mutation.log
+            echo 'Mutation did not fail' >&2
+            exit 1
+          fi
+          cat /tmp/mutation.log
+          grep -F 'subDir = "projects/lean"' /tmp/mutation.log
+          git restore scripts/build_docs.py
+          git diff --exit-code
