@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: bfe8f018d395a84b415bd92921a32725f856d89e
+          ref: adce8ebc8b02cd828d2ef207916b5d46b70c5d21
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "bfe8f018d395a84b415bd92921a32725f856d89e"
+          test "$(git rev-parse HEAD)" = "adce8ebc8b02cd828d2ef207916b5d46b70c5d21"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibExamples/Choice/RestrictedIrrigation.lean
           test "$(git hash-object MathEconLib/Probability/FinDist/SupportedCoupling.lean)" = "7d99e3d3f3326643546d3a9d5862d6fff8174eef"
           ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Optimization/RestrictedPooling.lean
