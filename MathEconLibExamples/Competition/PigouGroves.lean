@@ -66,7 +66,7 @@ theorem rule_mem (r : Bool → Bool) : rule r ∈ feasible := by
 
 theorem feasible_nonneg : feasible ⊆ MathEconLib.Competition.Pigou.feasibleProfiles Bool := by
   intro e he i
-  rcases he i with h | h <;> rw [h] <;> norm_num
+  rcases he i with h | h <;> norm_num [h]
 
 /-- The native Pigou response hypothesis is verified for every report, on the full
 nonnegative action interval (not merely the binary menu). -/
@@ -78,12 +78,12 @@ theorem taxResponse (r : Bool → Bool) :
   · refine ⟨by simp [rule, hi], ?_⟩
     intro x hx
     have hx' : 0 ≤ x := hx
-    simp [reportedProblem, benefit, rule, hi] <;> linarith
+    simpa [reportedProblem, benefit, rule, hi] using hx'
   · refine ⟨by simp [rule, hi], ?_⟩
     intro x hx
-    change 2 * min x 1 - 1 * x ≤
-      (reportedProblem benefit id r).benefit i (rule r i) - 1 * rule r i
-    simp [reportedProblem, benefit, rule, hi]
+    suffices h : 2 * min x 1 - x ≤ 1 by
+      norm_num [reportedProblem, benefit, rule, hi] at h ⊢
+      exact h
     rcases le_total x 1 with h | h
     · rw [min_eq_left h]
       linarith
@@ -94,7 +94,7 @@ theorem charge_support (r : Bool → Bool) :
     (reportedProblem benefit id r).SupportsDamageAt 1 (∑ i, rule r i) := by
   rw [MathEconLib.Competition.Pigou.Problem.supportsDamageAt_iff]
   intro x _
-  simp [reportedProblem] <;> ring_nf
+  simp [reportedProblem]
 
 theorem removal_mem (i : Bool) (r : Bool → Bool) : removal i r ∈ removalMarket i := by
   refine ⟨by simp [removal], ?_⟩
@@ -115,10 +115,10 @@ theorem removal_max (i : Bool) (r : Bool → Bool) :
   cases i
   · have he0 := he.1
     rcases he.2 true with he1 | he1 <;> cases hr : r true <;>
-      norm_num [Finset.univ_bool, Fintype.sum_bool, benefit, shares, removal, rule, he0, he1, hr]
+      norm_num [Fintype.univ_bool, Fintype.sum_bool, benefit, shares, removal, rule, he0, he1, hr]
   · have he1 := he.1
     rcases he.2 false with he0 | he0 <;> cases hr : r false <;>
-      norm_num [Finset.univ_bool, Fintype.sum_bool, benefit, shares, removal, rule, he0, he1, hr]
+      norm_num [Fintype.univ_bool, Fintype.sum_bool, benefit, shares, removal, rule, he0, he1, hr]
 
 /-- The physical Pigouvian allocation is implemented truthfully by the actual Clarke pivot. -/
 theorem pivot_isDSIC : DirectMechanism.IsDSIC E pivot := by
@@ -148,7 +148,7 @@ theorem pivot_charges :
     rw [payment_damage]
     norm_num [shares, rule, removal, highReport, Fintype.sum_bool]
   refine ⟨h0, h1, ?_⟩
-  rw [revenue_eq_sum_payment, Fintype.sum_bool, h0, h1, add_zero]
+  rw [revenue_eq_sum_payment, Fintype.sum_bool, h0, h1, zero_add]
 
 /-- A rebate paid for reporting high, not for verifiable exogenous eligibility. -/
 def rebate (i : Bool) (r : Bool → Bool) : ℝ := if r i then 2 else 0
@@ -173,7 +173,8 @@ theorem rebate_profitable :
     norm_num [E, environment, benefit, shares, lowReport, highReport, rebate, rebated, groves, rule,
       Fintype.sum_bool]
   · rw [QuasilinearEnvironment.utility_eq_value_sub_payment, rebated_payment, h0]
-    norm_num [E, environment, benefit, shares, lowReport, rebate, rebated, groves, rule, Fintype.sum_bool]
+    norm_num [E, environment, benefit, shares, lowReport, rebate, rebated, groves, rule,
+      Fintype.sum_bool]
 
 /-- The report-dependent rebate breaks dominant-strategy truthfulness. -/
 theorem rebate_not_isDSIC : ¬ DirectMechanism.IsDSIC E rebated := by

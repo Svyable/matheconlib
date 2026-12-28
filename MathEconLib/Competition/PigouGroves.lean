@@ -56,10 +56,11 @@ def environment : QuasilinearEnvironment I T (I → ℝ) :=
   QuasilinearEnvironment.ofPrivate
     (fun i t e ↦ b i t (e i) - share i * D (∑ j, e j))
 
+omit [DecidableEq I] in
 /-- Summing private values recovers exactly the native Pigou welfare if all damage is allocated. -/
 theorem totalValue_eq_welfare (hshare : ∑ i, share i = 1) (r : Profile T) (e : I → ℝ) :
     (environment b D share).totalValue r e = (reportedProblem b D r).welfare e := by
-  change (∑ i, b i (r i) (e i) - share i * D (∑ j, e j)) =
+  change (∑ i, (b i (r i) (e i) - share i * D (∑ j, e j))) =
     (∑ i, b i (r i) (e i)) - D (∑ j, e j)
   rw [sum_sub_distrib, ← sum_mul, hshare, one_mul]
 
@@ -72,7 +73,7 @@ theorem welfareExcl_eq (hshare : ∑ i, share i = 1) (i : I) (r : Profile T) (e 
     have h := sum_erase_add univ share (mem_univ i)
     rw [hshare] at h
     linarith
-  change (∑ j ∈ univ.erase i, b j (r j) (e j) - share j * D (∑ j, e j)) = _
+  change (∑ j ∈ univ.erase i, (b j (r j) (e j) - share j * D (∑ j, e j))) = _
   rw [sum_sub_distrib, ← sum_mul, hs]
 
 variable (f : Profile T → (I → ℝ)) (c : I → Profile T → (I → ℝ))
@@ -99,6 +100,7 @@ theorem payment_eq_damage_of_fixed_opponents (hshare : ∑ i, share i = 1) (i : 
     sum_eq_zero fun j hj ↦ by rw [hfixed j (ne_of_mem_erase hj), sub_self]
   rw [hz, zero_add]
 
+omit [DecidableEq I] in
 /-- Native supporting-charge responses at every report yield a total-value maximizing outcome
 rule on any fixed feasible outcome set that contains the selected responses. -/
 theorem isTotalValueMaximizingOn_of_taxResponse (hshare : ∑ i, share i = 1)
