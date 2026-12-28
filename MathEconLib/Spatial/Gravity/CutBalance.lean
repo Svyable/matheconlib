@@ -108,14 +108,14 @@ theorem TradeEquations.cut_balance (h : TradeEquations μI μJ K ϕ p P Y E X)
   rw [hrow, hcol]
   ring
 
-/-- If no routes export from the cut, its income cannot exceed its expenditure. -/
 omit [Fintype I] [DecidableEq I] in
+/-- If no routes export from the cut, its income cannot exceed its expenditure. -/
 theorem TradeEquations.income_le_expenditure_of_no_exports [Finite I]
     (h : TradeEquations μI μJ K ϕ p P Y E X) (s : Finset I) (t : Finset J)
     (hclosed : ∀ i ∈ s, ∀ j ∈ tᶜ, K i j = 0) :
     (∑ i ∈ s, μI.real {i} * Y i) ≤ ∑ j ∈ t, μJ.real {j} * E j := by
   classical
-  letI : Fintype I := Fintype.ofFinite I
+  let : Fintype I := Fintype.ofFinite I
   have hbal := h.cut_balance s t
   rw [h.cutSales_eq_zero_of_closed s tᶜ hclosed] at hbal
   linarith [h.cutSales_nonneg sᶜ t]
@@ -131,14 +131,14 @@ theorem TradeEquations.component_balance (h : TradeEquations μI μJ K ϕ p P Y 
     h.cutSales_eq_zero_of_closed sᶜ t himport] at hbal
   simpa only [add_zero] using hbal
 
-/-- Export routes must collectively carry at least the local income surplus. -/
 omit [Fintype I] [DecidableEq I] in
+/-- Export routes must collectively carry at least the local income surplus. -/
 theorem TradeEquations.exports_ge_surplus [Finite I] (h : TradeEquations μI μJ K ϕ p P Y E X)
     (s : Finset I) (t : Finset J) :
     (∑ i ∈ s, μI.real {i} * Y i) - (∑ j ∈ t, μJ.real {j} * E j) ≤
       cutSales μI μJ X s tᶜ := by
   classical
-  letI : Fintype I := Fintype.ofFinite I
+  let : Fintype I := Fintype.ofFinite I
   linarith [h.cut_balance s t, h.cutSales_nonneg sᶜ t]
 
 /-- No combination of positive prices can realize a closed cut with unequal income and
