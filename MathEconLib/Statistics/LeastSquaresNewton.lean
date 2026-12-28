@@ -86,8 +86,10 @@ theorem halfSquaredLoss_gap_of_isLeastSquaresCoeff
     (X : B →ₗ[ℝ] E) (y : E) (b bStar : B)
     (h : IsLeastSquaresCoeff X y bStar) :
     halfSquaredLoss X y b - halfSquaredLoss X y bStar = ‖X (b - bStar)‖ ^ 2 / 2 := by
+  have hs : ∀ v ∈ X.range, ⟪y - X bStar, v⟫_ℝ = 0 := by
+    simpa only [IsLeastSquaresCoeff, mem_orthogonal'] using h
   have horth : ⟪y - X bStar, X (b - bStar)⟫_ℝ = 0 :=
-    (mem_orthogonal'.mp h) _ (X.mem_range_self (b - bStar))
+    hs _ (X.mem_range_self (b - bStar))
   have he : y - X b = (y - X bStar) - X (b - bStar) := by rw [map_sub]; abel
   unfold halfSquaredLoss
   rw [he, norm_sub_sq_real, horth]
