@@ -1,0 +1,31 @@
+name: Adoption replay
+on:
+  push:
+    branches: [audit/adoption-0126ed81a]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0126ed81a7fb934bf7d215c918440bbbc56f61fa
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0126ed81a7fb934bf7d215c918440bbbc56f61fa"
+          test "$(git rev-parse HEAD^{tree})" = "2699aa11e5027949f8736a84c8c32fbbc5dbb46b"
+          lake build MathEconLibExamples.Competition.AdoptionInvestment
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/AdoptionInvestment.lean
+          echo 'import MathEconLibExamples.Competition.AdoptionInvestment' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.Substitution.Adoption.diminishing MathEconLibExamples.SparseIndustry.Substitution.Adoption.optimal_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.invest_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.bill MathEconLibExamples.SparseIndustry.Substitution.Adoption.industry; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScarcityWages
+          lake env leanchecker -v MathEconLibExamples.Competition.TechnologySubstitution
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionInvestment
