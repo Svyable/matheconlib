@@ -67,6 +67,7 @@ theorem supported_bracket_of_factor {M : Ω → ℝ} {p : ℝ} {z : Ω → ℝ}
     ∃ l h : Ω, 0 < π.pmf l ∧ 0 < π.pmf h ∧ M l ≤ p ∧ p ≤ M h := by
   obtain ⟨hn, hz1, hp⟩ := hz
   let ν : FinDist Ω := ⟨fun w => π.pmf w * z w, fun w => by
+    change 0 ≤ π.pmf w * z w
     by_cases h : 0 < π.pmf w
     · exact mul_nonneg (π.nonneg w) (hn w h)
     · rw [le_antisymm (le_of_not_gt h) (π.nonneg w), zero_mul],
@@ -237,7 +238,11 @@ theorem clippedFactor_variance_gap (M : Ω → ℝ) (p a b : ℝ) (z : Ω → �
     ring
   rw [variance_eq, hz.2.1, variance_eq, hm.2.1, hsq, π.expect_add, π.expect_add,
     π.expect_add, π.expect_smul, π.expect_smul, hzero, smul_zero, add_zero, smul_eq_mul]
-  change π.expect (fun w => (m w - 1) ^ 2) + _ + _ - _ = _
+  change π.expect (fun w => (m w - 1) ^ 2) + π.expect (fun w => (r w) ^ 2) +
+    2 * π.expect (fun w => (m w - (a + b * M w)) * r w) -
+    π.expect (fun w => (m w - 1) ^ 2) =
+      π.expect (fun w => (r w) ^ 2) +
+        2 * π.expect (fun w => (m w - (a + b * M w)) * r w)
   ring
 
 /-- Every nonnegative matching factor's variance loss dominates its
