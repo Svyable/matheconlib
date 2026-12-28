@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  potential:
+  armington:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           repository: matheconlib/matheconlib
-          ref: caa2ce580b2133a1c08627f34ab1c0113402d183
+          ref: f35aa11b4d470a5b73b1af9ed5d48935209ba5d4
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -24,57 +24,70 @@ jobs:
       - name: Compile exact reviewed head and scratch caller
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "caa2ce580b2133a1c08627f34ab1c0113402d183"
+          test "$(git rev-parse HEAD)" = "f35aa11b4d470a5b73b1af9ed5d48935209ba5d4"
           lake exe cache get
-          lake build MathEconLib.GameTheory.Strategic.Potential
+          lake build MathEconLibExamples.Spatial.Armington.TwoCities
           cat > /tmp/Review.lean <<'LEAN'
-          import MathEconLib.GameTheory.Strategic.Potential
+          import MathEconLibExamples.Spatial.Armington.TwoCities
           import Mathlib.Tactic
           
-          open MathEconLib.GameTheory
+          open MathEconLib.GeneralEquilibrium.PureExchange
+          open MathEconLib.Examples.Spatial.Armington
           
-          namespace ReviewPotential
+          theorem benchmark_equal_positive_prices {p : Bundle 2} {q : Fin 2 → Orthant 2}
+              (hp : ∀ i, 0 < p i)
+              (h : IsWalrasianEquilibrium (endowment ![4/7, 3/7])
+                (preferences 2 ![![1,2],![3,1]]) p q) : p 0 = p 1 := by
+            have hτ : ∀ i j, 0 < (![![1,2],![3,1]] : Fin 2 → Fin 2 → ℝ) i j := by
+              intro i j
+              fin_cases i <;> fin_cases j <;> norm_num
+            have hQ : ∀ j, 0 < (![4/7,3/7] : Fin 2 → ℝ) j := by
+              intro j
+              fin_cases j <;> norm_num
+            obtain ⟨hs,hc⟩ :=
+              (isWalrasianEquilibrium_iff_share_and_clearing (by norm_num) hτ hQ hp q).1 h
+            let x := p 0
+            let y := p 1
+            let a := (q 0).val 0
+            let b := (q 1).val 0
+            have hx : 0 < x := hp 0
+            have hy : 0 < y := hp 1
+            have h00 := hs 0 0
+            have h10 := hs 1 0
+            have hclear := hc 0
+            norm_num [Fin.sum_univ_two, Real.rpow_neg_one] at h00 h10 hclear
+            change x * a = x * (4/7) * x⁻¹ / (x⁻¹ + (3*y)⁻¹) at h00
+            change x * b = y * (3/7) * (2*x)⁻¹ / ((2*x)⁻¹ + y⁻¹) at h10
+            change a+b = 4/7 at hclear
+            have hd0 : x⁻¹ + (3*y)⁻¹ ≠ 0 := by positivity
+            have hd1 : (2*x)⁻¹ + y⁻¹ ≠ 0 := by positivity
+            have hA := (eq_div_iff hd0).mp h00
+            have hB := (eq_div_iff hd1).mp h10
+            field_simp [hx.ne',hy.ne'] at hA hB
+            have hA' : x*a*(x+3*y) = x*(4/7)*(3*y) := by
+              nlinarith only [hA]
+            have hB' : x*b*(2*x+y) = y*(3/7)*y := by
+              nlinarith only [hB]
+            have hC : x*a+x*b=x*(4/7) := by
+              linear_combination x*hclear
+            have hImport : x*b*(x+3*y)=x*x*(4/7) := by
+              linear_combination (x+3*y)*hC-hA'
+            have hpoly : x*x*(4/7)*(2*x+y) = y*y*(3/7)*(x+3*y) := by
+              linear_combination (x+3*y)*hB'-(2*x+y)*hImport
+            have hz : (x-y)*(8*x^2+12*x*y+9*y^2)=0 := by
+              linear_combination 7*hpoly
+            have hpos : 0 < 8*x^2+12*x*y+9*y^2 := by positivity
+            have he : x-y=0 := (mul_eq_zero.mp hz).resolve_right hpos.ne'
+            exact sub_eq_zero.mp he
           
-          theorem exact_iff_opponents_residual {ι : Type*} {A : ι → Type*} [DecidableEq ι]
-              (G : StrategicGame ι A ℝ) (φ : (∀ i, A i) → ℝ) :
-              G.IsExactPotential φ ↔
-                ∀ (i : ι) (a b : ∀ j, A j), (∀ j ≠ i, a j = b j) →
-                  G.payoff i a - φ a = G.payoff i b - φ b := by
-            constructor
-            · intro h i a b hab
-              have hu : Function.update a i (b i) = b := by
-                funext j
-                by_cases hj : j = i
-                · subst j
-                  simp
-                · simp [hj, hab j hj]
-              have hstep := h a i (b i)
-              rw [hu] at hstep
-              linarith
-            · intro h a i s
-              have he := h i a (Function.update a i s) (by intro j hj; simp [hj])
-              linarith
-          
-          theorem deviation_le_of_potential_gap {ι : Type*} {A : ι → Type*} [DecidableEq ι]
-              {G : StrategicGame ι A ℝ} {φ : (∀ i, A i) → ℝ} (hφ : G.IsExactPotential φ)
-              (a : ∀ i, A i) (ε : ℝ) (h : ∀ b, φ b ≤ φ a + ε) :
-              ∀ i s, G.payoff i (Function.update a i s) ≤ G.payoff i a + ε := by
-            intro i s
-            have hstep := hφ a i s
-            have hg := h (Function.update a i s)
-            linarith
-          
-          #print axioms exact_iff_opponents_residual
-          #print axioms deviation_le_of_potential_gap
-          
-          end ReviewPotential
+          #print axioms benchmark_equal_positive_prices
           LEAN
           lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
           python3 - <<'PY'
           import re
           s=open("/tmp/review.log").read()
           rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
-          assert len(rows)==2,rows
+          assert len(rows)==1,rows
           for _,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
           PY
           git diff --exit-code
