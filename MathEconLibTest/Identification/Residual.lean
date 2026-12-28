@@ -51,7 +51,9 @@ identifying the second signal coordinate. -/
 theorem second_coordinate_identified :
     IsPointIdentified Set.univ (C.coprod X) (R.comp (LinearMap.snd ℚ ℚ Y)) p := by
   apply (isPointIdentified_coprod_iff_control_annihilator C X R p
-    ⟨(3, (0, 5)), by decide⟩).mpr
+    ⟨(3, (0, 5)), by
+      change ((3 : ℚ) + 0, (0 : ℚ) + 5) = (3, 5)
+      norm_num⟩).mpr
   refine ⟨R, LinearMap.ext ?_, LinearMap.ext ?_⟩
   · intro a
     rfl
