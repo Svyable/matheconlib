@@ -17,7 +17,7 @@ jobs:
             parent: b814b8ba248b36d73bec56e0e17cb5ecd5dffde5
             module: MathEconLib.GameTheory.Stochastic.UniformTransfer
             test: MathEconLibTest.GameTheory.Stochastic.UniformTransfer
-            decl: MathEconLib.GameTheory.Stochastic.Game.uniform_transfer_certificate
+            decl: MathEconLib.GameTheory.Stochastic.uniform_transfer_certificate
           - pr: 942
             pin: 04eed6b1f48a7e6de47a4d557d8ddf6cf067b24b
             parent: 7c988a707e2fb93125091f290898eccda27116e0
