@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e50cdd21f76474d34b76369eb4541312727ebf5c
+          ref: e922e9f3939acf719deb636a54fc101f96268541
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -24,13 +24,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "e50cdd21f76474d34b76369eb4541312727ebf5c"
+          test "$(git rev-parse HEAD)" = "e922e9f3939acf719deb636a54fc101f96268541"
           lake exe cache get
-          lake build MathEconLib.Optimization.BoxPrices MathEconLibTest.Optimization.BoxPrices
+          lake build MathEconLib.Optimization.BoxPrices MathEconLibTest.Optimization.FiniteLP MathEconLibTest.Optimization.BoxPrices
+          lake env lean -DwarningAsError=true MathEconLib/Optimization/FiniteLP.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Optimization/FiniteLP.lean
           lake env lean -DwarningAsError=true MathEconLib/Optimization/BoxPrices.lean
           lake env lean -DwarningAsError=true MathEconLibTest/Optimization/BoxPrices.lean
           cat >/tmp/BoxPriceAudit.lean <<'EOF'
           import MathEconLib.Optimization.BoxPrices
+          #print axioms MathEconLib.Optimization.FiniteLP.eq_iff_complementary_slackness
           #print axioms MathEconLib.Optimization.FiniteLP.tight_at_equality
           #print axioms MathEconLib.Optimization.FiniteLP.box_prices
           EOF
@@ -39,9 +42,11 @@ jobs:
           import re
           s=open('/tmp/audit.log').read()
           found=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
-          assert len(found)==2, s
+          assert len(found)==3, s
           for axioms in found:
               assert set(x.strip() for x in axioms.split(',')) <= {'propext','Classical.choice','Quot.sound'}, axioms
           PY
+          lake env leanchecker -v MathEconLib.Optimization.FiniteLP
+          lake env leanchecker -v MathEconLibTest.Optimization.FiniteLP
           lake env leanchecker -v MathEconLib.Optimization.BoxPrices
           lake env leanchecker -v MathEconLibTest.Optimization.BoxPrices

@@ -28,16 +28,9 @@ theorem tight_at_equality (hx : Feasible A b x) (hp : Covers A c p)
     (h : dotProduct b p ≤ dotProduct c x) :
     (∀ r, p r * (b r - A.mulVec x r) = 0) ∧
     (∀ i, x i * (A.transpose.mulVec p i - c i) = 0) := by
-  have hb : Balanced A b (0 : Matrix (Fin 0) I ℝ) (0 : Fin 0 → ℝ) x :=
-    ⟨hx, fun j ↦ Fin.elim0 j⟩
-  have hs : Supports A (0 : Matrix (Fin 0) I ℝ) c p (0 : Fin 0 → ℝ) := by
-    refine ⟨hp.1, fun i ↦ ?_⟩
-    simpa [Matrix.mulVec, dotProduct] using hp.2 i
-  have he : dotProduct c x = dotProduct b p + dotProduct (0 : Fin 0 → ℝ) 0 := by
-    simpa [dotProduct] using le_antisymm (weak hx hp) h
-  have hs' := (eq_iff_complementary_slackness_mixed hb hs).mp he
-  exact ⟨fun r ↦ by simpa only [mul_comm] using hs'.1 r,
-    fun i ↦ by simpa [Matrix.mulVec, dotProduct, mul_comm] using hs'.2 i⟩
+  have hs := (eq_iff_complementary_slackness hx hp).mp (le_antisymm (weak hx hp) h)
+  exact ⟨fun r ↦ by simpa only [mul_comm] using hs.1 r,
+    fun i ↦ by simpa only [mul_comm] using hs.2 i⟩
 
 /-- An optimal capped plan admits resource prices. A positive activity covers
 its resource bill and an expandable activity earns at most that bill. -/
