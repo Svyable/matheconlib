@@ -33,7 +33,7 @@ namespace MathEconLibTest.LeastSquaresBackwardError
 
 local notation "Obs" => EuclideanSpace ℝ (Fin 2)
 
-private def coordinateColumn (i : Fin 2) : ℝ →ₗ[ℝ] Obs :=
+def coordinateColumn (i : Fin 2) : ℝ →ₗ[ℝ] Obs :=
   (WithLp.linearEquiv 2 ℝ (Fin 2 → ℝ)).symm.toLinearMap.comp
     (LinearMap.single ℝ (fun _ : Fin 2 ↦ ℝ) i)
 
@@ -101,7 +101,7 @@ def firstOnly : Submodule ℝ Obs where
     change (c • a) 1 = 0
     simp [ha]
 
-private def firstWitness : firstOnly :=
+def firstWitness : firstOnly :=
   ⟨EuclideanSpace.single 0 (-2), by simp [firstOnly]⟩
 
 private theorem firstWitness_feasible :
@@ -157,7 +157,8 @@ theorem both_fixed_impossible :
       (restrictedBackwardMap meanDesign (⊥ : Submodule ℝ Obs)).range := by
   intro h
   obtain ⟨δ, hd⟩ := (exists_restricted_backward_iff meanDesign ⊥ outcome 1).2 h
-  have hz : (δ : Obs) = 0 := by simpa using δ.property
+  have hz : (δ : Obs) ∈ (⊥ : Submodule ℝ Obs) := δ.property
+  rw [Submodule.mem_bot] at hz
   have hn := (normal_equation (δ : Obs)).1 hd
   rw [hz] at hn
   norm_num at hn
