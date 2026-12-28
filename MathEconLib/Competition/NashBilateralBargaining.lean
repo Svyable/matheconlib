@@ -102,15 +102,15 @@ theorem productTransfer_unique {η x y : ℝ} (hη : 0 < η)
   rw [MathEconLib.Choice.mem_maximizers_ofUtility, Set.mem_singleton_iff]
   constructor
   · rintro ⟨ht, hm⟩
-    have hle := hm hh
-    have hg := gainProduct_gap_lower hη ht.1
+    have hle : gainProduct η x y (productTransfer η x y) ≤ gainProduct η x y t := hm hh
+    have hg := gainProduct_gap_lower (x := x) (y := y) hη ht.1
     have hz : η * (t - productTransfer η x y) ^ 2 ≤ 0 := by linarith only [hle, hg]
     by_contra hn
     exact (not_lt_of_ge hz) (mul_pos hη (sq_pos_of_ne_zero (sub_ne_zero.mpr hn)))
   · rintro rfl
     refine ⟨hh, ?_⟩
     intro u hu
-    have hg := gainProduct_gap_lower hη hu.1
+    have hg := gainProduct_gap_lower (x := x) (y := y) hη hu.1
     nlinarith only [hg, mul_nonneg hη.le (sq_nonneg (u - productTransfer η x y))]
 
 /-- At zero delivery, paying cannot improve the product. Positive recipient
