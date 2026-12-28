@@ -1,0 +1,98 @@
+name: Focused report-moment feasibility verification
+on:
+  push:
+    branches: ['research/molecule17-shannon-farkas-20261228']
+permissions:
+  contents: read
+concurrency:
+  group: molecule17-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch targeted Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get \
+            Mathlib.Algebra.BigOperators.Expect \
+            Mathlib.Algebra.BigOperators.Field \
+            Mathlib.Algebra.BigOperators.Ring.Finset \
+            Mathlib.Algebra.Module.Pi \
+            Mathlib.Algebra.Module.Prod \
+            Mathlib.Algebra.Order.Archimedean.Real.Basic \
+            Mathlib.Algebra.Order.BigOperators.Group.Finset \
+            Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset \
+            Mathlib.Algebra.Order.Monovary \
+            Mathlib.Analysis.Convex.StdSimplex \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Fintype.BigOperators \
+            Mathlib.Data.Fintype.Sum \
+            Mathlib.Data.Matrix.Mul \
+            Mathlib.LinearAlgebra.Dual.Defs \
+            Mathlib.Tactic.FieldSimp \
+            Mathlib.Tactic.FinCases \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum \
+            Mathlib.Tactic.Ring
+      - name: Build native source and concrete regression, warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLib/Optimization/FiniteLP.lean')" = "a66d1623c69177d421745c5bafa07616261a746d"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Map.lean')" = "d10c0ba167d129d7e2cf99824e4fe0cfade99687"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalExpect.lean')" = "9d65bbb37a95d05962cf8ef886cd5ef2d73d44a6"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean')" = "973560bb6f1bbc63886c7376d244f4af2b13a517"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalOn.lean')" = "704064cd389b0247b556a60b681610798ae7fcbe"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Simplex.lean')" = "b75f090267d47a20cc15c05a3ffc42dfa660c774"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = "5f21f5e62f7d11f26317d0418c490ac48a95fb88"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ReportMomentFeasibility.lean')" = "8f905bbc4b4262a4592d1118849a9f09be14fe52"
+          test "$(git hash-object --no-filters 'MathEconLibTest/Probability/FinDist/ReportMomentFeasibility.lean')" = "17191b72754c19c279931880b50e2f5fb1a4a323"
+          test "$(git hash-object --no-filters 'docs/research/Molecule17Audit.lean')" = "c283b7f12cd038e13e866705779c9bfc55b8d7e7"
+          test "$(git hash-object --no-filters 'docs/research/Molecule17Verification.md')" = "5330bde39495f70b7cbac982e29f106cc11c721c"
+          lake build MathEconLibTest.Probability.FinDist.ReportMomentFeasibility
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/ReportMomentFeasibility.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/FinDist/ReportMomentFeasibility.lean
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/Molecule17Audit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/Molecule17Audit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target-module replay (sequential)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.ReportMomentFeasibility
+          lake env leanchecker --verbose MathEconLibTest.Probability.FinDist.ReportMomentFeasibility
