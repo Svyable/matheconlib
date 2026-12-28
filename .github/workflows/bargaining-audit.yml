@@ -1,0 +1,31 @@
+name: Bargaining replay
+on:
+  push:
+    branches: [audit/bargaining-75b8452c0]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 75b8452c0032093b7941deb50313e8469fcd87f2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "75b8452c0032093b7941deb50313e8469fcd87f2"
+          test "$(git rev-parse HEAD^{tree})" = "a499cade6b1baa5ed03e57bd12c476273feb5ee3"
+          lake build MathEconLibExamples.Competition.AdoptionBargaining
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/AdoptionBargaining.lean
+          echo 'import MathEconLibExamples.Competition.AdoptionBargaining' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.nash_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.allocation MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.gain_nonneg MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.response_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.no_overinvestment MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.underinvest_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.efficient_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.least_protection MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.bonus_iff MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.least_payment MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.affordable MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.strict_bonus MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.realized MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.shutdown MathEconLibExamples.SparseIndustry.Substitution.Adoption.Bargaining.saturation; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionInvestment
+          lake env leanchecker -v MathEconLibExamples.Competition.TechnologySubstitution
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionBargaining
