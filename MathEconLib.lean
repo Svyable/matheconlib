@@ -60,6 +60,7 @@ public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BlackwellGarbling
 public import MathEconLib.Decision.CertaintyEquivalent
 public import MathEconLib.Decision.EntropicCertaintyEquivalent
+public import MathEconLib.Decision.KellyGrowth
 public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.BellmanInformationOrder
