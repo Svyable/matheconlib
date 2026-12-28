@@ -1,0 +1,68 @@
+name: Bellman bargaining focused focused verification
+on:
+  push:
+    branches: [research/bellman-nash-bargaining]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean release
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Build focused native consumers, audit, replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lake exe cache get Mathlib.Analysis.Normed.Group.Constructions \
+            Mathlib.Analysis.Normed.Group.Real Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Card \
+            Mathlib.Data.Finset.Max Mathlib.Data.Fintype.EquivFin Mathlib.Order.Antisymmetrization \
+            Mathlib.Order.Filter.Extr Mathlib.Order.Preorder.Finite Mathlib.Order.Prod.Lex.Basic \
+            Mathlib.Order.WellFounded Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum Mathlib.Tactic.Positivity Mathlib.Tactic.Ring \
+            Mathlib.Topology.MetricSpace.Contracting
+          lake build MathEconLib.Competition.BellmanBargaining MathEconLibTest.Competition.BellmanBargaining
+          lake env lean -DwarningAsError=true MathEconLib/Competition/BellmanBargaining.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/BellmanBargaining.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibTest.Competition.BellmanBargaining
+          #print axioms MathEconLib.Competition.BellmanBargaining.value_terminal
+          #print axioms MathEconLib.Competition.BellmanBargaining.value_step
+          #print axioms MathEconLib.Competition.BellmanBargaining.value_nonneg
+          #print axioms MathEconLib.Competition.BellmanBargaining.discounted_offer_le
+          #print axioms MathEconLib.Competition.BellmanBargaining.value_attains
+          #print axioms MathEconLib.Competition.BellmanBargaining.horizon_bound_iff
+          #print axioms MathEconLib.Competition.BellmanBargaining.accept_iff_future
+          #print axioms MathEconLib.Competition.BellmanBargaining.acceptNow_iff
+          #print axioms MathEconLib.Competition.BellmanBargaining.acceptNow_attains
+          #print axioms MathEconLib.Competition.BellmanBargaining.bargain_accept_iff
+          #print axioms MathEconLib.Competition.BellmanBargaining.bargain_strict_iff
+          #print axioms MathEconLib.Competition.BellmanBargaining.bargain_product
+          #print axioms MathEconLibTest.Competition.BellmanBargaining.future_value
+          #print axioms MathEconLibTest.Competition.BellmanBargaining.two_period_value
+          #print axioms MathEconLibTest.Competition.BellmanBargaining.delay_strict
+          #print axioms MathEconLibTest.Competition.BellmanBargaining.acceptance_tie
+          #print axioms MathEconLibTest.Competition.BellmanBargaining.tie_rule_exact
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/stable-audit.log"
+          python3 - <<'PY'
+          import os,re
+          s=open(os.path.join(os.environ['RUNNER_TEMP'],'stable-audit.log')).read()
+          groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==17,s
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          PY
+          lake env leanchecker -v MathEconLib.Competition.BellmanBargaining
+          lake env leanchecker -v MathEconLibTest.Competition.BellmanBargaining
