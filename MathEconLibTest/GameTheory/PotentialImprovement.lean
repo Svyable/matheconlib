@@ -36,9 +36,11 @@ theorem orderedGame_exact : orderedGame.IsExactPotential (fun a ↦ (a () : ℝ)
 /-- Two strict moves, with three visited profiles, attain the cardinal bound. -/
 theorem two_moves_sharp :
     DeviationPath.improvesAbove orderedGame 0 (fun _ ↦ 0) [⟨(), 1⟩, ⟨(), 2⟩] ∧
-      ([⟨(), (1 : Fin 3)⟩, ⟨(), (2 : Fin 3)⟩] : DeviationPath (fun _ : Unit ↦ Fin 3)).length + 1 =
+      ([⟨(), (1 : Fin 3)⟩, ⟨(), (2 : Fin 3)⟩] :
+        DeviationPath (fun _ : Unit ↦ Fin 3)).length + 1 =
         Fintype.card (Unit → Fin 3) ∧
-      ([⟨(), (1 : Fin 3)⟩, ⟨(), (2 : Fin 3)⟩] : DeviationPath (fun _ : Unit ↦ Fin 3)).length <
+      ([⟨(), (1 : Fin 3)⟩, ⟨(), (2 : Fin 3)⟩] :
+        DeviationPath (fun _ : Unit ↦ Fin 3)).length <
         Fintype.card (Unit → Fin 3) := by
   have hi : DeviationPath.improvesAbove orderedGame 0 (fun _ ↦ 0) [⟨(), 1⟩, ⟨(), 2⟩] := by
     norm_num [DeviationPath.improvesAbove, orderedGame]
