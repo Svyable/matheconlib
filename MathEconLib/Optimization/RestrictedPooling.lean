@@ -94,10 +94,10 @@ theorem served_le_cut {p : I → ℝ} {q : J → ℝ} {R : I → J → Prop}
     apply sum_le_sum
     intro i _
     by_cases hi : ∃ j ∈ B, R i j
-    · rw [if_pos hi]
+    · rw [ite_eq_left hi]
       exact (sum_le_sum_of_subset_of_nonneg (subset_univ B)
         (fun j _ _ ↦ hf.1 i j)).trans (hf.2.2.1 i)
-    · rw [if_neg hi]
+    · rw [ite_eq_right hi]
       exact le_of_eq (sum_eq_zero fun j hj ↦ hf.2.1 i j (fun h ↦ hi ⟨j, hj, h⟩))
   let C := univ.filter fun j : J ↦ j ∉ B
   have hC : (∑ j ∈ C, ∑ i, f i j) ≤ ∑ j ∈ C, q j :=
@@ -150,12 +150,6 @@ private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → 
   classical
   let B : Finset J := univ.filter fun j ↦ some j ∈ C
   have hB (j : J) : j ∈ B ↔ some j ∈ C := by simp [B]
-  have hne : (∃ j, some j ∈ C) ↔ B.Nonempty := by
-    constructor
-    · rintro ⟨j, hj⟩
-      exact ⟨j, (hB j).mpr hj⟩
-    · rintro ⟨j, hj⟩
-      exact ⟨j, (hB j).mp hj⟩
   have ht :
       (∑ b ∈ C, addDummy q ((∑ i, p i) - m) b) =
         (if none ∈ C then (∑ i, p i) - m else 0) + ∑ j ∈ B, q j := by
@@ -168,26 +162,26 @@ private theorem augmented_hall (p : I → ℝ) (q : J → ℝ) (R : I → J → 
       (if B.Nonempty then (∑ j, q j) - m else 0) +
         ∑ i, if none ∈ C ∨ ∃ j ∈ B, R i j then p i else 0 := by
     rw [sum_filter, Fintype.sum_option]
-    simp only [dummyRel_none, dummyRel_some, hne, ← hB, addDummy, Option.elim_none,
-      Option.elim_some]
+    simp only [dummyRel_none, dummyRel_some, ← hB, addDummy, Option.elim_none,
+      Option.elim_some, Finset.nonempty_def]
   rw [ht, hs]
   have hqb : (∑ j ∈ B, q j) ≤ ∑ j, q j :=
     sum_le_sum_of_subset_of_nonneg (subset_univ B) fun j _ _ ↦ hq j
   by_cases hn : none ∈ C
   · simp only [hn, ite_true, true_or]
     by_cases hb : B.Nonempty
-    · rw [if_pos hb]
+    · rw [ite_eq_left hb]
       linarith
     · have he : B = ∅ := not_nonempty_iff_eq_empty.mp hb
-      rw [if_neg hb, he, sum_empty, zero_add, add_zero]
+      rw [ite_eq_right hb, he, sum_empty, zero_add, add_zero]
       linarith
   · simp only [hn, ite_false, false_or, zero_add]
     by_cases hb : B.Nonempty
-    · rw [if_pos hb, ← sum_filter]
+    · rw [ite_eq_left hb, ← sum_filter]
       change (∑ j ∈ B, q j) ≤ (∑ j, q j) - m + ∑ i ∈ neighbors R B, p i
       exact sub_le_iff_le_add.mp (hcut B)
     · have he : B = ∅ := not_nonempty_iff_eq_empty.mp hb
-      rw [if_neg hb, he]
+      rw [ite_eq_right hb, he]
       simp
 
 private def normalized {X : Type*} [Fintype X] (v : X → ℝ) (W : ℝ)
