@@ -16,6 +16,7 @@ public import MathEconLibExamples.Choice.DisasterCapital
 public import MathEconLibExamples.Choice.DisasterContributions
 public import MathEconLibExamples.Choice.DisasterCoverage
 public import MathEconLibExamples.Choice.DisasterNetwork
+public import MathEconLibExamples.Choice.DisasterSubsidy
 public import MathEconLibExamples.Choice.EquitableReserve
 public import MathEconLibExamples.Choice.InternationalReserve
 public import MathEconLibExamples.Choice.NoHarmReserve
