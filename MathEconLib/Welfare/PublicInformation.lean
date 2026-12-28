@@ -180,9 +180,9 @@ noncomputable def kernelValue (prior : FinDist Ω) (experiment : Ω → FinDist 
     (u : I → Ω → A → ℝ) (i : I) (policy : R → FinDist A) : ℝ :=
   prior.expect (fun ω ↦ (FinDist.finMixture (experiment ω) policy).expect (u i ω))
 
+omit [DecidableEq R] in
 /-- A stochastic garbling can be simulated using randomization after the fine report.
 The same simulated policy preserves the payoff of every agent, not merely a scalar objective. -/
-omit [DecidableEq R] in
 theorem kernelValue_garbling {S : Type*} [Fintype S]
     (prior : FinDist Ω) (fine : Ω → FinDist R) (garble : R → FinDist S)
     (u : I → Ω → A → ℝ) (policy : S → FinDist A) (i : I) :
