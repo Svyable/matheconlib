@@ -142,7 +142,7 @@ jobs:
                   ((52*r-64)/5) / ((7*r-8)*(5*r-8)) := by
                 apply (eq_div_iff hden').mpr
                 field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq]
-                <;> ring
+                ring
               norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
               rw [heq, div_lt_iff₀ (mul_pos hq hp)]
               constructor <;> intro h <;> nlinarith
