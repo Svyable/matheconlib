@@ -1,0 +1,48 @@
+name: Causal response moment replay
+on:
+  push:
+    branches:
+      - research/response-moment-bounds
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay causal response bounds and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lib=MathEconLib/CausalInference/ResponseMomentBounds.lean
+          client=MathEconLibTest/CausalInference/ResponseMomentBounds.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.CausalInference.ResponseMomentBounds
+          lake env lean -DwarningAsError=true "$lib"
+          lake build MathEconLibTest.CausalInference.ResponseMomentBounds
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.CausalInference.ResponseMomentBounds
+          lake env leanchecker -v MathEconLibTest.CausalInference.ResponseMomentBounds
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['exists_sharp_moment_upper','exists_sharp_moment_lower','exists_sharp_treatment_effect_upper','recorded_zero','endpoint_laws','sharp_binary_interval']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all six named endpoints audited')
+          PY
