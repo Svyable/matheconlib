@@ -41,15 +41,26 @@ jobs:
                  {s | |p.2 * (x s).1 - p.1 * (x s).2| ≤
                     |p.2| * (r s).1 + |p.1| * (r s).2})ᶜ := by
               ext s
-              simp only [Set.mem_setOf_eq, Set.mem_compl_iff, Set.mem_inter_iff]
-              rw [← forall_slopes_subset_region_iff]
-              push_neg
-              rfl
+              simp only [Set.mem_ofPred_eq, Set.mem_compl_iff, Set.mem_inter_iff]
+              constructor
+              · rintro ⟨δ, h⟩ hall
+                exact h ((forall_slopes_subset_region_iff.mpr hall) δ)
+              · intro h
+                by_contra hn
+                apply h
+                apply forall_slopes_subset_region_iff.mp
+                intro δ
+                by_contra hδ
+                exact hn ⟨δ, hδ⟩
+            have h1 : Measurable (fun s => |(x s).1|) := by fun_prop
+            have h2 : Measurable (fun s => |p.1| + (r s).1) := by fun_prop
+            have h3 : Measurable (fun s => |(x s).2|) := by fun_prop
+            have h4 : Measurable (fun s => |p.2| + (r s).2) := by fun_prop
+            have h5 : Measurable (fun s => |p.2 * (x s).1 - p.1 * (x s).2|) := by fun_prop
+            have h6 : Measurable (fun s => |p.2| * (r s).1 + |p.1| * (r s).2) := by fun_prop
             rw [hs]
-            apply MeasurableSet.compl
-            exact (measurableSet_le (by fun_prop) (by fun_prop)).inter
-              ((measurableSet_le (by fun_prop) (by fun_prop)).inter
-                (measurableSet_le (by fun_prop) (by fun_prop)))
+            exact ((measurableSet_le h1 h2).inter
+              ((measurableSet_le h3 h4).inter (measurableSet_le h5 h6))).compl
           
           theorem actual_failure_measurable {Ω S : Type*} [Fintype Ω]
               (D : BinaryInstrumentData Ω) [MeasurableSpace S]
