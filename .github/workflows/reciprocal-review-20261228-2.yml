@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  ttc:
+  potential:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           repository: matheconlib/matheconlib
-          ref: 86ba38f9dc9cf5400940db5ed14a7cbd2b7a8dd7
+          ref: caa2ce580b2133a1c08627f34ab1c0113402d183
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -24,147 +24,57 @@ jobs:
       - name: Compile exact reviewed head and scratch caller
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "86ba38f9dc9cf5400940db5ed14a7cbd2b7a8dd7"
+          test "$(git rev-parse HEAD)" = "caa2ce580b2133a1c08627f34ab1c0113402d183"
           lake exe cache get
-          lake build MathEconLib.Matching.HousingMarket.TopTradingCycles
+          lake build MathEconLib.GameTheory.Strategic.Potential
           cat > /tmp/Review.lean <<'LEAN'
-          import MathEconLib.Matching.HousingMarket.TopTradingCycles
-          
-          open MathEconLib.Matching
-          
-          namespace ReviewTTC
-          
-          theorem unique_strict_core {I H : Type*} [Fintype I] (mkt : HousingMarket I H)
-              (x : I ≃ H) (hx : mkt.IsInStrictCore x) : x = mkt.ttcAllocation := by
-            classical
-            have key (k : ℕ) : ∀ i, mkt.exitRound i = k → x i = mkt.ttcAllocation i := by
-              induction k using Nat.strong_induction_on with
-              | _ k ih =>
-                let C : Set I := {i | mkt.exitRound i = k}
-                have hy : mkt.IsReassignment C mkt.ttcAllocation := by
-                  refine ⟨?_, mkt.ttcAllocation.injective.injOn, ?_⟩
-                  · intro i hi
-                    refine ⟨mkt.ttcOwner i, ?_, (mkt.ttcAllocation_apply i).symm⟩
-                    exact (mkt.exitRound_ttcOwner i).trans hi
-                  · rintro h ⟨s, hs, rfl⟩
-                    obtain ⟨j, hj⟩ := mkt.ttcAllocation.surjective (mkt.endow s)
-                    have hjs : mkt.ttcOwner j = s := mkt.endow.injective
-                      ((mkt.ttcAllocation_apply j).symm.trans hj)
-                    refine ⟨j, ?_, hj⟩
-                    exact (mkt.exitRound_ttcOwner j).symm.trans (hjs ▸ hs)
-                have hle (i : I) (hi : i ∈ C) : mkt.le i (x i) (mkt.ttcAllocation i) := by
-                  obtain ⟨s, hs⟩ := mkt.endow.surjective (x i)
-                  have hr : mkt.exitRound i ≤ mkt.exitRound s := by
-                    by_contra! h
-                    obtain ⟨j, hj⟩ := mkt.ttcAllocation.surjective (x i)
-                    have hjs : mkt.ttcOwner j = s := mkt.endow.injective
-                      ((mkt.ttcAllocation_apply j).symm.trans (hj.trans hs.symm))
-                    have hjr : mkt.exitRound j = mkt.exitRound s :=
-                      (mkt.exitRound_ttcOwner j).symm.trans (congrArg mkt.exitRound hjs)
-                    have hjlt : mkt.exitRound j < k := by rw [hjr, ← hi]; exact h
-                    have hji : j = i := x.injective ((ih _ hjlt j rfl).trans hj)
-                    change mkt.exitRound i = k at hi
-                    rw [hji, hi] at hjlt
-                    exact (lt_irrefl k) hjlt
-                  exact hs ▸ mkt.le_ttcAllocation hr
-                intro i hi
-                have hnot : ¬ mkt.lt i (x i) (mkt.ttcAllocation i) :=
-                  fun h => hx C ⟨i, hi⟩ _ hy ⟨hle, i, hi, h⟩
-                let := mkt.pref i
-                exact le_antisymm (hle i hi) (le_of_not_gt hnot)
-            ext i
-            exact key _ i rfl
-          
-          #print axioms unique_strict_core
-          
-          end ReviewTTC
-          LEAN
-          lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
-          python3 - <<'PY'
-          import re
-          s=open("/tmp/review.log").read()
-          rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
-          assert len(rows)==1,rows
-          assert {x.strip() for x in rows[0][1].split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
-          PY
-          git diff --exit-code
-  price:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: matheconlib/matheconlib
-          ref: b42456ec58a72907150412d18e7dd42df950fa66
-          persist-credentials: false
-      - uses: leanprover/lean-action@v1
-        with:
-          auto-config: false
-          build: false
-          lint: false
-          test: false
-          use-github-cache: false
-      - name: Compile exact reviewed head and scratch caller
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "b42456ec58a72907150412d18e7dd42df950fa66"
-          lake exe cache get
-          lake build MathEconLibExamples.Econometrics.MixedLogitPriceCut
-          cat > /tmp/Review.lean <<'LEAN'
-          import MathEconLibExamples.Econometrics.MixedLogitPriceCut
+          import MathEconLib.GameTheory.Strategic.Potential
           import Mathlib.Tactic
           
-          open MathEconLib.Examples.Econometrics.DemandInversion
-          open MathEconLib.Examples.Econometrics.DemandInversion.PriceCutExample
+          open MathEconLib.GameTheory
           
-          theorem uneven_exact_threshold (r : ℝ) (hr : 1 < r) :
-              HasPriceCutFit (fun k ↦ (before k : ℝ)) (fun k ↦ (uneven k : ℝ)) r ↔
-                8 / 5 < r ∧ 0 < 35 * r^2 - 148*r + 128 := by
-            rw [hasPriceCutFit_iff_rivalLoss (by norm_num [before]) hr]
-            have hneq : ¬ ∀ i j : Bool, (uneven i : ℝ) / (before i : ℝ) =
-                (uneven j : ℝ) / (before j : ℝ) := by
-              intro h
-              have ht := h false true
-              norm_num [before, uneven] at ht
-            simp only [hneq, and_false, or_false]
-            have calcLoss (h8 : 8 / 5 < r) :
-                rivalLoss (fun k ↦ (before k : ℝ)) (fun k ↦ (uneven k : ℝ)) r <
-                  1 - (∑ k, (before k : ℝ)) ↔ 0 < 35 * r^2 - 148*r + 128 := by
-              have hp : 0 < 5*r-8 := by linarith
-              have hq : 0 < 7*r-8 := by linarith
-              have hdp : r*5-2*4 ≠ 0 := by linarith
-              have hdq : r*7*5-20*2 ≠ 0 := by linarith
-              have hden : 64 - r*96 + r^2*35 ≠ 0 := by
-                have hpos := mul_pos hp hq
-                nlinarith
-              have hden' : (7*r-8)*(5*r-8) ≠ 0 := ne_of_gt (mul_pos hq hp)
-              have heq : (1/50 : ℝ) / (r*(7/20)-2/5) + (3/50) / (r*(1/4)-2/5) =
-                  ((52*r-64)/5) / ((7*r-8)*(5*r-8)) := by
-                apply (eq_div_iff hden').mpr
-                field_simp [ne_of_gt hp, ne_of_gt hq, hdp, hdq]
-                ring
-              norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
-              rw [heq, div_lt_iff₀ (mul_pos hq hp)]
-              constructor <;> intro h <;> nlinarith
+          namespace ReviewPotential
+          
+          theorem exact_iff_opponents_residual {ι : Type*} {A : ι → Type*} [DecidableEq ι]
+              (G : StrategicGame ι A ℝ) (φ : (∀ i, A i) → ℝ) :
+              G.IsExactPotential φ ↔
+                ∀ (i : ι) (a b : ∀ j, A j), (∀ j ≠ i, a j = b j) →
+                  G.payoff i a - φ a = G.payoff i b - φ b := by
             constructor
-            · rintro ⟨h, hl⟩
-              have hf := (h false).1
-              norm_num [before, uneven] at hf
-              have h8 : 8 / 5 < r := by linarith
-              exact ⟨h8, (calcLoss h8).mp hl⟩
-            · rintro ⟨h8, hpoly⟩
-              refine ⟨?_, (calcLoss h8).mpr hpoly⟩
-              intro k
-              cases k <;> norm_num [before, uneven] <;> linarith
+            · intro h i a b hab
+              have hu : Function.update a i (b i) = b := by
+                funext j
+                by_cases hj : j = i
+                · subst j
+                  simp
+                · simp [hj, hab j hj]
+              have hstep := h a i (b i)
+              rw [hu] at hstep
+              linarith
+            · intro h a i s
+              have he := h i a (Function.update a i s) (by intro j hj; simp [hj])
+              linarith
           
-          #print axioms uneven_exact_threshold
+          theorem deviation_le_of_potential_gap {ι : Type*} {A : ι → Type*} [DecidableEq ι]
+              {G : StrategicGame ι A ℝ} {φ : (∀ i, A i) → ℝ} (hφ : G.IsExactPotential φ)
+              (a : ∀ i, A i) (ε : ℝ) (h : ∀ b, φ b ≤ φ a + ε) :
+              ∀ i s, G.payoff i (Function.update a i s) ≤ G.payoff i a + ε := by
+            intro i s
+            have hstep := hφ a i s
+            have hg := h (Function.update a i s)
+            linarith
+          
+          #print axioms exact_iff_opponents_residual
+          #print axioms deviation_le_of_potential_gap
+          
+          end ReviewPotential
           LEAN
           lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
           python3 - <<'PY'
           import re
           s=open("/tmp/review.log").read()
           rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
-          assert len(rows)==1,rows
-          assert {x.strip() for x in rows[0][1].split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
+          assert len(rows)==2,rows
+          for _,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
           PY
           git diff --exit-code
