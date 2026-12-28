@@ -192,5 +192,15 @@ theorem kernelValue_garbling {S : Type*} [Fintype S]
   unfold kernelValue
   simp_rw [← FinDist.finMixture_assoc]
 
+omit [DecidableEq R] in
+/-- Mixing coarse feasible action policies cannot introduce an action outside the common menu. -/
+theorem garbling_feasible {S : Type*} [Fintype S] (garble : R → FinDist S)
+    (policy : S → FinDist A) (F : Set A)
+    (h : ∀ s a, a ∉ F → (policy s).pmf a = 0) :
+    ∀ r a, a ∉ F → (FinDist.finMixture (garble r) policy).pmf a = 0 := by
+  intro r a ha
+  rw [FinDist.finMixture_pmf]
+  exact Finset.sum_eq_zero (fun s _ ↦ by rw [h s a ha, mul_zero])
+
 end Stochastic
 end MathEconLib.Welfare.PublicInformation

@@ -38,6 +38,7 @@ jobs:
           #print axioms MathEconLib.Welfare.PublicInformation.simultaneous_optima_iff
           #print axioms MathEconLib.Welfare.PublicInformation.policyValue_refines
           #print axioms MathEconLib.Welfare.PublicInformation.kernelValue_garbling
+          #print axioms MathEconLib.Welfare.PublicInformation.garbling_feasible
           #print axioms MathEconLibTest.Welfare.PublicInformation.utility_sum
           #print axioms MathEconLibTest.Welfare.PublicInformation.common_sum
           #print axioms MathEconLibTest.Welfare.PublicInformation.separate_optima
@@ -54,7 +55,7 @@ jobs:
           import os,re
           s=open(os.path.join(os.environ['RUNNER_TEMP'],'stable-audit.log')).read()
           groups=re.findall(r"depends on axioms: \[([^\]]*)\]",s)
-          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==17,s
+          assert len(groups)+len(re.findall(r'does not depend on any axioms',s))==18,s
           for g in groups:
               assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
           PY
