@@ -45,9 +45,9 @@ def ExcessResidual (d : FinDist Ω) (X : Ω → I → ℝ) (s : Finset I)
       d.expect (fun u ↦ g u * excess (X u) z i) =
         d.expect (fun u ↦ g u * (c i + r i u))
 
+omit [DecidableEq I] in
 /-- The existing independence and exact reservation assumptions give a zero residual
 on every initial menu. -/
-omit [DecidableEq I] in
 theorem excessResidual_zero_of_independent (d : FinDist Ω) (X : Ω → I → ℝ) (s : Finset I)
     (c z : I → ℝ) (hi : Independent d X)
     (hz : ∀ i, d.expect (fun u ↦ excess (X u) z i) = c i) :
@@ -168,6 +168,6 @@ theorem optimal_of_conditional_excess (p : Policy I) (s : Finset I) (a : ℝ)
     d.expect (fun u ↦ payoff p s a c (X u)) ≤
       d.expect (fun u ↦ payoff (rule z) s a c (X u)) := by
   have h := regret_le_residual p s a d X c z _ hr
-  simpa using h
+  simpa [FinDist.expect_const] using h
 
 end MathEconLib.Pandora
