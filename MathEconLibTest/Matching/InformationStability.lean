@@ -37,7 +37,10 @@ theorem mutual_top_forces {M W : Type*} (market : MathEconLib.Matching.MarriageM
   by_contra hne
   have hwne : μ.symm (e m) ≠ some m := fun he => hne (μ.eq_some_iff.mp he)
   have hwlt := hw (e m) (μ.symm (e m)) (by simpa using hwne)
-  exact h.2.1 m (e m) ⟨hm m (μ m) hne, by simpa using hwlt⟩
+  have hw' : market.BlocksW μ (e m) m := by
+    unfold MathEconLib.Matching.MarriageMarket.BlocksW
+    simpa only [Equiv.symm_apply_apply] using hwlt
+  exact h.2.1 m (e m) ⟨hm m (μ m) hne, hw'⟩
 
 /-- Each agent ranks the partner prescribed by the permutation first. -/
 def topProfile (e : Equiv.Perm (Fin 2)) : RankProfile 2 2 where
