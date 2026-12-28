@@ -35,7 +35,7 @@ example :
     rcases hz with ⟨t, ht, rfl⟩ | ⟨t, ht, rfl⟩
     · have hh := gainProduct_gap_lower (η := 1 / 2) (x := 6) (y := -1)
         (by norm_num) ht.1
-      norm_num [productTransfer, gainProduct] at hh
+      norm_num [productTransfer, gainProduct] at hh ⊢
       nlinarith only [hh, sq_nonneg (t - 4)]
     · have h : 0 ≤ t ∧ 0 ≤ -1 - t := ⟨ht.1, ht.2.1⟩
       linarith only [h.1, h.2]
@@ -53,7 +53,7 @@ example :
 /-- Frictionless money restores the gross-surplus ranking of product optima. -/
 example : IsGreatest (gainProduct 1 6 (-1) '' {t | LeftIR 1 6 (-1) t} ∪
     gainProduct 1 (-1) 6 '' {t | LeftIR 1 (-1) 6 t}) (25 / 4) := by
-  convert frictionless_product_optimum 6 (-1) (by norm_num) using 1 <;> norm_num
+  convert frictionless_product_optimum 6 (-1) (by norm_num) using 1; norm_num
 
 /-- Zero-delivery and exact-compensation boundary controls. -/
 example : gainProduct 0 4 0 3 = gainProduct 0 4 0 0 := by norm_num [gainProduct]
