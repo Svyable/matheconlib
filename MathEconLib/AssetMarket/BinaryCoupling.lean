@@ -61,10 +61,12 @@ theorem statePrice_iff (p q : ℝ) (w : Fin 4 → ℝ) :
     have h0 := h 0
     have h1 := h 1
     have h2 := h 2
-    norm_num [market, Matrix.col, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
+    norm_num [market, Matrix.col, Matrix.transpose_apply, dotProduct, Fin.sum_univ_succ] at h0 h1 h2
     exact ⟨by linarith only [h0], by linarith only [h1], by linarith only [h2]⟩
   · rintro ⟨h0, h1, h2⟩ a
-    fin_cases a <;> norm_num [market, Matrix.col, dotProduct, Fin.sum_univ_succ] <;> linarith
+    fin_cases a <;>
+      norm_num [market, Matrix.col, Matrix.transpose_apply, dotProduct, Fin.sum_univ_succ] <;>
+      linarith
 
 /-- Every native state-price vector is exactly the one-parameter coupling. -/
 theorem statePrice_eq_coupling {p q : ℝ} {w : Fin 4 → ℝ}
@@ -76,7 +78,7 @@ theorem statePrice_eq_coupling {p q : ℝ} {w : Fin 4 → ℝ}
 theorem coupling_isStatePrice (p q t : ℝ) :
     (market p q).IsStatePrice (coupling p q t) := by
   rw [statePrice_iff]
-  norm_num [coupling] <;> constructor <;> try constructor <;> ring
+  norm_num [coupling]
 
 /-- Closed transport interval: both endpoint vectors are genuine nonnegative
 couplings even when some marginal masses vanish. -/
@@ -84,11 +86,10 @@ theorem coupling_nonneg_iff (p q t : ℝ) :
     (∀ ω, 0 ≤ coupling p q t ω) ↔ lower p q ≤ t ∧ t ≤ upper p q := by
   constructor
   · intro h
-    have h0 := h 0
-    have h1 := h 1
-    have h2 := h 2
-    have h3 := h 3
-    simp [coupling] at h0 h1 h2 h3
+    have h0 : 0 ≤ 1 - p - q + t := by simpa [coupling] using h 0
+    have h1 : 0 ≤ q - t := by simpa [coupling] using h 1
+    have h2 : 0 ≤ p - t := by simpa [coupling] using h 2
+    have h3 : 0 ≤ t := by simpa [coupling] using h 3
     exact ⟨max_le h3 (by linarith), le_min (by linarith) (by linarith)⟩
   · rintro ⟨hl, hu⟩ ω
     have h0 := le_trans (le_max_left 0 (p + q - 1)) hl
@@ -102,11 +103,10 @@ theorem coupling_pos_iff (p q t : ℝ) :
     (∀ ω, 0 < coupling p q t ω) ↔ lower p q < t ∧ t < upper p q := by
   constructor
   · intro h
-    have h0 := h 0
-    have h1 := h 1
-    have h2 := h 2
-    have h3 := h 3
-    simp [coupling] at h0 h1 h2 h3
+    have h0 : 0 < 1 - p - q + t := by simpa [coupling] using h 0
+    have h1 : 0 < q - t := by simpa [coupling] using h 1
+    have h2 : 0 < p - t := by simpa [coupling] using h 2
+    have h3 : 0 < t := by simpa [coupling] using h 3
     exact ⟨max_lt h3 (by linarith), lt_min (by linarith) (by linarith)⟩
   · rintro ⟨hl, hu⟩ ω
     have h0 := lt_of_le_of_lt (le_max_left 0 (p + q - 1)) hl
@@ -169,7 +169,8 @@ dependence endpoint in the nonnegative transport relaxation. -/
 theorem value_mono_of_nonneg {p q : ℝ} {y : Fin 4 → ℝ}
     (h : 0 ≤ mixedDifference y) : Monotone (value p q y) := by
   intro a b hab
-  exact add_le_add_left (mul_le_mul_of_nonneg_left hab h) _
+  unfold value
+  exact add_le_add (le_refl _) (mul_le_mul_of_nonneg_left hab h)
 
 theorem value_antitone_of_nonpos {p q : ℝ} {y : Fin 4 → ℝ}
     (h : mixedDifference y ≤ 0) : Antitone (value p q y) := by
