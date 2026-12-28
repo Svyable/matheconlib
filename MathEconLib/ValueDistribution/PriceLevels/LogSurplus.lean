@@ -37,6 +37,7 @@ Kolmogorov's survival estimate in this case.
 The bound `R ≥ exp (-1) * exp E[log v]` for arbitrary distributions, with equality only for the
 continuous equal-revenue distribution, is due to Tamuz. This file covers finitely many values: it
 gives the exact constant for each number of levels and a distribution attaining it.
+`MathEconLib.ValueDistribution.PriceLevels.LogUniqueness` shows that no other distribution does.
 
 ## Main definitions
 
