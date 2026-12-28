@@ -57,7 +57,7 @@ theorem floorScore_mono (u : I → X → ℝ) {x y : X} (h : ∀ i, u i x ≤ u 
 theorem floorScore_strict (u : I → X → ℝ) {x y : X} (h : ∀ i, u i x < u i y) :
     floorScore u x < floorScore u y := by
   unfold floorScore
-  apply (Finset.lt_inf'_iff _ _).2
+  apply (Finset.lt_inf'_iff _).2
   intro i hi
   exact (Finset.inf'_le _ hi).trans_lt (h i)
 
@@ -84,8 +84,10 @@ finiteness of the feasible set is required once a two-stage maximizer exists. -/
 theorem floorSum_pareto {R : I → Preference X} {u : I → X → ℝ}
     (hu : ∀ i, (R i).IsRepresentedBy (u i)) {F : Set X} {x : X}
     (hx : x ∈ floorSumMaximizers u F) : IsParetoEfficient R F x := by
-  obtain ⟨hxfloor, hxmax⟩ := (Choice.mem_maximizers (Preference.ofUtility (totalScore u))).mp hx
-  obtain ⟨hxf, hfloorMax⟩ := (Choice.mem_maximizers (Preference.ofUtility (floorScore u))).mp hxfloor
+  obtain ⟨hxfloor, hxmax⟩ :=
+    (Choice.mem_maximizers (Preference.ofUtility (totalScore u))).mp hx
+  obtain ⟨hxf, hfloorMax⟩ :=
+    (Choice.mem_maximizers (Preference.ofUtility (floorScore u))).mp hxfloor
   refine (isParetoEfficient_iff R F x).mpr ⟨hxf, fun y hy himp ↦ ?_⟩
   have hweak (i) := (hu i x y).mp ((unanimousPreference_le_iff R x y).mp himp.1 i)
   obtain ⟨j, hj⟩ := himp.2

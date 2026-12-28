@@ -38,9 +38,11 @@ theorem floor_only_dominated :
     refine ⟨(unanimousPreference_le_iff demoPref false true).mpr (fun i ↦ ?_), ⟨1, ?_⟩⟩
     · change demoUtility i false ≤ demoUtility i true
       fin_cases i <;> norm_num [demoUtility]
-    · apply (show (demoPref 1).IsRepresentedBy (demoUtility 1) from fun _ _ ↦ Iff.rfl).lt_iff_lt.mpr
+    · have hu : (demoPref 1).IsRepresentedBy (demoUtility 1) := fun _ _ ↦ Iff.rfl
+      apply hu.lt_iff_lt.mpr
       norm_num [demoUtility]
-  exact ⟨hmem, himp, fun he ↦ ((isParetoEfficient_iff _ _ _).mp he).2 true (Set.mem_univ _) himp⟩
+  exact ⟨hmem, himp, fun he ↦
+    ((isParetoEfficient_iff _ _ _).mp he).2 true (Set.mem_univ _) himp⟩
 
 theorem demoTotal (b : Bool) : totalScore demoUtility b = if b then 2 else 1 := by
   cases b <;> norm_num [totalScore, Fin.sum_univ_two, demoUtility]
@@ -68,6 +70,7 @@ theorem refined_unique : floorSumMaximizers demoUtility Set.univ = {true} := by
     cases b <;> norm_num [demoTotal]
 
 theorem refined_efficient : IsParetoEfficient demoPref Set.univ true :=
-  floorSum_pareto (u := demoUtility) (fun _ _ _ ↦ Iff.rfl) (by rw [refined_unique]; exact Set.mem_singleton true)
+  floorSum_pareto (u := demoUtility) (fun _ _ _ ↦ Iff.rfl)
+    (by rw [refined_unique]; exact Set.mem_singleton true)
 
 end MathEconLibTest.Welfare.FloorSum
