@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ca35a56250e6c2b4ef2132b757e5683f66c19d23
+          ref: 9bfbc6bec849ac7b13d26ebcac95342f45d745aa
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,9 +25,9 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ca35a56250e6c2b4ef2132b757e5683f66c19d23"
-          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLibTest/Choice/Pandora.lean
-          ! grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/Pandora.lean
+          test "$(git rev-parse HEAD)" = "9bfbc6bec849ac7b13d26ebcac95342f45d745aa"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Choice/Pandora.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Choice/Pandora.lean
           lake build +MathEconLib.Choice.Pandora +MathEconLibTest.Choice.Pandora
           lake env lean -DwarningAsError=true MathEconLib/Choice/Pandora.lean
           lake env lean -DwarningAsError=true MathEconLibTest/Choice/Pandora.lean
