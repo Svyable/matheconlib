@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: deea905a5e73f5729047567c0d2cd2eaf49a24d3
+          ref: 713d33f654427c9e60a575c7295967cb7aeaa2a3
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -23,7 +23,7 @@ jobs:
       - name: Exact source and public import verification
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "deea905a5e73f5729047567c0d2cd2eaf49a24d3"
+          test "$(git rev-parse HEAD)" = "713d33f654427c9e60a575c7295967cb7aeaa2a3"
           bash scripts/update-imports.sh --check
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/SignedOrganizationBoundary.lean; then exit 1; fi
           lake exe cache get
@@ -47,12 +47,16 @@ jobs:
           #print axioms MathEconLib.Choice.OrganizationBoundary.penalty_eq_cutCost
           #print axioms MathEconLib.Choice.OrganizationBoundary.penalty_universal
           #print axioms MathEconLib.Choice.OrganizationBoundary.single_pair_optimal_penalty
+          #print axioms MathEconLib.Choice.OrganizationBoundary.sum_averaged_eq
+          #print axioms MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_signedFloor
+          #print axioms MathEconLib.Choice.OrganizationBoundary.exists_min_cut
+          #print axioms MathEconLib.Choice.OrganizationBoundary.exists_single_pair_optimal_cost
           LEAN
           lake env lean /tmp/OrganizationAudit.lean | tee /tmp/axioms.log
           python3 - <<'PY'
           import re
           s=open("/tmp/axioms.log").read()
-          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_averaged_eq MathEconLib.Choice.OrganizationBoundary.signedFloor_le_cost MathEconLib.Choice.OrganizationBoundary.positiveCharge_nonneg MathEconLib.Choice.OrganizationBoundary.negativeCharge_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_signedFloor_eq MathEconLib.Choice.OrganizationBoundary.penalty_eq_zero_iff MathEconLib.Choice.OrganizationBoundary.exists_cost_eq_signedFloor_iff MathEconLib.Choice.OrganizationBoundary.cutCost_le_of_class MathEconLib.Choice.OrganizationBoundary.sum_negativeCharge_of_single_pair MathEconLib.Choice.OrganizationBoundary.penalty_eq_cutCost MathEconLib.Choice.OrganizationBoundary.penalty_universal MathEconLib.Choice.OrganizationBoundary.single_pair_optimal_penalty".split())
+          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_averaged_eq MathEconLib.Choice.OrganizationBoundary.signedFloor_le_cost MathEconLib.Choice.OrganizationBoundary.positiveCharge_nonneg MathEconLib.Choice.OrganizationBoundary.negativeCharge_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_signedFloor_eq MathEconLib.Choice.OrganizationBoundary.penalty_eq_zero_iff MathEconLib.Choice.OrganizationBoundary.exists_cost_eq_signedFloor_iff MathEconLib.Choice.OrganizationBoundary.cutCost_le_of_class MathEconLib.Choice.OrganizationBoundary.sum_negativeCharge_of_single_pair MathEconLib.Choice.OrganizationBoundary.penalty_eq_cutCost MathEconLib.Choice.OrganizationBoundary.penalty_universal MathEconLib.Choice.OrganizationBoundary.single_pair_optimal_penalty MathEconLib.Choice.OrganizationBoundary.sum_averaged_eq MathEconLib.Choice.OrganizationBoundary.pairwiseFloor_le_signedFloor MathEconLib.Choice.OrganizationBoundary.exists_min_cut MathEconLib.Choice.OrganizationBoundary.exists_single_pair_optimal_cost".split())
           rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
           rows += [(n,"") for n in re.findall(r"'([^']+)' does not depend on any axioms",s)]
           assert len(rows)==len(expected) and {n for n,_ in rows}==expected,rows
