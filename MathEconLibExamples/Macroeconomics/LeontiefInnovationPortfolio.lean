@@ -70,7 +70,7 @@ theorem tech_insert {S : Finset J} {q : J} (hq : q ∉ S) :
   simp only [tech, Matrix.sub_apply, Matrix.of_apply, sum_insert hq]
   ring
 
-omit [Fintype R] in
+omit [Fintype R] [DecidableEq I] [DecidableEq J] in
 theorem tech_productive {U S : Finset J} (h : FeasibleCuts A E U)
     (hS : S ⊆ U) (hp : Productive A) : Productive (tech A E S) := by
   apply productive_of_reduction hp
@@ -87,9 +87,11 @@ def bill (S : Finset J) : ℝ :=
 /-- Gross savings compared with the unmodified productive economy. -/
 def value (S : Finset J) : ℝ := bill A E B d p ∅ - bill A E B d p S
 
+omit [DecidableEq J] in
 /-- The empty portfolio has zero value. -/
 theorem value_empty : value A E B d p ∅ = 0 := by simp [value]
 
+omit [DecidableEq J] in
 /-- All jointly feasible coefficient cuts weakly reduce primary resource bills. -/
 theorem value_mono {U S T : Finset J} (h : FeasibleCuts A E U) (hST : S ⊆ T)
     (hT : T ⊆ U) (hp : Productive A) (hb : ∀ r i, 0 ≤ B r i)
@@ -131,6 +133,7 @@ section Bound
 
 variable {U : Finset J} (h : FeasibleCuts A E U) (hp : Productive A)
     (hb : ∀ r i, 0 ≤ B r i) (hd : 0 ≤ d) (hprice : ∀ r, 0 ≤ p r)
+include h hp hb hd hprice
 
 /-- Any nonnegative upper bound on all remaining singleton marginals
 bounds the extra value of adding a competing finite portfolio. -/
