@@ -46,7 +46,7 @@ theorem identifiedSet_coprod_eq_residual (C : A →ₗ[K] Y) (X : B →ₗ[K] Y)
     identifiedSet {z : A × B | z.2 ∈ M} (C.coprod X) (T ∘ Prod.snd) p =
       identifiedSet M (R.comp X) T (R p) := by
   ext v
-  simp only [mem_identifiedSet, Set.mem_setOf_eq, Function.comp_apply]
+  simp only [mem_identifiedSet, Set.mem_ofPred_eq, Function.comp_apply]
   constructor
   · rintro ⟨⟨a, b⟩, hb, hp, hv⟩
     refine ⟨b, hb, ?_, hv⟩
