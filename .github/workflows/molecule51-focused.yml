@@ -1,0 +1,106 @@
+name: Focused Cournot-Pigou joint correction verification
+on:
+  push:
+    branches: ['research/molecule51-cournot-pigou-joint-correction-20261228']
+permissions:
+  contents: read
+concurrency:
+  group: molecule51-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch targeted Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get \
+            Mathlib.Algebra.BigOperators.Fin \
+            Mathlib.Algebra.BigOperators.Group.Finset.Basic \
+            Mathlib.Algebra.Module.LinearMap.Defs \
+            Mathlib.Algebra.Order.BigOperators.Group.Finset \
+            Mathlib.Analysis.Convex.Deriv \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Finset.Card \
+            Mathlib.Data.Fintype.EquivFin \
+            Mathlib.Data.Set.Card \
+            Mathlib.Order.Antisymmetrization \
+            Mathlib.Order.Defs.LinearOrder \
+            Mathlib.Order.Filter.Extr \
+            Mathlib.Order.Max \
+            Mathlib.Order.Monotone.Basic \
+            Mathlib.Order.Preorder.Finite \
+            Mathlib.Order.Prod.Lex.Basic \
+            Mathlib.Order.WellFounded \
+            Mathlib.Tactic \
+            Mathlib.Tactic.FieldSimp \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.LinearCombination \
+            Mathlib.Tactic.NormNum \
+            Mathlib.Tactic.Ring
+      - name: Build native source and concrete regression, warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLib/Competition/Cournot/Pigou.lean')" = "02d731a2fe1cf6baed9fef1ee3b1816e2ebda028"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Competition/CournotPigou.lean')" = "e04fd503fad4bdaf41f9445291edfb9ee52b18e8"
+          test "$(git hash-object --no-filters 'MathEconLib/Competition/Cournot/Linear.lean')" = "4962714e704c78873f8edb360c3e3593bd42c68a"
+          test "$(git hash-object --no-filters 'MathEconLib/Competition/Pigou.lean')" = "54d38d956408c781674cfcc84496629d7630110b"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Basic.lean')" = "d262f22386c03ad3b284692ce7cf27a5d5c7eb7a"
+          test "$(git hash-object --no-filters 'MathEconLib/Competition/SupportingPrice.lean')" = "b8481dc08e75ab5fc8abe129a5b5fdbf97db2ebb"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Problem.lean')" = "fef48be8be5b21157bfcd7817a120a1cff07ffa4"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Value.lean')" = "fcb00e41a752951fb67c16feec43130b9b64b291"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Basic.lean')" = "da35a001fdf29c4918ba8959953d00eab32a8f60"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Maximizers.lean')" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Finite.lean')" = "5e7eddd5ce2ac824dbadc1ba9578e40614a25632"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Refinement.lean')" = "821cbec44cff863f85998c6963177a45ad95a319"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Basic.lean')" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Complete.lean')" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/Refinement.lean')" = "5889f987124897345bf5cd5894fc238cc9858830"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Basic.lean')" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'MathEconLib.lean')" = "ec81a8b87e47ca3d761f072fabad9471269b876c"
+          test "$(git hash-object --no-filters 'MathEconLibExamples.lean')" = "b235272664ab86fd058863fd0e597617a2e1efb0"
+          lake build MathEconLibExamples.Competition.CournotPigou
+          lake env lean -DwarningAsError=true MathEconLib/Competition/Cournot/Pigou.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/CournotPigou.lean
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/Molecule51Audit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/Molecule51Audit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target-module replay (sequential)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.Competition.Cournot.Pigou
+          lake env leanchecker --verbose MathEconLibExamples.Competition.CournotPigou
