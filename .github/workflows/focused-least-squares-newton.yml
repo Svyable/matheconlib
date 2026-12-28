@@ -1,0 +1,74 @@
+name: Focused least-squares Newton certificate
+on:
+  push:
+    branches:
+      - research/least-squares-newton-certificate
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native focused Lake build
+        run: lake build MathEconLibTest.Statistics.LeastSquaresNewton
+      - name: Warning-fatal exact source and regression
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Statistics/LeastSquaresNewton.lean MathEconLibTest/Statistics/LeastSquaresNewton.lean; do
+            lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$src"
+          done
+      - name: Named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/NewtonAudit.lean <<'LEAN'
+          module
+          import MathEconLib.Statistics.LeastSquaresNewton
+          import MathEconLibTest.Statistics.LeastSquaresNewton
+          #print axioms MathEconLib.Statistics.LinearRegression.halfSquaredLoss_add
+          #print axioms MathEconLib.Statistics.LinearRegression.isNewtonIncrement_iff_isLeastSquaresCoeff
+          #print axioms MathEconLib.Statistics.LinearRegression.halfSquaredLoss_gap_of_isLeastSquaresCoeff
+          #print axioms MathEconLib.Statistics.LinearRegression.halfSquaredLoss_eq_iff_fitted_eq
+          #print axioms MathEconLib.Statistics.LinearRegression.halfSquaredLoss_drop_of_newton
+          #print axioms MathEconLib.Statistics.LinearRegression.one_step_optimal
+          #print axioms MathEconLib.Statistics.LinearRegression.quadratic_positive_iff_injective
+          #print axioms MathEconLib.Statistics.LinearRegression.exists_newtonIncrement
+          #print axioms MathEconLib.Statistics.LinearRegression.newtonIncrement_unique
+          #print axioms MathEconLib.Statistics.LinearRegression.one_step_weighted_optimal
+          #print axioms MathEconLibTest.LeastSquaresNewton.weighted_increment
+          #print axioms MathEconLibTest.LeastSquaresNewton.weighted_optimal
+          #print axioms MathEconLibTest.LeastSquaresNewton.affine_score
+          #print axioms MathEconLibTest.LeastSquaresNewton.affine_curvature
+          #print axioms MathEconLibTest.LeastSquaresNewton.affine_one_step
+          #print axioms MathEconLibTest.LeastSquaresNewton.singular_boundary
+          #print axioms MathEconLibTest.LeastSquaresNewton.nonlinear_score
+          #print axioms MathEconLibTest.LeastSquaresNewton.nonlinear_curvature
+          #print axioms MathEconLibTest.LeastSquaresNewton.nonlinear_one_step_not_optimal
+          LEAN
+          lake env lean /tmp/NewtonAudit.lean | tee /tmp/newton-audit.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/newton-audit.log').read()
+          expected = ["MathEconLib.Statistics.LinearRegression.halfSquaredLoss_add","MathEconLib.Statistics.LinearRegression.isNewtonIncrement_iff_isLeastSquaresCoeff","MathEconLib.Statistics.LinearRegression.halfSquaredLoss_gap_of_isLeastSquaresCoeff","MathEconLib.Statistics.LinearRegression.halfSquaredLoss_eq_iff_fitted_eq","MathEconLib.Statistics.LinearRegression.halfSquaredLoss_drop_of_newton","MathEconLib.Statistics.LinearRegression.one_step_optimal","MathEconLib.Statistics.LinearRegression.quadratic_positive_iff_injective","MathEconLib.Statistics.LinearRegression.exists_newtonIncrement","MathEconLib.Statistics.LinearRegression.newtonIncrement_unique","MathEconLib.Statistics.LinearRegression.one_step_weighted_optimal","MathEconLibTest.LeastSquaresNewton.weighted_increment","MathEconLibTest.LeastSquaresNewton.weighted_optimal","MathEconLibTest.LeastSquaresNewton.affine_score","MathEconLibTest.LeastSquaresNewton.affine_curvature","MathEconLibTest.LeastSquaresNewton.affine_one_step","MathEconLibTest.LeastSquaresNewton.singular_boundary","MathEconLibTest.LeastSquaresNewton.nonlinear_score","MathEconLibTest.LeastSquaresNewton.nonlinear_curvature","MathEconLibTest.LeastSquaresNewton.nonlinear_one_step_not_optimal"]
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in expected:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m is None:
+                  assert ("'"+name+"' does not depend on any axioms") in text, name
+              else:
+                  axioms = {x.strip() for x in m[1].split(',') if x.strip()}
+                  assert axioms <= allowed, (name, axioms)
+          print(f'{len(expected)} exact named standard-only declarations')
+          PY
+      - name: Independent target module kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.Statistics.LeastSquaresNewton
+          lake env leanchecker --verbose MathEconLibTest.Statistics.LeastSquaresNewton
