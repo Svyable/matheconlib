@@ -8,6 +8,7 @@ module
 import MathEconLib
 import MathEconLibExamples.GameTheory.MatchingPennies
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Linarith
 
 /-!
 # Stationary independent profiles and continuation
@@ -15,7 +16,7 @@ import Mathlib.Tactic.NormNum
 The active state persists when actions match and otherwise becomes exhausted.
 At action-zero probability two thirds for both players, expected reward is 13/9
 and continuation at value two has expectation 10/9. Discount one half gives total two.
-These tests do not assert equilibrium.
+The final test checks both players against arbitrary stationary mixed deviations.
 -/
 
 set_option linter.privateModule false
@@ -118,9 +119,64 @@ example (a : Fin 2 → Fin 2) :
   rw [FinDist.productD_pure, FinDist.expect_pure]
   simp [continuationGame]
 
+open StrategicGame
+open scoped NNReal
+
+private abbrev Actions (_ : Fin 2) (_ : Fin 2) := Fin 2
+
+private theorem reply (ρ : ∀ s, FiniteMixedStrategy (Actions s))
+    (h : ρ 0 0 = actionLaw ∨ ρ 0 1 = actionLaw) :
+    Stationary.step (A := Actions) rows reward (1 / 2) ρ value = value := by
+  funext s
+  unfold Stationary.step
+  rw [← expect_discountedContinuation]
+  by_cases hs : s = 0
+  · subst s
+    rw [FinDist.expect_eq_sum]
+    change (∑ a : Fin 2 → Fin 2, (∏ i, (ρ 0 i).pmf (a i)) *
+      (reward 0 a + ((1 / 2 : ℝ≥0) : ℝ) * (rows 0 a).expect value)) = _
+    rw [sum_action_profile]
+    norm_num [Fin.prod_univ_two, reward, rows, FinDist.expect_pure, heads, tails, value]
+    rcases h with h | h
+    · rw [h, mass_zero, mass_one]
+      linarith! only [(ρ 0 1).sum_pmf_two]
+    · rw [h, mass_zero, mass_one]
+      linarith! only [(ρ 0 0).sum_pmf_two]
+  · simp [reward, rows, hs, FinDist.expect_pure, value, FinDist.expect_const]
+
+-- The trial table is the full discounted payoff at both initial states.
+example (hβ : (1 / 2 : ℝ≥0) < 1) :
+    Stationary.value (A := Actions) rows reward (1 / 2) profile hβ = value := by
+  exact ((Stationary.contracts (A := Actions) rows reward (1 / 2) profile hβ).fixedPoint_unique
+    (show Function.IsFixedPt (Stationary.step (A := Actions) rows reward (1 / 2) profile)
+      value from reply profile (Or.inl rfl))).symm
+
+-- The active continuation game has diagonal payoffs 3 and 6. Either player's
+-- two-thirds mixture therefore equalizes every reply, including pure ones.
+example : Stationary.IsSaddle (A := Actions) rows reward (1 / 2) profile (by norm_num) := by
+  have hp := reply profile (Or.inl rfl)
+  refine Stationary.isSaddle_of_margins _ _ _ _ _ value (ε := 0) ?_ ?_ ?_
+  · rw [hp, sub_self, norm_zero]
+  · intro ρ hρ s
+    rw [hp, reply ρ (Or.inr (hρ 0))]
+    simp [Stationary.allowance]
+  · intro ρ hρ s
+    rw [hp, reply ρ (Or.inl (hρ 0))]
+    simp [Stationary.allowance]
+
+-- Equal induced rows cancel the continuation error, even at a nonzero residual.
+example (σ τ : ∀ s, FiniteMixedStrategy (Actions s)) (s : Fin 2) (ε : ℝ) (β : ℝ≥0)
+    (h : mixedTransitionRow (A := Actions) rows σ s = mixedTransitionRow rows τ s) :
+    Stationary.allowance (A := Actions) rows β σ τ ε s = 0 := by
+  simp [Stationary.allowance, h]
+
+#print axioms Stationary.gap_error
+#print axioms Stationary.isSaddle_of_margins
+
 -- Audit the dependencies of the three public bridge theorems in CI.
 #print axioms StrategicGame.expect_mixedTransitionRow
 #print axioms StrategicGame.expect_discountedContinuation
 #print axioms StrategicGame.finiteExpectedPayoff_eq_discountedContinuation
 
 end MathEconLibTest.GameTheory.StochasticContinuation
+
