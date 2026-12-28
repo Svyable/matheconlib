@@ -1,0 +1,48 @@
+name: Information-constrained repair certificate
+on:
+  push:
+    branches: ['research/information-constrained-repair']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Certify example and source audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake build MathEconLibExamples.Welfare.InformationConstrainedRepair
+          lake env lean -DwarningAsError=true MathEconLibExamples/Welfare/InformationConstrainedRepair.lean
+          lake env leanchecker --verbose MathEconLibExamples.Welfare.InformationConstrainedRepair
+          cat > /tmp/InformationRepairAxioms.lean <<'EOF'
+          import MathEconLibExamples.Welfare.InformationConstrainedRepair
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.paymentPotential_valid
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.pathPayment_feasible
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.feasible_min
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.pathPayment_least
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.feasible_iff_cycle_certificate
+          #print axioms MathEconLib.Probability.FinDist.Examples.InformationRepair.budget_feasible_iff
+          EOF
+          lake env lean /tmp/InformationRepairAxioms.lean | tee /tmp/information-axioms.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/information-axioms.log').read()
+          audits = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", text)
+          assert len(audits) == 6, audits
+          for name, axioms in audits:
+              assert set(x.strip() for x in axioms.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print("AXIOM AUDIT PASS", len(audits))
+          PY
