@@ -16,6 +16,7 @@ import MathEconLibTest.Choice.Attainment
 import MathEconLibTest.Choice.AttainmentPublicImport
 import MathEconLibTest.Choice.BasicImport
 import MathEconLibTest.Choice.CompactPublicImport
+import MathEconLibTest.Choice.ComplementaryCollaboration
 import MathEconLibTest.Choice.CompletionCounterexamples
 import MathEconLibTest.Choice.Counterexamples
 import MathEconLibTest.Choice.MatchingConditionsImport
