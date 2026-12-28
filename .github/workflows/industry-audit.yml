@@ -1,0 +1,32 @@
+name: Industry replay
+on:
+  push:
+    branches: [audit/industry-cf971288e]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: cf971288e4aa8103b59a6f99b6bd06713eccc497
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "cf971288e4aa8103b59a6f99b6bd06713eccc497"
+          test "$(git rev-parse HEAD^{tree})" = "d83676be9ad903c31aafd2810aa97b45c069f74d"
+          lake build MathEconLibExamples.Competition.IndustryLimit
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ProductionTail.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/IndustryLimit.lean
+          echo 'import MathEconLibExamples.Competition.IndustryLimit' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Industry.Technology.floor_cost MathEconLibExamples.Industry.Technology.human_vanishes MathEconLibExamples.Industry.Technology.exponent_error MathEconLibExamples.Industry.Technology.production MathEconLibExamples.Industry.Technology.cost_limit MathEconLibExamples.Industry.Technology.lower MathEconLibExamples.Industry.Technology.capacity MathEconLibExamples.Industry.Technology.machine_match MathEconLibExamples.Industry.Industry.growth MathEconLibExamples.Industry.Industry.benchmark MathEconLibExamples.Industry.Industry.supercritical MathEconLibExamples.Industry.Industry.bounded MathEconLibExamples.Industry.Industry.subcritical MathEconLibExamples.Industry.Industry.subcritical_index; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScaleConcentration
+          lake env leanchecker -v MathEconLibExamples.Competition.ProductionTail
+          lake env leanchecker -v MathEconLibExamples.Competition.IndustryLimit
