@@ -1,0 +1,7 @@
+import MathEconLibExamples.Choice.EarmarkedFinance
+#print axioms MathEconLib.Examples.EarmarkedFinance.earmarked_iff
+#print axioms MathEconLib.Examples.EarmarkedFinance.residual_iff
+#print axioms MathEconLib.Examples.EarmarkedFinance.topup_iff
+#print axioms MathEconLib.Examples.EarmarkedFinance.least_topup
+#print axioms MathEconLib.Examples.EarmarkedFinance.pooled_of_earmarked
+#print axioms MathEconLib.Examples.EarmarkedFinance.frictionless_pooling
