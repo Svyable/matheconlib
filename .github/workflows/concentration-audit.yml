@@ -1,0 +1,31 @@
+name: Concentration replay
+on:
+  push:
+    branches: [audit/hhi-29a7292fa]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 29a7292fa38c2f90fd3e471a30c4da3dc96df1b9
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "29a7292fa38c2f90fd3e471a30c4da3dc96df1b9"
+          test "$(git rev-parse HEAD^{tree})" = "9cb56e852da9b96e9f8f150303f48c34173f9d6f"
+          lake build MathEconLibExamples.Competition.ScaleConcentration
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ScaleConcentration.lean
+          
+          echo 'import MathEconLibExamples.Competition.ScaleConcentration' >/tmp/Test.lean
+          for decl in MathEconLibExamples.ScaleConcentration.power_gap MathEconLibExamples.ScaleConcentration.Shares.square MathEconLibExamples.ScaleConcentration.Shares.le_one MathEconLibExamples.ScaleConcentration.deficit MathEconLibExamples.ScaleConcentration.concentrates MathEconLibExamples.ScaleConcentration.replication MathEconLibExamples.ScaleConcentration.linear_dominates MathEconLibExamples.ScaleConcentration.normalize MathEconLibExamples.ScaleConcentration.large_market MathEconLibExamples.ScaleConcentration.disperses MathEconLibExamples.ScaleConcentration.critical_split; done
+          lake env lean /tmp/Test.lean | tee /tmp/axioms
+          lake env leanchecker -v MathEconLibExamples.Competition.ScaleConcentration
+          
