@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: a1ce2cdc7faa841050eaae8e419965bf3d3e3360
+          ref: df11a8e0fbfc2bcf3c3fcd3b98dbe40b79e5969f
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "a1ce2cdc7faa841050eaae8e419965bf3d3e3360"
+          test "$(git rev-parse HEAD)" = "df11a8e0fbfc2bcf3c3fcd3b98dbe40b79e5969f"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Choice/PandoraResidual.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Choice/PandoraResidual.lean
           lake build +MathEconLib.Choice.PandoraResidual +MathEconLibTest.Choice.PandoraResidual
@@ -44,12 +44,15 @@ jobs:
           #print axioms MathEconLib.Pandora.ResidualRegression.residual
           #print axioms MathEconLib.Pandora.ResidualRegression.sharp
           #print axioms MathEconLib.Pandora.ResidualRegression.dependent_zero_excess
+          #print axioms MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.conditional_zero
+          #print axioms MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.not_independent
+          #print axioms MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.optimal
           EOF
           lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import re,sys
           log=open(sys.argv[1]).read()
-          names=set("MathEconLib.Pandora.excessResidual_zero_of_independent MathEconLib.Pandora.inspection_iff_on_menu MathEconLib.Pandora.reprice_residual MathEconLib.Pandora.residualLedger_sub_le MathEconLib.Pandora.regret_le_residual MathEconLib.Pandora.optimal_of_conditional_excess MathEconLib.Pandora.ResidualRegression.residual MathEconLib.Pandora.ResidualRegression.sharp MathEconLib.Pandora.ResidualRegression.dependent_zero_excess".split())
+          names=set("MathEconLib.Pandora.excessResidual_zero_of_independent MathEconLib.Pandora.inspection_iff_on_menu MathEconLib.Pandora.reprice_residual MathEconLib.Pandora.residualLedger_sub_le MathEconLib.Pandora.regret_le_residual MathEconLib.Pandora.optimal_of_conditional_excess MathEconLib.Pandora.ResidualRegression.residual MathEconLib.Pandora.ResidualRegression.sharp MathEconLib.Pandora.ResidualRegression.dependent_zero_excess MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.conditional_zero MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.not_independent MathEconLib.Pandora.ResidualRegression.PositiveFeeDependent.optimal".split())
           rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
           assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
           for n,a in rows:
