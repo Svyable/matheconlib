@@ -30,10 +30,12 @@ private noncomputable def y : EuclideanSpace ℝ (Fin 3) :=
 private theorem univ3 : (univ : Finset (Fin 3)) = {0, 1, 2} := by decide
 
 private theorem mean_first : unitMean fine y true = 0 := by
-  norm_num [unitMean, univ3, fine, y]
+  have hs : ({r | fine r = true} : Finset (Fin 3)) = {0} := by decide
+  norm_num [unitMean, hs, y]
 
 private theorem mean_second : unitMean fine y false = 2 := by
-  norm_num [unitMean, univ3, fine, y]
+  have hs : ({r | fine r = false} : Finset (Fin 3)) = {1, 2} := by decide
+  norm_num [unitMean, hs, y]
 
 private theorem mean_coarse : unitMean (coarse ∘ fine) y () = 4 / 3 := by
   norm_num [unitMean, univ3, fine, coarse, y]
@@ -43,8 +45,29 @@ theorem unequal_strata_exact :
     (∑ r, (unitDemean fine y r) ^ 2) = 2 ∧
     (∑ r, (unitDemean (coarse ∘ fine) y r) ^ 2) = 14 / 3 := by
   constructor
-  · norm_num [unitDemean_apply, univ3, fine, y, mean_first, mean_second]
-  · norm_num [unitDemean_apply, univ3, fine, coarse, y, mean_coarse]
+  · have h0 : unitDemean fine y 0 = 0 := by
+      rw [unitDemean_apply]
+      change y 0 - unitMean fine y true = 0
+      rw [mean_first]
+      norm_num [y]
+    have h1 : unitDemean fine y 1 = -1 := by
+      rw [unitDemean_apply]
+      change y 1 - unitMean fine y false = -1
+      rw [mean_second]
+      norm_num [y]
+    have h2 : unitDemean fine y 2 = 1 := by
+      rw [unitDemean_apply]
+      change y 2 - unitMean fine y false = 1
+      rw [mean_second]
+      norm_num [y]
+    rw [Fin.sum_univ_three, h0, h1, h2]
+    norm_num
+  · have h (r : Fin 3) : unitDemean (coarse ∘ fine) y r = y r - 4 / 3 := by
+      rw [unitDemean_apply]
+      change y r - unitMean (coarse ∘ fine) y () = _
+      rw [mean_coarse]
+    simp only [h, Fin.sum_univ_three]
+    norm_num [y]
 
 /-- Unweighted centroids do not give the reduction in row-level residual variation. -/
 theorem equal_centroid_weights_false :
