@@ -1,0 +1,78 @@
+name: Trimming and Lee stability exact proof
+on:
+  push:
+    branches: ['ci/trimming-coupling-stability']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: c3bdc8683786a6d30e75f2d6801f9724cb9395da
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "c3bdc8683786a6d30e75f2d6801f9724cb9395da"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Probability.FinDist.TrimmingTransport
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/TrimmingTransport.lean
+          lake build MathEconLibExamples.Econometrics.LeeBoundsStability
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/LeeBoundsStability.lean
+          lake build MathEconLibTest.Econometrics.LeeBoundsStability
+          lake env lean -DwarningAsError=true MathEconLibTest/Econometrics/LeeBoundsStability.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/TrimmingTransport.lean MathEconLibExamples/Econometrics/LeeBoundsStability.lean MathEconLibTest/Econometrics/LeeBoundsStability.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLib.Probability.FinDist
+          #print axioms sum_pushPartial_mul
+          #print axioms sum_pushPartial
+          #print axioms pushPartial_mem
+          #print axioms push_liftPartial
+          #print axioms liftPartial_mem
+          #print axioms bottomMass_map_eq
+          #print axioms abs_sub_bottomMass_le
+          #print axioms exists_topPartial
+          #print axioms abs_sub_topMass_le
+          #print axioms trimming_transport
+          #print axioms trimmed_means_transport
+          #print axioms MathEconLib.Examples.Econometrics.LeeBounds.identifiedSet_transport_subset
+          #print axioms MathEconLib.Probability.FinDist.image_partialWeights
+          #print axioms MathEconLib.Examples.Econometrics.LeeBounds.identifiedSet_alwaysEffect
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==14,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.TrimmingInterval
+          lake env leanchecker --verbose MathEconLibExamples.Econometrics.LeeBounds
+          lake env leanchecker --verbose MathEconLib.Probability.FinDist.TrimmingTransport
+          lake env leanchecker --verbose MathEconLibExamples.Econometrics.LeeBoundsStability
+          lake env leanchecker --verbose MathEconLibTest.Econometrics.LeeBoundsStability
+      - name: Native build, lint and integrity
+        run: |
+          set -euxo pipefail
+          lake build
+          lake lint
+          bash scripts/update-imports.sh --check
+          bash scripts/check-headers.sh
+          python3 scripts/check-proof-integrity.py --audit-only --jobs 3
+          git diff --exit-code
