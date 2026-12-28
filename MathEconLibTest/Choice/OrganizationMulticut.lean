@@ -13,7 +13,7 @@ but no partition meeting both conflicts costs less than two. -/
 
 set_option linter.privateModule false
 
-open MathEconLib.Choice.OrganizationBoundary Finset
+open MathEconLib.Choice.OrganizationBoundary Finset Classical
 open scoped BigOperators
 
 namespace MathEconLibTest.Choice.OrganizationMulticut
@@ -53,8 +53,6 @@ private theorem first_cut_min (S : Finset (Fin 4)) (hs : 0 ∈ S) (ht : 2 ∉ S)
   let p := cutPartition S
   have h02 : ¬ p.r 0 2 := fun h => ht (Eq.mp h hs)
   rw [cut_first_cost, cutCost, positive_formula]
-  change 1 ≤ (if p.r 0 1 then 0 else 1) + (if p.r 1 2 then 0 else 3) +
-    (if p.r 2 3 then 0 else 1)
   split_ifs with h01 h12 h23 <;> norm_num
   all_goals exact (h02 (p.iseqv.trans h01 h12)).elim
 
@@ -64,8 +62,6 @@ private theorem last_cut_min (S : Finset (Fin 4)) (hs : 1 ∈ S) (ht : 3 ∉ S) 
   let p := cutPartition S
   have h13 : ¬ p.r 1 3 := fun h => ht (Eq.mp h hs)
   rw [cut_last_cost, cutCost, positive_formula]
-  change 1 ≤ (if p.r 0 1 then 0 else 1) + (if p.r 1 2 then 0 else 3) +
-    (if p.r 2 3 then 0 else 1)
   split_ifs with h01 h12 h23 <;> norm_num
   all_goals exact (h13 (p.iseqv.trans h12 h23)).elim
 
@@ -104,9 +100,12 @@ example : IsLeast ((fun p => ∑ e, positiveCharge pathWeight p e) ''
     simp [conflicts] at he
     rcases he with rfl | rfl <;> norm_num [p, Setoid.ker]
   refine ⟨⟨p, hp, ?_⟩, ?_⟩
-  · rw [positive_formula]
+  · change (∑ e, positiveCharge pathWeight p e) = 2
+    rw [positive_formula]
     norm_num [p, Setoid.ker]
   · rintro _ ⟨q, hq, rfl⟩
     exact joint_lower q hq
+
+end
 
 end MathEconLibTest.Choice.OrganizationMulticut
