@@ -91,8 +91,8 @@ optimal reassignment cannot increase the top bid. -/
 theorem switch_bounds {S : Set A} (z : D → ℝ)
     (hf : f ∈ maximizers (Preference.ofUtility (bid r β y m)) S)
     (hg : g ∈ maximizers (Preference.ofUtility (bid r β y (m + z))) S) :
-    let change := bid r β y (m + z) g - bid r β y m f
-    -(∑ j, β f j * z j) ≤ change ∧ change ≤ -(∑ j, β g j * z j) := by
+    -(∑ j, β f j * z j) ≤ bid r β y (m + z) g - bid r β y m f ∧
+      bid r β y (m + z) g - bid r β y m f ≤ -(∑ j, β g j * z j) := by
   have h₁ : bid r β y m g ≤ bid r β y m f := hf.2 hg.1
   have h₂ : bid r β y (m + z) f ≤ bid r β y (m + z) g := hg.2 hf.1
   rw [bid_shock] at h₂ ⊢
@@ -124,6 +124,7 @@ theorem switch_example (s : ℝ) :
     let worker := fun j : Bool ↦ if j then (2 : ℝ) else 1
     let machine := fun j : Bool ↦ if j then s else 0
     bid 1 prices worker machine true - bid 1 prices worker machine false = 1 - s := by
-  simp [bid, Fintype.sum_bool] <;> ring
+  simp [bid]
+  ring
 
 end MathEconLibExamples.CapabilitySorting
