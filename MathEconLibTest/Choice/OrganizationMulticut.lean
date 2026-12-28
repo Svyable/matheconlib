@@ -75,6 +75,7 @@ private theorem first_cut_min (S : Finset (Fin 4)) (hs : 0 ∈ S) (ht : 2 ∉ S)
   have h02 : ¬ p.r 0 2 := fun h => ht (Eq.mp h hs)
   rw [cut_first_cost, cutCost, positive_formula]
   split_ifs with h01 h12 h23 <;> norm_num
+  exact h02 (p.iseqv.trans h01 h12)
 
 private theorem last_cut_min (S : Finset (Fin 4)) (hs : 1 ∈ S) (ht : 3 ∉ S) :
     cutCost pathWeight ({0,1,2} : Finset (Fin 4)) ≤ cutCost pathWeight S := by
@@ -83,6 +84,7 @@ private theorem last_cut_min (S : Finset (Fin 4)) (hs : 1 ∈ S) (ht : 3 ∉ S) 
   have h13 : ¬ p.r 1 3 := fun h => ht (Eq.mp h hs)
   rw [cut_last_cost, cutCost, positive_formula]
   split_ifs with h01 h12 h23 <;> norm_num
+  exact h13 (p.iseqv.trans h12 h23)
 
 /-- Both single-pair minimum cuts have exact cost one. -/
 example :
