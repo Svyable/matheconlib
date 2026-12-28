@@ -130,6 +130,7 @@ public import MathEconLib.GameTheory.Strategic.Mixed.MinimaxCompact
 public import MathEconLib.GameTheory.Strategic.Outcome
 public import MathEconLib.GameTheory.Strategic.OutcomeIncentives
 public import MathEconLib.GameTheory.Strategic.Potential
+public import MathEconLib.GameTheory.Strategic.PotentialImprovement
 public import MathEconLib.GeneralEquilibrium.PureExchange
 public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
 public import MathEconLib.GeneralEquilibrium.PureExchange.Demand

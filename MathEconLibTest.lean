@@ -90,6 +90,7 @@ import MathEconLibTest.GameTheory.OrderedPayoffs
 import MathEconLibTest.GameTheory.PointwiseInterim
 import MathEconLibTest.GameTheory.PointwiseInterimNonintegrability
 import MathEconLibTest.GameTheory.Potential
+import MathEconLibTest.GameTheory.PotentialImprovement
 import MathEconLibTest.GameTheory.PotentialPublicImport
 import MathEconLibTest.GameTheory.ProductPriorPublicImport
 import MathEconLibTest.GameTheory.ProductPriorUmbrellaImport
