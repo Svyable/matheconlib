@@ -48,6 +48,8 @@ theorem ActionFiberTransport.score_transport (v : T → ℝ) (s : S) (a : ↥(M.
   rw [score, score, ← FinDist.expect_map (M.row s a.val) q v,
     h.reward_eq s a, h.row_eq s a]
 
+include h
+
 /-- The native Bellman operator commutes with state transport even when the
 action carriers differ and each state uses a different action bijection. -/
 theorem ActionFiberTransport.bellman_transport (v : T → ℝ) :
@@ -117,10 +119,14 @@ theorem ActionFiberTransport.optimal_iff (v : T → ℝ) (s : S) (a : ↥(M.menu
       score Q β v (q s) (h.action s a).val = bellman Q β v (q s) := by
   simp only [h.score_transport β v s a, h.bellman_transport β v, Function.comp_apply]
 
+omit h
+
 section Symmetry
 
 variable [DecidableEq S] {e : S ≃ S}
   (symmetry : ActionFiberTransport M M e)
+
+include symmetry
 
 /-- An invariant terminal table gives invariant values at every finite
 horizon under any supplied exact symmetry. -/
