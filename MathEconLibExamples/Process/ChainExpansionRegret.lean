@@ -82,4 +82,24 @@ theorem unused_stage_cut_allows_lower_choice :
     simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hz <;>
     rcases hz with rfl | rfl <;> norm_num [profit, leastCost, cost, required]
 
+/-- The single-stage bound is sharp at a positive saving. With zero installed
+capacity and revenue twice output, the old price of two makes both outputs
+optimal. Cutting the price to one costs exactly one in forgone profit if
+the firm switches from one unit to zero. -/
+theorem stage_saving_bound_tight :
+    let c : Unit → ℝ := fun _ ↦ 0
+    let r : ℝ → ℝ := fun q ↦ 2 * q
+    let p : Unit → ℝ≥0 := fun _ ↦ 2
+    let p' : Unit → ℝ≥0 := fun _ ↦ 1
+    1 ∈ ChoiceFunction.ofValue (profit c r p) {0, 1} ∧
+      profit c r p' 1 - profit c r p' 0 = 1 ∧
+      ((p () : ℝ) - p' ()) * (required c 1 () - required c 0 ()) = 1 := by
+  dsimp only
+  refine ⟨?_, by norm_num [profit, leastCost, cost, required], by norm_num [required]⟩
+  rw [ChoiceFunction.mem_ofValue]
+  refine ⟨by simp, ?_⟩
+  intro z hz
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hz
+  rcases hz with rfl | rfl <;> norm_num [profit, leastCost, cost, required]
+
 end MathEconLibExamples.ChainExpansion
