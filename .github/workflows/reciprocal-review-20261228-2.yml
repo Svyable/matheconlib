@@ -58,7 +58,7 @@ jobs:
             have hclear := hc 0
             norm_num [Fin.sum_univ_two, Real.rpow_neg_one] at h00 h10 hclear
             change x * a = x * (4/7) * x⁻¹ / (x⁻¹ + y⁻¹ * (1/3)) at h00
-            change x * b = y * (3/7) * x⁻¹ * (1/2) / (x⁻¹ * (1/2) + y⁻¹) at h10
+            change x * b = y * (3/7) * (x⁻¹ * (1/2)) / (x⁻¹ * (1/2) + y⁻¹) at h10
             change a+b = 4/7 at hclear
             have hd0 : x⁻¹ + y⁻¹ * (1/3) ≠ 0 := by positivity
             have hd1 : x⁻¹ * (1/2) + y⁻¹ ≠ 0 := by positivity
