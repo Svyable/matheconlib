@@ -1,0 +1,14 @@
+module
+import MathEconLibExamples.Resources.BargainedRetiming
+
+/-! Named independent axiom audit. -/
+
+#print axioms MathEconLibExamples.Extraction.Retiming.move_feasible
+#print axioms MathEconLibExamples.Extraction.Retiming.profit_move
+#print axioms MathEconLibExamples.Extraction.Retiming.earlyGain_eq
+#print axioms MathEconLibExamples.Extraction.Retiming.lateGain_eq
+#print axioms MathEconLibExamples.Extraction.Retiming.gains_eq
+#print axioms MathEconLibExamples.Extraction.Retiming.retime_implementable_iff
+#print axioms MathEconLibExamples.Extraction.Retiming.retime_strict_iff
+#print axioms MathEconLibExamples.Extraction.Retiming.optimal_early_blocks_fee
+#print axioms MathEconLibExamples.Extraction.Retiming.friction_boundary

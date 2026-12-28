@@ -1,0 +1,13 @@
+'MathEconLibExamples.Extraction.Retiming.move_feasible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.profit_move' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.earlyGain_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.lateGain_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.gains_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.retime_implementable_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.retime_strict_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.optimal_early_blocks_fee' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLibExamples.Extraction.Retiming.friction_boundary' depends on axioms: [propext, Classical.choice, Quot.sound]
