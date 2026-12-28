@@ -146,7 +146,7 @@ theorem all_scales_iff (S : Set A) (ha : a ∈ maximizers (Preference.ofUtility 
     have hv : v i ≤ v a := ha.2 hi
     let t := (v a - v i + 1) / exposure c d a i
     have ht : 0 ≤ t := div_nonneg (by linarith) hp.le
-    have hle := ((robust_iff v c d a S hd ht).mp (h t ht)).2 hi
+    have hle := ((robust_iff v c d a S hd ht).mp (h t ht)).2 i hi
     unfold t at hle
     rw [div_mul_cancel₀ _ hp.ne'] at hle
     linarith

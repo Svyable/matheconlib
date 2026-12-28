@@ -62,7 +62,7 @@ theorem ray {S : Set A} (hf : f ∈ maximizers (Preference.ofUtility (bid r β y
       (bid r β (fun j ↦ m j + s * (y j - m j)) m)) S := by
   rw [sort_iff] at hf ⊢
   refine ⟨hf.1, fun i hi ↦ ?_⟩
-  convert mul_nonneg hs (hf.2 i hi) using 1
+  refine (mul_nonneg hs (hf.2 i hi)).trans_eq ?_
   rw [mul_sum]
   exact sum_congr rfl fun j _ ↦ by ring
 
