@@ -52,7 +52,10 @@ theorem affine_score (t : ℝ) :
   have h := score (fun (_ : Unit) (_ : Unit) => (2 : ℝ))
     (fun _ x => x - 3) (fun _ => 1) t
     (fun _ => (hasDerivAt_id' t).sub_const 3)
-  convert h using 1 <;> (simp; ring)
+  have hh : HasDerivAt (fun x : ℝ => (2 * (x - 3)) ^ 2 / 2)
+      (2 * (t - 3) * 2) t := by simpa using h
+  convert hh using 1
+  ring
 
 /-- The exact second derivative from Mustafa's existing curvature theorem. -/
 theorem affine_curvature (t : ℝ) :
