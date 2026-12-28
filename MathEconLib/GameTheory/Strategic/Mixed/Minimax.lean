@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.GameTheory.Strategic.Mixed.Finite
 import Mathlib.Topology.Sion
+import Mathlib.Tactic.Linarith
 
 /-!
 # Von Neumann's minimax theorem
@@ -256,5 +257,51 @@ theorem iSup_iInf_finiteExpectedPayoff_eq_iInf_iSup [∀ i, Nonempty (A i)]
   obtain ⟨σ, h₀, h₁⟩ := G.exists_saddlePoint_finiteExpectedPayoff
   rw [G.iSup_iInf_finiteExpectedPayoff_eq_of_saddlePoint h₀ h₁,
     G.iInf_iSup_finiteExpectedPayoff_eq_of_saddlePoint h₀ h₁]
+
+/-- A uniform error bound on mixed expected payoffs bounds the error in the
+two-player security value. The proof crosses saddle profiles from the two games,
+so it needs no new compactness or attainment theorem. -/
+theorem abs_iSup_iInf_finiteExpectedPayoff_sub_le [∀ i, Nonempty (A i)]
+    (G H : StrategicGame (Fin 2) A ℝ) {C : ℝ}
+    (h : ∀ σ : FiniteMixedStrategy A,
+      |G.finiteExpectedPayoff 0 σ - H.finiteExpectedPayoff 0 σ| ≤ C) :
+    |(⨆ σ : FiniteMixedStrategy A, ⨅ τ : FinDist (A 1),
+        G.finiteExpectedPayoff 0 (Function.update σ 1 τ)) -
+      (⨆ σ : FiniteMixedStrategy A, ⨅ τ : FinDist (A 1),
+        H.finiteExpectedPayoff 0 (Function.update σ 1 τ))| ≤ C := by
+  obtain ⟨σ, hG₀, hG₁⟩ := G.exists_saddlePoint_finiteExpectedPayoff
+  obtain ⟨τ, hH₀, hH₁⟩ := H.exists_saddlePoint_finiteExpectedPayoff
+  rw [G.iSup_iInf_finiteExpectedPayoff_eq_of_saddlePoint hG₀ hG₁,
+    H.iSup_iInf_finiteExpectedPayoff_eq_of_saddlePoint hH₀ hH₁]
+  have cross (x y : FiniteMixedStrategy A) :
+      Function.update x 1 (y 1) = Function.update y 0 (x 0) := by
+    funext i
+    fin_cases i <;> simp
+  apply abs_le.mpr
+  constructor
+  · have hcross := (abs_le.mp (h (Function.update τ 1 (σ 1)))).1
+    have hg := hG₀ (τ 0)
+    have hh := hH₁ (σ 1)
+    rw [← cross τ σ] at hg
+    linarith only [hcross, hg, hh]
+  · have hcross := (abs_le.mp (h (Function.update σ 1 (τ 1)))).2
+    have hg := hG₁ (τ 1)
+    have hh := hH₀ (σ 0)
+    rw [← cross σ τ] at hh
+    linarith only [hcross, hg, hh]
+
+/-- A uniform error in pure payoffs also bounds the error in the security value.
+Finite expectation transports the pure bound to every independent mixed profile. -/
+theorem abs_iSup_iInf_finiteExpectedPayoff_sub_le_of_forall [∀ i, Nonempty (A i)]
+    (G H : StrategicGame (Fin 2) A ℝ) {C : ℝ}
+    (h : ∀ a : ∀ i, A i, |G.payoff 0 a - H.payoff 0 a| ≤ C) :
+    |(⨆ σ : FiniteMixedStrategy A, ⨅ τ : FinDist (A 1),
+        G.finiteExpectedPayoff 0 (Function.update σ 1 τ)) -
+      (⨆ σ : FiniteMixedStrategy A, ⨅ τ : FinDist (A 1),
+        H.finiteExpectedPayoff 0 (Function.update σ 1 τ))| ≤ C := by
+  apply G.abs_iSup_iInf_finiteExpectedPayoff_sub_le H
+  intro σ
+  unfold finiteExpectedPayoff
+  exact (FinDist.productD σ).abs_expect_sub_le_of_forall _ _ h
 
 end MathEconLib.GameTheory.StrategicGame
