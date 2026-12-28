@@ -49,7 +49,9 @@ jobs:
           log=open('audit.log').read()
           for n in ['supermodular_of_nested','increasingDifferences_of_nested','forall_supermodular_iff_nested']:
               m=re.search(r"'[^']*\."+n+r"' depends on axioms: \[([^\]]*)\]",log)
-              assert m, n
+              if not m:
+                  assert re.search(r"'[^']*\."+n+r"' does not depend on any axioms",log), n
+                  continue
               assert set(x.strip() for x in m.group(1).split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'}
           print('PASS three standard-only endpoint audits')
           PY
