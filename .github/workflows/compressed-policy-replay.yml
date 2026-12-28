@@ -1,0 +1,59 @@
+name: Compressed policy gap replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/Decision/CompressedPolicyGap.lean
+      - MathEconLibTest/Decision/CompressedPolicyGap.lean
+      - lakefile.toml
+      - lake-manifest.json
+      - .github/workflows/compressed-policy-replay.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Check the donor pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          rev=$(git -C .lake/packages/affine-decision-lists rev-parse HEAD)
+          echo "donor at $rev"
+          test "$rev" = 8e305682ea27b9af4a6241888948a2c79ad6e393
+          test -z "$(git -C .lake/packages/affine-decision-lists status --porcelain)"
+      - name: Build, replay with warnings fatal, and audit axioms
+        shell: bash
+        run: |
+          set -euo pipefail
+          lib=MathEconLib/Decision/CompressedPolicyGap.lean
+          client=MathEconLibTest/Decision/CompressedPolicyGap.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Decision.CompressedPolicyGap
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client" | tee policy-audit.log
+          lake env leanchecker -v MathEconLib.Decision.CompressedPolicyGap
+          lake env leanchecker -v MathEconLibTest.Decision.CompressedPolicyGap
+          python3 - <<'PY'
+          import re
+          text=open('policy-audit.log').read()
+          names=['welfareGap_eq_sum','policyValue_le_informed','exists_misclassified_of_covering','exists_misclassified_of_distance','minAtom_le_welfareGap','inv_two_pow_le_welfareGap_uniform','misclassified_fraction_of_default','coinFlip_le_card_misclassified','coinFlip_le_welfareGap_uniform','coinFlip_minAtom_le_welfareGap','coordinate_distance','fullSupport_premise_needed']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all %d named endpoints audited' % len(names))
+          PY
