@@ -42,13 +42,14 @@ private theorem dot_expect (d : FinDist I) (c : I → ℝ) :
     dotProduct c d.pmf = d.expect c := by
   simp only [FinDist.expect, dotProduct, smul_eq_mul, mul_comm]
 
+omit [Fintype J] in
 private theorem balanced_of_moments (d : FinDist I) (m : J → I → ℝ) (b : J → ℝ)
     (hd : ∀ j, d.expect (m j) = b j) :
     Balanced (0 : Matrix (Fin 0) I ℝ) 0 (rows m) (rhs b) d.pmf := by
   refine ⟨⟨d.nonneg, fun r => Fin.elim0 r⟩, ?_⟩
   intro k
   rcases k with u | j
-  · simpa [rows, rhs, Matrix.mulVec, dotProduct] using d.sum_one
+  · simp [rows, rhs, Matrix.mulVec, dotProduct]
   · simpa [rows, rhs, Matrix.mulVec, dot_expect] using hd j
 
 private def lawOfBalanced (m : J → I → ℝ) (b : J → ℝ) (x : I → ℝ)
@@ -56,6 +57,7 @@ private def lawOfBalanced (m : J → I → ℝ) (b : J → ℝ) (x : I → ℝ)
   ⟨x, hx.1.1, by
     simpa [rows, rhs, Matrix.mulVec, dotProduct] using hx.2 (.inl ())⟩
 
+omit [Fintype J] in
 private theorem lawOfBalanced_moments (m : J → I → ℝ) (b : J → ℝ) (x : I → ℝ)
     (hx : Balanced (0 : Matrix (Fin 0) I ℝ) 0 (rows m) (rhs b) x) (j : J) :
     (lawOfBalanced m b x hx).expect (m j) = b j := by
@@ -90,7 +92,8 @@ theorem exists_sharp_moment_upper (m : J → I → ℝ) (b : J → ℝ) (c : I �
     lawOfBalanced_moments m b x hx, ?_, ?_, ?_⟩
   · intro i
     have hi := hq.2 i
-    simpa [rows, Matrix.mulVec, dotProduct, Fintype.sum_sum_type, mul_comm] using hi
+    simpa [rows, Matrix.mulVec, Matrix.transpose_apply, dotProduct, Fintype.sum_sum_type,
+      mul_comm] using hi
   · rw [← dot_expect]
     change dotProduct c x = _
     simpa [rhs, dotProduct, Fintype.sum_sum_type, mul_comm] using he
