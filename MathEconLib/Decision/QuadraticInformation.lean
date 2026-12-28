@@ -55,7 +55,8 @@ def optimalExposure (d : FinDist Ω) (signal : Ω → R) (X : Ω → ℝ) (γ : 
 private theorem expect_fiber_sum (d : FinDist Ω) (signal : Ω → R)
     (a : R → ℝ) (Y : Ω → ℝ) :
     d.expect (fun ω => a (signal ω) * Y ω) =
-      ∑ r ∈ Finset.univ.image signal, a r * d.expect (fun ω => if signal ω = r then Y ω else 0) := by
+      ∑ r ∈ Finset.univ.image signal,
+        a r * d.expect (fun ω => if signal ω = r then Y ω else 0) := by
   simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
@@ -111,8 +112,9 @@ theorem policy_loss_eq (d : FinDist Ω) (signal : Ω → R) (X : Ω → ℝ)
   simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro ω _
-  simp only [Pi.sub_apply, optimalExposure]
-  field_simp [ne_of_gt hγ] <;> ring
+  simp only [optimalExposure]
+  field_simp [ne_of_gt hγ]
+  ring
 
 /-- Unrestricted conditional-mean exposure attains the optimum. -/
 theorem score_le_optimal (d : FinDist Ω) (signal : Ω → R) (X : Ω → ℝ)
@@ -148,12 +150,12 @@ theorem refinement_gain_eq (d : FinDist Ω) (fine : Ω → F) (coarse : Ω → R
     funext ω
     rw [h ω]
     simp only [optimalExposure,smul_eq_mul]
-    field_simp [ne_of_gt hγ] <;> ring
+    field_simp [ne_of_gt hγ]
   rw [hp]
   simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro ω _
-  field_simp [ne_of_gt hγ] <;> ring
+  field_simp [ne_of_gt hγ]
 
 /-- An information fee is worth paying exactly up to the mean-square gain
 divided by twice the curvature. -/
