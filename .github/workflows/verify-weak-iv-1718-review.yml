@@ -1,0 +1,65 @@
+name: Weak IV #1718 review check
+on:
+  push:
+    branches: [verify/weak-iv-1718-measurable-20261228]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: matheconlib/matheconlib
+          ref: 1bbab43d245153abecac8a28a0a4f2b00fbc051b
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Compile exact source and optional review corollary
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1bbab43d245153abecac8a28a0a4f2b00fbc051b"
+          lake build MathEconLibExamples.Econometrics.BoundedExclusionInference
+          cat > ReviewCheck.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.BoundedExclusionInference
+          import Mathlib.MeasureTheory.Function.SpecialFunctions.Basic
+          open MeasureTheory
+          open MathEconLib.Examples.Econometrics
+          open MathEconLib.Examples.Econometrics.BoundedExclusionInference
+          
+          theorem coverage_failure_measurable {S : Type*} [MeasurableSpace S]
+              (p : ℝ × ℝ) {x r : S → ℝ × ℝ} (hx : Measurable x) (hr : Measurable r) :
+              MeasurableSet {s | ∃ δ, ¬ slopes δ p ⊆ region δ (r s) (x s)} := by
+            classical
+            have hs : {s | ∃ δ, ¬ slopes δ p ⊆ region δ (r s) (x s)} =
+                ({s | |(x s).1| ≤ |p.1| + (r s).1} ∩
+                 {s | |(x s).2| ≤ |p.2| + (r s).2} ∩
+                 {s | |p.2 * (x s).1 - p.1 * (x s).2| ≤
+                    |p.2| * (r s).1 + |p.1| * (r s).2})ᶜ := by
+              ext s
+              simp only [Set.mem_setOf_eq, Set.mem_compl_iff, Set.mem_inter_iff]
+              rw [← forall_slopes_subset_region_iff]
+              push_neg
+              rfl
+            rw [hs]
+            apply MeasurableSet.compl
+            exact (measurableSet_le (by fun_prop) (by fun_prop)).inter
+              ((measurableSet_le (by fun_prop) (by fun_prop)).inter
+                (measurableSet_le (by fun_prop) (by fun_prop)))
+          
+          theorem actual_failure_measurable {Ω S : Type*} [Fintype Ω]
+              (D : BinaryInstrumentData Ω) [MeasurableSpace S]
+              {x r : S → ℝ × ℝ} (hx : Measurable x) (hr : Measurable r) :
+              MeasurableSet {s | ∃ δ, ¬ D.identifiedSlopes δ ⊆ region δ (r s) (x s)} := by
+            simpa only [identifiedSlopes_eq] using
+              coverage_failure_measurable (D.reducedForm, D.firstStage) hx hr
+          
+          #print axioms coverage_failure_measurable
+          #print axioms actual_failure_measurable
+          
+          LEAN
+          lake env lean -DwarningAsError=true ReviewCheck.lean
