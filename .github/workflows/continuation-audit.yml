@@ -1,0 +1,32 @@
+name: Continuation replay
+on:
+  push:
+    branches: [audit/pricing-94168091c]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 94168091c3a030a2030fb6d76e36131fd94ca8b6
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "94168091c3a030a2030fb6d76e36131fd94ca8b6"
+          test "$(git rev-parse HEAD^{tree})" = "90a45466bdac8b8c6da21c5fb0e4e2c269b3c2ac"
+          lake build MathEconLibExamples.Competition.PricedContinuation
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/PricedContinuation.lean
+          echo 'import MathEconLibExamples.Competition.PricedContinuation' >/tmp/Test.lean
+          for decl in MathEconLibExamples.Organizer.Recipes.idle MathEconLibExamples.Organizer.Recipes.cost_nonneg MathEconLibExamples.Organizer.Recipes.attain MathEconLibExamples.Organizer.Recipes.Priced.le MathEconLibExamples.Organizer.Recipes.Priced.transfer MathEconLibExamples.Organizer.Recipes.Priced.scarcity MathEconLibExamples.Organizer.Recipes.Priced.no_entry MathEconLibExamples.Organizer.Recipes.Priced.active MathEconLibExamples.Organizer.Recipes.Priced.clears; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLib.ForMathlib.LinearAlgebra.Farkas
+          lake env leanchecker -v MathEconLib.Optimization.FiniteLP
+          lake env leanchecker -v MathEconLibExamples.Competition.Organizer
+          lake env leanchecker -v MathEconLibExamples.Competition.PricedContinuation
