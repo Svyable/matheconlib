@@ -1,0 +1,68 @@
+name: Leontief innovation portfolio replay
+on:
+  push:
+    branches: [verify/leontief-innovation-portfolio-974055ed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 974055ed57d253ffd368b91ae1146b89af022fef
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build scoped proof, replay dependencies, and audit public examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "974055ed57d253ffd368b91ae1146b89af022fef"
+          src=MathEconLibExamples/Macroeconomics/LeontiefInnovationPortfolio.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$src"; then exit 1; fi
+          lake build MathEconLibExamples.Macroeconomics.LeontiefInnovationPortfolio
+          lake env lean -DwarningAsError=true "$src"
+          for module in MathEconLibExamples.Macroeconomics.LeontiefProductivity MathEconLibExamples.Macroeconomics.LeontiefSavings MathEconLibExamples.Macroeconomics.LeontiefOverlap MathEconLibExamples.Macroeconomics.LeontiefInnovationPortfolio; do
+            lake env leanchecker -v "$module"
+          done
+          bash scripts/update-imports.sh --check
+          grep -Fx 'public import MathEconLibExamples.Macroeconomics.LeontiefInnovationPortfolio' MathEconLibExamples.lean
+          lake build MathEconLibExamples
+          audit=LeontiefInnovationPortfolioExactAudit.lean
+          cat > "$audit" <<'LEAN'
+          import MathEconLibExamples
+          open MathEconLibExamples.Leontief.InnovationPortfolio
+          #print axioms tech_empty
+          #print axioms tech_nonneg
+          #print axioms tech_mono
+          #print axioms tech_insert
+          #print axioms tech_productive
+          #print axioms value_empty
+          #print axioms value_mono
+          #print axioms diminishing_returns
+          #print axioms union_gain_bound
+          #print axioms portfolio_upper
+          #print axioms greedy_step
+          #print axioms greedy_iteration
+          #print axioms Competing.cost_eq
+          #print axioms Competing.competing_retrofits
+          LEAN
+          lake env lean -DwarningAsError=true "$audit" | tee audit.log
+          rm "$audit"
+          python3 - <<'PY'
+          import re
+          log=open('audit.log').read()
+          names=["tech_empty","tech_nonneg","tech_mono","tech_insert","tech_productive","value_empty","value_mono","diminishing_returns","union_gain_bound","portfolio_upper","greedy_step","greedy_iteration","Competing.cost_eq","Competing.competing_retrofits"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if not m: raise SystemExit('missing audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}: raise SystemExit(str((n,axioms)))
+          print('PASS: all fourteen named endpoints standard-only')
+          PY
