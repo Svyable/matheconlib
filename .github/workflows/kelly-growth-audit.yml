@@ -1,0 +1,63 @@
+name: Kelly growth audit
+on:
+  push:
+    branches: [audit/kelly-growth]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: dabe9d8b38357359d49e3c28835c66f1057acd34
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+          mk_all-check: 'false'
+      - name: Exact source and independent public audit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "dabe9d8b38357359d49e3c28835c66f1057acd34"
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Decision/KellyGrowth.lean
+          ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Decision/KellyGrowth.lean
+          lake build +MathEconLib.Decision.KellyGrowth +MathEconLibTest.Decision.KellyGrowth
+          lake env lean -DwarningAsError=true MathEconLib/Decision/KellyGrowth.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Decision/KellyGrowth.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          module
+          import MathEconLib.Decision.KellyGrowth
+          import MathEconLibTest.Decision.KellyGrowth
+          #print axioms MathEconLib.Decision.Kelly.optimal_growth_eq
+          #print axioms MathEconLib.Decision.Kelly.reference_growth_zero
+          #print axioms MathEconLib.Decision.Kelly.growth_loss_eq
+          #print axioms MathEconLib.Decision.Kelly.growth_le_optimal
+          #print axioms MathEconLib.Decision.Kelly.growth_eq_optimal_iff
+          #print axioms MathEconLib.Decision.Kelly.growthLoss_eq_klDiv
+          #print axioms MathEconLib.Decision.Kelly.growthLoss_top_iff
+          #print axioms MathEconLibTest.Decision.Kelly.log_two_gain
+          #print axioms MathEconLibTest.Decision.Kelly.ruin_not_free
+          #print axioms MathEconLibTest.Decision.Kelly.null_coordinate_no_loss
+          EOF
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          names=set("MathEconLib.Decision.Kelly.optimal_growth_eq MathEconLib.Decision.Kelly.reference_growth_zero MathEconLib.Decision.Kelly.growth_loss_eq MathEconLib.Decision.Kelly.growth_le_optimal MathEconLib.Decision.Kelly.growth_eq_optimal_iff MathEconLib.Decision.Kelly.growthLoss_eq_klDiv MathEconLib.Decision.Kelly.growthLoss_top_iff MathEconLibTest.Decision.Kelly.log_two_gain MathEconLibTest.Decision.Kelly.ruin_not_free MathEconLibTest.Decision.Kelly.null_coordinate_no_loss".split())
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          for n,a in rows:
+              assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          lake env leanchecker --fresh MathEconLib.Decision.KellyGrowth
+          lake env leanchecker --fresh MathEconLibTest.Decision.KellyGrowth
