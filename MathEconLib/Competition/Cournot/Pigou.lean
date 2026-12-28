@@ -197,7 +197,8 @@ theorem pollution_only_total (n : ℕ) (a b k d : ℝ) (hb : 0 < b) :
     (∑ _j : Fin n, symmetricQuantity n a b (k + d)) =
       (n : ℝ) / ((n : ℝ) + 1) * efficientTotal a b k d := by
   have hnp : (n : ℝ) + 1 ≠ 0 := by positivity
-  simp only [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul, symmetricQuantity, efficientTotal]
+  simp only [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul,
+    symmetricQuantity, efficientTotal]
   field_simp [hb.ne', hnp]
   ring
 

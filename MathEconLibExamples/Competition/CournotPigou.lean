@@ -67,7 +67,7 @@ theorem subsidy_example : correctiveCharge 2 7 1 1 1 = -3 / 2 := by
 
 /-- At zero net margin the corrective and pollution-only charges agree. -/
 theorem zero_margin_example :
-    correctiveCharge 2 3 1 1 2 = 2 ∧ symmetricQuantity 2 3 1 3 = 0 :=
-  zero_margin 2 3 1 1 2 (by norm_num)
+    correctiveCharge 2 3 1 1 2 = 2 ∧ symmetricQuantity 2 3 1 3 = 0 := by
+  simpa only [show (1 : ℝ) + 2 = 3 by norm_num] using zero_margin 2 3 1 1 2 (by norm_num)
 
 end MathEconLibExamples.CournotPigou

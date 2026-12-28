@@ -59,8 +59,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-          test "$(git hash-object --no-filters 'MathEconLib/Competition/Cournot/Pigou.lean')" = "02d731a2fe1cf6baed9fef1ee3b1816e2ebda028"
-          test "$(git hash-object --no-filters 'MathEconLibExamples/Competition/CournotPigou.lean')" = "e04fd503fad4bdaf41f9445291edfb9ee52b18e8"
+          test "$(git hash-object --no-filters 'MathEconLib/Competition/Cournot/Pigou.lean')" = "6fbcf363d3b9f0d53aa711ac5410859a51ab205a"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Competition/CournotPigou.lean')" = "b30dcd7bf45ac1316fa6131ffdb1969e846cb45f"
           test "$(git hash-object --no-filters 'MathEconLib/Competition/Cournot/Linear.lean')" = "4962714e704c78873f8edb360c3e3593bd42c68a"
           test "$(git hash-object --no-filters 'MathEconLib/Competition/Pigou.lean')" = "54d38d956408c781674cfcc84496629d7630110b"
           test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Basic.lean')" = "d262f22386c03ad3b284692ce7cf27a5d5c7eb7a"
