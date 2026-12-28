@@ -35,8 +35,7 @@ open BigOperators MathEconLib.Probability Finset
 
 namespace MathEconLib.Decision.QuadraticInformation
 
-variable {Ω R F : Type*} [Fintype Ω] [Fintype R] [DecidableEq R]
-  [Fintype F] [DecidableEq F]
+variable {Ω R F : Type*} [Fintype Ω] [DecidableEq R] [DecidableEq F]
 
 /-- Conditional mean payoff after a finite deterministic report, using the native
 fallback on null fibers. -/
@@ -56,17 +55,18 @@ def optimalExposure (d : FinDist Ω) (signal : Ω → R) (X : Ω → ℝ) (γ : 
 private theorem expect_fiber_sum (d : FinDist Ω) (signal : Ω → R)
     (a : R → ℝ) (Y : Ω → ℝ) :
     d.expect (fun ω => a (signal ω) * Y ω) =
-      ∑ r, a r * d.expect (fun ω => if signal ω = r then Y ω else 0) := by
+      ∑ r ∈ Finset.univ.image signal, a r * d.expect (fun ω => if signal ω = r then Y ω else 0) := by
   simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
   intro ω _
   rw [Finset.sum_eq_single (signal ω)]
-  · rw [if_pos rfl]
+  · rw [ite_eq_left rfl]
     ring
   · intro r _ hr
-    rw [if_neg (Ne.symm hr),mul_zero,mul_zero]
-  · simp
+    rw [ite_eq_right (Ne.symm hr), mul_zero, mul_zero]
+  · intro h
+    exact (h (Finset.mem_image.mpr ⟨ω, Finset.mem_univ ω, rfl⟩)).elim
 
 /-- Any report-based multiplier is orthogonal to the payoff prediction error.
 This uses the native event-weighted conditional identity even on null fibers. -/
@@ -107,12 +107,11 @@ theorem policy_loss_eq (d : FinDist Ω) (signal : Ω → R) (X : Ω → ℝ)
     score d signal X γ (optimalExposure d signal X γ) - score d signal X γ a =
       γ / 2 * d.expect (fun ω => (optimalExposure d signal X γ (signal ω) -
         a (signal ω)) ^ 2) := by
-  rw [score_mean, score_mean]
-  change _ = (γ / 2) • d.expect _
-  rw [← FinDist.expect_sub, ← FinDist.expect_smul]
-  apply congrArg d.expect
-  funext ω
-  simp only [Pi.sub_apply,smul_eq_mul,optimalExposure]
+  rw [score_mean, score_mean, ← FinDist.expect_sub]
+  simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro ω _
+  simp only [Pi.sub_apply, optimalExposure]
   field_simp [ne_of_gt hγ] <;> ring
 
 /-- Unrestricted conditional-mean exposure attains the optimum. -/
@@ -150,7 +149,10 @@ theorem refinement_gain_eq (d : FinDist Ω) (fine : Ω → F) (coarse : Ω → R
     rw [h ω]
     simp only [optimalExposure,smul_eq_mul]
     field_simp [ne_of_gt hγ] <;> ring
-  rw [hp,FinDist.expect_smul,smul_eq_mul]
+  rw [hp]
+  simp only [FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro ω _
   field_simp [ne_of_gt hγ] <;> ring
 
 /-- An information fee is worth paying exactly up to the mean-square gain
