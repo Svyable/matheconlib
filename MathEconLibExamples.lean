@@ -11,6 +11,8 @@ public import MathEconLibExamples.AllPurchase.Welfare
 public import MathEconLibExamples.AssetPricing.Bond
 public import MathEconLibExamples.AssetPricing.DynamicTrading
 public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
+public import MathEconLibExamples.Choice.AidEntry
+public import MathEconLibExamples.Choice.AidReserve
 public import MathEconLibExamples.Choice.DietPrices
 public import MathEconLibExamples.Choice.DisasterCapital
 public import MathEconLibExamples.Choice.DisasterContributions
