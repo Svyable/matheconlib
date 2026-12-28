@@ -1,0 +1,31 @@
+name: Coasean ceiling replay
+on:
+  push:
+    branches: [audit/scale-27d0c4591]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 27d0c459140c5830e6c5e69435ed3a71f5297ab9
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "27d0c459140c5830e6c5e69435ed3a71f5297ab9"
+          test "$(git rev-parse HEAD^{tree})" = "7e050996ca9e2ff6810b078b3db90c893a915ab8"
+          lake build MathEconLibExamples.Choice.CoaseanCeiling
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/CoaseanCeiling.lean
+          
+          echo 'import MathEconLibExamples.Choice.CoaseanCeiling' >/tmp/Test.lean
+          for decl in MathEconLibExamples.CoaseanCeiling.beats MathEconLibExamples.CoaseanCeiling.increasing MathEconLibExamples.CoaseanCeiling.subcritical MathEconLibExamples.CoaseanCeiling.no_ceiling_iff MathEconLibExamples.CoaseanCeiling.capped; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean | tee /tmp/axioms
+          lake env leanchecker -v MathEconLibExamples.Choice.CoaseanCeiling
+          
