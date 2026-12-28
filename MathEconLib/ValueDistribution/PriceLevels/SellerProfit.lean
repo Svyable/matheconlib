@@ -26,7 +26,7 @@ acquisition cost. This states the geometric-mean guarantee in those terms.
 @[expose] public section
 
 open Finset MeasureTheory Real
-open MathEconLib.Probability SingleParameterProblem
+open MathEconLib.Probability MathEconLib.SingleParameterProblem
 
 namespace MathEconLib.PriceLevels
 
