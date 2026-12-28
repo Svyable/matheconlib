@@ -1,0 +1,165 @@
+name: Reciprocal review scratch (read-only authors)
+on:
+  push:
+    branches: [verification/reciprocal-review-20261228-2]
+permissions:
+  contents: read
+jobs:
+  ttc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: matheconlib/matheconlib
+          ref: 86ba38f9dc9cf5400940db5ed14a7cbd2b7a8dd7
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-github-cache: false
+      - name: Compile exact reviewed head and scratch caller
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "86ba38f9dc9cf5400940db5ed14a7cbd2b7a8dd7"
+          lake exe cache get
+          lake build MathEconLib.Matching.HousingMarket.TopTradingCycles
+          cat > /tmp/Review.lean <<'LEAN'
+          import MathEconLib.Matching.HousingMarket.TopTradingCycles
+          
+          open MathEconLib.Matching
+          
+          namespace ReviewTTC
+          
+          theorem unique_strict_core {I H : Type*} [Fintype I] (mkt : HousingMarket I H)
+              (x : I ≃ H) (hx : mkt.IsInStrictCore x) : x = mkt.ttcAllocation := by
+            classical
+            have key (k : ℕ) : ∀ i, mkt.exitRound i = k → x i = mkt.ttcAllocation i := by
+              induction k using Nat.strong_induction_on with
+              | _ k ih =>
+                let C : Set I := {i | mkt.exitRound i = k}
+                have hy : mkt.IsReassignment C mkt.ttcAllocation := by
+                  refine ⟨?_, mkt.ttcAllocation.injective.injOn, ?_⟩
+                  · intro i hi
+                    refine ⟨mkt.ttcOwner i, ?_, (mkt.ttcAllocation_apply i).symm⟩
+                    exact (mkt.exitRound_ttcOwner i).trans hi
+                  · rintro h ⟨s, hs, rfl⟩
+                    obtain ⟨j, hj⟩ := mkt.ttcAllocation.surjective (mkt.endow s)
+                    have hjs : mkt.ttcOwner j = s := mkt.endow.injective
+                      ((mkt.ttcAllocation_apply j).symm.trans hj)
+                    refine ⟨j, ?_, hj⟩
+                    exact (mkt.exitRound_ttcOwner j).symm.trans (hjs ▸ hs)
+                have hle (i : I) (hi : i ∈ C) : mkt.le i (x i) (mkt.ttcAllocation i) := by
+                  obtain ⟨s, hs⟩ := mkt.endow.surjective (x i)
+                  have hr : mkt.exitRound i ≤ mkt.exitRound s := by
+                    by_contra! h
+                    obtain ⟨j, hj⟩ := mkt.ttcAllocation.surjective (x i)
+                    have hjs : mkt.ttcOwner j = s := mkt.endow.injective
+                      ((mkt.ttcAllocation_apply j).symm.trans (hj.trans hs.symm))
+                    have hjr : mkt.exitRound j = mkt.exitRound s :=
+                      (mkt.exitRound_ttcOwner j).symm.trans (congrArg mkt.exitRound hjs)
+                    have hjlt : mkt.exitRound j < k := by rw [hjr, ← hi]; exact h
+                    have hji : j = i := x.injective ((ih _ hjlt j rfl).trans hj)
+                    exact (lt_irrefl k) (by simpa [hji, hi] using hjlt)
+                  exact hs ▸ mkt.le_ttcAllocation hr
+                intro i hi
+                have hnot : ¬ mkt.lt i (x i) (mkt.ttcAllocation i) :=
+                  fun h => hx C ⟨i, hi⟩ _ hy ⟨hle, i, hi, h⟩
+                let := mkt.pref i
+                exact le_antisymm (hle i hi) (le_of_not_gt hnot)
+            ext i
+            exact key _ i rfl
+          
+          #print axioms unique_strict_core
+          
+          end ReviewTTC
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
+          python3 - <<'PY'
+          import re
+          s=open("/tmp/review.log").read()
+          rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)==1,rows
+          assert {x.strip() for x in rows[0][1].split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
+          PY
+          git diff --exit-code
+  price:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: matheconlib/matheconlib
+          ref: b42456ec58a72907150412d18e7dd42df950fa66
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-github-cache: false
+      - name: Compile exact reviewed head and scratch caller
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b42456ec58a72907150412d18e7dd42df950fa66"
+          lake exe cache get
+          lake build MathEconLibExamples.Econometrics.MixedLogitPriceCut
+          cat > /tmp/Review.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.MixedLogitPriceCut
+          import Mathlib.Tactic
+          
+          open MathEconLib.Examples.Econometrics.DemandInversion
+          open MathEconLib.Examples.Econometrics.DemandInversion.PriceCutExample
+          
+          theorem uneven_exact_threshold (r : ℝ) (hr : 1 < r) :
+              HasPriceCutFit (fun k ↦ (before k : ℝ)) (fun k ↦ (uneven k : ℝ)) r ↔
+                8 / 5 < r ∧ 0 < 35 * r^2 - 148*r + 128 := by
+            rw [hasPriceCutFit_iff_rivalLoss (by norm_num [before]) hr]
+            have hneq : ¬ ∀ i j : Bool, (uneven i : ℝ) / (before i : ℝ) =
+                (uneven j : ℝ) / (before j : ℝ) := by
+              intro h
+              have ht := h false true
+              norm_num [before, uneven] at ht
+            simp only [hneq, and_false, or_false]
+            constructor
+            · rintro ⟨h, hl⟩
+              have hf := (h false).1
+              norm_num [before, uneven] at hf
+              have h8 : 8 / 5 < r := by linarith
+              refine ⟨h8, ?_⟩
+              have hp : 0 < 5*r-8 := by linarith
+              have hq : 0 < 7*r-8 := by linarith
+              norm_num [rivalLoss, before, uneven, Fintype.sum_bool] at hl
+              have hp' : 0 < r * (1/4) - 2/5 := by linarith
+              have hq' : 0 < r * (7/20) - 2/5 := by linarith
+              have hmul := (mul_lt_mul_of_pos_right hl (mul_pos hp' hq'))
+              field_simp [ne_of_gt hp', ne_of_gt hq'] at hmul
+              nlinarith
+            · rintro ⟨h8, hpoly⟩
+              have hp : 0 < 5*r-8 := by linarith
+              have hq : 0 < 7*r-8 := by linarith
+              constructor
+              · intro k
+                cases k <;> norm_num [before, uneven] <;> linarith
+              · norm_num [rivalLoss, before, uneven, Fintype.sum_bool]
+                have hp' : 0 < r * (1/4) - 2/5 := by linarith
+                have hq' : 0 < r * (7/20) - 2/5 := by linarith
+                apply lt_of_mul_lt_mul_right _ (le_of_lt (mul_pos hp' hq'))
+                field_simp [ne_of_gt hp', ne_of_gt hq']
+                nlinarith
+          
+          #print axioms uneven_exact_threshold
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/Review.lean | tee /tmp/review.log
+          python3 - <<'PY'
+          import re
+          s=open("/tmp/review.log").read()
+          rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
+          assert len(rows)==1,rows
+          assert {x.strip() for x in rows[0][1].split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},rows
+          PY
+          git diff --exit-code
