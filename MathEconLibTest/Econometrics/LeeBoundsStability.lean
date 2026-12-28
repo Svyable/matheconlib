@@ -24,6 +24,7 @@ private theorem map_id_eq : d.map id = d := by
   apply FinDist.ext
   intro a
   rw [FinDist.pmf_eq_coe, FinDist.map_apply, FinDist.pmf_eq_coe]
+  rw [Finset.sum_filter, Fintype.sum_bool]
   cases a <;> simp
 
 private theorem bottom_zero : d.bottomMass zeroPayoff (1 / 2) = 0 := by
