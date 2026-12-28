@@ -85,6 +85,20 @@ theorem bid_radius (S : Finset A)
           t ≤ (∑ j, (β f j - β i j) * (y j - m j)) / exposure β d f i) := by
   simpa only [bid_shock, fan] using radius (bid r β y m) β d f S hf hd hex
 
+/-- Reassignment bounds the change in the top bid between the two firms’ own
+changes. With fixed nonnegative skill prices and a machine improvement, even
+optimal reassignment cannot increase the top bid. -/
+theorem switch_bounds {S : Set A} (z : D → ℝ)
+    (hf : f ∈ maximizers (Preference.ofUtility (bid r β y m)) S)
+    (hg : g ∈ maximizers (Preference.ofUtility (bid r β y (m + z))) S) :
+    let change := bid r β y (m + z) g - bid r β y m f
+    -(∑ j, β f j * z j) ≤ change ∧ change ≤ -(∑ j, β g j * z j) := by
+  have h₁ : bid r β y m g ≤ bid r β y m f := hf.2 hg.1
+  have h₂ : bid r β y (m + z) f ≤ bid r β y (m + z) g := hg.2 hf.1
+  rw [bid_shock] at h₂ ⊢
+  simp only [score] at h₂ ⊢
+  constructor <;> linarith
+
 /-- Cheapest supplier under every admissible input price rise. The buyer only
 needs to cover differences in pass-through, even for very large shared costs. -/
 theorem supplier_iff (S : Set A) (cost : A → ℝ) (d : D → ℝ)

@@ -6,7 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Choice.Maximizers
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Data.Finset.Max
@@ -44,6 +44,7 @@ def exposure : ℝ := ∑ j, max (c a j - c b j) 0 * d j
 /-- Shock the coordinates where a loses more than b. -/
 def corner (t : ℝ) (j : D) : ℝ := if c b j ≤ c a j then t * d j else 0
 
+omit [Fintype D] in
 theorem corner_mem (hd : ∀ j, 0 ≤ d j) {t : ℝ} (ht : 0 ≤ t) :
     Within d t (corner c d a b t) := by
   intro j
@@ -73,9 +74,9 @@ theorem gap_corner (t : ℝ) :
   congr 1
   refine sum_congr rfl fun j _ ↦ ?_
   by_cases h : c b j ≤ c a j
-  · rw [corner, if_pos h, max_eq_left (sub_nonneg.mpr h)]
+  · rw [corner, ite_eq_left h, max_eq_left (sub_nonneg.mpr h)]
     ring
-  · rw [corner, if_neg h, max_eq_right (sub_nonpos.mpr (le_of_not_ge h))]
+  · rw [corner, ite_eq_right h, max_eq_right (sub_nonpos.mpr (le_of_not_ge h))]
     ring
 
 /-- A finite list of margin tests handles every shock, including ties. -/
@@ -86,7 +87,7 @@ theorem robust_iff (S : Set A) (hd : ∀ j, 0 ≤ d j) {t : ℝ} (ht : 0 ≤ t) 
   · intro h
     refine ⟨(h _ (corner_mem c d a a hd ht)).1, fun i hi ↦ ?_⟩
     have hle : score v c (corner c d a i t) i ≤ score v c (corner c d a i t) a :=
-      (h _ (corner_mem c d a i hd ht)).2 i hi
+      (h _ (corner_mem c d a i hd ht)).2 hi
     linarith [gap_corner v c d a i t]
   · rintro ⟨ha, h⟩ z hz
     refine ⟨ha, fun i hi ↦ ?_⟩
@@ -128,7 +129,30 @@ theorem radius (S : Finset A) (ha : a ∈ maximizers (Preference.ofUtility v) (S
   intro j hj
   by_cases hp : 0 < exposure c d a j
   · exact (le_div_iff₀ hp).mp (h.trans (hmin j (mem_filter.mpr ⟨hj, hp⟩)))
-  · have hjv : v j ≤ v a := ha.2 j hj
+  · have hjv : v j ≤ v a := ha.2 hj
     exact (mul_nonpos_of_nonneg_of_nonpos ht (le_of_not_gt hp)).trans (sub_nonneg.mpr hjv)
+
+/-- An incumbent survives shocks of every scale exactly when no rival can
+gain relative to it along any enabled coordinate. -/
+theorem all_scales_iff (S : Set A) (ha : a ∈ maximizers (Preference.ofUtility v) S)
+    (hd : ∀ j, 0 ≤ d j) :
+    (∀ t : ℝ, 0 ≤ t → ∀ z, Within d t z →
+      a ∈ maximizers (Preference.ofUtility (score v c z)) S) ↔
+      ∀ i ∈ S, exposure c d a i ≤ 0 := by
+  constructor
+  · intro h i hi
+    apply le_of_not_gt
+    intro hp
+    have hv : v i ≤ v a := ha.2 hi
+    let t := (v a - v i + 1) / exposure c d a i
+    have ht : 0 ≤ t := div_nonneg (by linarith) hp.le
+    have hle := ((robust_iff v c d a S hd ht).mp (h t ht)).2 hi
+    unfold t at hle
+    rw [div_mul_cancel₀ _ hp.ne'] at hle
+    linarith
+  · intro h t ht
+    refine (robust_iff v c d a S hd ht).mpr ⟨ha.1, fun i hi ↦ ?_⟩
+    have hv : v i ≤ v a := ha.2 hi
+    exact (mul_nonpos_of_nonneg_of_nonpos ht (h i hi)).trans (sub_nonneg.mpr hv)
 
 end MathEconLib.Choice.BoxRegret
