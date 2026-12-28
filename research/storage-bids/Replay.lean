@@ -1,4 +1,9 @@
--- SPDX-License-Identifier: 0BSD
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+AI-assisted research example, prepared with OpenAI Codex.
+-/
 import Lean
 import Lean.Replay
 open Lean
