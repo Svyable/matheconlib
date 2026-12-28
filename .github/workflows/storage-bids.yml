@@ -1,0 +1,32 @@
+name: Storage bid comparison
+on:
+  pull_request:
+    paths: ['MathEconLibExamples/ComparativeStatics/PriceCut.lean', 'research/storage-bids/**', '.github/workflows/storage-bids.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Svyable/EnergyLib
+          ref: ced1d0ff724a568efef8c146be5d70d59104a608
+          path: donor
+          persist-credentials: false
+      - name: Compile and replay the pinned client
+        env:
+          ENERGY: ${{ github.workspace }}/donor
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake exe cache get
+          bash research/storage-bids/check.sh
