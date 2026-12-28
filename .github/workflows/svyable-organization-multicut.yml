@@ -1,0 +1,54 @@
+name: Organization multicut exact proof
+on:
+  push:
+    branches: ['ci/organization-multicut']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 7a0e8824bad43ca06da766884f79e11ba25b7bf2
+      - name: Exact source head and Lean
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "7a0e8824bad43ca06da766884f79e11ba25b7bf2"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Warning-fatal proof and actual umbrella controls
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          lake build MathEconLib.Choice.OrganizationMulticut
+          lake env lean -DwarningAsError=true MathEconLib/Choice/OrganizationMulticut.lean
+          lake build MathEconLibTest.Choice.OrganizationMulticut
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/OrganizationMulticut.lean
+          if grep -nE '\b(sorry|admit|native_decide)\b|^[[:space:]]*axiom ' MathEconLib/Choice/OrganizationMulticut.lean MathEconLibTest/Choice/OrganizationMulticut.lean; then exit 1; fi
+      - name: Audit endpoints and independent replay
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ChanceFundingAudit.lean <<'LEAN'
+          import MathEconLib
+          open MathEconLib.Choice.OrganizationBoundary
+          #print axioms min_cut_le_positive_of_separates
+          #print axioms penalty_eq_positive_of_separates
+          #print axioms joint_cut_optimal_penalty
+          #print axioms soft_conflict_lower
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ChanceFundingAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",open("audit.log").read())
+          assert len(rows)==4,rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(",")))) <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          PY
+          lake env leanchecker --verbose MathEconLib.Choice.OrganizationMulticut
+          lake env leanchecker --verbose MathEconLibTest.Choice.OrganizationMulticut
