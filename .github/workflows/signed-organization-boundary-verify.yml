@@ -1,0 +1,63 @@
+name: Verify signed organization boundary certificate (held)
+on:
+  push:
+    branches: [verification/signed-organization-boundary]
+permissions:
+  contents: read
+jobs:
+  certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 05b0131de5a97497efe93fc631641962e07bd44d
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-github-cache: false
+      - name: Exact source and public import verification
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "05b0131de5a97497efe93fc631641962e07bd44d"
+          bash scripts/update-imports.sh --check
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|unsafe|constant|opaque)\b' MathEconLib/Choice/SignedOrganizationBoundary.lean; then exit 1; fi
+          lake exe cache get
+          lake build MathEconLib.Choice.SignedOrganizationBoundary
+          lake env lean -DwarningAsError=true MathEconLib/Choice/SignedOrganizationBoundary.lean
+          git diff --exit-code
+      - name: Named standard-only audits and independent replay
+        run: |
+          set -euo pipefail
+          cat > /tmp/OrganizationAudit.lean <<'LEAN'
+          import MathEconLib.Choice.SignedOrganizationBoundary
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_averaged_eq
+          #print axioms MathEconLib.Choice.OrganizationBoundary.signedFloor_le_cost
+          #print axioms MathEconLib.Choice.OrganizationBoundary.positiveCharge_nonneg
+          #print axioms MathEconLib.Choice.OrganizationBoundary.negativeCharge_nonneg
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_sub_signedFloor_eq
+          #print axioms MathEconLib.Choice.OrganizationBoundary.penalty_eq_zero_iff
+          #print axioms MathEconLib.Choice.OrganizationBoundary.exists_cost_eq_signedFloor_iff
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cutCost_le_of_class
+          #print axioms MathEconLib.Choice.OrganizationBoundary.sum_negativeCharge_of_single_pair
+          #print axioms MathEconLib.Choice.OrganizationBoundary.penalty_eq_cutCost
+          #print axioms MathEconLib.Choice.OrganizationBoundary.penalty_universal
+          #print axioms MathEconLib.Choice.OrganizationBoundary.single_pair_optimal_penalty
+          LEAN
+          lake env lean /tmp/OrganizationAudit.lean | tee /tmp/axioms.log
+          python3 - <<'PY'
+          import re
+          s=open("/tmp/axioms.log").read()
+          expected=set("MathEconLib.Choice.OrganizationBoundary.cost_averaged_eq MathEconLib.Choice.OrganizationBoundary.signedFloor_le_cost MathEconLib.Choice.OrganizationBoundary.positiveCharge_nonneg MathEconLib.Choice.OrganizationBoundary.negativeCharge_nonneg MathEconLib.Choice.OrganizationBoundary.cost_sub_signedFloor_eq MathEconLib.Choice.OrganizationBoundary.penalty_eq_zero_iff MathEconLib.Choice.OrganizationBoundary.exists_cost_eq_signedFloor_iff MathEconLib.Choice.OrganizationBoundary.cutCost_le_of_class MathEconLib.Choice.OrganizationBoundary.sum_negativeCharge_of_single_pair MathEconLib.Choice.OrganizationBoundary.penalty_eq_cutCost MathEconLib.Choice.OrganizationBoundary.penalty_universal MathEconLib.Choice.OrganizationBoundary.single_pair_optimal_penalty".split())
+          rows=re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]",s)
+          rows += [(n,"") for n in re.findall(r"'([^']+)' does not depend on any axioms",s)]
+          assert len(rows)==len(expected) and {n for n,_ in rows}==expected,rows
+          for n,a in rows: assert {x.strip() for x in a.split(",") if x.strip()} <= {"propext","Classical.choice","Quot.sound"},(n,a)
+          print("Exact named standard-only audits:",len(rows))
+          PY
+          lake env leanchecker -v MathEconLib.Choice.SignedOrganizationBoundary
+          git diff --exit-code
