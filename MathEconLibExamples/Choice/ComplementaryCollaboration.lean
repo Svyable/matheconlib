@@ -40,6 +40,7 @@ def deliveryGains (fee : F → ℝ) (s : Finset F) : Set ℝ :=
     (fun _ => -1) y ∧
     v = 1 + dotProduct (Sum.elim (fun _ : Unit => (-1 : ℝ)) (fun j : ↥s => -fee j.val)) y}
 
+omit [Fintype F] in
 /-- The gain set has a positive member exactly when the original specialist
 portfolio saves money. -/
 theorem exists_positive_gain_iff (fee : F → ℝ) (s : Finset F) :
@@ -58,6 +59,7 @@ theorem proper_gain_nonpos (fee : F → ℝ) (hf : ∀ i, 0 ≤ fee i)
   have h := (exists_positive_gain_iff fee s).mp ⟨v, hv, hp⟩
   exact hs ((saves_iff fee hf s).mp h).1
 
+omit [DecidableEq F] in
 private theorem sum_all_specialists (f : F → ℝ) :
     (∑ j : ↥(univ : Finset F), f j.val) = ∑ i, f i := by
   let e : ↥(univ : Finset F) ≃ F :=
