@@ -65,25 +65,9 @@ theorem pay_eq_expect_firstDiscovery (μ : FinDist Ω) (success : I → Ω → B
   change (if ∃ j ∈ insert i P, success j w = true then H else 0) -
     (if ∃ j ∈ P, success j w = true then H else 0) =
       (if success i w = true ∧ ¬ ∃ j ∈ P, success j w = true then H else 0)
-  have he : (∃ j ∈ insert i P, success j w = true) ↔
-      success i w = true ∨ ∃ j ∈ P, success j w = true := by
-    constructor
-    · rintro ⟨j, hj, hsuccess⟩
-      rcases mem_insert.mp hj with hji | hj
-      · exact Or.inl (hji ▸ hsuccess)
-      · exact Or.inr ⟨j, hj, hsuccess⟩
-    · rintro (hi | ⟨j, hj, hsuccess⟩)
-      · exact ⟨i, mem_insert_self _ _, hi⟩
-      · exact ⟨j, mem_insert_of_mem hj, hsuccess⟩
   by_cases hP : ∃ j ∈ P, success j w = true
-  · have hI := he.mpr (Or.inr hP)
-    simp [hI, hP]
-  · by_cases hi : success i w = true
-    · have hI := he.mpr (Or.inl hi)
-      simp [hI, hP, hi]
-    · have hI : ¬ ∃ j ∈ insert i P, success j w = true :=
-        fun hh => (he.mp hh).elim hi hP
-      simp [hI, hP, hi]
+  · simp [hP]
+  · by_cases hi : success i w = true <;> simp [hP, hi]
 
 /-- Averaging over any independent arrival-order lottery commutes with
 averaging over the possibly correlated discovery outcomes. -/
