@@ -1,0 +1,29 @@
+name: Scarcity wages replay
+on:
+  push:
+    branches: [audit/wages-7a6bf4493]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7a6bf4493577aabb484ef9e152f3541d307b16b1
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7a6bf4493577aabb484ef9e152f3541d307b16b1"
+          test "$(git rev-parse HEAD^{tree})" = "a7d488ae641c4ca49dc8b33aa4e10b2c22c9b87e"
+          lake build MathEconLibExamples.Competition.ScarcityWages
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/ScarcityWages.lean
+          echo 'import MathEconLibExamples.Competition.ScarcityWages' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.binding_mix; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.ScarcityWages
