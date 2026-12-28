@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: a8bd82b8aafd0f6b90902b02cacc1231e5d5411d
+          fetch-depth: 2
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
