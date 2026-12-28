@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: e674cb249f675e6df38c506fde68188e70bd6e2b
+          ref: daa317745d2797cc8da87bb0eebd5c795b4d0e07
           persist-credentials: false
       - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Exact source and independent public audit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "e674cb249f675e6df38c506fde68188e70bd6e2b"
+          test "$(git rev-parse HEAD)" = "daa317745d2797cc8da87bb0eebd5c795b4d0e07"
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLibTest/Probability/FinDistMarkovScrambling.lean
           ! grep -En '^[[:space:]]*(sorry|admit|axiom|unsafe|constant|opaque)\b|\b(native_decide|sorryAx)\b' MathEconLib/Probability/FinDist/MarkovScrambling.lean
           lake build +MathEconLib.Probability.FinDist.MarkovScrambling +MathEconLibTest.Probability.FinDistMarkovScrambling
