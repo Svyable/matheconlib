@@ -1,0 +1,31 @@
+name: Box regret replay
+on:
+  push:
+    branches: [audit/box-628030169]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6280301698eb2475f022f13b2646923097a53422
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6280301698eb2475f022f13b2646923097a53422"
+          test "$(git rev-parse HEAD^{tree})" = "8974b6e4a403467b17da6d8d846188c00ed8ba8a"
+          lake build MathEconLibExamples.Choice.CapabilitySorting
+          lake env lean -DwarningAsError=true MathEconLib/Choice/BoxRegret.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/CapabilitySorting.lean
+          echo 'import MathEconLibExamples.Choice.CapabilitySorting' >/tmp/Test.lean
+          for decl in MathEconLib.Choice.BoxRegret.gap_corner MathEconLib.Choice.BoxRegret.robust_iff MathEconLib.Choice.BoxRegret.worst_attained MathEconLib.Choice.BoxRegret.radius MathEconLib.Choice.BoxRegret.all_scales_iff MathEconLibExamples.CapabilitySorting.fan MathEconLibExamples.CapabilitySorting.sort_iff MathEconLibExamples.CapabilitySorting.ray MathEconLibExamples.CapabilitySorting.supported MathEconLibExamples.CapabilitySorting.switch_bounds MathEconLibExamples.CapabilitySorting.bid_radius MathEconLibExamples.CapabilitySorting.supplier_iff MathEconLibExamples.CapabilitySorting.switch_example; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean | tee /tmp/axioms
+          lake env leanchecker -v MathEconLib.Choice.BoxRegret
+          lake env leanchecker -v MathEconLibExamples.Choice.CapabilitySorting
