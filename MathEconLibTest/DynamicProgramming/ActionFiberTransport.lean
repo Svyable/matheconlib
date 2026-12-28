@@ -30,10 +30,12 @@ private def flipAction : ↥(Finset.univ : Finset Bool) ≃ ↥(Finset.univ : Fi
   invFun a := ⟨!a.val, by simp⟩
   left_inv a := by
     apply Subtype.ext
-    cases a.val <;> rfl
+    rcases a with ⟨a, ha⟩
+    cases a <;> rfl
   right_inv a := by
     apply Subtype.ext
-    cases a.val <;> rfl
+    rcases a with ⟨a, ha⟩
+    cases a <;> rfl
 
 private theorem map_pure_flip (a : Bool) :
     (FinDist.pure a).map flipState = FinDist.pure (!a) := by
@@ -55,7 +57,8 @@ keeping the same action would not preserve matching rewards. -/
 private def matchSymmetry : ActionFiberTransport matchModel matchModel flipState where
   action _ := flipAction
   reward_eq s a := by
-    cases s <;> cases a.val <;> norm_num [matchModel, flipState, flipAction]
+    rcases a with ⟨a, ha⟩
+    cases s <;> cases a <;> rfl
   row_eq _ a := map_pure_flip a.val
 
 example (β : ℝ≥0) (n : ℕ) :
@@ -82,7 +85,7 @@ private def tieSymmetry : ActionFiberTransport tieModel tieModel id where
     intro u
     cases u
     rw [FinDist.pmf_eq_coe, FinDist.map_apply]
-    simp [tieModel, ← FinDist.pmf_eq_coe, FinDist.pure_pmf]
+    simp [tieModel, FinDist.pure_pmf]
 
 /-- Every deterministic stationary selector violates the action symmetry, even
 though the exact native model and the value are invariant. -/
@@ -90,7 +93,7 @@ example : ¬ ∃ π : ∀ s, ↥(tieModel.menu s),
     ∀ s, tieSymmetry.action s (π s) = π s := by
   rintro ⟨π, h⟩
   have he := congrArg Subtype.val (h ())
-  change !(π ()).val = (π ()).val at he
+  change Bool.not (π ()).val = (π ()).val at he
   cases (π ()).val <;> simp at he
 
 /-- Both optimal tied actions have an invariant uniform randomized law. -/
@@ -99,7 +102,7 @@ example : (FinDist.uniform : FinDist Bool).map flipState = FinDist.uniform := by
   intro b
   rw [FinDist.pmf_eq_coe, FinDist.map_apply]
   cases b <;> norm_num [Finset.sum_filter, Fintype.sum_bool, ← FinDist.pmf_eq_coe,
-    FinDist.uniform_pmf, flipState]
+    FinDist.uniform_pmf, flipState, Finset.filter_insert]
 
 private def missingLiftModel : Model Bool Bool where
   menu s := if s then Finset.univ else {false}
