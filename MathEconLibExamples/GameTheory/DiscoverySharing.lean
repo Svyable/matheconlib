@@ -75,10 +75,15 @@ theorem pay_eq_expect_firstDiscovery (μ : FinDist Ω) (success : I → Ω → B
     · rintro (hi | ⟨j, hj, hsuccess⟩)
       · exact ⟨i, mem_insert_self _ _, hi⟩
       · exact ⟨j, mem_insert_of_mem hj, hsuccess⟩
-  rw [he]
   by_cases hP : ∃ j ∈ P, success j w = true
-  · simp [hP]
-  · by_cases hi : success i w = true <;> simp [hP, hi]
+  · have hI := he.mpr (Or.inr hP)
+    simp [hI, hP]
+  · by_cases hi : success i w = true
+    · have hI := he.mpr (Or.inl hi)
+      simp [hI, hP, hi]
+    · have hI : ¬ ∃ j ∈ insert i P, success j w = true :=
+        fun hh => (he.mp hh).elim hi hP
+      simp [hI, hP, hi]
 
 /-- Averaging over any independent arrival-order lottery commutes with
 averaging over the possibly correlated discovery outcomes. -/
@@ -104,7 +109,7 @@ theorem shapley_eq_firstDiscovery (μ : FinDist Ω) (success : I → Ω → Bool
       (fun r => pay (discoveryValue μ success H) r i) =
       μ.expect (fun w => (FinDist.uniform (α := OrderOf I)).expect
         (fun r => firstDiscovery success H r i w)) := by
-  letI : Nonempty (OrderOf I) := ⟨Fintype.equivFin I⟩
+  let _ : Nonempty (OrderOf I) := ⟨Fintype.equivFin I⟩
   exact expected_pay_eq_firstDiscovery μ FinDist.uniform success H i
 
 /-- Efficiency of the marginal lottery for a discovery game follows from
