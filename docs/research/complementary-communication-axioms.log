@@ -1,0 +1,27 @@
+'MathEconLib.Examples.ComplementaryCommunication.accuracy_le_one' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.accuracy_constant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.exists_perfect_decoder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.perfect_decoder_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.receiverGain_le' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.communication_transfer_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.efficient_communication_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.strict_communication_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'MathEconLib.Examples.ComplementaryCommunication.friction_obstruction' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
