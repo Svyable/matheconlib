@@ -28,7 +28,5 @@ jobs:
           done
           lake build MathEconLibTest.ValueDistribution.PriceLevels || status=1
           exit $status
-      - name: Print statements and axioms
-        run: |
-          lake env lean research/price-level-gaps/Axioms.lean | tee axioms.txt
-          ! grep -E 'sorryAx|ofReduceBool|trustCompiler' axioms.txt
+      - name: Audit axioms
+        run: lake env bash research/price-level-gaps/check.sh
