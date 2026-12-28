@@ -1,0 +1,61 @@
+name: Reviewer doc fixes (exact frozen source)
+on:
+  push:
+    branches: [verification/reviewer-doc-repairs]
+permissions:
+  contents: read
+jobs:
+  leaf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 1066
+            pin: dd7d74769e24d5a105cb6ccb0364171917134ba7
+            parent: b814b8ba248b36d73bec56e0e17cb5ecd5dffde5
+            module: MathEconLib.GameTheory.Stochastic.UniformTransfer
+            test: MathEconLibTest.GameTheory.Stochastic.UniformTransfer
+            decl: MathEconLib.GameTheory.Stochastic.Game.uniform_transfer_certificate
+          - pr: 942
+            pin: 04eed6b1f48a7e6de47a4d557d8ddf6cf067b24b
+            parent: 7c988a707e2fb93125091f290898eccda27116e0
+            module: MathEconLib.Competition.Cournot.CostPooling
+            test: MathEconLibTest.Competition.CournotCostPooling
+            decl: MathEconLib.Competition.Cournot.exists_convex_cost_iff_linear
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.pin }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-github-cache: false
+      - name: Verify exact leaf and tests without source changes
+        env:
+          PIN: ${{ matrix.pin }}
+          PARENT: ${{ matrix.parent }}
+          MOD: ${{ matrix.module }}
+          TEST: ${{ matrix.test }}
+          DECL: ${{ matrix.decl }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PIN"
+          test "$(git rev-parse HEAD^)" = "$PARENT"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = "${MOD//./\/}.lean"
+          lake exe cache get
+          lake build "$MOD" "$TEST"
+          lake env lean -DwarningAsError=true "${MOD//./\/}.lean"
+          lake env lean -DwarningAsError=true "${TEST//./\/}.lean"
+          printf 'import %s\n#print axioms %s\n' "$MOD" "$DECL" > /tmp/ReviewerAudit.lean
+          lake env lean /tmp/ReviewerAudit.lean | tee /tmp/axioms.log
+          python3 -c 'import re; s=open("/tmp/axioms.log").read(); m=re.search(r"depends on axioms:\s*\[([^]]*)\]",s); assert m and set(re.findall(r"[A-Za-z][A-Za-z.]*",m.group(1))) <= {"propext","Classical.choice","Quot.sound"},s'
+          lake env leanchecker -v "$MOD"
+          lake env leanchecker -v "$TEST"
+          git diff --exit-code
