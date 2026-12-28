@@ -65,19 +65,19 @@ theorem pricingFactor_variance_decomposition (T : ℝ) (M z : Ω → ℝ)
   let r := z - m
   have hm : π.expect m = 1 := affineDensity_mean π T M
   have hr : π.expect r = 0 := by
-    dsimp only [r]
+    change π.expect (fun w => z w - m w) = 0
     rw [π.expect_sub, hz, hm, sub_self]
   have hprice_m : π.expect (fun w => m w * M w) = equilibriumPrice π T M M :=
     (equilibriumPrice_expect_density π T M M).symm
   have hrM : π.expect (fun w => r w * M w) = 0 := by
     have he : (fun w => r w * M w) =
-        (fun w => z w * M w) - (fun w => m w * M w) := by
+        (fun w => z w * M w - m w * M w) := by
       funext w
       simp [r, sub_mul]
     rw [he, π.expect_sub, hprice, hprice_m, sub_self]
   have hcent : π.expect (fun w => (m w - 1) * r w) = 0 := by
     have he : (fun w => (m w - 1) * r w) =
-        (-T⁻¹) • ((fun w => r w * M w) - mean π M • r) := by
+        (-T⁻¹) • (fun w => r w * M w - (mean π M • r) w) := by
       funext w
       simp only [m, affineDensity, Pi.smul_apply, Pi.sub_apply, smul_eq_mul, div_eq_mul_inv]
       ring
