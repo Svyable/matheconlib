@@ -1,0 +1,29 @@
+name: Substitution replay
+on:
+  push:
+    branches: [audit/substitution-93c254a5d]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 93c254a5dd680b430f56ffd47ee775019de74f3a
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "93c254a5dd680b430f56ffd47ee775019de74f3a"
+          test "$(git rev-parse HEAD^{tree})" = "64ad7bd55d2ed32f0c5292450c218872a03b415b"
+          lake build MathEconLibExamples.Competition.TechnologySubstitution
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/TechnologySubstitution.lean
+          echo 'import MathEconLibExamples.Competition.TechnologySubstitution' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SparseIndustry.Substitution.mix_apply MathEconLibExamples.SparseIndustry.Substitution.balance MathEconLibExamples.SparseIndustry.Substitution.scarce MathEconLibExamples.SparseIndustry.Substitution.cover MathEconLibExamples.SparseIndustry.Substitution.cost; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.TechnologySubstitution
