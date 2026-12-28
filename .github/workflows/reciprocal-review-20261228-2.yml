@@ -31,6 +31,7 @@ jobs:
           import MathEconLibExamples.Spatial.Armington.TwoCities
           import Mathlib.Tactic
           
+          open MathEconLib.Preferences MathEconLib.RevealedPreference
           open MathEconLib.GeneralEquilibrium.PureExchange
           open MathEconLib.Examples.Spatial.Armington
           
