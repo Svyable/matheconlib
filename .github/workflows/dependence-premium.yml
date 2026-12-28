@@ -1,0 +1,46 @@
+name: Dependence premium kernel audit
+on:
+  pull_request:
+    paths:
+      - 'research/dependence-premium/**'
+      - '.github/workflows/dependence-premium.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install Lean 4.36.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Check the exact research declarations
+        working-directory: research/dependence-premium
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          lean -DwarningAsError=true -o DependencePremium.olean DependencePremium.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("DependencePremium.lean").read_text()
+          assert not re.search(r"\b(sorry|admit|native_decide)\b", source)
+          log = Path("audit.log").read_text()
+          for name in ("reference_exact", "interval_saddle", "buy_iff", "fee_test",
+                       "mixed_upper", "statewise_fee_test"):
+              m = re.search(r"'DependencePremium\." + name + r"' depends on axioms: \[([^\]]*)\]", log)
+              assert m, name
+              assert set(m[1].split(", ")) <= {"propext", "Classical.choice", "Quot.sound"}, m[0]
+          PY
+          LEAN_PATH=. leanchecker DependencePremium
