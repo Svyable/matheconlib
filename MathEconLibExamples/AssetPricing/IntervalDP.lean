@@ -429,6 +429,35 @@ theorem approx_two (cover : ∀ i, i ∈ states) (k : ℕ) (size : Fintype.card 
     (solve x p states k).value ≤ 2 * E := by
   obtain ⟨q, hq, he⟩ := interval_two x r p h
   exact optimal x p q states cover k size hq he
+
+/-- The guarantee is sharp for this very algorithm, even on four strictly
+ordered prices. Every smaller factor fails against the alternating report. -/
+theorem sharp (C : ℝ) (hc : C < φ) :
+    ∃ (x : Fin 4 → ℝ) (p : FinDist (Fin 4)) (E : ℝ), StrictMono x ∧ 0 < E ∧
+      (∀ K, call x p K - compressed x Golden.alternate p K ≤ E) ∧
+      C * E < (solve x p (List.finRange 4) 1).value := by
+  obtain ⟨y, q, E, hy, he, bound, bad⟩ := Golden.sharp C hc
+  refine ⟨y, q, E, hy, he, bound, ?_⟩
+  let a := solve y q (List.finRange 4) 1
+  obtain ⟨hi, hu, -⟩ := attained y q (List.finRange 4) (by simp) 1
+  let f : Fin 2 → Bool := fun i => decide (i = 1)
+  have inj : Function.Injective f := by
+    intro i j e
+    simp [f] at e
+    omega
+  let g := fun i => f (a.report i)
+  have hg : IntervalReport y g := fun i j l ij jl e => congrArg f (hi i j l ij jl (inj e))
+  obtain ⟨K, hk⟩ := bad g hg
+  apply hk.trans_le
+  have cells := (error_iff y q a.report hi a.value).mp hu
+  suffices ∀ b, (quote y q.pmf (univ.filter fun i => g i = b)).1 ≤ a.value from
+    (error_iff y q g hg a.value).mpr this K
+  intro b
+  obtain ⟨j, rfl⟩ : ∃ j, f j = b := by
+    cases b
+    · exact ⟨0, rfl⟩
+    · exact ⟨1, rfl⟩
+  simpa only [g, inj.eq_iff] using cells j
 end
 
 section Rational
@@ -458,7 +487,7 @@ private theorem lift_prepend {k : ℕ} (s : Finset S) (i : S) (a : Plan S ℚ k)
       prepend (fun j => (x j : ℝ)) (quote (fun j => (x j : ℝ)) (fun j => (w j : ℝ)))
         s i (liftPlan a) := by
   simp only [prepend, liftPlan, through, Rat.cast_le, lift_quote, Rat.cast_max]
-  split <;> rfl
+  rw [apply_ite ((↑) : ℚ → ℝ)]
 
 variable [DecidableEq S]
 
@@ -488,6 +517,29 @@ theorem run_eq [Fintype S] (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i)
     liftPlan (run x w states k) = solve (fun i => (x i : ℝ)) p states k := by
   unfold run solve
   rw [lift_table, funext hw]
+
+
+/-- Use the executable encoder directly against any tie-respecting competitor.
+The data need only be supplied as rational prices and point probabilities
+of the given MEL law. No strike grid or tolerance is an input. -/
+theorem certified [Fintype S] [Fintype B] [DecidableEq B] (p : FinDist S)
+    (hw : ∀ i, (w i : ℝ) = p.pmf i) (states : List S) (cover : ∀ i, i ∈ states)
+    (k : ℕ) (r : S → B) (size : Fintype.card B ≤ k + 1)
+    (tie : ∀ i j, x i = x j → r i = r j) {E : ℝ}
+    (h : ∀ K, call (fun i => (x i : ℝ)) p K -
+      compressed (fun i => (x i : ℝ)) r p K ≤ E) :
+    let a := run x w states k
+    let y := fun i => (x i : ℝ)
+    IntervalReport y a.report ∧
+      (∀ K, call y p K - compressed y a.report p K ≤ a.value) ∧
+      call y p a.strike - compressed y a.report p a.strike = a.value ∧
+      (a.value : ℝ) ≤ Real.goldenRatio * E := by
+  let y := fun i => (x i : ℝ)
+  have t := attained y p states cover k
+  have b := approx y p r states cover k size
+    (fun i j e => tie i j (Rat.cast_inj.mp e)) h
+  rw [← run_eq x w p hw states k] at t b
+  exact ⟨t.1, t.2.1, t.2.2, b⟩
 
 end Rational
 
