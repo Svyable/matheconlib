@@ -103,7 +103,7 @@ theorem exists_normalized_mixture [Finite I] [Nonempty I] (p : Bundle L)
       dot (q i) (y j) * dot (q j) (y i)) :
     ∃ (x : Bundle L), Nonnegative x ∧ dot p x = 1 ∧
       (∀ i, dot (q i) (y i) ≤ dot (q i) x) := by
-  letI := Fintype.ofFinite I
+  let := Fintype.ofFinite I
   have hn (i : I) : y i ≠ 0 := by
     intro e
     have h := hbudget i
@@ -189,7 +189,7 @@ theorem exists_homothetic_pair_prediction [Finite I] [Nonempty I] (D : Dataset L
 
 /-- Without the pairwise hypothesis, even one negative constant row is impossible. -/
 theorem negative_constant_no_mixture :
-    ¬ ∃ w : FinDist (Fin 1), ∀ i : Fin 1, 0 ≤ ∑ j, w j * (-1 : ℝ) := by
+    ¬ ∃ w : FinDist (Fin 1), ∀ _i : Fin 1, 0 ≤ ∑ j, w j * (-1 : ℝ) := by
   rintro ⟨w, hw⟩
   have h := hw 0
   have hsumw : ∑ j, w j = 1 := w.sum_one
@@ -222,7 +222,7 @@ private theorem scale_gap (D : Dataset L I) (r : I → ℝ) (hr : ∀ i, 0 < r i
     expenditureGap (D.scaleChoices r hr) i j =
       r i * expenditure D i (D.choice i) - r j * expenditure D i (D.choice j) := by
   rw [expenditureGap_eq]
-  simp [Dataset.scaleChoices, expenditure, dot_scale]
+  simp [Dataset.scaleChoices, expenditure]
 
 /-- The homothetic condition is exactly the pair-product test. It is not
 equivalent to the longer-cycle conditions of full HARP. -/
@@ -311,13 +311,13 @@ theorem exists_homotheticWGARP_prediction [Finite I] [NeZero L] (D : Dataset L I
     ∃ (x : Bundle L) (hx : Nonnegative x), dot p x = b ∧
       HomotheticWGARP (D.withHomotheticPurchase p hp x hx) := by
   classical
-  letI := Fintype.ofFinite I
+  let := Fintype.ofFinite I
   have hpair := (homotheticWGARP_iff_reciprocalPairs D).mp H
   let V := {i : I // D.choice i ≠ 0}
   have candidate : ∃ x : Bundle L, Nonnegative x ∧ dot p x = b ∧
       ∀ i, expenditure D i (D.choice i) * b ≤ expenditure D i x * dot p (D.choice i) := by
     by_cases hV : Nonempty V
-    · letI : Nonempty V := hV
+    · let : Nonempty V := hV
       let E : Dataset L V := ⟨fun i ↦ D.price i.val, fun i ↦ D.choice i.val,
         fun i ↦ D.price_pos i.val, fun i ↦ D.choice_nonneg i.val⟩
       obtain ⟨x,hx,he,hxpair⟩ := exists_homothetic_pair_prediction E p hp
