@@ -1,0 +1,76 @@
+name: GLn additive transaction price audit
+on:
+  push:
+    branches: [research/gln-additive-price-audit-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: gln-additive-price-audit
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable inputs
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          grep -F '9924a353b78b2920c20fdf585ae0e302d6206451' MathEconLib/Optimization/AdditiveTradePrices.lean
+          grep -F '15dc8cc9797a64af832dbaa16ae152d78dc2afc6' MathEconLib/Optimization/AdditiveTradePrices.lean
+          ! grep -nE '\b(sorry|admit|axiom|unsafe)\b' MathEconLib/Optimization/AdditiveTradePrices.lean MathEconLibExamples/AssetPricing/AdditiveTradePrices.lean
+      - name: Pinned Lean and Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get Mathlib/Analysis/Convex/Topology.lean Mathlib/Topology/Algebra/Module/ContinuousLinearMap/PiProd.lean Mathlib/Analysis/SpecificLimits/Basic.lean Mathlib/Topology/Order/Compact.lean Mathlib/Order/Filter/Ultrafilter/Basic.lean Mathlib/Tactic/Field.lean Mathlib/Tactic/Choose.lean Mathlib/Tactic/FunProp.lean Mathlib/Tactic/LinearCombination.lean Mathlib/Tactic/Linarith.lean Mathlib/Tactic/Positivity.lean Mathlib/Tactic/NormNum.lean Mathlib/Tactic/Ring.lean
+      - name: Targeted native build and warning-fatal source
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Optimization.AdditiveTradePrices +MathEconLibExamples.AssetPricing.AdditiveTradePrices
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Optimization/AdditiveTradePrices.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/AssetPricing/AdditiveTradePrices.lean
+      - name: Named declaration audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/AdditivePriceAudit.lean <<'LEAN'
+          import MathEconLib.Optimization.AdditiveTradePrices
+          open MathEconLib.AdditiveTradePrices
+          #print axioms IsIncrementBoundRelationPrice.additiveValues_nonempty
+          #print axioms IsIncrementBoundRelationPrice.respectingPriceIncrementBounds_nonempty
+          #print axioms IsIncrementBoundRelationPrice.isCompact_respectingPriceIncrementBounds
+          #print axioms IsIncrementBoundRelationPrice.isCompact_additiveValues
+          #print axioms IsIncrementBoundRelationPrice.closedCost_nonneg
+          #print axioms not_nonempty_of_negativeLoop
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/AdditivePriceAudit.lean | tee /tmp/additive-audits.txt
+          cp MathEconLibExamples/AssetPricing/AdditiveTradePrices.lean /tmp/BidAskAudit.lean
+          cat >> /tmp/BidAskAudit.lean <<'LEAN'
+          namespace MathEconLib.AdditiveTradePrices
+          #print axioms bidAsk_market
+          #print axioms unitPrice_iff
+          end MathEconLib.AdditiveTradePrices
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/BidAskAudit.lean | tee -a /tmp/additive-audits.txt
+          python3 - <<'PY'
+          import re
+          lines=open('/tmp/additive-audits.txt').read().splitlines()
+          receipt='\n'.join(lines)
+          names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==8,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 8/8 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Optimization.AdditiveTradePrices
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.AdditiveTradePrices
