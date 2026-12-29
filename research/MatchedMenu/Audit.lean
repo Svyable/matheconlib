@@ -1,4 +1,4 @@
-import MatchedWelfare
+import MatchedRounding
 #print axioms MatchedMenu.wins_iff
 #print axioms MatchedMenu.unique
 #print axioms MatchedMenu.component
@@ -16,3 +16,7 @@ import MatchedWelfare
 #print axioms MatchedMenu.fits_iff
 #print axioms MatchedMenu.fit_single
 #print axioms MatchedMenu.blocked
+#print axioms MatchedMenu.factor_trim
+#print axioms MatchedMenu.preserve
+#print axioms MatchedMenu.rounding
+#print axioms MatchedMenu.diagonal

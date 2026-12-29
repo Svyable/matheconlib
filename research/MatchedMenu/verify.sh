@@ -6,7 +6,7 @@ export LEAN_PATH="$root/research/MatchedMenu:$(lake env printenv LEAN_PATH)"
 export PATH="$(lake env printenv PATH)"
 cd research/MatchedMenu
 lean --version
-for m in MatchedMenu MatchedWelfare; do
+for m in MatchedMenu MatchedWelfare MatchedRounding; do
   lean -j2 -DwarningAsError=true -o "$m.olean" "$m.lean"
   leanchecker -v "$m"
 done
@@ -21,4 +21,4 @@ for name in names:
     assert set((m.group(1) or '').replace(',',' ').split()) <= {'propext','Classical.choice','Quot.sound'},name
 print('Named audits passed',len(names))
 PY
-leanchecker -v --fresh MatchedWelfare
+leanchecker -v --fresh MatchedRounding

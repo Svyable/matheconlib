@@ -126,6 +126,7 @@ theorem fits_iff (y : I → C) (S : Finset I) :
   · rintro ⟨b,hb⟩
     refine ⟨fun i => if i ∈ S then some (y i) else none, realize ⟨b,?_⟩, ?_⟩
     · intro i c hc
+      change (if i ∈ S then some (y i) else none) = some c at hc
       split at hc
       · rename_i hi
         obtain ⟨j,hj⟩ := hb i hi
