@@ -1,0 +1,27 @@
+name: Joint design kernel audit
+on:
+  push:
+    branches: [research/joint-design]
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Compile, audit and replay
+        run: bash research/joint-design/replay.sh

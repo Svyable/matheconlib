@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How much is it worth to learn the weights?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1e8;color:#173537;font:16px/1.55 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:36px 4vw 64px}
+header{border-top:4px solid;padding-top:14px} .k,b,label,th{font-weight:650} .k{font:700 12px/1.5 ui-monospace,monospace;letter-spacing:1.7px;text-transform:uppercase;color:#286863}
+h1,h2,strong{font:normal clamp(34px,5.1vw,64px)/1.06 Georgia,serif;letter-spacing:-.03em;margin:18px 0}
+h1{max-width:790px}h2{font-size:30px}p{max-width:75ch}section{border-top:1px solid #9caea8;padding-top:8px;margin-top:28px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{background:#fffef9;border:1px solid #c1cec6;padding:20px;border-top:4px solid var(--color);border-radius:4px;min-width:0}
+strong{display:block;color:var(--color);font-size:44px;margin:8px 0} .panel .k{color:var(--color)}.panel p{margin:8px 0 12px}label{display:flex;justify-content:space-between;align-items:center}output{font:600 19px ui-monospace,monospace}input{width:100%;accent-color:#195d57;margin:13px 0 4px;cursor:pointer}button{font:inherit;border:1px solid;border-radius:5px;padding:6px 12px;background:transparent;color:var(--color,#173537);cursor:pointer}button:hover{background:#e6ede6}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 4px;border-bottom:1px solid #ced6cd;text-align:right}th:first-child,td:first-child{text-align:left}small,footer{font-size:14px;color:#415d59}footer{margin-top:32px}a{color:#075854}svg{display:block;width:100%;margin:4px auto 12px}.num{font-variant-numeric:tabular-nums}.read{margin:20px 0 28px;padding:16px 20px;background:#173537;color:#fffef9;border-radius:4px} .read b{color:#afe2bf}.read p{margin:0}.read p+p{margin-top:8px} @media(max-width:680px){.grid{grid-template-columns:1fr}.panel{padding:15px}main{padding-top:20px}td,th{font-size:14px}}@media print{button,input{display:none}section,.panel{break-inside:avoid}}
+</style>
+<main>
+<header><div class="k">Mathematical archaeology &nbsp; / &nbsp; Decision theory</div>
+<h1>How much is it worth to learn the weights?</h1>
+<p>Two sensors offer different ways to target assistance. You must choose a sensor and a decision rule before learning the importance of two layers. One goal limits the total loss. The other limits the cost of choosing before the weights arrive.</p></header>
+<section><div class="grid" style="margin:12px 0 24px">
+<div><label for="price">Cost of sensor X <output id="c"></output></label><input id="price" type="range" min="0" max="15" value="4"><small>0 to 15/16. Sensor Y is free.</small></div>
+<div><label for="mix">Your probability of X <output id="x"></output></label><input id="mix" type="range" min="0" max="32" value="8"><small>Choose before the weights are known.</small></div></div>
+<div class="grid">
+<div class="panel" style="--color:#11695f"><div class="k">01 &nbsp; Worst total loss</div><strong id="loss"></strong><div id="lossInfo"></div><svg id="chartL" viewBox="0 0 370 196" role="img" aria-label="Worst total loss versus probability of X"></svg><button id="optL">Minimize total loss</button></div>
+<div class="panel" style="--color:#a34722"><div class="k">02 &nbsp; Worst regret</div><strong id="reg"></strong><div id="regInfo"></div><svg id="chartR" viewBox="0 0 370 196" role="img" aria-label="Worst regret versus probability of X"></svg><button id="optR">Minimize regret</button></div></div>
+<p><small>Each curve takes the worse of two endpoint tests. The circle marks your current lottery. The dashed line marks the optimum.</small></p>
+<div class="read" aria-live="polite" id="why"></div>
+<button id="reset">Restore the audited example</button></section>
+<section><h2>What the two sensors see</h2>
+<p>Three equally likely states have a binary target action. Action 1 provides assistance. If the action is wrong, the penalty equals the stake in that layer. A sensor reports whether its score reaches the chosen threshold. The decoder maps each report to an action.</p>
+<table><thead><tr><th>State</th><th>Target</th><th>X</th><th>Y</th><th>Stake 1</th><th>Stake 2</th></tr></thead><tbody>
+<tr><td>Eligible</td><td>1</td><td>1</td><td>1</td><td>12</td><td>12</td></tr>
+<tr><td>Tied on X</td><td>0</td><td>1</td><td>0</td><td>0</td><td>9</td></tr>
+<tr><td>Tied on Y</td><td>0</td><td>0</td><td>1</td><td>3</td><td>0</td></tr></tbody></table>
+<p>Threshold 1 and the identity decoder suffice for each sensor. Missing the eligible state costs at least 4 in each layer. Accepting everyone adds a weakly positive penalty to either identity policy. Thus these two policies suffice across the whole price slider.</p>
+<h2>Check the certificate</h2><p>Let p be the weight of the first layer, with 1/2 ≤ p ≤ 1. The two policies cost c + 3(1 − p) and p. A fixed lottery’s cost is affine in p. Its regret is the maximum of two affine differences. Both reach a maximum at an endpoint.</p>
+<table><thead><tr><th>First-layer weight</th><th>X</th><th>Y</th><th>Your loss</th><th>Your regret</th></tr></thead><tbody id="tests"></tbody></table>
+<p id="dual"></p>
+<p>The total-loss rule uses X one quarter of the time at every displayed price. The regret rule uses X with probability (1 − c)/2. The rules coincide at c = 1/2.</p></section>
+<section><h2>Where the historical idea ends</h2><p><a href="https://www.mathnet.ru/eng/zvmmf6057">Zhuravlev and Mukhamedgaliev (1976)</a> jointly considered coding and prediction. This synthetic economic example supplies its own costs, uncertainty and timing. The general regret identity relates to <a href="https://arxiv.org/pdf/math/0410076#page=52">Grünwald and Dawid (2004), equation 124</a>.</p>
+<footer>TwoSensors.lean checks the eight-plan rational example at c = 1/4. SensorPrice.lean analyzes the two-policy formulas for real mixtures. The browser calculation is an illustration. No out-of-sample accuracy is implied.</footer></section>
+</main>
+<script>
+const el=id=>document.getElementById(id), frac=t=>{for(let n=1;n<=4096;n++){let a=t*n;if(Number.isInteger(a))return n===1?String(a):a+'/'+n}return t.toFixed(4)};
+function draw(id,fn,opt,x,color){
+const px=z=>34+312*z, py=z=>152-126*z/2.5;
+let s='<g font-family="system-ui" font-size="12" fill="#465d5c">';
+for(let n of [0,1,2])s+='<path d="M34 '+py(n)+'h312" stroke="#d6ddd6"/><text x="14" y="'+(py(n)+4)+'">'+n+'</text>';
+for(let z of [0,.25,.5,.75,1])s+='<text x="'+px(z)+'" y="170" text-anchor="middle">'+frac(z)+'</text>';
+s+='<text x="190" y="192" text-anchor="middle">Probability of sensor X</text></g><path stroke="#718986" stroke-dasharray="4 3" d="M'+px(opt)+' 12V152"/>';
+s+='<polyline stroke="'+color+'" fill="none" stroke-width="3" points="'+[0,opt,1].map(z=>px(z)+','+py(fn(z))).join(' ')+'"/><circle r="6" stroke="white" stroke-width="2" fill="'+color+'" cx="'+px(x)+'" cy="'+py(fn(x))+'"/>'; el(id).innerHTML=s;
+}
+function update(){
+let c=+el('price').value/16,x=+el('mix').value/32, y=(1-c)/2, v=(3+c)/4, w=(1-c*c)/2;
+let lx=p=>c+3*(1-p),loss=(z,p)=>z*lx(p)+(1-z)*p,reg=(z,p)=>loss(z,p)-Math.min(lx(p),p);
+let L=z=>Math.max(loss(z,.5),loss(z,1)),R=z=>Math.max(reg(z,.5),reg(z,1));
+for(let [id,t] of Object.entries({c,x,loss:L(x),reg:R(x)}))el(id).textContent=frac(t);
+el('lossInfo').textContent='Minimum '+frac(v)+' at X share 1/4';
+el('regInfo').textContent='Minimum '+frac(w)+' at X share '+frac(y);
+draw('chartL',L,.25,x,'#11695f');draw('chartR',R,y,x,'#a34722');
+el('why').innerHTML='<p>At first-layer weight <b>'+frac(v)+'</b> both sensors cost <b>'+frac(v)+'</b>. Knowing that single weight would make regret zero.</p><p>Now consider two possible weights, 1 and 1/2, with the same mean. Learning which one applies lowers the optimal expected cost to <b>'+frac(v-w)+'</b>. The saving of <b>'+frac(w)+'</b> equals minimax regret.</p>';
+el('tests').innerHTML=[1,.5,v].map(p=>'<tr>'+[p,lx(p),p,loss(x,p),reg(x,p)].map(z=>'<td>'+frac(z)+'</td>').join('')+'</tr>').join('');
+el('dual').textContent='Nature can choose weight 1 with probability '+frac(1-y)+' and weight 1/2 with probability '+frac(y)+'. Every fixed lottery costs '+frac(v)+' on average. If the planner learns the endpoint, X wins at 1 and Y wins at 1/2.';
+}
+el('optL').onclick=()=>{el('mix').value=8;update()};el('optR').onclick=()=>{el('mix').value=16-el('price').value;update()};
+el('reset').onclick=()=>{el('price').value=4;el('mix').value=8;update()};el('price').oninput=el('mix').oninput=update; update();
+</script></html>
