@@ -1,0 +1,31 @@
+name: Merger policy replay
+on:
+  push:
+    branches: [audit/merger-34b167613]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 34b167613116527e99ea1091a927385ac1c8908f
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "34b167613116527e99ea1091a927385ac1c8908f"
+          test "$(git rev-parse HEAD^{tree})" = "2ff1d1584b062d22f44444b7b46467a15bae802c"
+          lake build MathEconLibExamples.Competition.MergerPolicy
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerPolicy.lean
+          echo 'import MathEconLibExamples.Competition.MergerPolicy' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.MergerPolicy.protect_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.least_remedy MathEconLibExamples.SupplierOwnership.MergerPolicy.price_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.consent_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.accounting MathEconLibExamples.SupplierOwnership.MergerPolicy.compensation_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_score MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_when_harmed MathEconLibExamples.SupplierOwnership.MergerPolicy.corrected MathEconLibExamples.SupplierOwnership.MergerPolicy.corrected_consent MathEconLibExamples.SupplierOwnership.MergerPolicy.unique_charge MathEconLibExamples.SupplierOwnership.MergerPolicy.least_subsidy MathEconLibExamples.SupplierOwnership.MergerPolicy.score_corrected MathEconLibExamples.SupplierOwnership.MergerPolicy.global_corrected_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.implements_best MathEconLibExamples.SupplierOwnership.MergerPolicy.score_consent MathEconLibExamples.SupplierOwnership.MergerPolicy.global_voluntary_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_restores MathEconLibExamples.SupplierOwnership.MergerPolicy.harmful_deal MathEconLibExamples.SupplierOwnership.MergerPolicy.beneficial_deal; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SupplierOwnership
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionBargaining
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
