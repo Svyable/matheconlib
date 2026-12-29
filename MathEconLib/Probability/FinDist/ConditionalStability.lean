@@ -106,7 +106,10 @@ theorem conditionalOn_mul_tv_le_eventPositiveGap (p q : FinDist α) (A : Set α)
     have hqn : (q.conditionalOn A hq).pmf x = 0 := by
       rw [ite_eq_right hx] at hqr
       exact (mul_eq_zero.mp hqr).resolve_left hq.ne'
-    simp [hpn, hqn]
+    change p.probEvent A * max 0 ((p.conditionalOn A hp).pmf x -
+      (q.conditionalOn A hq).pmf x) ≤ 0
+    rw [hpn, hqn]
+    simp
 
 /-- A symmetric larger-denominator conditioning bound in multiplicative
 form, with strictly positive probability under both laws. -/
