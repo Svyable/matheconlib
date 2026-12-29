@@ -141,12 +141,14 @@ def law : FinDist (Fin 4) :=
 /-- Pair the first price with the third and the second with the fourth. -/
 def alternate (i : Fin 4) := decide (i = 1 ∨ i = 3)
 
+set_option maxHeartbeats 2000000 in
+-- Resolve the finitely many signs of the four payoffs and two net values.
 theorem upper (K : ℝ) :
     call x law K - compressed x alternate law K ≤ 10413 / 2000021 := by
   simp only [call, compressed, FinDist.expect, FinDist.pmf, law, smul_eq_mul]
   norm_num [x, alternate, Fin.sum_univ_four, Fintype.univ_bool, sum_filter]
   simp only [max_def]
-  grind
+  split_ifs <;> linarith
 
 set_option maxHeartbeats 2000000 in
 -- Simplify two exact rational strikes for each binary assignment.
