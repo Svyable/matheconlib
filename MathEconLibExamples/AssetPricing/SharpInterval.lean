@@ -29,7 +29,7 @@ def divide (i : Fin 4) := decide (2 ≤ i)
 variable {δ : ℝ} (h : δ ∈ Set.Ioo (0 : ℝ) 1)
 
 /-- Each middle state has mass δ/4. -/
-def prior : FinDist (Fin 4) :=
+def prior (h : δ ∈ Set.Ioo (0 : ℝ) 1) : FinDist (Fin 4) :=
   ⟨fun i => if i = 0 ∨ i = 3 then 1/2 - δ/4 else δ/4,
     by
       intro i
@@ -85,5 +85,24 @@ theorem sharp (C : ℝ) (hc : C < 2) :
     have : t ≤ (2-C)/4 := min_le_right _ _
     linarith
   exact ⟨K, (mul_lt_mul_of_pos_right e (by linarith [ht.1])).trans_le hk⟩
+
+
+/-- The least universal multiplicative guarantee is exactly two. Already
+four states and two labels force the lower bound. -/
+theorem least_factor :
+    IsLeast {C : ℝ | ∀ {S B : Type} [Fintype S] [Fintype B] [DecidableEq B]
+      (x : S → ℝ) (r : S → B) (p : FinDist S) (ε : ℝ),
+      (∀ K, call x p K - compressed x r p K ≤ ε) →
+        ∃ q : S → B, IntervalReport x q ∧
+          ∀ K, call x p K - compressed x q p K ≤ C * ε} 2 := by
+  constructor
+  · intro S B _ _ _ x r p ε hε
+    exact interval_two x r p hε
+  · intro C good
+    by_contra! hc
+    obtain ⟨p, ε, -, hε, bad⟩ := sharp C hc
+    obtain ⟨q, hq, bound⟩ := good price divide p ε hε
+    obtain ⟨K, hk⟩ := bad q hq
+    exact hk.not_ge (bound K)
 
 end MathEconLib.Examples.CompressedCall.Sharp

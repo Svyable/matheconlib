@@ -58,12 +58,13 @@ private theorem account (t : ℝ) (d : B → Bool) :
   rw [← sum_fiberwise univ r]
   refine sum_congr rfl fun b _ => ?_
   split
-  · apply sum_congr rfl
+  · rw [← sum_sub_distrib]
+    apply sum_congr rfl
     intro i hi
-    simp only [(mem_filter.mp hi).2, ‹d b = true›, ↓reduceIte]
+    rw [(mem_filter.mp hi).2, ite_eq_left ‹d b = true›, mul_sub]
   · apply sum_eq_zero
     intro i hi
-    simp only [(mem_filter.mp hi).2, ‹¬d b = true›, ↓reduceIte, mul_zero]
+    rw [(mem_filter.mp hi).2, ite_eq_right ‹¬d b = true›, mul_zero]
 
 private theorem optimal (d : B → Bool) (t : ℝ)
     (h : ∀ b, if d b then t ≤ center x r p b else center x r p b ≤ t) :
@@ -77,7 +78,9 @@ private theorem optimal (d : B → Bool) (t : ℝ)
   specialize h b
   split at h
   · rw [ite_eq_left ‹d b = true›, max_eq_right (mul_nonneg hw (sub_nonneg.mpr h))]
-  · rw [ite_eq_right ‹¬d b = true›, max_eq_left (mul_nonpos_of_nonneg_of_nonpos hw (sub_nonpos.mpr h))]
+  · rw [ite_eq_right ‹¬d b = true›,
+      max_eq_left (mul_nonpos_of_nonneg_of_nonpos hw (sub_nonpos.mpr h))]
+
 private theorem midpoint {u a b : ℝ} (ha : a < b) (h : |u - a| ≤ |u - b|) :
     2 * u ≤ a + b := by
   rcases le_total u b with e | e
