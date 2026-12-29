@@ -1,0 +1,68 @@
+name: GLn positive trace prediction transfer audit
+on:
+  push:
+    branches: [research/gln-positive-trace-transfer-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: gln-positive-trace-transfer
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          grep -F '9924a353b78b2920c20fdf585ae0e302d6206451' MathEconLib/ForMathlib/LinearAlgebra/Matrix/PositiveTraceBound.lean
+          grep -F 'a0782efb1abac58fcd0e3942576057dda088930b' MathEconLib/ForMathlib/LinearAlgebra/Matrix/PositiveTraceBound.lean
+          grep -F 'b0d97d97748ec30d21a662e2fc362e4e55b80dce' MathEconLibExamples/Econometrics/PositiveTraceTransfer.lean
+          ! grep -nE '\b(sorry|admit|axiom|unsafe)\b' MathEconLib/ForMathlib/LinearAlgebra/Matrix/PositiveTraceBound.lean MathEconLibExamples/Econometrics/PositiveTraceTransfer.lean
+      - name: Pinned Lean and Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get Mathlib.LinearAlgebra.Matrix.PosDef Mathlib.LinearAlgebra.Matrix.NonsingularInverse Mathlib.LinearAlgebra.Matrix.Trace Mathlib.Analysis.Matrix.Order Mathlib.LinearAlgebra.SesquilinearForm.Basic Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Tactic.Ring Mathlib.Tactic.FinCases Mathlib.Tactic.NormNum
+      - name: Native build and warning-fatal source checks
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.ForMathlib.LinearAlgebra.Matrix.PositiveTraceBound +MathEconLibExamples.Econometrics.PositiveTraceTransfer
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/ForMathlib/LinearAlgebra/Matrix/PositiveTraceBound.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/Econometrics/PositiveTraceTransfer.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/PositiveTraceAudit.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.PositiveTraceTransfer
+          #print axioms Matrix.PosDef.dotProduct_mulVec_le_trace_mul
+          #print axioms Matrix.PosDef.trace_inv_mul_nonneg
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.weightedGram_posSemidef
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.weightedGram_distance
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.post_distance_le_trace_gap
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.singular_reference_fails
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.indefinite_comparison_fails
+          #print axioms MathEconLib.Examples.Econometrics.PositiveTraceTransfer.rank_one_attains
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/PositiveTraceAudit.lean | tee /tmp/positive-trace-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/positive-trace-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==8,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 8/8 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Econometrics.PositiveTraceTransfer
