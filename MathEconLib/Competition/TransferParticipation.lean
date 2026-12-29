@@ -17,7 +17,8 @@ the payment and delivers a fraction to its receiver. Each edge has a capacity. A
 nonnegative top-up per agent to the gross gains may repair infeasible participation.
 For the directed economic interpretation, assume each delivery fraction lies in [0, 1];
 the linear accounting identities themselves permit arbitrary real coefficients. The common
-scalar m is not an aggregate pool (total top-up is the number of agents times m). The attained minimum
+scalar m is not an aggregate pool (total top-up is the number of agents times m).
+The attained minimum
 top-up equals the largest normalized nonnegative node-price deficit after charging each edge
 its exact support over the capacity interval.
 
@@ -50,6 +51,7 @@ def edgeCharge (B : Matrix I E ℝ) (p : I → ℝ) (e : E) : ℝ :=
 def bill (B : Matrix I E ℝ) (g : I → ℝ) (C : E → ℝ) (p : I → ℝ) : ℝ :=
   dotProduct g p + dotProduct C (edgeCharge B p)
 
+omit [Fintype E] [DecidableEq E] in
 /-- The edge price is the delivered destination value minus the sender's price, clipped at
 zero. The formula allows zero delivery and self-edges without extra conventions. -/
 theorem edgeCharge_incidence (src dst : E → I) (η : E → ℝ) (p : I → ℝ) (e : E) :
@@ -67,10 +69,12 @@ private def phaseMatrix (B : Matrix I E ℝ) : Matrix (I ⊕ E) (E ⊕ Unit) ℝ
 
 private def phaseObjective : E ⊕ Unit → ℝ := Sum.elim (fun _ ↦ 0) (fun _ ↦ -1)
 
+omit [DecidableEq E] in
 private theorem phaseObjective_eq (x : E ⊕ Unit → ℝ) :
     dotProduct phaseObjective x = -x (.inr ()) := by
   simp [phaseObjective, dotProduct, Fintype.sum_sum_type]
 
+omit [Fintype I] [DecidableEq I] in
 private theorem phaseFeasible_iff (B : Matrix I E ℝ) (g : I → ℝ) (C : E → ℝ)
     (x : E ⊕ Unit → ℝ) :
     Feasible (phaseMatrix B) (Sum.elim g C) x ↔
@@ -99,6 +103,7 @@ private theorem phaseFeasible_iff (B : Matrix I E ℝ) (g : I → ℝ) (C : E �
       | inl i => rw [node]; change _ ≤ g i; linarith [h.2.2 i]
       | inr e => rw [edge]; exact (h.2.1 e).2
 
+omit [DecidableEq I] in
 private theorem phaseCovers_iff (B : Matrix I E ℝ) (u : I ⊕ E → ℝ) :
     Covers (phaseMatrix B) phaseObjective u ↔
       (∀ i, 0 ≤ u (.inl i)) ∧ (∑ i, u (.inl i)) ≤ 1 ∧
@@ -138,10 +143,12 @@ private theorem phaseCovers_iff (B : Matrix I E ℝ) (u : I ⊕ E → ℝ) :
         change -1 ≤ _
         linarith
 
+omit [DecidableEq I] [DecidableEq E] in
 /-- Any normalized nonnegative node prices give a valid lower bound on the common top-up. -/
 theorem topup_lower_bound {B : Matrix I E ℝ} {g : I → ℝ} {C : E → ℝ} {m : ℝ} {x : E → ℝ}
     (hx : Pays B g C m x) (p : I → ℝ) (hp : ∀ i, 0 ≤ p i) (hs : ∑ i, p i ≤ 1) :
     -bill B g C p ≤ m := by
+  classical
   let y : E ⊕ Unit → ℝ := Sum.elim x (fun _ ↦ m)
   let u : I ⊕ E → ℝ := Sum.elim p (edgeCharge B p)
   have hy : Feasible (phaseMatrix B) (Sum.elim g C) y :=
@@ -151,16 +158,18 @@ theorem topup_lower_bound {B : Matrix I E ℝ} {g : I → ℝ} {C : E → ℝ} {
   have hw := weak hy hu
   rw [phaseObjective_eq] at hw
   change -m ≤ dotProduct (Sum.elim g C) u at hw
-  unfold bill
+  unfold bill dotProduct
   simp [u, dotProduct, Fintype.sum_sum_type] at hw
   linarith
 
+omit [DecidableEq I] [DecidableEq E] in
 /-- Strong duality identifies an attained least top-up with an attained matching node-price
 certificate. Cap prices may be replaced by the exact edge-support charge. -/
 theorem exists_exact_topup (B : Matrix I E ℝ) (g : I → ℝ) (C : E → ℝ)
     (hC : ∀ e, 0 ≤ C e) :
     ∃ m x p, Pays B g C m x ∧ (∀ i, 0 ≤ p i) ∧ (∑ i, p i) ≤ 1 ∧
       m = -bill B g C p := by
+  classical
   let M := ∑ i, |g i|
   have hM : 0 ≤ M := Finset.sum_nonneg fun i _ ↦ abs_nonneg _
   let y : E ⊕ Unit → ℝ := Sum.elim (fun _ ↦ 0) (fun _ ↦ M)
@@ -181,11 +190,12 @@ theorem exists_exact_topup (B : Matrix I E ℝ) (g : I → ℝ) (C : E → ℝ)
   have hlo := topup_lower_bound hx p hp hs
   have hbill : bill B g C p ≤ dotProduct (Sum.elim g C) u := by
     simp only [bill, dotProduct, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr]
-    apply add_le_add_left
+    apply add_le_add le_rfl
     exact Finset.sum_le_sum fun e _ ↦ mul_le_mul_of_nonneg_left (hdual.2.2 e) (hC e)
   rw [phaseObjective_eq] at eq
   exact ⟨_, _, p, hx, hp, hs, by linarith⟩
 
+omit [DecidableEq I] [DecidableEq E] in
 /-- Joint participation without aid is possible exactly when every normalized nonnegative
 node-price certificate has a nonnegative bill. -/
 theorem exists_payments_iff (B : Matrix I E ℝ) (g : I → ℝ) (C : E → ℝ)
