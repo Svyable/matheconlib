@@ -71,7 +71,7 @@ theorem payoff_sum_eq_max (R : Receiver M) (σ : Profile M) :
   rw [receiver_mass R σ z false, receiver_mass R σ z true, ← mul_add]
   have h := (R.guess σ z).sum_one
   rw [Fintype.sum_bool] at h
-  rw [h, mul_one]
+  rw [add_comm ((R.guess σ z).pmf false), h, mul_one]
 
 /-- Entire conditional payoff loss is overlap mass; arbitrary optimal tie
 randomization can distribute this loss, but cannot alter its sum. -/
@@ -94,17 +94,19 @@ theorem deficit_eq_overlap (R : Receiver M) (σ : Profile M) :
 
 /-- A pair of marginal overlap masses supplies a lower bound on the common
 joint mass at the corresponding pair of labels. -/
+omit [DecidableEq M] in
 theorem overlap_cell_bound (σ : Profile M) (z : Bool → M) :
     (∏ j : Bool, min ((σ j false).pmf (z j)) ((σ j true).pmf (z j))) ≤
       min ((messages σ false).pmf z) ((messages σ true).pmf z) := by
   change _ ≤ min (∏ j : Bool, (σ j false).pmf (z j)) (∏ j : Bool, (σ j true).pmf (z j))
-  exact le_min (prod_le_prod (fun j _ ↦ le_min ((σ j false).nonneg _) ((σ j true).nonneg _))
+  exact le_min (prod_le_prod₀ (fun j _ ↦ le_min ((σ j false).nonneg _) ((σ j true).nonneg _))
       (fun _ _ ↦ min_le_left _ _))
-    (prod_le_prod (fun j _ ↦ le_min ((σ j false).nonneg _) ((σ j true).nonneg _))
+    (prod_le_prod₀ (fun j _ ↦ le_min ((σ j false).nonneg _) ((σ j true).nonneg _))
       (fun _ _ ↦ min_le_right _ _))
 
 /-- Conditional independence makes the product of individual overlaps a
 valid quantitative lower bound, not just a zero/nonzero separation test. -/
+omit [DecidableEq M] in
 theorem jointOverlap_ge_product (σ : Profile M) :
     (∏ j : Bool, senderOverlap σ j) ≤ jointOverlap σ := by
   unfold senderOverlap jointOverlap
@@ -144,7 +146,14 @@ theorem pooling_sharp :
   have h (z : Bool → Bool) :
       ((fairReceiver Bool).guess σ z).pmf i = 1 / 2 := by
     have he : (messages σ false).pmf z = (messages σ true).pmf z := rfl
-    norm_num [fairReceiver, he, FinDist.uniform_pmf]
+    have hg : (fairReceiver Bool).guess σ z = FinDist.uniform := by
+      change (if (messages σ false).pmf z < (messages σ true).pmf z then FinDist.pure true
+        else if (messages σ true).pmf z < (messages σ false).pmf z then FinDist.pure false
+        else FinDist.uniform) = _
+      rw [he]
+      simp
+    rw [hg, FinDist.uniform_pmf]
+    norm_num
   have he : (fun z ↦ ((fairReceiver Bool).guess σ z).pmf i) = fun _ ↦ (1 / 2 : ℝ) :=
     funext h
   rw [he, FinDist.expect_const]
