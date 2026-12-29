@@ -159,7 +159,7 @@ theorem diff_eq (f : Fin n → ℚ) {a b : ℕ} (ab : a ≤ b) (bn : b ≤ n) :
   rw [diff, sums_eq _ bn, sums_eq _ (ab.trans bn), cell, sum_filter, sum_filter,
     sum_filter, ← sum_sub_distrib]
   refine sum_congr rfl fun i _ => ?_
-  split_ifs <;> first | omega | simp_all <;> omega
+  split_ifs <;> first | omega | simp_all
 
 /-- The full-cell mean and the upper-tail first moment give the exact
 worst strike and loss. Clamp the global price cutoff to the cell. -/
@@ -203,13 +203,13 @@ private theorem stop_le {a : ℕ} (ha : a ≤ n) (i : Fin n) : stop x a i ≤ n 
 private theorem first_eq (hx : Monotone x) (a : ℕ) (j : Fin n) :
     through x (cell n a n) j = cell n a (stop x a j) := by
   ext i
-  simp only [through, cell, mem_filter, mem_univ, true_and, stop, ← upper_spec x hx]
+  simp only [through, cell, mem_filter, mem_univ, true_and, stop, lt_max_iff, ← upper_spec x hx]
   omega
 
 private theorem rest_eq (hx : Monotone x) (a : ℕ) (j : Fin n) :
     after x (cell n a n) j = cell n (stop x a j) n := by
   ext i
-  simp only [after, cell, mem_filter, mem_univ, true_and, stop]
+  simp only [after, cell, mem_filter, mem_univ, true_and, stop, max_le_iff]
   have h := upper_spec x hx (x j) i
   rw [← not_le (a := x i) (b := x j), ← h]
   omega
@@ -239,16 +239,17 @@ theorem pass_eq (hx : Monotone x) (ok : ℚ → Bool) (k a : ℕ) (ha : a ≤ n)
   induction k generalizing a with
   | zero => simp only [pass, greedy, pool, lookup_eq x w hx ha le_rfl]
   | succ k ih =>
+    have con (i : Fin n) : a ≤ stop x a i := le_max_left _ _
     have test : (fun i => ok (lookup x (prepare x w) a (stop x a i)).1) =
         (fun i => ok (quote x w (through x (cell n a n) i)).1) := by
       funext i
-      rw [first_eq x hx, lookup_eq x w hx (le_max_left _ _) (stop_le x ha i)]
+      rw [first_eq x hx, lookup_eq x w hx (con i) (stop_le x ha i)]
     rw [pass, greedy, test, probe_eq, List.length_finRange]
-    split
+    cases seek (fun i => ok (quote x w (through x (cell n a n) i)).1) (n.log2 + 1) (List.finRange n)
     · simp only [pool, lookup_eq x w hx ha le_rfl]
-    · rename_i i _
+    · rename_i i
       simp only [prepend, first_eq x hx, rest_eq x hx, ih _ (stop_le x ha i),
-        lookup_eq x w hx (le_max_left _ _) (stop_le x ha i)]
+        lookup_eq x w hx (con i) (stop_le x ha i)]
 
 /-- Query the prepared index at a weak error threshold. -/
 def fitsBudget (c : Cache) (k : ℕ) (E : ℚ) :=
@@ -265,7 +266,7 @@ private theorem sorted (hx : Monotone x) : prices x (List.finRange n) = List.fin
 
 private theorem whole : cell n 0 n = univ := by
   ext i
-  simp [cell, i.isLt]
+  simp [cell]
 
 theorem fitsBudget_eq (hx : Monotone x) (k : ℕ) (E : ℚ) :
     fitsBudget x (prepare x w) k E = fits x w (List.finRange n) k E := by
