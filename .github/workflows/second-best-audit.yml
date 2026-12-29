@@ -1,0 +1,31 @@
+name: Second best replay
+on:
+  push:
+    branches: [audit/second-best-a9319ef8d]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: a9319ef8d1f785465fee2ad0d833a15cfdf06a3a
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "a9319ef8d1f785465fee2ad0d833a15cfdf06a3a"
+          test "$(git rev-parse HEAD^{tree})" = "bfb08855ef2f46699d792de86a2e8ad61a8fe02c"
+          lake build MathEconLibExamples.Competition.SecondBestMerger
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/SecondBestMerger.lean
+          echo 'import MathEconLibExamples.Competition.SecondBestMerger' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.ownership_consent MathEconLibExamples.SupplierOwnership.SecondBest.protection_iff MathEconLibExamples.SupplierOwnership.SecondBest.terms_iff MathEconLibExamples.SupplierOwnership.SecondBest.budget_iff MathEconLibExamples.SupplierOwnership.SecondBest.implement MathEconLibExamples.SupplierOwnership.SecondBest.subsidy_iff MathEconLibExamples.SupplierOwnership.SecondBest.tax_iff MathEconLibExamples.SupplierOwnership.SecondBest.fiscal_best MathEconLibExamples.SupplierOwnership.SecondBest.attainable MathEconLibExamples.SupplierOwnership.SecondBest.tighten MathEconLibExamples.SupplierOwnership.SecondBest.upper_iff MathEconLibExamples.SupplierOwnership.SecondBest.prohibition_iff MathEconLibExamples.SupplierOwnership.SecondBest.optimal_iff MathEconLibExamples.SupplierOwnership.SecondBest.solve MathEconLibExamples.SupplierOwnership.SecondBest.ownership_allowed MathEconLibExamples.SupplierOwnership.SecondBest.pooled_terms MathEconLibExamples.SupplierOwnership.SecondBest.pooled_score MathEconLibExamples.SupplierOwnership.SecondBest.pooled_ban_iff MathEconLibExamples.SupplierOwnership.SecondBest.inspected_ban MathEconLibExamples.SupplierOwnership.SecondBest.inspected_approve; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SupplierOwnership
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
