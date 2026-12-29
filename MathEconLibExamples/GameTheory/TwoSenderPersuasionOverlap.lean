@@ -92,9 +92,9 @@ theorem deficit_eq_overlap (R : Receiver M) (σ : Profile M) :
         norm_num
   linarith [payoff_sum_eq_max R σ]
 
+omit [DecidableEq M] in
 /-- A pair of marginal overlap masses supplies a lower bound on the common
 joint mass at the corresponding pair of labels. -/
-omit [DecidableEq M] in
 theorem overlap_cell_bound (σ : Profile M) (z : Bool → M) :
     (∏ j : Bool, min ((σ j false).pmf (z j)) ((σ j true).pmf (z j))) ≤
       min ((messages σ false).pmf z) ((messages σ true).pmf z) := by
@@ -104,9 +104,9 @@ theorem overlap_cell_bound (σ : Profile M) (z : Bool → M) :
     (prod_le_prod₀ (fun j _ ↦ le_min ((σ j false).nonneg _) ((σ j true).nonneg _))
       (fun _ _ ↦ min_le_right _ _))
 
+omit [DecidableEq M] in
 /-- Conditional independence makes the product of individual overlaps a
 valid quantitative lower bound, not just a zero/nonzero separation test. -/
-omit [DecidableEq M] in
 theorem jointOverlap_ge_product (σ : Profile M) :
     (∏ j : Bool, senderOverlap σ j) ≤ jointOverlap σ := by
   unfold senderOverlap jointOverlap

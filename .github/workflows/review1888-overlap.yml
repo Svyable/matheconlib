@@ -53,7 +53,7 @@ jobs:
           test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
           test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
           test "$(git hash-object --no-filters 'MathEconLibExamples/GameTheory/TwoSenderPersuasion.lean')" = "8911c663abe1f800781df950aa7bdd5f2f18ef05"
-          test "$(git hash-object --no-filters 'MathEconLibExamples/GameTheory/TwoSenderPersuasionOverlap.lean')" = "be046e2778028291d6bc7ed55dcf7984b37027aa"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/GameTheory/TwoSenderPersuasionOverlap.lean')" = "a3e072571aa18dc98b8ed71cd22c18ddfb8173c6"
           test "$(git hash-object --no-filters 'docs/research/Review1888Audit.lean')" = "805409a0657b279548748ec637005c3136768b3c"
           lake exe cache get \
             Mathlib.Algebra.BigOperators.Expect \
