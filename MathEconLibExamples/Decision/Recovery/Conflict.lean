@@ -178,9 +178,8 @@ theorem sharpBlock [Fintype J] [DecidableEq J] :
       apply h
       refine ⟨fun l => if l = j then 1 else 0, fun k hk => ⟨?_, ?_⟩⟩
       · rintro hg rfl
-        have hh := hg j
-        simp [privateZero] at hh
-        exact (not_le.mpr zero_lt_one) hh
+        apply (not_le.mpr (zero_lt_one : (0 : ℝ) < 1))
+        simpa [privateZero] using hg j
       · intro hn l
         by_cases e : l = j
         · subst l
