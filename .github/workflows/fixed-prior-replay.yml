@@ -1,0 +1,41 @@
+name: Fixed prior independent replay
+on:
+  push:
+    branches: [verify/fixed-prior-a8590b9e]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a8590b9efe1b763a03df15b62fe409c9a2eb487f
+          persist-credentials: false
+      - name: Build and replay the exact contribution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a8590b9efe1b763a03df15b62fe409c9a2eb487f
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/WeightedSum,Probability/FinDist/{Basic,Expect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,FixedPrior}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.FixedPrior
+          for m in CompressedCall FixedPrior; do
+            lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/$m.lean
+            lake env leanchecker -v MathEconLibExamples.AssetPricing.$m
+          done
+          echo 'import MathEconLibExamples.AssetPricing.FixedPrior' > "$RUNNER_TEMP/Audit.lean"
+          awk '/^(def|theorem) /{print "#print axioms MathEconLib.Examples.CompressedCall.FixedPrior."$2}' MathEconLibExamples/AssetPricing/FixedPrior.lean >> "$RUNNER_TEMP/Audit.lean"
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',open(sys.argv[1]).read())
+          assert len(groups)==15
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.FixedPrior
+          echo 'Fresh replay passed'
