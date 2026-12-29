@@ -1,0 +1,31 @@
+name: Merger policy replay
+on:
+  push:
+    branches: [audit/merger-92dbb7625]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 92dbb76250b9f31d932a04faaf827602d8b74071
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "92dbb76250b9f31d932a04faaf827602d8b74071"
+          test "$(git rev-parse HEAD^{tree})" = "5f3955015f0e8c53ba1266409bd4117415d3e577"
+          lake build MathEconLibExamples.Competition.MergerPolicy
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerPolicy.lean
+          echo 'import MathEconLibExamples.Competition.MergerPolicy' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.MergerPolicy.protect_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.least_remedy MathEconLibExamples.SupplierOwnership.MergerPolicy.price_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.consent_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.accounting MathEconLibExamples.SupplierOwnership.MergerPolicy.compensation_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_score MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_iff MathEconLibExamples.SupplierOwnership.MergerPolicy.voluntary_when_harmed MathEconLibExamples.SupplierOwnership.MergerPolicy.corrected MathEconLibExamples.SupplierOwnership.MergerPolicy.corrected_consent MathEconLibExamples.SupplierOwnership.MergerPolicy.unique_charge; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SupplierOwnership
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionBargaining
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
