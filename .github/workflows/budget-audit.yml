@@ -1,0 +1,32 @@
+name: Shared budget replay
+on:
+  push:
+    branches: [audit/merger-budget-13f7d743c]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 13f7d743c85197c038af08b28617e1150f4a8625
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "13f7d743c85197c038af08b28617e1150f4a8625"
+          test "$(git rev-parse HEAD^{tree})" = "6c9f68c8f8babefdbebfd424a2fd53ef0d7d1a54"
+          lake build MathEconLibExamples.Competition.MergerBudget
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerBudget.lean
+          echo 'import MathEconLibExamples.Competition.MergerBudget' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Shared.draw_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Shared.draw_eq MathEconLibExamples.SupplierOwnership.SecondBest.Shared.levy_draw MathEconLibExamples.SupplierOwnership.SecondBest.Shared.funding_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.viable_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.value_le MathEconLibExamples.SupplierOwnership.SecondBest.Shared.round_down; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerBudget
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
