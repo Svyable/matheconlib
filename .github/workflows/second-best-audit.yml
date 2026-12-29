@@ -1,0 +1,31 @@
+name: Second best replay
+on:
+  push:
+    branches: [audit/second-best-47953a88c]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 47953a88c56d59e2eaef33c026d14d97a57f5f7d
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "47953a88c56d59e2eaef33c026d14d97a57f5f7d"
+          test "$(git rev-parse HEAD^{tree})" = "15d293856ab10db921f07171cbd188ce06257844"
+          lake build MathEconLibExamples.Competition.SecondBestMerger
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/SecondBestMerger.lean
+          echo 'import MathEconLibExamples.Competition.SecondBestMerger' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.ownership_consent MathEconLibExamples.SupplierOwnership.SecondBest.protection_iff MathEconLibExamples.SupplierOwnership.SecondBest.terms_iff MathEconLibExamples.SupplierOwnership.SecondBest.budget_iff MathEconLibExamples.SupplierOwnership.SecondBest.implement MathEconLibExamples.SupplierOwnership.SecondBest.subsidy_iff MathEconLibExamples.SupplierOwnership.SecondBest.tax_iff MathEconLibExamples.SupplierOwnership.SecondBest.fiscal_best MathEconLibExamples.SupplierOwnership.SecondBest.attainable; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SupplierOwnership
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
