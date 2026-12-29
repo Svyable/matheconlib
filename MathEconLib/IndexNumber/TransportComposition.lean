@@ -28,7 +28,7 @@ open MathEconLib.Probability
 
 namespace MathEconLib.IndexNumber
 
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι : Type*} [Fintype ι]
 
 /-- Base-period expenditure shares are a probability law when prices and
 quantities are nonnegative and total base expenditure is positive. -/
@@ -57,10 +57,11 @@ theorem expect_relative (p₀ p₁ q : ι → ℝ)
       change p₀ i * q i / expenditure p₀ q * (p₁ i / p₀ i) =
         p₁ i * q i / expenditure p₀ q
       field_simp [ht.ne', (hp i).ne']
-      <;> ring
     _ = _ := by
       rw [← Finset.sum_div]
       rfl
+
+variable [DecidableEq ι]
 
 /-- For any supplied coupling of the two expenditure-share laws, the
 Laspeyres–Paasche gap is bounded by the expected price-relative cost.
@@ -78,10 +79,12 @@ theorem composition_gap_le (p₀ p₁ q₀ q₁ : ι → ℝ)
       γ.expect (fun z => p₁ z.1 / p₀ z.1) := by
     change expenditure p₁ q₀ / expenditure p₀ q₀ = _
     rw [← expect_relative p₀ p₁ q₀ hp hq₀ ht₀, ← h₀, FinDist.expect_map]
+    rfl
   have hP : pricePaasche p₀ p₁ q₀ q₁ =
       γ.expect (fun z => p₁ z.2 / p₀ z.2) := by
     change expenditure p₁ q₁ / expenditure p₀ q₁ = _
     rw [← expect_relative p₀ p₁ q₁ hp hq₁ ht₁, ← h₁, FinDist.expect_map]
+    rfl
   rw [hL, hP, ← FinDist.expect_sub, abs_le]
   constructor
   · have h := γ.expect_mono_of_support (fun z => -cost z)

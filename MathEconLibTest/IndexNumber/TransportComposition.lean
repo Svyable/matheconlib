@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLib.IndexNumber.TransportComposition
+public import MathEconLib.IndexNumber.TransportComposition
 
 @[expose] public section
 
