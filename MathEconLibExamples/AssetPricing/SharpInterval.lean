@@ -37,17 +37,19 @@ def prior (h : δ ∈ Set.Ioo (0 : ℝ) 1) : FinDist (Fin 4) :=
       split <;> linarith [h.1, h.2],
     by norm_num [Fin.sum_univ_four]⟩
 
+set_option maxHeartbeats 2000000 in
+-- Resolve the payoff signs and normalize the resulting polynomial inequalities.
 theorem split_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (K : ℝ) :
     call price (prior h) K - compressed price divide (prior h) K ≤ δ/4 := by
   simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
   norm_num [price, divide, Fin.sum_univ_four, Fintype.univ_bool, sum_filter]
   have hp := h.1
   have hq := h.2
-  have pos : 0 ≤ K → 0 ≤ δ * K := fun hk => mul_nonneg hp.le hk
-  have large : 1 ≤ K → δ ≤ δ * K := fun hk => by nlinarith
   simp only [max_def]
-  grind
+  split_ifs <;> nlinarith
 
+set_option maxHeartbeats 4000000 in
+-- The binary cases each contain several positive parts at the two test strikes.
 theorem lump_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (r : Fin 4 → Bool) (hr : IntervalReport price r) :
     ∃ K, 2 * (1 - δ) * (δ/4) ≤ call price (prior h) K - compressed price r (prior h) K := by
   have tie : r 1 = r 2 := hr 1 2 1 (by norm_num [price]) (by norm_num [price]) rfl
@@ -59,14 +61,25 @@ theorem lump_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (r : Fin 4 → Bool) (hr : I
   · refine ⟨δ, ?_⟩
     simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
     norm_num [price, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, left, ← tie]
-    cases a : r 1 <;> cases b : r 3 <;> simp only [max_def] <;> grind
+    cases a : r 1 <;> cases b : r 3 <;> simp only [max_def, zero_add, add_zero] <;>
+      split_ifs <;> linarith
   have right : r 3 = r 1 := by
     have ne : r 0 ≠ r 3 := fun e => left (hr 0 1 3 (by norm_num [price]) (by norm_num [price]) e)
     cases a : r 0 <;> cases b : r 1 <;> cases c : r 3 <;> simp_all
   refine ⟨2 - δ, ?_⟩
   simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
   norm_num [price, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, right, ← tie]
-  cases a : r 0 <;> cases b : r 1 <;> simp only [max_def] <;> grind
+  cases a : r 0 <;> cases b : r 1 <;> simp only [max_def, zero_add, add_zero] <;>
+      split_ifs <;> linarith
+
+/-- The denominator in the approximation ratio stays strictly positive.
+Every feasible uniform error bound is at least half the interval obstruction. -/
+theorem positive_floor (h : δ ∈ Set.Ioo (0 : ℝ) 1) (r : Fin 4 → Bool) {ε : ℝ}
+    (he : ∀ K, call price (prior h) K - compressed price r (prior h) K ≤ ε) :
+    0 < (1 - δ) * (δ/4) ∧ (1 - δ) * (δ/4) ≤ ε := by
+  obtain ⟨q, hq, hε⟩ := interval_two price r (prior h) he
+  obtain ⟨K, hk⟩ := lump_bound h q hq
+  exact ⟨mul_pos (sub_pos.mpr h.2) (div_pos h.1 (by norm_num)), by linarith [hε K]⟩
 
 /-- No constant below two can replace two in interval_two. -/
 theorem sharp (C : ℝ) (hc : C < 2) :
