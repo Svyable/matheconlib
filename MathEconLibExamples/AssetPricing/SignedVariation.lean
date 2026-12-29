@@ -166,7 +166,8 @@ theorem positive_variation : positiveMass (univ : Finset (Fin m × Bool)) weight
   unfold positiveMass
   rw [Fintype.sum_prod_type]
   have h (j : Fin m) : (∑ b : Bool, max 0 (weight (j,b))) = 2 := by
-    simp [Fintype.univ_bool,weight] <;> split_ifs <;> norm_num
+    simp [Fintype.univ_bool,weight]
+    split_ifs <;> norm_num
   rw [sum_congr rfl fun j _ => h j]
   simp [nsmul_eq_mul,mul_comm]
 
@@ -175,7 +176,8 @@ theorem negative_variation :
   unfold negativeMass
   rw [Fintype.sum_prod_type]
   have h (j : Fin m) : (∑ b : Bool, max 0 (-weight (j,b))) = if j.val + 1 < m then 2 else 0 := by
-    simp [Fintype.univ_bool,weight] <;> split_ifs <;> norm_num
+    simp [Fintype.univ_bool,weight]
+    split_ifs <;> norm_num
   rw [sum_congr rfl fun j _ => h j,← sum_filter]
   have e : ((univ : Finset (Fin m)).filter fun j => j.val + 1 < m) =
       univ.filter fun j => j.val < m - 1 := by
@@ -197,20 +199,20 @@ private theorem pair_value (j k : Fin m) (δ : ℝ) (h0 : 0 ≤ δ) (h2 : δ ≤
       if j.val < k.val then 2 else if j = k then max 0 (δ-1) else 0 := by
   by_cases h : j.val < k.val
   · have h' : (j.val : ℝ)+1 ≤ (k.val : ℝ) := by exact_mod_cast Nat.succ_le_of_lt h
-    rw [if_pos h]
+    rw [ite_eq_left h]
     unfold pairDiff center
     rw [max_eq_right (by linarith only [h',h0] : 0 ≤ 4*(k.val : ℝ)+δ-(4*(j.val : ℝ)+1)),
       max_eq_right (by linarith only [h',h0] : 0 ≤ 4*(k.val : ℝ)+δ-(4*(j.val : ℝ)+1+2))]
     ring
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     by_cases e : j = k
     · subst j
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       unfold pairDiff center
       rw [show 4*(k.val : ℝ)+δ-(4*(k.val : ℝ)+1) = δ-1 by ring,
         max_eq_left (by linarith only [h2] : 4*(k.val : ℝ)+δ-(4*(k.val : ℝ)+1+2) ≤ 0),
         sub_zero]
-    · rw [if_neg e]
+    · rw [ite_eq_right e]
       have he : k.val < j.val := by
         have nh : j.val ≠ k.val := fun q => e (Fin.ext q)
         omega
@@ -233,8 +235,8 @@ private theorem sum_pair_value (k : Fin m) (δ : ℝ) (h0 : 0 ≤ δ) (h2 : δ �
     · simp [e]
   rw [sum_congr rfl fun j _ => h j,sum_add_distrib]
   have hcount : (∑ j : Fin m, if j.val < k.val then (2 : ℝ) else 0) = 2*(k.val : ℝ) := by
-    rw [← sum_filter]
-    simp [card_prefix (m := m) k.val k.isLt.le,nsmul_eq_mul,mul_comm]
+    rw [← sum_filter, sum_const, card_prefix (m := m) k.val k.isLt.le]
+    simp [nsmul_eq_mul,mul_comm]
   rw [hcount]
   simp
 
@@ -244,7 +246,8 @@ private theorem representation_value (k : Fin m) (δ : ℝ) (h0 : 0 ≤ δ) (h2 
   have h (j : Fin m) : (∑ b : Bool, weight (j,b) * max 0 (z-strike (j,b))) =
       2 * pairDiff z j := by
     by_cases e : j.val + 1 < m
-    · simp [Fintype.univ_bool,weight,strike,e,pairDiff] <;> ring
+    · simp [Fintype.univ_bool,weight,strike,e,pairDiff]
+      ring
     · have q0 : k.val ≤ j.val := by omega
       have q : (k.val : ℝ) ≤ (j.val : ℝ) := by exact_mod_cast q0
       have hz : max 0 (z-(center j+2)) = 0 := by
@@ -265,7 +268,7 @@ private theorem representation_value (k : Fin m) (δ : ℝ) (h0 : 0 ≤ δ) (h2 
 
 /-- The signed piecewise-linear representation is exact on all original
 prices of the family. -/
-theorem representation_price (i : Fin m × Bool) : representation (price i) = 1 := by
+theorem representation_price (i : Fin m × Bool) : representation (m := m) (price i) = 1 := by
   rcases i with ⟨j,b⟩
   cases b
   · have h := representation_value j 0 (by norm_num) (by norm_num)
@@ -276,7 +279,7 @@ theorem representation_price (i : Fin m × Bool) : representation (price i) = 1 
     exact h
 
 /-- The same representation vanishes on every reported conditional mean. -/
-theorem representation_center (j : Fin m) : representation (center j) = 0 := by
+theorem representation_center (j : Fin m) : representation (m := m) (center j) = 0 := by
   have h := representation_value j 1 (by norm_num) (by norm_num)
   norm_num [center] at h ⊢
   exact h
@@ -307,8 +310,8 @@ theorem midpoint_zero (hm : 0 < m) (j : Fin m) :
 /-- The parent's nearest-center distance payoff is represented exactly on
 the finite valuation support by the signed slope jumps of this family. -/
 theorem representation_agrees (hm : 0 < m) :
-    (∀ i : Fin m × Bool, payoff hm (price i) = representation (price i)) ∧
-      ∀ j : Fin m, payoff hm (center j) = representation (center j) := by
+    (∀ i : Fin m × Bool, payoff hm (price i) = representation (m := m) (price i)) ∧
+      ∀ j : Fin m, payoff hm (center j) = representation (m := m) (center j) := by
   exact ⟨fun i => (payoff_price hm i).trans (representation_price i).symm,
     fun j => (payoff_center hm j).trans (representation_center j).symm⟩
 
