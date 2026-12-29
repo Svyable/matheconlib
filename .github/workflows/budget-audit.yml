@@ -1,0 +1,32 @@
+name: Shared budget replay
+on:
+  push:
+    branches: [audit/merger-budget-518111400]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 5181114009fe58ee385a27869097858c8f5b6b47
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5181114009fe58ee385a27869097858c8f5b6b47"
+          test "$(git rev-parse HEAD^{tree})" = "d74dab629c32a404090e6e1715aa9ec69dfb26a3"
+          lake build MathEconLibExamples.Competition.MergerBudget
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerBudget.lean
+          echo 'import MathEconLibExamples.Competition.MergerBudget' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Shared.draw_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Shared.draw_eq MathEconLibExamples.SupplierOwnership.SecondBest.Shared.levy_draw MathEconLibExamples.SupplierOwnership.SecondBest.Shared.funding_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.viable_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.value_le MathEconLibExamples.SupplierOwnership.SecondBest.Shared.round_down MathEconLibExamples.SupplierOwnership.SecondBest.Shared.inspect_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.payoff_spec MathEconLibExamples.SupplierOwnership.SecondBest.Shared.total_mem MathEconLibExamples.SupplierOwnership.SecondBest.Shared.compress MathEconLibExamples.SupplierOwnership.SecondBest.Shared.optimize MathEconLibExamples.SupplierOwnership.SecondBest.Shared.affordable_fee_iff MathEconLibExamples.SupplierOwnership.SecondBest.Shared.maximum_fee; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerBudget
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
