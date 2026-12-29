@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: f24619ecc346c37b8d50ec0a5ed92a3a7547dae9
+          ref: aa0dee1a17a18e4e31f45d334f04ce780c0da6cc
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "f24619ecc346c37b8d50ec0a5ed92a3a7547dae9"
+      - run: test "$(git rev-parse HEAD)" = "aa0dee1a17a18e4e31f45d334f04ce780c0da6cc"
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -27,13 +27,14 @@ jobs:
         run: |
           set -euo pipefail
           lake build MathEconLib.Probability.FinDist.Expect Mathlib.Data.Finset.Max Mathlib.Data.Fintype.BigOperators Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Algebra.Order.Archimedean.Real.Basic
-          export LEAN_PATH="$PWD:$(lake env printenv LEAN_PATH)"
+          export LEAN_PATH="$(lake env printenv LEAN_PATH)"
+          mkdir -p .lake/build/lib/lean/MathEconLibExamples/Decision
           export PATH="$(lake env printenv PATH)"
           lean --version
-          echo 'import MathEconLibExamples.Decision.Exemplar' > Audit.lean
-          for m in Exemplar; do
+          echo 'import MathEconLibExamples.Decision.ExemplarPanel' > Audit.lean
+          for m in Exemplar ExemplarPanel; do
             f=MathEconLibExamples/Decision/$m
-            lean -j2 -DautoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -o "$f.olean" "$f.lean"
+            lean -j2 -DautoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -o ".lake/build/lib/lean/$f.olean" "$f.lean"
             leanchecker -v MathEconLibExamples.Decision.$m
             sed -n 's/^theorem \([a-zA-Z_0-9]*\).*/#print axioms MathEconLib.Examples.Decision.Exemplar.\1/p' "$f.lean" >> Audit.lean
           done
