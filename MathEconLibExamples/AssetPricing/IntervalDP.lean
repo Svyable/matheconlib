@@ -486,8 +486,12 @@ private theorem lift_prepend {k : ℕ} (s : Finset S) (i : S) (a : Plan S ℚ k)
     liftPlan (prepend x (quote x w) s i a) =
       prepend (fun j => (x j : ℝ)) (quote (fun j => (x j : ℝ)) (fun j => (w j : ℝ)))
         s i (liftPlan a) := by
-  simp only [prepend, liftPlan, through, Rat.cast_le, lift_quote, Rat.cast_max]
-  rw [apply_ite ((↑) : ℚ → ℝ)]
+  have cut : through (fun j => (x j : ℝ)) s i = through x s i := by
+    ext j
+    simp [through]
+  by_cases h : a.value ≤ (quote x w (through x s i)).1 <;>
+    simp only [prepend, liftPlan, cut, lift_quote, Rat.cast_le, Rat.cast_max, h,
+      ite_true, ite_false]
 
 variable [DecidableEq S]
 
