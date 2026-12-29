@@ -1,0 +1,33 @@
+name: Adaptive merger replay
+on:
+  push:
+    branches: [audit/adaptive-0839d8b88]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0839d8b884250275b5aad4883b81f47ff9068162
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "0839d8b884250275b5aad4883b81f47ff9068162"
+          test "$(git rev-parse HEAD^{tree})" = "bdbcd0bc9a339927f6d0c9011916611ccb43a60b"
+          lake build MathEconLibExamples.Competition.AdaptiveMerger
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/AdaptiveMerger.lean
+          echo 'import MathEconLibExamples.Competition.AdaptiveMerger' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.le_peak MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.peak_at MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.dedicated_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.pooled_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.pooling_le MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.common_peak_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.factor_bound MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.exclusive MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.cash_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.implement_cash MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.reduce_cell; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.AdaptiveMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerBudget
