@@ -1,0 +1,64 @@
+name: ID14 common-report focused gate
+on:
+  push:
+    branches: [research/molecule-14-signal-overlap]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.DynamicProgramming.SignalOverlap
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/DynamicProgramming/SignalOverlap.lean MathEconLibTest/DynamicProgramming/SignalOverlap.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID14Audit.lean <<'LEAN'
+          import MathEconLib.DynamicProgramming.SignalOverlap
+          import MathEconLibTest.DynamicProgramming.SignalOverlap
+          #print axioms MathEconLib.Probability.FinDist.abs_expect_sub_le_overlap
+          #print axioms MathEconLib.DynamicProgramming.BeliefState.Model.overlapBudget
+          #print axioms MathEconLib.DynamicProgramming.BeliefState.Model.abs_policyValue_withSignal_sub_le_overlap
+          #print axioms MathEconLib.DynamicProgramming.BeliefState.Model.abs_expect_policyValue_withSignal_sub_le_overlap
+          #print axioms MathEconLib.DynamicProgramming.BeliefState.Model.abs_beliefValue_withSignal_sub_le_overlap
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.actual
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.altered
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.respond
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.respond_feasible
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.reward_bound
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.exact_two_period_gap
+          #print axioms MathEconLibTest.DynamicProgramming.SignalOverlap.sharp_certificate
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID14Audit.lean | tee /tmp/id14-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id14-audits.txt').read()
+          names = ["MathEconLib.Probability.FinDist.abs_expect_sub_le_overlap","MathEconLib.DynamicProgramming.BeliefState.Model.overlapBudget","MathEconLib.DynamicProgramming.BeliefState.Model.abs_policyValue_withSignal_sub_le_overlap","MathEconLib.DynamicProgramming.BeliefState.Model.abs_expect_policyValue_withSignal_sub_le_overlap","MathEconLib.DynamicProgramming.BeliefState.Model.abs_beliefValue_withSignal_sub_le_overlap","MathEconLibTest.DynamicProgramming.SignalOverlap.actual","MathEconLibTest.DynamicProgramming.SignalOverlap.altered","MathEconLibTest.DynamicProgramming.SignalOverlap.respond","MathEconLibTest.DynamicProgramming.SignalOverlap.respond_feasible","MathEconLibTest.DynamicProgramming.SignalOverlap.reward_bound","MathEconLibTest.DynamicProgramming.SignalOverlap.exact_two_period_gap","MathEconLibTest.DynamicProgramming.SignalOverlap.sharp_certificate"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.DynamicProgramming.SignalOverlap
+          lake env leanchecker --fresh MathEconLibTest.DynamicProgramming.SignalOverlap
