@@ -1,0 +1,66 @@
+name: Isolated signed payoff variation audit
+on:
+  push:
+    branches: [verify/signed-variation]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: d613ca2639c880827e2e1fdd4a1301c53701850e
+          persist-credentials: false
+      - name: Build warning-fatal exact source and replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d613ca2639c880827e2e1fdd4a1301c53701850e
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/{WeightedSum,Analysis/Convex/Hinge},Probability/FinDist/{Basic,Expect,ConditionalOn,ConditionalExpect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding,GoldenInterval,IntervalDP,StrikeInterval,ConvexPayoff,NonconvexFamily,SignedVariation}.lean | sort -u)
+          lake exe cache get Mathlib.NumberTheory.Real.GoldenRatio "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.SignedVariation
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/ConvexPayoff.lean
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/SignedVariation.lean
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.ConvexPayoff
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.SignedVariation
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.SignedVariation
+          open MathEconLib.Examples.CompressedCall
+          #print axioms ConvexPayoff.call_nonnegative
+          #print axioms ConvexPayoff.signed_hinge_gap
+          #print axioms ConvexPayoff.signed_hinge_gap_on
+          #print axioms ConvexPayoff.SignedVariation.positiveMass
+          #print axioms ConvexPayoff.SignedVariation.negativeMass
+          #print axioms ConvexPayoff.SignedVariation.bound_on
+          #print axioms ConvexPayoff.SignedVariation.absolute_bound_on
+          #print axioms ConvexPayoff.SignedVariation.absolute_bound
+          #print axioms ConvexPayoff.SignedVariation.exists_zero_call
+          #print axioms ConvexPayoff.SignedVariation.two_hinge_budgets
+          #print axioms ConvexPayoff.SignedVariation.sharp_endpoints
+          #print axioms ConvexPayoff.SignedVariation.Family.weight
+          #print axioms ConvexPayoff.SignedVariation.Family.strike
+          #print axioms ConvexPayoff.SignedVariation.Family.positive_variation
+          #print axioms ConvexPayoff.SignedVariation.Family.negative_variation
+          #print axioms ConvexPayoff.SignedVariation.Family.representation
+          #print axioms ConvexPayoff.SignedVariation.Family.representation_price
+          #print axioms ConvexPayoff.SignedVariation.Family.representation_center
+          #print axioms ConvexPayoff.SignedVariation.Family.midpoint_zero
+          #print axioms ConvexPayoff.SignedVariation.Family.representation_agrees
+          #print axioms ConvexPayoff.SignedVariation.Family.signed_family_gap
+          #print axioms ConvexPayoff.SignedVariation.Family.saturation
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==22
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.SignedVariation
+          echo 'Fresh replay passed'
