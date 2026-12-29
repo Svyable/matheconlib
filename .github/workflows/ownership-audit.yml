@@ -1,0 +1,31 @@
+name: Supplier ownership replay
+on:
+  push:
+    branches: [audit/ownership-4f4243ddf]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 4f4243ddfe9b32d75831dba395a98a92b71f7de2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "4f4243ddfe9b32d75831dba395a98a92b71f7de2"
+          test "$(git rev-parse HEAD^{tree})" = "c07525ac663e1c6b095cb3e1b52eb952f24c8227"
+          lake build MathEconLibExamples.Competition.SupplierOwnership
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/SupplierOwnership.lean
+          echo 'import MathEconLibExamples.Competition.SupplierOwnership' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.receipts_iff MathEconLibExamples.SupplierOwnership.equilibrium_iff MathEconLibExamples.SupplierOwnership.efficient_iff_rights MathEconLibExamples.SupplierOwnership.implementable_iff MathEconLibExamples.SupplierOwnership.loss_nonneg MathEconLibExamples.SupplierOwnership.loss_zero_iff MathEconLibExamples.SupplierOwnership.accounts MathEconLibExamples.SupplierOwnership.shortfall MathEconLibExamples.SupplierOwnership.acquire_iff MathEconLibExamples.SupplierOwnership.contract_iff MathEconLibExamples.SupplierOwnership.independent_iff MathEconLibExamples.SupplierOwnership.price_interval MathEconLibExamples.SupplierOwnership.agreement_iff MathEconLibExamples.SupplierOwnership.private_reversal MathEconLibExamples.SupplierOwnership.shared_threshold; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionInvestment
+          lake env leanchecker -v MathEconLibExamples.Competition.AdoptionBargaining
+          lake env leanchecker -v MathEconLibExamples.Competition.SupplierOwnership
