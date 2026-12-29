@@ -1,0 +1,71 @@
+name: GLn SOV Agri observable report barrier
+on:
+  push:
+    branches: [research/gln-sov-agri-barrier]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Svyable/AgriLib
+          ref: c06aae5b3f1458f086483887fc88c982abc79173
+          path: donor-agri
+          persist-credentials: false
+      - name: Frozen native consumers and optional source donor
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          test "$(git rev-parse HEAD:MathEconLib/Decision/ThresholdEncoding.lean)" = d6fa8d59753f7efad06afb0fbddfa4720e0d6ffd
+          test "$(git -C donor-agri rev-parse HEAD)" = c06aae5b3f1458f086483887fc88c982abc79173
+          test "$(git -C donor-agri rev-parse HEAD:AgriLib/DownsideReport.lean)" = ce49df4dd399a7a7d5b8f2106d21f3f3f61dd1ec
+          test "$(git -C donor-agri rev-parse HEAD:AgriLib/Risk.lean)" = 322ac9d15df928ac3ee02940d4bdf538d4a9c03e
+          cmp lean-toolchain donor-agri/lean-toolchain
+          python3 - <<'PY'
+          import json
+          def pin(path):
+              return next(p['rev'] for p in json.load(open(path))['packages'] if p['name']=='mathlib')
+          assert pin('lake-manifest.json')==pin('donor-agri/lake-manifest.json')=='fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native histogram and threshold modules
+        run: lake build MathEconLibExamples.Decision.DiagnosticHistogram MathEconLib.Decision.ThresholdEncoding
+      - name: Warning-fatal native Agri and combined client, named audits, fresh replay
+        run: |
+          set -euo pipefail
+          lake env bash -eu <<'INNER'
+          set -o pipefail
+          root="$PWD"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          export LEAN_PATH="$work:$LEAN_PATH"
+          mkdir -p "$work/AgriLib"
+          cd "$root/donor-agri"
+          lean -DwarningAsError=true -o "$work/AgriLib/Risk.olean" AgriLib/Risk.lean
+          lean -DwarningAsError=true -o "$work/AgriLib/DownsideReport.olean" AgriLib/DownsideReport.lean
+          cd "$work"
+          cp "$root/research/gln-sov-agri-barrier/InformationBarrier.lean" .
+          lean -DwarningAsError=true -o InformationBarrier.olean InformationBarrier.lean | tee /tmp/barrier-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/barrier-audit.txt').read()
+          names = ["MathEconLib.Examples.InformationBarrier.visiblePayoff_cells","MathEconLib.Examples.InformationBarrier.visible_le_pooled","MathEconLib.Examples.InformationBarrier.threshold_attains","MathEconLib.Examples.InformationBarrier.snapped_attains","MathEconLib.Examples.InformationBarrier.visible_loss_bound","MathEconLib.Examples.InformationBarrier.threshold_loss_exact","MathEconLib.Examples.InformationBarrier.Diagnostic.weight_matches_experiment","MathEconLib.Examples.InformationBarrier.Diagnostic.weights_nonneg","MathEconLib.Examples.InformationBarrier.Diagnostic.report_count","MathEconLib.Examples.InformationBarrier.Diagnostic.order_blind_payoff","MathEconLib.Examples.InformationBarrier.Diagnostic.diagnostic_values","MathEconLib.Examples.InformationBarrier.Diagnostic.diagnostic_upper","MathEconLib.Examples.InformationBarrier.Diagnostic.diagnostic_attains"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'},n
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+          leanchecker --fresh InformationBarrier
+          INNER
