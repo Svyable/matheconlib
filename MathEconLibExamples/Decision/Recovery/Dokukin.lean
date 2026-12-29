@@ -96,18 +96,20 @@ theorem sharp [Fintype J] [DecidableEq J] (s : Finset J)
     intro i
     rcases h i i with he | ⟨k,hk,he⟩
     · simp at he
+      exact (zero_lt_one.not_ge he).elim
     by_cases e : k = i
     · exact e ▸ hk
     simp [e] at he
+    exact (zero_lt_one.not_ge he).elim
   rw [hu, card_univ]
 
-variable [Fintype I]
 
 /-- Use the first excluded observation as the strict cutoff, or go beyond
 the weak cutoff when no observation is excluded. -/
-theorem open_up (x : I → J → ℝ) (t : J → ℝ) (ht : ∀ j, 0 ≤ t j) :
+theorem open_up [Finite I] (x : I → J → ℝ) (t : J → ℝ) (ht : ∀ j, 0 ≤ t j) :
     ∃ u : J → ℝ, (∀ j, 0 < u j) ∧ strictBox x u = weakBox x t := by
   classical
+  letI := Fintype.ofFinite I
   have col (j : J) : ∃ b : ℝ, 0 < b ∧ ∀ i, x i j < b ↔ x i j ≤ t j := by
     let r := univ.filter fun i => t j < x i j
     by_cases hr : r.Nonempty
@@ -121,7 +123,7 @@ theorem open_up (x : I → J → ℝ) (t : J → ℝ) (ht : ∀ j, 0 ≤ t j) :
   choose u hu hc using col
   exact ⟨u, hu, funext fun i => propext (forall_congr' fun j => hc j i)⟩
 
-theorem realize (x : I → J → ℝ) (s : Finset I) :
+theorem realize [Finite I] (x : I → J → ℝ) (s : Finset I) :
     ∃ t : J → ℝ, (∀ j, 0 < t j) ∧ strictBox x t = hull x s := by
   obtain ⟨u, hu, he⟩ := realize_weak x s
   obtain ⟨t, ht, h⟩ := open_up x u hu
@@ -131,7 +133,7 @@ variable [Fintype J]
 
 /-- With any chosen priority rows, retain every accepted priority row and
 introduce no new acceptance, using only accepted priority rows as witnesses. -/
-theorem compress (x : I → J → ℝ) (priority : I → Prop)
+theorem compress [Finite I] (x : I → J → ℝ) (priority : I → Prop)
     (t : J → ℝ) (ht : ∀ j, 0 < t j) :
     ∃ w : Finset I, w.card ≤ Fintype.card J ∧
       (∀ i ∈ w, priority i ∧ strictBox x t i) ∧
@@ -150,7 +152,7 @@ theorem compress (x : I → J → ℝ) (priority : I → Prop)
     exact self_mem x (mem_filter.mpr ⟨mem_univ _, hp, hi⟩)
 
 /-- All traces arise from the same bounded menu for either endpoint convention. -/
-theorem traces (x : I → J → ℝ) (p : I → Prop) :
+theorem traces [Finite I] (x : I → J → ℝ) (p : I → Prop) :
     ((∃ t : J → ℝ, (∀ j, 0 < t j) ∧ strictBox x t = p) ↔
       ∃ w : Finset I, w.card ≤ Fintype.card J ∧ hull x w = p) ∧
     ((∃ t : J → ℝ, (∀ j, 0 ≤ t j) ∧ weakBox x t = p) ↔
@@ -177,11 +179,10 @@ end Dokukin
 namespace Dokukin
 variable {I J A : Type}
 
-variable [Fintype I]
 
 /-- Exact feasibility of a partially specified pattern. The least completion
 contains all forced rows. Pruning is sound precisely when it hits a forbidden row. -/
-theorem feasible (x : I → J → ℝ) (must : Finset I) (ban : I → Prop) :
+theorem feasible [Finite I] (x : I → J → ℝ) (must : Finset I) (ban : I → Prop) :
     (∃ t : J → ℝ, (∀ j, 0 < t j) ∧ (∀ i ∈ must, strictBox x t i) ∧
       ∀ i, ban i → ¬ strictBox x t i) ↔
     ∀ i, ban i → ¬ hull x must i := by
@@ -220,7 +221,7 @@ variable [Fintype J]
 
 /-- Joint optimization on a finite menu of generator sets and actions.
 Dropping only nonpriority rows must weakly improve the objective. -/
-theorem optimum [Fintype A] [Nonempty A] (x : I → J → ℝ)
+theorem optimum [Finite I] [Finite A] [Nonempty A] (x : I → J → ℝ)
     (priority : A → I → Prop) (value : (I → Prop) → A → ℝ)
     (better : ∀ (a : A) (p q : I → Prop), (∀ i, q i → p i) → (∀ i, priority a i → p i → q i) →
       value p a ≤ value q a) :
@@ -229,6 +230,8 @@ theorem optimum [Fintype A] [Nonempty A] (x : I → J → ℝ)
       (∀ j, 0 < t j) ∧ strictBox x t = hull x w ∧
       ∀ b u, (∀ j, 0 < u j) → value (strictBox x u) b ≤ value (strictBox x t) a := by
   classical
+  letI := Fintype.ofFinite I
+  letI := Fintype.ofFinite A
   let menu := univ.filter fun z : A × Finset I =>
     z.2.card ≤ Fintype.card J ∧ ∀ i ∈ z.2, priority z.1 i
   have hn : menu.Nonempty := ⟨(Classical.arbitrary A, ∅), by simp [menu]⟩
@@ -244,7 +247,7 @@ theorem optimum [Fintype A] [Nonempty A] (x : I → J → ℝ)
 
 /-- The action pair is optimized jointly with the report. Only rows strictly
 benefiting from the positive report need be stored, including under ties. -/
-theorem screening [Fintype A] [Nonempty A] (μ : FinDist I)
+theorem screening [Fintype I] [Finite A] [Nonempty A] (μ : FinDist I)
     (x : I → J → ℝ) (u : I → A → ℝ) :
     ∃ (d : Bool → A) (w : Finset I) (t : J → ℝ),
       w.card ≤ Fintype.card J ∧ (∀ i ∈ w, u i (d false) < u i (d true)) ∧
@@ -252,7 +255,8 @@ theorem screening [Fintype A] [Nonempty A] (μ : FinDist I)
       ∀ e v, (∀ j, 0 < v j) →
         SharedGate.welfare μ u (strictBox x v) e ≤ SharedGate.welfare μ u (strictBox x t) d := by
   classical
-  refine optimum x (fun (d : Bool → A) i => u i (d false) < u i (d true)) (SharedGate.welfare μ u) ?_
+  refine optimum x (fun (d : Bool → A) i => u i (d false) < u i (d true))
+    (SharedGate.welfare μ u) ?_
   intro d p q sub sup
   unfold SharedGate.welfare
   apply μ.expect_mono

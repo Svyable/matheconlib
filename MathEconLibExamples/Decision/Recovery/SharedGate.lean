@@ -9,20 +9,26 @@ public import MathEconLib.Probability.FinDist.Expect
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Fintype.Pi
 
-/- A finite weak-gate specialization inspired by Zhuravlev and Mukhamedgaliev
-   (1976), §§2–4. The following results concern the specified modern model. -/
+/-!
+# Shared thresholds
+
+A finite weak-gate specialization inspired by Zhuravlev and Mukhamedgaliev
+   (1976), §§2–4. The following results concern the specified modern model.
+-/
+
 @[expose] public section
 
 open MathEconLib.Probability Finset
 namespace SharedGate
-variable {I J A : Type} [Fintype I] [Nonempty I]
+variable {I J A : Type} [Nonempty I]
 
 def gate (x : I → J → ℝ) (t : J → ℝ) (i : I) : Prop := ∀ j, t j ≤ x i j
 
 /-- A rejected row needs a coordinate strictly below every accepted row. -/
-theorem attainable (x : I → J → ℝ) (p : I → Prop) :
+theorem attainable [Finite I] (x : I → J → ℝ) (p : I → Prop) :
     (∃ t, gate x t = p) ↔ ∀ i, ¬ p i → ∃ j, ∀ k, p k → x i j < x k j := by
   classical
+  letI := Fintype.ofFinite I
   constructor
   · rintro ⟨t, rfl⟩ i hi
     unfold gate at hi
@@ -46,6 +52,8 @@ theorem attainable (x : I → J → ℝ) (p : I → Prop) :
     obtain ⟨j, hj⟩ := h i hn
     exact ((ht j).2 i hj).not_ge (hi j)
 
+variable [Fintype I]
+
 noncomputable def level (y : I → ℝ) : Option I → ℝ
   | some i => y i
   | none => (univ.image y).max' (univ_nonempty.image y) + 1
@@ -60,7 +68,8 @@ theorem compress (y : I → ℝ) (t : ℝ) :
       fun hi => hm i (mem_filter.mpr ⟨mem_univ _, hi⟩)⟩⟩
   · refine ⟨none, fun i => ⟨fun hi => ?_, fun hn =>
       (hs ⟨i, mem_filter.mpr ⟨mem_univ _, hn⟩⟩).elim⟩⟩
-    exact ((lt_of_le_of_lt (le_max' _ _ (mem_image_of_mem y (mem_univ i))) (lt_add_one _)).not_ge hi).elim
+    exact ((lt_of_le_of_lt
+      (le_max' _ _ (mem_image_of_mem y (mem_univ i))) (lt_add_one _)).not_ge hi).elim
 
 noncomputable def grid (x : I → J → ℝ) (a : J → Option I) (j : J) :=
   level (fun i => x i j) (a j)
@@ -70,12 +79,14 @@ theorem exactGrid (x : I → J → ℝ) (t : J → ℝ) :
   choose a ha using fun j => compress (fun i => x i j) (t j)
   exact ⟨a, funext fun i => propext (forall_congr' fun j => ha j i)⟩
 
-variable [Fintype J] [Fintype A] [Nonempty A]
+variable [Finite J] [Finite A] [Nonempty A]
 
 /-- A decoder may be retrained jointly. The objective may couple rows arbitrarily. -/
 theorem joint (x : I → J → ℝ) (v : (I → Prop) → A → ℝ) :
     ∃ a b, ∀ t c, v (gate x t) c ≤ v (gate x (grid x a)) b := by
   classical
+  letI := Fintype.ofFinite J
+  letI := Fintype.ofFinite A
   obtain ⟨⟨a,b⟩, _, hm⟩ := univ.exists_max_image
     (fun z : (J → Option I) × A => v (gate x (grid x z.1)) z.2) univ_nonempty
   refine ⟨a,b, fun t c => ?_⟩

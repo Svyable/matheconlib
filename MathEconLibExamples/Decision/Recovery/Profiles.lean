@@ -42,7 +42,7 @@ theorem winner_unique {v : C → ℝ} (hv : ∀ c, 0 ≤ v c)
   have small {i j : C} (hij : i ≠ j) (hw : Wins v j) : v i < v j :=
     lt_of_le_of_lt (single_le_sum (f := v) (fun c _ => hv c)
       (mem_erase.mpr ⟨hij, mem_univ _⟩)) ((wins_iff_rivals v j).mp hw)
-  exact (small h hb).not_ge (small h.symm ha).le
+  exact (small h hb).not_ge (small (Ne.symm h) ha).le
 
 noncomputable def score (v : K → C → ℝ) (w : K → ℝ) (c : C) : ℝ :=
   ∑ k, w k * v k c
@@ -124,11 +124,14 @@ theorem sufficient (f : X → Option C) (h : (labels f).card ≤ Fintype.card K)
         exact hb
       · exact fun he => ⟨a,he,hfx⟩
     have hv (b : C) : v (e a) b = if d = b then 1 else 0 := by
-      simp [v, a]
+      by_cases he : b = d
+      · subst b
+        simp [v, a, (mem_labels f d).mpr ⟨x,hfx⟩]
+      · simp [v, a, he, Ne.symm he]
     have hs (b : C) : score v (w x) b = if d = b then 1 else 0 := by
       simp [score, hw, hv]
     rw [Wins]
-    simp only [hs, sum_ite_eq, mem_univ, if_true, Option.some.injEq]
+    simp only [hs, sum_ite_eq, mem_univ, ite_true, Option.some.injEq]
     by_cases hdc : d = c
     · simp [hdc]
     · simp [hdc]

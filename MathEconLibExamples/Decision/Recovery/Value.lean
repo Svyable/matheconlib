@@ -49,6 +49,7 @@ noncomputable def captured (μ : FinDist X) (target : X → C) (benefit : X → 
     (s : Finset C) : ℝ :=
   μ.expect fun x => if target x ∈ s then benefit x else 0
 
+omit [Fintype C] in
 /-- A menu captures the sum of its individual recipient values. -/
 theorem captured_sum (μ : FinDist X) (target : X → C) (benefit : X → ℝ) (s : Finset C) :
     captured μ target benefit s =
@@ -68,7 +69,7 @@ theorem award_bound (μ : FinDist X) (target : X → C) (benefit : X → ℝ)
   by_cases h : f x = some (target x)
   · simp [award, h, (mem_labels f _).mpr ⟨x,h⟩]
   · unfold award
-    rw [if_neg h]
+    rw [ite_eq_right h]
     split
     · exact hb x
     · exact le_rfl
@@ -127,8 +128,8 @@ theorem sharpRotating [Nonempty C] (K : Type) [Fintype K] :
         FinDist.uniform.expect (award id (fun _ => 1) g) ≤
           FinDist.uniform.expect (award id (fun _ => 1) f) := by
   have sm : min (Fintype.card K) (Fintype.card C) ≤ (univ : Finset C).card := by
-    simpa using (min_le_right (Fintype.card K) (Fintype.card C))
-  obtain ⟨s,_,hs⟩ := exists_subset_cardinality_eq sm
+    simpa only [card_univ] using (min_le_right (Fintype.card K) (Fintype.card C))
+  obtain ⟨s,_,hs⟩ := exists_subset_card_eq sm
   have hs' : s.card ≤ Fintype.card K := hs.le.trans (min_le_left _ _)
   obtain ⟨f,hf,he⟩ := attain_menu FinDist.uniform id (fun _ : C => 1) s hs'
   rw [rotating, hs] at he

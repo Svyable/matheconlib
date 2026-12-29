@@ -9,7 +9,7 @@ public import MathEconLib.Probability.FinDist.Expect
 public import Mathlib.Tactic.FinCases
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.SplitIfs
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Tactic.Linarith
 
@@ -69,9 +69,10 @@ theorem exact_iff (c : X → X → ℝ) :
 
 /-- Lower envelope of the price-adjusted cost columns. No nonemptiness
 hypothesis is needed because the column index is itself a site. -/
-theorem envelope [Fintype X] (c : X → X → ℝ) (a : X → ℝ) :
+theorem envelope [Finite X] (c : X → X → ℝ) (a : X → ℝ) :
     ∃ u : X → ℝ, (∀ x y, u y ≤ c x y - a x) ∧ ∀ y, ∃ x, u y = c x y - a x := by
   classical
+  letI := Fintype.ofFinite X
   have aux (y : X) : ∃ p : ℝ, (∀ x, p ≤ c x y - a x) ∧ ∃ x, p = c x y - a x := by
     obtain ⟨i, _, hm⟩ := Finset.univ.exists_min_image (fun j => c j y - a j)
       ⟨y, Finset.mem_univ _⟩
@@ -82,7 +83,7 @@ theorem envelope [Fintype X] (c : X → X → ℝ) (a : X → ℝ) :
 /-- All two-price lower bounds can be dominated by a single potential precisely
 when every point shipment can be priced exactly. In particular the same potential
 preserves every tight pair simultaneously, whatever the shipment support. -/
-theorem prices_iff [Fintype X] (c : X → X → ℝ) :
+theorem prices_iff [Finite X] (c : X → X → ℝ) :
     (∀ x z, ExactOn c x z) ↔
       ∀ a b : X → ℝ, (∀ x y, a x + b y ≤ c x y) →
         ∃ u, Feasible c u ∧ ∀ x y, a x + b y ≤ u y - u x := by
@@ -143,7 +144,7 @@ theorem quote3_basic :
     by_cases h : x = y
     · subst y
       rfl
-    · simp only [if_neg h, if_neg (Ne.symm h), or_comm]
+    · simp only [ite_eq_right h, ite_eq_right (Ne.symm h), or_comm]
   · unfold quote3
     split_ifs <;> norm_num
 
@@ -161,7 +162,7 @@ theorem faden_sharp :
   · intro u hu
     have h := via hu 0 1 2
     norm_num [quote3] at h
-    exact h
+    exact sub_le_iff_le_add.mpr h
   · refine ⟨fun i => (i.val : ℝ), fun x y => ?_, by norm_num⟩
     fin_cases x <;> fin_cases y <;> norm_num [quote3, abs_le]
 

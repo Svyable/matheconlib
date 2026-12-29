@@ -63,7 +63,7 @@ theorem peak_le_iff (d : Ω → ℝ) (report : Ω → R) (i : Ω) (x : ℝ) :
   have hs : (s.image d).Nonempty :=
     ⟨d i, mem_image_of_mem d (mem_filter.mpr ⟨mem_univ _, rfl⟩)⟩
   unfold peak
-  rw [dif_pos hs, max'_le_iff]
+  rw [dite_eq_left hs, max'_le_iff]
   simp
 
 theorem peak_covers (d : Ω → ℝ) (report : Ω → R) :
@@ -145,14 +145,14 @@ theorem attain (μ : FinDist Ω) (d : Ω → ℝ) (m : Ω) (hm : ∀ i, d i ≤ 
     split
     · exact le_rfl
     · exact hm i
-  have he := (exact_iff μ d report id h).mpr (fun i hi => if_pos hi)
+  have he := (exact_iff μ d report id h).mpr (fun i hi => ite_eq_left hi)
   refine ⟨report, h, he, eq_of_subset_of_card_le ?_ (lower_bound μ d m hm report id h he)⟩
   intro x hx
   obtain ⟨i, _, rfl⟩ := mem_image.mp hx
   apply mem_insert.mpr
   by_cases hi : 0 < μ.pmf i
-  · exact Or.inr (mem_image.mpr ⟨i, mem_filter.mpr ⟨mem_univ _, hi⟩, (if_pos hi).symm⟩)
-  · exact Or.inl (if_neg hi)
+  · exact Or.inr (mem_image.mpr ⟨i, mem_filter.mpr ⟨mem_univ _, hi⟩, (ite_eq_left hi).symm⟩)
+  · exact Or.inl (ite_eq_right hi)
 
 /-- A must-cover zero-mass drought can make a pooled rain report costly even
 when all positive-mass states have identical requirements. -/
