@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: aa0dee1a17a18e4e31f45d334f04ce780c0da6cc
+          ref: 070bab8f32e099cae36195f3762bae09aeb43df9
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "aa0dee1a17a18e4e31f45d334f04ce780c0da6cc"
+      - run: test "$(git rev-parse HEAD)" = "070bab8f32e099cae36195f3762bae09aeb43df9"
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -26,13 +26,13 @@ jobs:
       - name: Compile and replay the pinned source
         run: |
           set -euo pipefail
-          lake build MathEconLib.Probability.FinDist.Expect Mathlib.Data.Finset.Max Mathlib.Data.Fintype.BigOperators Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Algebra.Order.Archimedean.Real.Basic
+          lake build MathEconLib.Probability.FinDist.Expect Mathlib.Data.Finset.Max Mathlib.Data.Fintype.BigOperators Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.SplitIfs Mathlib.Algebra.Order.Archimedean.Real.Basic
           export LEAN_PATH="$(lake env printenv LEAN_PATH)"
           mkdir -p .lake/build/lib/lean/MathEconLibExamples/Decision
           export PATH="$(lake env printenv PATH)"
           lean --version
-          echo 'import MathEconLibExamples.Decision.ExemplarPanel' > Audit.lean
-          for m in Exemplar ExemplarPanel; do
+          echo 'import MathEconLibExamples.Decision.ExemplarSharp' > Audit.lean
+          for m in Exemplar ExemplarPanel ExemplarSharp; do
             f=MathEconLibExamples/Decision/$m
             lean -j2 -DautoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -o ".lake/build/lib/lean/$f.olean" "$f.lean"
             leanchecker -v MathEconLibExamples.Decision.$m
@@ -49,4 +49,4 @@ jobs:
               assert m and set((m.group(1) or '').replace(',',' ').split()) <= {'propext','Classical.choice','Quot.sound'},name
           print("Named audits passed",len(names))
           PY
-          true
+          leanchecker -v --fresh MathEconLibExamples.Decision.ExemplarSharp
