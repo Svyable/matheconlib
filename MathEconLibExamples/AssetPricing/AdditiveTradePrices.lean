@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-import MathEconLib.Optimization.AdditiveTradePrices
+public import MathEconLib.Optimization.AdditiveTradePrices
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
