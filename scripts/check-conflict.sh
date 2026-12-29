@@ -19,11 +19,16 @@ import MathEconLibExamples.Decision.Recovery.Conflict
 #print axioms SharedGate.exactPrice
 #print axioms SharedGate.reliefGap
 #print axioms SharedGate.reliefPrice
+#print axioms SharedGate.smallBlock
+#print axioms SharedGate.sharpBlock
+#print axioms SharedGate.pairAccounting
+#print axioms SharedGate.menuPrice
+#print axioms SharedGate.reviewCell
 EOF
 lean "$out/Audit.lean" | tee "$out/check"
 python3 - "$out/check" <<'PY'
 import re,sys
-expected={"SharedGate."+name for name in ("repair","exactPrice","reliefGap","reliefPrice")}
+expected={"SharedGate."+name for name in ("repair","exactPrice","reliefGap","reliefPrice","smallBlock","sharpBlock","pairAccounting","menuPrice","reviewCell")}
 found=set()
 for line in open(sys.argv[1]):
     m=re.fullmatch(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",line.strip())

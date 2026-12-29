@@ -1,6 +1,6 @@
 """Independent integer checks. All cases synthetic."""
 from itertools import product, combinations
-from fractions import Fraction as F
+
 
 def solve(x,p,c):
     n,d=len(x),len(x[0])
@@ -43,3 +43,36 @@ if __name__=='__main__':
     print('Sharp examples through dimension seven')
     x=[(0,2),(2,0),(1,1),(0,1)]
     print('Relief decisions',solve(x,[1,1,0,0],[5,4,3,3]))
+
+def menu(x, u, weights):
+    actions = range(len(u[0]))
+    levels = [sorted(set(z) | {max(z)+1}) for z in zip(*x)]
+    best = None
+    for lo, hi in product(actions, repeat=2):
+        delta = [v[hi]-v[lo] for v in u]
+        p = [g > 0 for g in delta]
+        cost = [abs(g)*w for g,w in zip(delta, weights)]
+        grid, _, cover = solve(x, p, cost)
+        value = sum(w * max(v[lo], v[hi]) for w,v in zip(weights,u)) - cover[0]
+        def payoff(t):
+            return sum(w * v[hi if all(l <= r for l,r in zip(t,row)) else lo]
+                       for w,v,row in zip(weights,u,x))
+        assert value == payoff(grid[1]) == max(map(payoff,product(*levels)))
+        if best is None or value > best[0]:
+            best = value, lo, hi, grid[1]
+    return best
+
+if __name__ == '__main__':
+    n = 0
+    for x in ([(0,), (1,), (2,)], [(0,1),(1,0),(0,0)], [(),(),()]):
+        for gains in product([-1,0,1], repeat=3):
+            for review in [-1,0,1]:
+                for weights in ([1,1,1],[2,0,1]):
+                    menu(x,[(0,g,review) for g in gains],weights)
+                    n += 1
+    print(n, 'joint menus with 9 ordered pairs each')
+    x = [(0,), (1,), (2,)]
+    u = [(4,0,3),(0,4,3),(4,0,3)]
+    assert menu(x,[v[:2] for v in u],[1]*3)[0] == 8
+    assert menu(x,u,[1]*3)[0] == 10
+    print('Alternating labels with review cost 1/4: 2/3 without review, 5/6 with review')
