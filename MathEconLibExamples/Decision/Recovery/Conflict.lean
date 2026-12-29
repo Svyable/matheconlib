@@ -78,7 +78,7 @@ theorem exactPrice (μ : FinDist I) (x : I → J → ℝ) (p : I → Prop)
   obtain ⟨t,ht⟩ := (repair x p D).mp hd
   refine le_trans (opt t) (μ.expect_mono _ _ fun i => ?_)
   by_cases hi : D i
-  · simp only [if_pos hi]
+  · simp only [ite_eq_left hi]
     split <;> first | exact le_rfl | exact hc i
   · simp [errors, hi, ht i hi]
 
