@@ -8,6 +8,7 @@ module
 public import MathEconLib.ForMathlib.LinearAlgebra.Matrix.PositiveTraceBound
 public import MathEconLib.Probability.FinDist.Expect
 
+import Mathlib.Analysis.Matrix.Order
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
@@ -43,13 +44,16 @@ def weightedGram (μ : FinDist K) (z : C → K → ℝ) : Matrix C C ℝ :=
   let A : Matrix K C ℝ := fun k c ↦ z c k
   Aᵀ * Matrix.diagonal μ.pmf * A
 
+omit [Fintype C] [DecidableEq C] in
 /-- Probability masses are nonnegative, so every such Gram is semidefinite. -/
 theorem weightedGram_posSemidef (μ : FinDist K) (z : C → K → ℝ) :
     (weightedGram μ z).PosSemidef := by
   let A : Matrix K C ℝ := fun k c ↦ z c k
   have h : (Matrix.diagonal μ.pmf).PosSemidef := Matrix.PosSemidef.diagonal μ.nonneg
-  simpa [weightedGram, A] using h.conjTranspose_mul_mul_same A
+  simpa only [weightedGram, A, conjTranspose_eq_transpose_of_trivial] using
+    h.conjTranspose_mul_mul_same A
 
+omit [DecidableEq C] in
 /-- A quadratic form in the weight change is exactly the squared prediction distance.
 This uses the existing probability distribution type and its native expectation. -/
 theorem weightedGram_distance (μ : FinDist K) (z : C → K → ℝ) (u v : FinDist C) :
