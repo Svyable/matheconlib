@@ -1,0 +1,51 @@
+name: Exemplar welfare
+on:
+  push:
+    branches: [verify/exemplar-welfare]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f24619ecc346c37b8d50ec0a5ed92a3a7547dae9
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "f24619ecc346c37b8d50ec0a5ed92a3a7547dae9"
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Compile and replay the pinned source
+        run: |
+          set -euo pipefail
+          lake build MathEconLib.Probability.FinDist.Expect Mathlib.Data.Finset.Max Mathlib.Data.Fintype.BigOperators Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Algebra.Order.Archimedean.Real.Basic
+          export LEAN_PATH="$PWD:$(lake env printenv LEAN_PATH)"
+          export PATH="$(lake env printenv PATH)"
+          lean --version
+          echo 'import MathEconLibExamples.Decision.Exemplar' > Audit.lean
+          for m in Exemplar; do
+            f=MathEconLibExamples/Decision/$m
+            lean -j2 -DautoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -o "$f.olean" "$f.lean"
+            leanchecker -v MathEconLibExamples.Decision.$m
+            sed -n 's/^theorem \([a-zA-Z_0-9]*\).*/#print axioms MathEconLib.Examples.Decision.Exemplar.\1/p' "$f.lean" >> Audit.lean
+          done
+          lean -DwarningAsError=true Audit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          s=open('audit.log').read()
+          names=[i.split()[-1] for i in open('Audit.lean') if i.startswith('#print')]
+          assert len(names)>0
+          for name in names:
+              m=re.search("'"+re.escape(name)+r"' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",s)
+              assert m and set((m.group(1) or '').replace(',',' ').split()) <= {'propext','Classical.choice','Quot.sound'},name
+          print("Named audits passed",len(names))
+          PY
+          true
