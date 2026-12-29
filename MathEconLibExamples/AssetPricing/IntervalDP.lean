@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-public import MathEconLibExamples.AssetPricing.IntervalRounding
+public import MathEconLibExamples.AssetPricing.GoldenInterval
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 
@@ -77,7 +77,6 @@ private theorem best_spec {k : ℕ} (seed : Plan S α k) (l : List (Plan S α k)
   | nil => simp [best]
   | cons a l ih =>
     rw [best]
-    dsimp only
     split
     · rename_i h
       refine ⟨Or.inr (List.mem_cons_self ..), h.le.trans ih.2.1, fun b hb => ?_⟩
@@ -120,7 +119,11 @@ private theorem join {k : ℕ} (all s : Finset S) (i : S)
       ((after x all i).filter fun j => a.report j = b) := by
     ext j
     simp only [mem_filter, t, prepend, after]
-    split <;> simp <;> grind
+    by_cases h : x j ≤ x i
+    · simp [h, h.not_gt]
+    have lt := lt_of_not_ge h
+    simp only [ite_eq_right h, Fin.succ_inj]
+    exact ⟨fun e => ⟨⟨hs e.1, lt⟩, e.2⟩, fun e => ⟨up _ e.1.1 lt, e.2⟩⟩
   change intervals x t.report ∧ (∀ b, (block (s.filter fun j => t.report j = b)).1 ≤ t.value) ∧
     ∃ b, block (s.filter fun j => t.report j = b) = (t.value, t.strike)
   refine ⟨?_, ?_, ?_⟩
@@ -133,7 +136,7 @@ private theorem join {k : ℕ} (all s : Finset S) (i : S)
     | zero => rw [first]; exact le_max_left _ _
     | succ b => rw [rest]; exact (ha.2.1 b).trans (le_max_right _ _)
   by_cases h : a.value ≤ (block (through x s i)).1
-  · exact ⟨0, by rw [first]; simp [t, prepend, h, max_eq_left h]⟩
+  · exact ⟨0, by rw [first]; simp [t, prepend, h]⟩
   obtain ⟨b, hb⟩ := ha.2.2
   exact ⟨b.succ, by rw [rest, hb]; simp [t, prepend, h, max_eq_right (le_of_not_ge h)]⟩
 
@@ -143,6 +146,7 @@ variable [DecidableEq S] (all : Finset S) (states : List S)
 def suffix (s : Finset S) : Prop :=
   s ⊆ all ∧ ∀ i ∈ s, ∀ j ∈ all, x i < x j → j ∈ s
 
+omit [DecidableEq S] in
 private theorem next_suffix (i : S) : suffix x all (after x all i) :=
   ⟨filter_subset _ _, fun _ hj _ hl h =>
     mem_filter.mpr ⟨hl, lt_trans (mem_filter.mp hj).2 h⟩⟩
@@ -181,6 +185,183 @@ theorem table_realizes (cover : ∀ i ∈ all, i ∈ states)
     rw [h]
     exact join x block all s i hs.1 (hs.2 i hi) _ (ih _ (next_suffix x all i))
 
+/-- No interval report using at most k+1 distinct labels on this suffix
+can uniformly beat the table's maximum block cost. -/
+theorem table_min [DecidableEq B] [Nonempty B] (cover : ∀ i ∈ all, i ∈ states)
+    (k : ℕ) (s : Finset S) (hs : suffix x all s) (r : S → B) (hr : intervals x r)
+    (count : (s.image r).card ≤ k + 1) {E : α} (empty_le : (block ∅).1 ≤ E)
+    (bound : ∀ b, (block (s.filter fun j => r j = b)).1 ≤ E) :
+    (table x block all states k s).value ≤ E := by
+  induction k generalizing s with
+  | zero =>
+    obtain ⟨b, hb⟩ : ∃ b, ∀ j ∈ s, r j = b := by
+      obtain e | ⟨i, hi⟩ := s.eq_empty_or_nonempty
+      · exact ⟨Classical.choice (inferInstance : Nonempty B), by simp [e]⟩
+      exact ⟨r i, fun j hj => card_le_one.mp count _ (mem_image_of_mem r hj)
+        _ (mem_image_of_mem r hi)⟩
+    have eq : (s.filter fun j => r j = b) = s := filter_true_of_mem hb
+    simpa only [eq] using bound b
+  | succ k ih =>
+    have st := step x block all states cover k s hs.1
+    obtain e | ne := s.eq_empty_or_nonempty
+    · exact st.2.1.trans (by simpa [e] using empty_le)
+    obtain ⟨l, hl, hmin⟩ := s.exists_min_image x ne
+    obtain ⟨i, hi, hmax⟩ := (s.filter fun j => r j = r l).exists_max_image x
+      ⟨l, mem_filter.mpr ⟨hl, rfl⟩⟩
+    obtain ⟨his, hil⟩ := mem_filter.mp hi
+    have first : through x s i = (s.filter fun j => r j = r l) := by
+      ext j
+      simp only [through, mem_filter]
+      exact ⟨fun h => ⟨h.1, (hr l j i (hmin _ h.1) h.2 hil.symm).symm⟩,
+        fun h => ⟨h.1, hmax _ (mem_filter.mpr h)⟩⟩
+    let t := after x all i
+    have sub : t ⊆ s := fun j hj => hs.2 i his j (mem_filter.mp hj).1 (mem_filter.mp hj).2
+    have miss : r l ∉ t.image r := by
+      intro h
+      obtain ⟨j, hj, eq⟩ := mem_image.mp h
+      exact (mem_filter.mp hj).2.not_ge (hmax _ (mem_filter.mpr ⟨sub hj, eq⟩))
+    have lt : (t.image r).card < (s.image r).card :=
+      card_lt_card ⟨image_subset_image sub, fun bad => miss (bad (mem_image_of_mem r hl))⟩
+    refine (st.2.2 i his).trans (max_le ?_ ?_)
+    · rw [first]
+      exact bound _
+    apply ih t (next_suffix x all i) (by omega)
+    intro b
+    by_cases e : b = r l
+    · have eq : (t.filter fun j => r j = b) = ∅ := by
+        apply eq_empty_iff_forall_notMem.mpr
+        intro j hj
+        exact miss (mem_image.mpr ⟨j, (mem_filter.mp hj).1, (mem_filter.mp hj).2.trans e⟩)
+      rw [eq]
+      -- The dropped cell is empty in the tail.
+      exact empty_le
+    have eq : (t.filter fun j => r j = b) = (s.filter fun j => r j = b) := by
+      ext j
+      simp only [mem_filter]
+      refine ⟨fun h => ⟨sub h.1, h.2⟩, fun h => ⟨mem_filter.mpr ⟨hs.1 h.1, ?_⟩, h.2⟩⟩
+      exact lt_of_not_ge fun hj => e (h.2.symm.trans
+        (hr l j i (hmin _ h.1) hj hil.symm).symm)
+    rw [eq]
+    exact bound _
 end TableProof
+
+/-- One-block cost and its maximizing strike. Zero mass uses the totalized
+quotient 0/0 and gives zero error. Also usable with rational data. -/
+def quote [Field α] [LinearOrder α] (x w : S → α) (s : Finset S) : α × α :=
+  let m := (∑ i ∈ s, w i * x i) / ∑ i ∈ s, w i
+  (∑ i ∈ s, w i * max 0 (x i - m), m)
+
+noncomputable section
+variable [Fintype S] (x : S → ℝ) (p : FinDist S)
+
+/-- The contribution of one report cell to the valuation gap. -/
+def gap (s : Finset S) (K : ℝ) :=
+  (∑ i ∈ s, p.pmf i * max 0 (x i - K)) - max 0 (∑ i ∈ s, p.pmf i * (x i - K))
+
+theorem gap_nonneg (s : Finset S) (K : ℝ) : 0 ≤ gap x p s K := by
+  apply sub_nonneg.mpr
+  exact max_le (sum_nonneg fun i _ => mul_nonneg (p.nonneg i) (le_max_left _ _))
+    (sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (le_max_right _ _) (p.nonneg i))
+
+/-- The one-cell worst case is attained at the weighted mean. -/
+theorem peak (s : Finset S) :
+    gap x p s (quote x p.pmf s).2 = (quote x p.pmf s).1 ∧
+    ∀ K, gap x p s K ≤ (quote x p.pmf s).1 := by
+  let m := (quote x p.pmf s).2
+  have center : (∑ i ∈ s, p.pmf i * (x i - m)) = 0 := by
+    simp only [m, quote, mul_sub, sum_sub_distrib, ← sum_mul]
+    by_cases h : (∑ i ∈ s, p.pmf i) = 0
+    · have hz := (sum_eq_zero_iff_of_nonneg (s := s) (fun i _ => p.nonneg i)).mp h
+      have hx : (∑ i ∈ s, p.pmf i * x i) = 0 :=
+        sum_eq_zero fun i hi => by rw [hz i hi, zero_mul]
+      rw [hx, h, zero_mul, sub_zero]
+    rw [mul_div_cancel₀ _ h, sub_self]
+  constructor
+  · unfold gap
+    rw [center, max_self, sub_zero]
+    rfl
+  intro K
+  unfold gap
+  rcases le_total m K with h | h
+  · apply le_trans (sub_le_self _ (le_max_left _ _))
+    exact sum_le_sum fun i _ => mul_le_mul_of_nonneg_left
+      (max_le_max le_rfl (sub_le_sub_left h _)) (p.nonneg i)
+  apply le_trans (sub_le_sub_left (le_max_right _ _) _)
+  change _ ≤ ∑ i ∈ s, p.pmf i * max 0 (x i - m)
+  rw [← sub_zero (∑ i ∈ s, p.pmf i * max 0 (x i - m)), ← center,
+    ← sum_sub_distrib, ← sum_sub_distrib]
+  refine sum_le_sum fun i _ => ?_
+  rw [← mul_sub, ← mul_sub]
+  apply mul_le_mul_of_nonneg_left _ (p.nonneg i)
+  simp only [max_def]
+  split_ifs <;> linarith
+
+private theorem crosses {s : Finset S} {K : ℝ} (h : gap x p s K ≠ 0) :
+    (∃ i ∈ s, x i < K) ∧ ∃ j ∈ s, K < x j := by
+  constructor
+  · by_contra! bad
+    have eq : (∑ i ∈ s, p.pmf i * max 0 (x i - K)) =
+        ∑ i ∈ s, p.pmf i * (x i - K) := sum_congr rfl fun i hi => by
+      rw [max_eq_right (sub_nonneg.mpr (bad i hi))]
+    apply h
+    unfold gap
+    rw [eq, max_eq_right (sum_nonneg fun i hi =>
+      mul_nonneg (p.nonneg i) (sub_nonneg.mpr (bad i hi))), sub_self]
+  by_contra! bad
+  apply h
+  unfold gap
+  have eq : (∑ i ∈ s, p.pmf i * max 0 (x i - K)) = 0 := sum_eq_zero fun i hi => by
+    rw [max_eq_left (sub_nonpos.mpr (bad i hi)), mul_zero]
+  rw [eq, max_eq_left (sum_nonpos fun i hi =>
+    mul_nonpos_of_nonneg_of_nonpos (p.nonneg i) (sub_nonpos.mpr (bad i hi))), sub_self]
+
+variable [Fintype B] [DecidableEq B] (r : S → B)
+
+private theorem decompose (K : ℝ) :
+    call x p K - compressed x r p K =
+      ∑ b, gap x p (univ.filter fun i => r i = b) K := by
+  unfold gap compressed
+  rw [sum_sub_distrib, sum_fiberwise]
+  simp [call, FinDist.expect, smul_eq_mul]
+
+private theorem single (b : B) (K : ℝ) :
+    gap x p (univ.filter fun i => r i = b) K ≤ call x p K - compressed x r p K := by
+  rw [decompose]
+  exact single_le_sum (f := fun c => gap x p (univ.filter fun i => r i = c) K)
+    (fun _ _ => gap_nonneg x p _ _) (mem_univ b)
+
+/-- For interval reports, controlling the individual peaks is necessary and
+sufficient for a uniform error bound. -/
+theorem error_iff [Nonempty B] (hr : IntervalReport x r) (E : ℝ) :
+    (∀ K, call x p K - compressed x r p K ≤ E) ↔
+      ∀ b, (quote x p.pmf (univ.filter fun i => r i = b)).1 ≤ E := by
+  constructor
+  · intro h b
+    rw [← (peak x p _).1]
+    exact (single x p r b _).trans (h _)
+  intro h K
+  rw [decompose]
+  let s := fun b => univ.filter fun i => r i = b
+  by_cases nz : ∃ b, gap x p (s b) K ≠ 0
+  · obtain ⟨b, hb⟩ := nz
+    obtain ⟨⟨i, hi, il⟩, j, hj, ju⟩ := crosses x p hb
+    have ri := (mem_filter.mp hi).2
+    have rj := (mem_filter.mp hj).2
+    rw [sum_eq_single_of_mem b (mem_univ b)]
+    · exact ((peak x p _).2 K).trans (h b)
+    intro c _ ne
+    by_contra hc
+    obtain ⟨⟨l, hl, ll⟩, m, hm, mu⟩ := crosses x p hc
+    have rl := (mem_filter.mp hl).2
+    have rm := (mem_filter.mp hm).2
+    apply ne
+    rcases le_total (x i) (x l) with e | e
+    · exact rl.symm.trans ((hr i l j e (ll.trans ju).le (ri.trans rj.symm)).symm.trans ri)
+    exact rl.symm.trans ((hr l i m e (il.trans mu).le (rl.trans rm.symm)).trans ri)
+  push Not at nz
+  rw [sum_eq_zero (fun b _ => nz b)]
+  obtain ⟨b⟩ := ‹Nonempty B›
+  exact (gap_nonneg x p (s b) K).trans (((peak x p _).2 K).trans (h b))
+end
 
 end MathEconLib.Examples.CompressedCall.IntervalDP
