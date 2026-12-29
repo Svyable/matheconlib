@@ -7,6 +7,8 @@ module
 
 public import MathEconLib.IndexNumber.TransportComposition
 
+/-! Synthetic exact index and expenditure-share controls. -/
+
 @[expose] public section
 
 set_option autoImplicit false
@@ -53,13 +55,21 @@ theorem sharp_native_coupling :
   · rw [FinDist.map, FinDist.finMixture_pure_left]
     apply FinDist.ext
     intro i
-    fin_cases i <;> norm_num [FinDist.pure_pmf, expenditureShares, expenditure,
-      dotProduct, Fin.sum_univ_two]
+    rw [FinDist.pure_pmf]
+    change (if (0 : Fin 2) = i then (1 : ℝ) else 0) =
+      (if i = 0 then (2 : ℝ) else 1) * (if i = 0 then 1 else 0) /
+        expenditure (fun k : Fin 2 => if k = 0 then 2 else 1)
+          (fun k => if k = 0 then 1 else 0)
+    fin_cases i <;> norm_num [expenditure, dotProduct, Fin.sum_univ_two]
   · rw [FinDist.map, FinDist.finMixture_pure_left]
     apply FinDist.ext
     intro i
-    fin_cases i <;> norm_num [FinDist.pure_pmf, expenditureShares, expenditure,
-      dotProduct, Fin.sum_univ_two]
+    rw [FinDist.pure_pmf]
+    change (if (1 : Fin 2) = i then (1 : ℝ) else 0) =
+      (if i = 0 then (2 : ℝ) else 1) * (if i = 0 then 0 else 1) /
+        expenditure (fun k : Fin 2 => if k = 0 then 2 else 1)
+          (fun k => if k = 0 then 0 else 1)
+    fin_cases i <;> norm_num [expenditure, dotProduct, Fin.sum_univ_two]
 
 /-- Equal quantities do not imply equal expenditure weights: the two
 shares are 2/3 and 1/3, and the index is 2 rather than 5/2. -/
