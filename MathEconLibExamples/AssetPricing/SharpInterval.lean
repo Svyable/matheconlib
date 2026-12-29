@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLibExamples.AssetPricing.IntervalRounding
+import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
@@ -115,5 +116,60 @@ theorem least_factor :
     obtain ⟨q, hq, bound⟩ := good price divide p ε hε
     obtain ⟨K, hk⟩ := bad q hq
     exact hk.not_ge (bound K)
+
+
+/-! ## Strictly ordered prices
+
+The sharp family above uses ties. The following separate lower bound survives
+when every price is different. Two strikes near the endpoints suffice.
+-/
+namespace Distinct
+
+/-- Strictly increasing terminal prices. -/
+def x (i : Fin 4) : ℝ := if i = 0 then 0 else if i = 1 then 1300 else if i = 2 then 1301 else 2101
+
+theorem ordered : StrictMono x := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;> norm_num [x] at *
+
+/-- Large endpoint masses and two relatively rare middle states. -/
+def law : FinDist (Fin 4) :=
+  ⟨fun i => (if i = 1 then 13 else if i = 2 then 8 else 1000000) / 2000021,
+    by intro i; dsimp only; split_ifs <;> norm_num,
+    by norm_num [Fin.sum_univ_four]⟩
+
+/-- Pair the first price with the third and the second with the fourth. -/
+def alternate (i : Fin 4) := decide (i = 1 ∨ i = 3)
+
+theorem upper (K : ℝ) :
+    call x law K - compressed x alternate law K ≤ 10413 / 2000021 := by
+  simp only [call, compressed, FinDist.expect, FinDist.pmf, law, smul_eq_mul]
+  norm_num [x, alternate, Fin.sum_univ_four, Fintype.univ_bool, sum_filter]
+  simp only [max_def]
+  grind
+
+set_option maxHeartbeats 2000000 in
+-- Simplify two exact rational strikes for each binary assignment.
+/-- A contiguous report must incur a large error at one of two test strikes. -/
+theorem lower (r : Fin 4 → Bool) (hr : IntervalReport x r) :
+    ∃ K, 16812 / 2000021 ≤ call x law K - compressed x r law K := by
+  have h : r 0 = r 2 → r 0 = r 1 := hr 0 1 2 (by norm_num [x]) (by norm_num [x])
+  suffices
+      16812 / 2000021 ≤ call x law (17/1000) - compressed x r law (17/1000) ∨
+      16812 / 2000021 ≤ call x law (2101 - 17/1000) - compressed x r law (2101 - 17/1000) by
+    exact this.elim (fun e => ⟨_, e⟩) (fun e => ⟨_, e⟩)
+  simp only [call, compressed, FinDist.expect, FinDist.pmf, law, smul_eq_mul]
+  norm_num [x, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, max_def]
+  cases a : r 0 <;> cases b : r 1 <;> cases c : r 2 <;> cases d : r 3 <;>
+    norm_num [max_def] <;> simp_all
+
+/-- More than 61 percent excess even with distinct prices. -/
+theorem penalty (r : Fin 4 → Bool) (hr : IntervalReport x r) :
+    ∃ K, ∀ L, 161/100 * (call x law L - compressed x alternate law L) <
+      call x law K - compressed x r law K := by
+  obtain ⟨K, hk⟩ := lower r hr
+  exact ⟨K, fun L => by linarith [upper L]⟩
+
+end Distinct
 
 end MathEconLib.Examples.CompressedCall.Sharp
