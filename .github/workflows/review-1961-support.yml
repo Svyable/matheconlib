@@ -1,0 +1,49 @@
+name: Review 1961 downstream support utility
+on:
+  push:
+    branches: [audit/conquerv0-1961-contract-support]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Exact author source gate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6d5042cc4af14229c6ffa079a5bd4274ee585a75
+          git diff --exit-code HEAD^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml
+          test "$(git rev-parse HEAD:MathEconLib/ContractTheory/RedundantSignal.lean)" = 7c2400f88f32e1374b20a34a462e8753d8c76403
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = 68350e3fac25eeda34eb2ebe9a02580f034c7457
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/StationaryEnergy.lean)" = 7fe91cd73c175049bbb7b4df259905c48218ddde
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native targeted dependency cone
+        run: lake build MathEconLibTest.AuditSupport1961
+      - name: Fatal warnings and named axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/Expect.lean
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/StationaryEnergy.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/AuditSupport1961.lean | tee /tmp/audit1961.txt
+          python3 - <<'PY'
+          import re
+          t=open('/tmp/audit1961.txt').read()
+          for n in ['expect_congr_of_support','poisson_variance_eq','audit1961_agentUtility_jointSignal_support']:
+              m=re.search(r"'[^'\n]*\."+n+r"' depends on axioms: \[(.*?)\]",t,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert re.search(r"'[^'\n]*\."+n+r"' does not depend on any axioms",t), n
+          print('Three named axiom audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.AuditSupport1961
