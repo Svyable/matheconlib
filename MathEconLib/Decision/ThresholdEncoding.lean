@@ -50,6 +50,7 @@ def scores : Finset ℝ := univ.image f
 
 theorem scores_nonempty : (scores f).Nonempty := univ_nonempty.image f
 
+omit [Nonempty S] in
 theorem score_mem (s : S) : f s ∈ scores f :=
   mem_image.mpr ⟨s, mem_univ _, rfl⟩
 
@@ -92,13 +93,15 @@ theorem snap_mem (t : ℝ) : snap f t ∈ representatives f := by
 /-- The weak comparison agrees at every observed state, including ties. -/
 theorem snap_le_score_iff (t : ℝ) (s : S) : snap f t ≤ f s ↔ t ≤ f s := by
   by_cases h : (candidates f t).Nonempty
-  · rw [snap, dif_pos h]
+  · rw [snap, dite_eq_left h]
     constructor
     · intro hs
-      exact (mem_filter.mp (min'_mem _ _)).2.trans hs
+      have hm : (candidates f t).min' h ∈ candidates f t := min'_mem _ _
+      have ht : t ≤ (candidates f t).min' h := (mem_filter.mp hm).2
+      exact ht.trans hs
     · intro hs
       exact min'_le _ _ (mem_filter.mpr ⟨score_mem f s, hs⟩)
-  · rw [snap, dif_neg h]
+  · rw [snap, dite_eq_right h]
     constructor
     · intro hs
       exact ((not_le_of_gt (lt_upperCut f (score_mem f s))) hs).elim
@@ -113,9 +116,9 @@ theorem snap_mono : Monotone (snap f) := by
     have hma : (candidates f b).min' hb ∈ candidates f a :=
       mem_filter.mpr ⟨hm.1, hab.trans hm.2⟩
     have ha : (candidates f a).Nonempty := ⟨_, hma⟩
-    rw [snap, dif_pos ha, snap, dif_pos hb]
+    rw [snap, dite_eq_left ha, snap, dite_eq_left hb]
     exact min'_le _ _ hma
-  · have he : snap f b = upperCut f := dif_neg hb
+  · have he : snap f b = upperCut f := dite_eq_right hb
     rw [he]
     exact rep_le_upperCut f (snap_mem f a)
 
@@ -124,7 +127,7 @@ def binaryEncoder (t : ℝ) (s : S) : Bool := decide (t ≤ f s)
 
 theorem binary_snap (t : ℝ) : binaryEncoder f (snap f t) = binaryEncoder f t := by
   funext s
-  exact decide_congr (snap_le_score_iff f t s)
+  simp only [binaryEncoder, snap_le_score_iff]
 
 private theorem binary_ne_of_lt {a b : ℝ} (ha : a ∈ representatives f)
     (hb : b ∈ representatives f) (hlt : a < b) :

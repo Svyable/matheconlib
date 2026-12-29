@@ -30,7 +30,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.elan/bin:$PATH"
           lean --version
-          lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Data.Finset.Prod Mathlib.Data.Fintype.Pi Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Order.Bounds.Basic Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+          lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Data.Finset.Prod Mathlib.Data.Fintype.Pi Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Order.Bounds.Basic Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
       - name: Native build and warning-fatal source checks
         run: |
           set -euo pipefail
