@@ -1,0 +1,76 @@
+name: SOV-02 finite threshold encoding audit
+on:
+  push:
+    branches: [research/sov02-threshold-encoding-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: sov02-threshold-encoding
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source pins
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          grep -F '10.1016/0041-5553(76)90051-3' MathEconLib/Decision/ThresholdEncoding.lean
+          grep -F 'e8bdc82fd2ec25133b73dd3130d95dd4f86f04e9' MathEconLibExamples/Decision/ThresholdPolicy.lean
+          grep -F 'f3bb278710324d8ac2645489a7f1b1b09394f14b' MathEconLibExamples/Decision/ThresholdPolicy.lean
+          ! grep -nE '\b(sorry|admit|axiom|unsafe)\b' MathEconLib/Decision/ThresholdEncoding.lean MathEconLibExamples/Decision/ThresholdPolicy.lean
+      - name: Pinned Lean and Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Data.Finset.Prod Mathlib.Data.Fintype.Pi Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Order.Bounds.Basic Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+      - name: Native build and warning-fatal source checks
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Decision.ThresholdEncoding +MathEconLibExamples.Decision.ThresholdPolicy
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Decision/ThresholdEncoding.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/Decision/ThresholdPolicy.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/ThresholdAudit.lean <<'LEAN'
+          import MathEconLibExamples.Decision.ThresholdPolicy
+          #print axioms MathEconLib.Decision.ThresholdEncoding.snap_mem
+          #print axioms MathEconLib.Decision.ThresholdEncoding.snap_le_score_iff
+          #print axioms MathEconLib.Decision.ThresholdEncoding.snap_mono
+          #print axioms MathEconLib.Decision.ThresholdEncoding.binary_snap
+          #print axioms MathEconLib.Decision.ThresholdEncoding.binary_injOn
+          #print axioms MathEconLib.Decision.ThresholdEncoding.binaryEncoders_exact
+          #print axioms MathEconLib.Decision.ThresholdEncoding.binaryEncoders_card
+          #print axioms MathEconLib.Decision.ThresholdEncoding.exists_binary_iff
+          #print axioms MathEconLib.Decision.ThresholdEncoding.ternary_snap
+          #print axioms MathEconLib.Decision.ThresholdEncoding.mem_orderedPairs
+          #print axioms MathEconLib.Decision.ThresholdEncoding.orderedPairs_card
+          #print axioms MathEconLib.Decision.ThresholdEncoding.ternaryEncoders_card_le
+          #print axioms MathEconLib.Decision.ThresholdEncoding.exists_ternary_iff
+          #print axioms MathEconLib.Examples.Decision.ThresholdPolicy.optimal_threshold_policy
+          #print axioms MathEconLib.Examples.Decision.ThresholdPolicy.raw_fee_infimum_unattained
+          #print axioms MathEconLib.Examples.Decision.ThresholdPolicy.raw_fee_snap_changes
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ThresholdAudit.lean | tee /tmp/threshold-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/threshold-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==16,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 16/16 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Decision.ThresholdPolicy
