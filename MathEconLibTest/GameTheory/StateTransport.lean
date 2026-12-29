@@ -53,19 +53,19 @@ theorem payoff_formula (z : Bool) (σ : FiniteMixedStrategy (fun _ : Unit ↦ Bo
   rw [Fintype.sum_bool] at hs
   cases z
   · simp [games, FinDist.expect_const]
-  · simp only [games, Bool.false_eq_true, Bool.true_eq_true, if_true, if_false,
-      FinDist.expect_eq_sum, smul_eq_mul, Fintype.sum_bool]
+  · simp [games, FinDist.expect_eq_sum, smul_eq_mul, Fintype.sum_bool]
     linarith
 
 theorem margins : shipment.map Prod.fst = nominal ∧ shipment.map Prod.snd = actual := by
   constructor <;> apply FinDist.ext <;> intro z <;> cases z <;>
-    norm_num [shipment, nominal, actual, FinDist.map_apply, Finset.sum_filter, Fintype.sum_prod_type, Fintype.sum_bool]
+    norm_num [shipment, nominal, actual, FinDist.map_apply, Finset.sum_filter,
+      Fintype.sum_prod_type, Fintype.sum_bool]
 
 theorem exact_gain (τ : FinDist Bool) (z : Bool) :
     stateDeviationGain games incumbent () τ z = if z then 2 * τ.pmf true - 1 else 0 := by
   unfold stateDeviationGain
   rw [payoff_formula, payoff_formula]
-  cases z <;> simp [incumbent, FinDist.uniform_pmf, Fintype.card_bool] <;> ring
+  cases z <;> simp [incumbent, Fintype.card_bool]
 
 theorem nominal_nash : (stateAverage games nominal).IsFiniteMixedNash incumbent := by
   rw [isFiniteMixedNash_iff]
@@ -83,7 +83,7 @@ theorem gain_modulus (i : Unit) (τ : FinDist Bool) (z z' : Bool) :
   have hs := τ.sum_one
   rw [Fintype.sum_bool] at hs
   have h0 := τ.nonneg false
-  cases z <;> cases z' <;> norm_num [distance] <;> linarith
+  cases z <;> cases z' <;> norm_num [distance]
 
 /-- Every mixed deviation costs at most one, although absolute payoff changes exceed 100. -/
 theorem actual_regret_bound (τ : FinDist Bool) :
@@ -95,7 +95,7 @@ theorem actual_regret_bound (τ : FinDist Bool) :
 
 /-- The incumbent is genuinely mixed and switching to pure true attains the transport tariff. -/
 theorem sharp_regret :
-    incumbent ().pmf true = 1 / 2 ∧
+    (incumbent ()).pmf true = 1 / 2 ∧
     (stateAverage games actual).finiteExpectedPayoff () (Function.update incumbent () (FinDist.pure true)) -
       (stateAverage games actual).finiteExpectedPayoff () incumbent = shipment.expect distance := by
   constructor
