@@ -2,7 +2,7 @@
 set -euo pipefail
 revision=$(git rev-parse HEAD)
 echo "$revision"
-test "${GITHUB_SHA:-$revision}" = "$revision"
+test "${CHECK_SHA:-$revision}" = "$revision"
 git diff --exit-code HEAD -- MathEconLibExamples/Decision/Recovery MathEconLib lean-toolchain lake-manifest.json
 lake build MathEconLib.Probability.FinDist.Expect
 export PATH="$(lake env printenv PATH)"

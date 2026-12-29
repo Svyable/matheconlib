@@ -1,5 +1,8 @@
 name: Threshold conflict audit
 on:
+  pull_request:
+    branches: [research/archaeology-profiles]
+    paths: ['MathEconLibExamples/Decision/Recovery/Conflict.lean','scripts/check-conflict.sh','.github/workflows/check-conflict.yml']
   push:
     branches: [research/threshold-conflict-price]
 permissions:
@@ -11,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -23,3 +26,5 @@ jobs:
           use-mathlib-cache: true
           mk_all-check: false
       - run: bash scripts/check-conflict.sh
+        env:
+          CHECK_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
