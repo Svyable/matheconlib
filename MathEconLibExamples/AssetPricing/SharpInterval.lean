@@ -26,7 +26,7 @@ def price (i : Fin 4) : ℝ := if i = 0 then 0 else if i = 3 then 2 else 1
 /-- Split the middle atom across the two labels. -/
 def divide (i : Fin 4) := decide (2 ≤ i)
 
-variable {δ : ℝ} (h : δ ∈ Set.Ioo (0 : ℝ) 1)
+variable {δ : ℝ}
 
 /-- Each middle state has mass δ/4. -/
 def prior (h : δ ∈ Set.Ioo (0 : ℝ) 1) : FinDist (Fin 4) :=
@@ -35,10 +35,9 @@ def prior (h : δ ∈ Set.Ioo (0 : ℝ) 1) : FinDist (Fin 4) :=
       intro i
       dsimp only
       split <;> linarith [h.1, h.2],
-    by norm_num [Fin.sum_univ_four]; ring⟩
+    by norm_num [Fin.sum_univ_four]⟩
 
-include h in
-theorem split_bound (K : ℝ) :
+theorem split_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (K : ℝ) :
     call price (prior h) K - compressed price divide (prior h) K ≤ δ/4 := by
   simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
   norm_num [price, divide, Fin.sum_univ_four, Fintype.univ_bool, sum_filter]
@@ -49,8 +48,7 @@ theorem split_bound (K : ℝ) :
   simp only [max_def]
   grind
 
-include h in
-theorem lump_bound (r : Fin 4 → Bool) (hr : IntervalReport price r) :
+theorem lump_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (r : Fin 4 → Bool) (hr : IntervalReport price r) :
     ∃ K, 2 * (1 - δ) * (δ/4) ≤ call price (prior h) K - compressed price r (prior h) K := by
   have tie : r 1 = r 2 := hr 1 2 1 (by norm_num [price]) (by norm_num [price]) rfl
   have h0 := h.1
@@ -64,7 +62,7 @@ theorem lump_bound (r : Fin 4 → Bool) (hr : IntervalReport price r) :
     cases a : r 1 <;> cases b : r 3 <;> simp only [max_def] <;> grind
   have right : r 3 = r 1 := by
     have ne : r 0 ≠ r 3 := fun e => left (hr 0 1 3 (by norm_num [price]) (by norm_num [price]) e)
-    grind
+    cases a : r 0 <;> cases b : r 1 <;> cases c : r 3 <;> simp_all
   refine ⟨2 - δ, ?_⟩
   simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
   norm_num [price, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, right, ← tie]
