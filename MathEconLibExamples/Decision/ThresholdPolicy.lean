@@ -32,7 +32,7 @@ A one-state example shows why fees on the raw cutoff must not be silently snappe
 open Finset MathEconLib.Probability MathEconLib.Decision.ThresholdEncoding
 namespace MathEconLib.Examples.Decision.ThresholdPolicy
 
-variable {S A : Type*} [Fintype S] [Nonempty S] [Fintype A] [Nonempty A]
+variable {S A : Type*} [Fintype S] [Nonempty S] [Finite A] [Nonempty A]
 
 /-- Expected payoff of the chosen action after a binary message, minus the encoder's fee. -/
 def payoff (d : FinDist S) (u : S → A → ℝ) (fee : (S → Bool) → ℝ)
@@ -48,6 +48,7 @@ theorem optimal_threshold_policy (f : S → ℝ) (d : FinDist S) (u : S → A �
       ∀ t : ℝ, ∀ q : Bool → A,
         payoff d u fee (binaryEncoder f t) q ≤ payoff d u fee (binaryEncoder f r) p := by
   classical
+  letI : Fintype A := Fintype.ofFinite A
   let options : Finset (ℝ × (Bool → A)) := (representatives f) ×ˢ univ
   have hn : options.Nonempty := (representatives_nonempty f).product univ_nonempty
   obtain ⟨⟨r, p⟩, hr, hmax⟩ :=
@@ -79,9 +80,25 @@ theorem raw_fee_snap_changes :
     snap (fun _ : Unit ↦ (0 : ℝ)) (1 / 2) = 1 ∧
       binaryEncoder (fun _ : Unit ↦ (0 : ℝ)) 1 =
         binaryEncoder (fun _ : Unit ↦ (0 : ℝ)) (1 / 2) ∧ (1 : ℝ) ≠ 1 / 2 := by
-  have hs : snap (fun _ : Unit ↦ (0 : ℝ)) (1 / 2) = 1 := by
-    norm_num [snap, candidates, scores, upperCut]
+  let f : Unit → ℝ := fun _ ↦ 0
+  have hnone : ¬ (candidates f (1 / 2)).Nonempty := by
+    rintro ⟨x, hx⟩
+    have hx' : x ∈ scores f := (mem_filter.mp hx).1
+    have ht : (1 / 2 : ℝ) ≤ x := (mem_filter.mp hx).2
+    obtain ⟨s, _, he⟩ := mem_image.mp hx'
+    rw [← he] at ht
+    norm_num [f] at ht
+  have hmax : (scores f).max' (scores_nonempty f) = 0 := by
+    apply le_antisymm
+    · apply max'_le
+      intro x hx
+      obtain ⟨s, _, rfl⟩ := mem_image.mp hx
+      exact le_rfl
+    · exact le_max' _ _ (score_mem f ())
+  have hs : snap f (1 / 2) = 1 := by
+    rw [snap, dite_eq_right hnone, upperCut, hmax, zero_add]
+  change snap f (1 / 2) = 1 ∧ binaryEncoder f 1 = binaryEncoder f (1 / 2) ∧ _
   refine ⟨hs, ?_, by norm_num⟩
-  exact hs ▸ binary_snap _ _
+  exact (congrArg (binaryEncoder f) hs.symm).trans (binary_snap f _)
 
 end MathEconLib.Examples.Decision.ThresholdPolicy
