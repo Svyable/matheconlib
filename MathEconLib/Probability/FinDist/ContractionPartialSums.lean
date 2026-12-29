@@ -46,6 +46,18 @@ public section
   | 0 => 0
   | n + 1 => (n + 1) + l * fejerSum l n
 
+theorem fejerSum_eq_sum (l : ℝ) (n : ℕ) :
+    fejerSum l n = ∑ k ∈ Finset.range n, ((n : ℝ) - k) * l ^ k := by
+  induction n with
+  | zero => simp [fejerSum]
+  | succ n ih =>
+    rw [fejerSum, ih, Finset.sum_range_succ', Finset.mul_sum, add_comm]
+    congr 1
+    · refine Finset.sum_congr rfl fun k _ ↦ ?_
+      push_cast
+      ring
+    · simp
+
 theorem fejerSum_nonneg {l : ℝ} (hl : 0 ≤ l) (n : ℕ) : 0 ≤ fejerSum l n := by
   induction n with
   | zero => exact le_rfl
