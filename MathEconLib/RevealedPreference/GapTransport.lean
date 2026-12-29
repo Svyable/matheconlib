@@ -74,7 +74,7 @@ theorem abs_gap_sub_le_transport
         dot (D.price s) (y z.2 s - y z.2 t))
       (fun z => neg_abs_le _)
     have hn (f : α × β → ℝ) : c.expect (fun z => -f z) = -c.expect f := by
-      simpa only [Pi.smul_apply, smul_eq_mul, neg_one_mul] using c.expect_smul (-1) f
+      simp only [FinDist.expect, smul_eq_mul, mul_neg, Finset.sum_neg_distrib]
     rw [hn] at h
     exact h
   · exact c.expect_mono _ _ fun z => le_abs_self _
@@ -92,8 +92,10 @@ theorem abs_gap_sub_le_of_coupling [DecidableEq α] [DecidableEq β]
   apply abs_gap_sub_le_transport c D E x y hp
   · intro u
     rw [hx u, ← hμ, FinDist.expect_map]
+    rfl
   · intro u
     rw [hy u, ← hν, FinDist.expect_map]
+    rfl
 
 /-- A revealed path using edges whose margins pay their perturbation charges remains
 a revealed path; if the closing reverse edge pays strictly, the perturbed dataset
