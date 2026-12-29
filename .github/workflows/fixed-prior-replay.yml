@@ -1,0 +1,46 @@
+name: Call table audit
+on:
+  pull_request:
+    branches: [research/compressed-call-alphabet]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Build and replay the exact contribution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/WeightedSum,Probability/FinDist/{Basic,Expect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding,IntervalDP}.lean | sort -u)
+          lake exe cache get Mathlib.NumberTheory.Real.GoldenRatio "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.IntervalDP
+          for f in IntervalDP; do
+            lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/$f.lean
+            lake env leanchecker -v MathEconLibExamples.AssetPricing.$f
+          done
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.IntervalDP
+          open MathEconLib.Examples.CompressedCall
+          #print axioms IntervalDP.table
+          #print axioms IntervalDP.table_realizes
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==2
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.IntervalDP
+          echo 'Fresh replay passed'
