@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 90b9edd87957a2c8ca400af456751fd80aa78104
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          test "$(git rev-parse HEAD)" = 90b9edd87957a2c8ca400af456751fd80aa78104
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
@@ -63,6 +63,23 @@ jobs:
             IO.println (u.value, u.strike, (List.finRange 2).map u.report)
             unless u.value == 10 && u.strike == 100 do
               throw (IO.userError "one cell regression")
+            for n in [16, 32, 64, 128, 1024] do
+              let x : Fin n → ℚ := fun i => ((i.val * 37) % n : ℕ)
+              let w : Fin n → ℚ := fun _ => 1 / (n : ℚ)
+              let l := List.finRange n
+              let start ← IO.monoMsNow
+              let a := fast x w l 2
+              IO.println ("fast", n, a.value, a.strike)
+              let mid ← IO.monoMsNow
+              if n ≤ 128 then
+                let b := run x w l 2
+                IO.println ("table", n, b.value, b.strike)
+                unless a.value == b.value do throw (IO.userError "Bellman mismatch")
+              let stop ← IO.monoMsNow
+              unless fits x w l 2 a.value && !(fits x w l 2 (a.value - 1/100000000)) do
+                throw (IO.userError "wrong feasibility boundary")
+              let finish ← IO.monoMsNow
+              IO.println ("ms: n, fast, table (0 if skipped), two decisions", n, mid-start, stop-mid, finish-stop)
           EOF
           lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
           python3 - "$RUNNER_TEMP/audit" <<'PY'

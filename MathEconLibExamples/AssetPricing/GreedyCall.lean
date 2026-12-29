@@ -17,6 +17,13 @@ first block leaves a harder suffix. To test whether a candidate cost c is
 at most the unknown optimum, ask whether a complete report can have loss
 strictly below c, then negate the answer. This needs neither a mesh of
 strikes nor a list of all block costs.
+
+For n entries and k+1 labels let d = floor(log₂ n)+1. A greedy call makes
+at most k*d predicate tests and k+1 further block quotes to assemble its
+plan. Each outer test in accelerate makes one quote and one inner greedy
+call. Thus the number of quotes is bounded by k*d*(k*d+k+2)+k+1. These are
+oracle counts, not running times: quotes still scan blocks, list splitting
+takes linear time, and rational arithmetic has variable cost.
 -/
 @[expose] public section
 namespace MathEconLib.Examples.CompressedCall.IntervalDP
@@ -363,6 +370,7 @@ theorem fast_exact (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i)
   rw [lift, hb] at e
   exact e.symm.le.trans (single y p a.report b a.strike)
 
+omit [DecidableEq S] in
 /-- Transfer the sharp golden-ratio guarantee directly to the accelerated
 rational plan, against any report that respects tied prices. -/
 theorem fast_approx [Fintype B] [DecidableEq B] (p : FinDist S)
@@ -372,6 +380,7 @@ theorem fast_approx [Fintype B] [DecidableEq B] (p : FinDist S)
     (h : ∀ K, call (fun i => (x i : ℝ)) p K -
       compressed (fun i => (x i : ℝ)) r p K ≤ E) :
     ((fast x w states k).value : ℝ) ≤ Real.goldenRatio * E := by
+  classical
   rw [(fast_exact x w p hw states cover k).1]
   exact approx _ p r (prices x states) (fun i => by simpa [prices] using cover i) k size
     (fun i j e => tie i j (Rat.cast_inj.mp e)) h
