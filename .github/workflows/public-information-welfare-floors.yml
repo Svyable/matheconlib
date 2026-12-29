@@ -1,0 +1,66 @@
+name: Public information welfare floors
+on:
+  push:
+    branches:
+      - research/public-information-welfare-floors
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Check source, exact ranking reversal and independent replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object MathEconLib/Welfare/PublicInformation.lean)" = "5e3d4f28c8c20dc6d80082ed8780047187614f45"
+          test "$(git hash-object MathEconLib/Welfare/FloorSum.lean)" = "bd6aaaa2df07cf886d3f939b020eacf79d2f239b"
+          native=MathEconLib/Welfare/PublicInformation.lean
+          lib=MathEconLib/Welfare/PublicInformationFloors.lean
+          client=MathEconLibTest/Welfare/PublicInformationFloors.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Welfare.PublicInformationFloors
+          for file in "$native" "$lib" "$client"; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$file"
+          done
+          cat > "$RUNNER_TEMP/PublicInformationFloorsAudit.lean" <<'LEAN'
+          import MathEconLibTest.Welfare.PublicInformationFloors
+          #print axioms MathEconLib.Welfare.PublicInformation.exPostFloor_le_exAnteFloor
+          #print axioms MathEconLib.Welfare.PublicInformation.exPostFloor_eq_exAnteFloor_iff
+          #print axioms MathEconLib.Welfare.PublicInformation.bothFloors_garbling
+          #print axioms MathEconLib.Welfare.PublicInformation.bothFloors_guarantee_refines
+          #print axioms MathEconLibTest.Welfare.PublicInformationFloors.risky_exact
+          #print axioms MathEconLibTest.Welfare.PublicInformationFloors.balanced_exact
+          #print axioms MathEconLibTest.Welfare.PublicInformationFloors.ranking_reversal
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/PublicInformationFloorsAudit.lean" | tee "$RUNNER_TEMP/floors-audit.log"
+          AUDIT="$RUNNER_TEMP/floors-audit.log" python3 - <<'PY'
+          import os,re
+          text=open(os.environ['AUDIT']).read()
+          names=["exPostFloor_le_exAnteFloor","exPostFloor_eq_exAnteFloor_iff","bothFloors_garbling","bothFloors_guarantee_refines","risky_exact","balanced_exact","ranking_reversal"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m:
+                  if re.search(r"'[^']*\."+re.escape(n)+r"' does not depend on any axioms",text):
+                      continue
+                  raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all seven named endpoints standard axioms only')
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.PublicInformationFloors
+          lake env leanchecker -v MathEconLibTest.Welfare.PublicInformationFloors
+          echo "PASS: independent replay of source and control"
