@@ -1,0 +1,48 @@
+name: Common report conflict coloring native receipt
+on:
+  push:
+    branches: [research/common-report-coloring]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frozen native APIs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          test "$(git rev-parse HEAD:MathEconLib/Decision/Information.lean)" = 43359916d37b895b95886665325bff7242e486af
+          test "$(git rev-parse HEAD:MathEconLib/Decision/BinaryLoss.lean)" = ce3e83a054f1b25ab4cc3ce8e094bcd82082822b
+          test "$(git rev-parse HEAD:MathEconLib/Decision/CommonAction.lean)" = dc30b42bc4c760c7e73e88c31819dc96dca517d0
+          test "$(git rev-parse HEAD:MathEconLib/Decision/MenuLoss.lean)" = 8a6af0a0eaac01f4504a087fba706794d0557f28
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native common-report client
+        run: lake build MathEconLibExamples.Decision.CommonReport
+      - name: Warning-fatal exact source and named standard-only audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Decision/CommonReport.lean | tee /tmp/common-report-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/common-report-audit.txt').read()
+          names = ["MathEconLib.Decision.CommonReport.positive_nonneg","MathEconLib.Decision.CommonReport.loss_nonneg","MathEconLib.Decision.CommonReport.positive_pos_iff","MathEconLib.Decision.CommonReport.loss_pos_iff","MathEconLib.Decision.CommonReport.loss_zero_iff_coloring","MathEconLib.Decision.CommonReport.commonLoss_eq_loss","MathEconLib.Decision.CommonReport.commonLoss_zero_iff_coloring","MathEconLib.Decision.CommonReport.commonLoss_zero_iff_actions","MathEconLib.Decision.CommonReport.commonLoss_le_menuLoss","MathEconLib.Examples.CommonReport.triangle_loss","MathEconLib.Examples.CommonReport.triangle_one_symbol","MathEconLib.Examples.CommonReport.triangle_two_symbol_lower","MathEconLib.Examples.CommonReport.triangle_two_symbol_attained","MathEconLib.Examples.CommonReport.triangle_three_symbol_attained","MathEconLib.Examples.CommonReport.path_two_symbol_attained","MathEconLib.Examples.CommonReport.realized_margin","MathEconLib.Examples.CommonReport.realized_triangle_loss"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'},n
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibExamples.Decision.CommonReport
