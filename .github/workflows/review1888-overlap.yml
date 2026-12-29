@@ -1,0 +1,104 @@
+name: Focused reciprocal review 1888
+on:
+  push:
+    branches: ['review/1888-quantitative-overlap']
+permissions:
+  contents: read
+concurrency:
+  group: review1888-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Verify exact donor and dependency pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/BestResponse.lean')" = "4fb62017a9cd93016f9d6128ca9e3b77b049e6ed"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Simplex.lean')" = "b75f090267d47a20cc15c05a3ffc42dfa660c774"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Choice.lean')" = "69572ee9c2d3c81d453a65af5bb02014cafaa547"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Basic.lean')" = "d262f22386c03ad3b284692ce7cf27a5d5c7eb7a"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = "5f21f5e62f7d11f26317d0418c490ac48a95fb88"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalOn.lean')" = "704064cd389b0247b556a60b681610798ae7fcbe"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Value.lean')" = "fcb00e41a752951fb67c16feec43130b9b64b291"
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Problem.lean')" = "fef48be8be5b21157bfcd7817a120a1cff07ffa4"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Basic.lean')" = "da35a001fdf29c4918ba8959953d00eab32a8f60"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Maximizers.lean')" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Finite.lean')" = "5e7eddd5ce2ac824dbadc1ba9578e40614a25632"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Refinement.lean')" = "821cbec44cff863f85998c6963177a45ad95a319"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Basic.lean')" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Complete.lean')" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/Refinement.lean')" = "5889f987124897345bf5cd5894fc238cc9858830"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Basic.lean')" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/GameTheory/TwoSenderPersuasion.lean')" = "8911c663abe1f800781df950aa7bdd5f2f18ef05"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/GameTheory/TwoSenderPersuasionOverlap.lean')" = "2e8795df15a896248104aa16bc38826a143e708e"
+          test "$(git hash-object --no-filters 'docs/research/Review1888Audit.lean')" = "805409a0657b279548748ec637005c3136768b3c"
+          lake exe cache get \
+            Mathlib.Algebra.BigOperators.Expect \
+            Mathlib.Algebra.BigOperators.Field \
+            Mathlib.Algebra.BigOperators.Ring.Finset \
+            Mathlib.Algebra.Order.BigOperators.Group.Finset \
+            Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset \
+            Mathlib.Algebra.Order.Monovary \
+            Mathlib.Analysis.Convex.StdSimplex \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Finset.Card \
+            Mathlib.Data.Fintype.EquivFin \
+            Mathlib.Data.Set.Card \
+            Mathlib.Order.Antisymmetrization \
+            Mathlib.Order.Defs.LinearOrder \
+            Mathlib.Order.Filter.Extr \
+            Mathlib.Order.Max \
+            Mathlib.Order.Monotone.Basic \
+            Mathlib.Order.Preorder.Finite \
+            Mathlib.Order.Prod.Lex.Basic \
+            Mathlib.Order.WellFounded \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum \
+            Mathlib.Tactic.Ring
+          lake build MathEconLibExamples.GameTheory.TwoSenderPersuasionOverlap
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/GameTheory/TwoSenderPersuasion.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/GameTheory/TwoSenderPersuasionOverlap.lean'
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/Review1888Audit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/Review1888Audit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target module replays
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLibExamples.GameTheory.TwoSenderPersuasion
+          lake env leanchecker --verbose MathEconLibExamples.GameTheory.TwoSenderPersuasionOverlap
