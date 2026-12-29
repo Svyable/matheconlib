@@ -92,8 +92,9 @@ theorem upper (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (K : ℝ) :
     nlinarith
   refine (pay id).trans ?_
   simp only [Fin.sum_univ_four, prior, FinDist.pmf]
-  simp [price, alternate, off, on',
-    max_eq_left (show -K ≤ 0 by linarith), max_eq_left (show K - φ ≤ 0 by linarith)]
+  suffices φ * s * max 0 (K - 1) + s * max 0 (1 + s - K) ≤ s * (1 + s) by
+    simpa [price, alternate, off, on', max_eq_left (show -K ≤ 0 by linarith),
+      max_eq_left (show K - φ ≤ 0 by linarith)] using this
   have z : φ ^ 2 * s = (φ + 1) * s := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
   have m := mul_nonneg (mul_pos Real.goldenRatio_pos a).le (sub_pos.mpr t).le
   simp only [max_def]
