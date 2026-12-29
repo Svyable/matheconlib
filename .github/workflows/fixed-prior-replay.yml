@@ -35,6 +35,8 @@ jobs:
           #print axioms interval_rounding
           #print axioms interval_two
           #print axioms Golden.rounding
+          #print axioms Golden.mass
+          #print axioms Golden.positive_floor
           #print axioms Golden.price
           #print axioms Golden.prior
           #print axioms Golden.ordered
@@ -49,7 +51,7 @@ jobs:
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==13
+          assert len(groups)+log.count("does not depend on any axioms")==15
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY

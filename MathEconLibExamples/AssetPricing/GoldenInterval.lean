@@ -39,9 +39,11 @@ private theorem bounds : 3 / 2 < φ ∧ φ < 2 := by
 
 theorem ordered (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) : StrictMono (price s) := by
   intro i j hij
+  have hg := bounds.1
   fin_cases i <;> fin_cases j <;> norm_num [price] at * <;> linarith [h.1, h.2, bounds.1]
 
-private def mass (s : ℝ) := (1 - (φ + 1) * s) / 2
+/-- Probability assigned to each endpoint. -/
+def mass (s : ℝ) := (1 - (φ + 1) * s) / 2
 
 private theorem heavy (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) : 1 / 4 ≤ mass s := by
   unfold mass
@@ -78,21 +80,20 @@ theorem upper (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (K : ℝ) :
     (loss_isLeast (price s) alternate (prior h) K).2 ⟨d, rfl⟩
   rcases le_or_gt K 0 with k | k
   · refine (pay (fun _ => true)).trans ?_
-    norm_num [Fin.sum_univ_four, prior, price, on', max_eq_left (show K ≤ 0 from k),
+    simp [Fin.sum_univ_four, prior, price, on', max_eq_left (show K ≤ 0 from k),
       max_eq_left (show K - 1 ≤ 0 by linarith), max_eq_left (show K - (1 + s) ≤ 0 by linarith),
       max_eq_left (show K - φ ≤ 0 by linarith)]
-    <;> nlinarith
+    nlinarith
   rcases le_or_gt φ K with t | t
   · refine (pay (fun _ => false)).trans ?_
-    norm_num [Fin.sum_univ_four, prior, price, off,
+    simp [Fin.sum_univ_four, prior, price, off,
       max_eq_left (show -K ≤ 0 by linarith), max_eq_left (show 1 - K ≤ 0 by linarith),
       max_eq_left (show 1 + s - K ≤ 0 by linarith), max_eq_left (show φ - K ≤ 0 by linarith)]
-    <;> nlinarith
+    nlinarith
   refine (pay id).trans ?_
-  norm_num [Fin.sum_univ_four, prior, price, alternate, off, on',
+  simp [Fin.sum_univ_four, prior, price, alternate, off, on',
     max_eq_left (show -K ≤ 0 by linarith), max_eq_left (show K - φ ≤ 0 by linarith)]
-  have z := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
-  dsimp only at z
+  have z : φ ^ 2 * s = (φ + 1) * s := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
   have m := mul_nonneg (mul_pos Real.goldenRatio_pos a).le (sub_pos.mpr t).le
   simp only [max_def]
   have aux := mul_pos Real.goldenRatio_pos a
@@ -128,7 +129,7 @@ theorem lower (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (r : Fin 4 → Bool)
     have w := mul_nonneg ms (nn φ (8 * s) (d (r 3)))
     cases d (r 1)
     · rw [off, off, max_eq_left (by linarith), max_eq_right (by linarith)]
-      linarith [mul_le_mul_of_nonneg_right e.le (sq_nonneg s)]
+      linarith [mul_le_mul_of_nonneg_right e.le (sq_nonneg s), sq_nonneg s]
     rw [on', on', max_eq_right (by linarith), max_eq_left (by linarith)]
     linarith
   have same (i : Fin 4) (hi : 1 ≤ i) : r i = r 1 := by
@@ -145,9 +146,17 @@ theorem lower (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (r : Fin 4 → Bool)
     linarith
   rw [on', on', on', max_eq_right (by linarith), max_eq_right (by linarith),
     max_eq_left (by linarith)]
-  have eq := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
-  dsimp only at eq
+  have eq : φ ^ 2 * s = (φ + 1) * s := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
   linarith [mul_le_mul_of_nonneg_right e.le (sq_nonneg s), sq_nonneg s]
+
+/-- Even the unrestricted binary optimum has a positive denominator on this family. -/
+theorem positive_floor (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (r : Fin 4 → Bool)
+    {ε : ℝ} (he : ∀ K, call (price s) (prior h) K - compressed (price s) r (prior h) K ≤ ε) :
+    0 < s * (φ - 26 * s) ∧ s * (φ - 26 * s) ≤ φ * ε := by
+  obtain ⟨q, hq, bound⟩ := rounding (price s) r (prior h) Real.one_lt_goldenRatio
+    Real.goldenRatio_sq (fun _ _ e => congrArg r ((ordered h).injective e)) he
+  obtain ⟨K, hk⟩ := lower h q hq
+  exact ⟨mul_pos h.1 (by linarith [h.2, bounds.1]), hk.trans (bound K)⟩
 
 /-- Every smaller factor fails on a strictly increasing four-price model. -/
 theorem sharp (C : ℝ) (hc : C < φ) :
