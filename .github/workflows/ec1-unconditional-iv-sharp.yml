@@ -1,0 +1,71 @@
+name: EC1 unconditional IV sharp example
+on:
+  push:
+    branches: [research/ec1-unconditional-iv-sharp]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frozen donor source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/InstrumentSensitivity.lean)" = 35b9996f612b540b1d561f6d22f489af277c38b6
+          test "$(git rev-parse HEAD:MathEconLib/Identification/LinearSensitivity.lean)" = 9c5a4c358f996c94565a3b25e986794c4427e6ba
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.Econometrics.UnconditionalIVSharp
+      - name: Warning-fatal exact source and client
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/UnconditionalIVSharp.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Econometrics/UnconditionalIVSharp.lean
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/EC1Audit.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.UnconditionalIVSharp
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.z
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.d
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.p
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.A
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.m
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.r
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.L
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.A_apply
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.m_eq
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.L_apply
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.fits_iff
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.exists_fit
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.dual_compatibility
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.contrast_weights
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.attainable
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.sharp_contrast
+          #print axioms MathEconLib.Examples.Econometrics.UnconditionalIVSharp.unused_coordinate
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/EC1Audit.lean | tee /tmp/ec1-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/ec1-audit.txt').read()
+          names = ["MathEconLib.Examples.Econometrics.UnconditionalIVSharp.z","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.d","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.p","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.A","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.m","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.r","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.L","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.A_apply","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.m_eq","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.L_apply","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.fits_iff","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.exists_fit","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.dual_compatibility","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.contrast_weights","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.attainable","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.sharp_contrast","MathEconLib.Examples.Econometrics.UnconditionalIVSharp.unused_coordinate"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Econometrics.UnconditionalIVSharp
+          lake env leanchecker --fresh MathEconLibTest.Econometrics.UnconditionalIVSharp
