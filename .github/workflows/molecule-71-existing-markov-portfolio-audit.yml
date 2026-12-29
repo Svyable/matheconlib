@@ -1,0 +1,69 @@
+name: ID71 existing Markov portfolio independent audit
+on:
+  push:
+    branches: [audit/molecule-71-markov-portfolio]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Exact prior proof and clients
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 09a07041be10de5f0e91f7805b03bfa7a8b39ed0
+          git diff --exit-code HEAD^ HEAD -- MathEconLib MathEconLibTest lean-toolchain lake-manifest.json
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/RewardCovariance.lean)" = aaa1ea7507047b216b6b2a037dc25037aa2a0032
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/FinDistRewardCovariance.lean)" = 57d6a04b1d59dfbc6c62728bd527206aa3b24703
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.Probability.FinDistRewardCovariance
+      - name: Warning-fatal exact source and client
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true "MathEconLib/Probability/FinDist/RewardCovariance.lean"
+          lake env lean -DwarningAsError=true "MathEconLibTest/Probability/FinDistRewardCovariance.lean"
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID71Audit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.RewardCovariance
+          #print axioms MathEconLib.Probability.FinDist.rewardEval
+          #print axioms MathEconLib.Probability.FinDist.rewardSecond
+          #print axioms MathEconLib.Probability.FinDist.surprise
+          #print axioms MathEconLib.Probability.FinDist.rewardCov
+          #print axioms MathEconLib.Probability.FinDist.rewardCov_comm
+          #print axioms MathEconLib.Probability.FinDist.reward_covariance_rate
+          #print axioms MathEconLib.Probability.FinDist.rewardCov_quadratic
+          #print axioms MathEconLib.Probability.FinDist.rewardCov_psd
+          #print axioms MathEconLib.Probability.FinDist.rewardCov_zero_iff
+          #print axioms MathEconLib.Probability.FinDist.portfolio_variance_rate
+          #print axioms MathEconLib.Probability.FinDist.rewardCov_eq
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID71Audit.lean | tee /tmp/id71-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id71-audit.txt').read()
+          names = ["MathEconLib.Probability.FinDist.rewardEval","MathEconLib.Probability.FinDist.rewardSecond","MathEconLib.Probability.FinDist.surprise","MathEconLib.Probability.FinDist.rewardCov","MathEconLib.Probability.FinDist.rewardCov_comm","MathEconLib.Probability.FinDist.reward_covariance_rate","MathEconLib.Probability.FinDist.rewardCov_quadratic","MathEconLib.Probability.FinDist.rewardCov_psd","MathEconLib.Probability.FinDist.rewardCov_zero_iff","MathEconLib.Probability.FinDist.portfolio_variance_rate","MathEconLib.Probability.FinDist.rewardCov_eq"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.RewardCovariance
+          lake env leanchecker --fresh MathEconLibTest.Probability.FinDistRewardCovariance
