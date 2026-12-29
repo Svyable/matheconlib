@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 724eed8c1550e36269b6b02afbf64a6d901380d7
+          ref: 4f36c7b66f82764ea72ce13a2debb15c5a9fa089
           persist-credentials: false
       - name: Build warning-fatal exact source and replay
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 724eed8c1550e36269b6b02afbf64a6d901380d7
+          test "$(git rev-parse HEAD)" = 4f36c7b66f82764ea72ce13a2debb15c5a9fa089
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"

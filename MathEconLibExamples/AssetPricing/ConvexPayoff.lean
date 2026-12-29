@@ -113,7 +113,7 @@ private theorem total_expect (g : S → ℝ) :
     _ = ∑ b, ∑ i ∈ univ with r i = b, p.pmf i * g i := by
       refine sum_congr rfl fun b _ => ?_
       have h := p.probEvent_smul_expect_conditionalOnOrSelf {i | r i = b} g
-      rw [smul_eq_mul, FinDist.expect_eq_sum] at h
+      rw [smul_eq_mul, FinDist.expect_eq_sum p (fun i => if i ∈ {j | r j = b} then g i else 0)] at h
       rw [h, sum_filter]
       simp only [Set.mem_ofPred_eq, smul_eq_mul, mul_ite, mul_zero]
     _ = _ := by
@@ -253,7 +253,11 @@ theorem abs_convex (K : ℝ) : ConvexOn ℝ Set.univ (fun z : ℝ => |z-K|) := b
   refine ⟨convex_univ,?_⟩
   intro u _ v _ a b ha hb hab
   simp only [smul_eq_mul]
-  rw [show a*u+b*v-K = a*(u-K)+b*(v-K) by nlinarith only [hab]]
+  have e : a*u+b*v-K = a*(u-K)+b*(v-K) := by
+    calc
+      _ = a*u+b*v-(a+b)*K := by rw [hab,one_mul]
+      _ = _ := by ring
+  rw [e]
   calc
     _ ≤ |a*(u-K)| + |b*(v-K)| := abs_add_le _ _
     _ = _ := by rw [abs_mul,abs_mul,abs_of_nonneg ha,abs_of_nonneg hb]
@@ -297,7 +301,7 @@ open scoped goldenRatio
 /-- The sharp golden-ratio approximation lifts to the whole convex
 one-Lipschitz payoff class when the competing report respects ties. -/
 theorem solver_phi [DecidableEq S] (states : List S) (cover : ∀ i, i ∈ states) (k : ℕ)
-    (size : Fintype.card B ≤ k+1) (tie : ∀ i j, x i = x j → r i = r j)
+    (size : Fintype.card B ≤ k + 1) (tie : ∀ i j, x i = x j → r i = r j)
     {E : ℝ} (h : ∀ f : ℝ → ℝ, ConvexOn ℝ Set.univ f → OneLipschitz f →
       payoffGap x r p f ≤ E) :
     2*(IntervalDP.solve x p states k).value ≤ φ * E := by
@@ -335,15 +339,22 @@ theorem lipschitz : OneLipschitz payoff := by
 
 private theorem mass (b : Bool) : law.probEvent {i | report i = b} = 1/2 := by
   rw [FinDist.probEvent_eq_sum_ite]
-  cases b <;> norm_num [law,report,Fin.sum_univ_four]
+  cases b <;> norm_num [law,report,Fin.sum_univ_four] <;>
+    change (1 : ℝ)/4 + 1/4 = 1/2 <;> norm_num
 
 private theorem mean (b : Bool) :
     (law.conditionalOnOrSelf {i | report i = b}).expect price = if b then 5 else 1 := by
   have h := law.probEvent_smul_expect_conditionalOnOrSelf {i | report i = b} price
-  rw [mass,smul_eq_mul,FinDist.expect_eq_sum] at h
-  cases b <;> norm_num [law,report,price,Fin.sum_univ_four,smul_eq_mul] at h ⊢ <;> linarith only [h]
+  rw [mass,smul_eq_mul] at h
+  have hval : law.expect (fun i => if i ∈ {j | report j = b} then price i else 0) =
+      if b then 5/2 else 1/2 := by
+    simp only [FinDist.expect,FinDist.pmf,law,smul_eq_mul]
+    cases b <;> norm_num [report,price,Fin.sum_univ_four]
+  rw [hval] at h
+  cases b <;> norm_num at h ⊢ <;> linarith only [h]
 
 set_option maxHeartbeats 2000000 in
+-- Resolve finitely many signs of the four payoffs and two net values.
 theorem call_bound (K : ℝ) : call price law K - compressed price report law K ≤ 1/4 := by
   simp only [call,compressed,FinDist.expect,FinDist.pmf,law,smul_eq_mul]
   norm_num [price,report,Fin.sum_univ_four,Fintype.univ_bool,sum_filter]
@@ -351,12 +362,14 @@ theorem call_bound (K : ℝ) : call price law K - compressed price report law K 
   split_ifs <;> linarith
 
 theorem call_peak : call price law 1 - compressed price report law 1 = 1/4 := by
-  norm_num [call,compressed,FinDist.expect_eq_sum,law,price,report,smul_eq_mul,
-    Fin.sum_univ_four,Fintype.univ_bool,sum_filter,max_def]
+  simp only [call,compressed,FinDist.expect,FinDist.pmf,law,smul_eq_mul]
+  norm_num [price,report,Fin.sum_univ_four,Fintype.univ_bool,sum_filter,max_def]
 
 theorem gap_exact : payoffGap price report law payoff = 1 := by
-  norm_num [payoffGap,FinDist.expect_eq_sum,smul_eq_mul,law,price,payoff,mass,mean,
-    Fin.sum_univ_four,Fintype.univ_bool,min_def]
+  unfold payoffGap
+  simp_rw [mass,mean]
+  simp only [FinDist.expect,FinDist.pmf,law,smul_eq_mul]
+  norm_num [price,payoff,Fin.sum_univ_four,Fintype.univ_bool,min_def]
 
 theorem counterexample :
     OneLipschitz payoff ∧
