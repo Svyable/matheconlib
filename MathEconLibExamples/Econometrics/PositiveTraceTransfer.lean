@@ -50,8 +50,12 @@ theorem weightedGram_posSemidef (μ : FinDist K) (z : C → K → ℝ) :
     (weightedGram μ z).PosSemidef := by
   let A : Matrix K C ℝ := fun k c ↦ z c k
   have h : (Matrix.diagonal μ.pmf).PosSemidef := Matrix.PosSemidef.diagonal μ.nonneg
-  simpa only [weightedGram, A, conjTranspose_eq_transpose_of_trivial] using
-    h.conjTranspose_mul_mul_same A
+  change (Aᵀ * Matrix.diagonal μ.pmf * A).PosSemidef
+  have ht : Aᴴ = Aᵀ := by
+    ext i j
+    rfl
+  rw [← ht]
+  exact h.conjTranspose_mul_mul_same A
 
 omit [DecidableEq C] in
 /-- A quadratic form in the weight change is exactly the squared prediction distance.
