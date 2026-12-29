@@ -135,7 +135,7 @@ theorem commitmentValue_active (a b k x : ℝ) (hb : 0 < b)
 theorem commitmentValue_inactive (a b k x : ℝ) (hb : 0 < b)
     (hx : a - k - b * x ≤ 0) :
     commitmentValue a b k x = x * (a - k - b * x) := by
-  simp [commitmentValue, followerResponse_inactive a b k x hb hx,
+  simp only [commitmentValue, followerResponse_inactive a b k x hb hx,
     profit_leaderFollower_left]
   ring
 
@@ -220,11 +220,10 @@ theorem commitment_outcome (a b k : ℝ) (hb : 0 < b) (hk : k ≤ a) :
   rw [hq]
   have hmul : b * ((a - k) / (2 * b)) = (a - k) / 2 := by
     field_simp [hb.ne']
-    <;> ring
   unfold followerResponse
   rw [hmul, max_eq_right (div_nonneg (by linarith) (by positivity))]
   field_simp [hb.ne']
-  <;> ring
+  ring
 
 /-- Social surplus under linear inverse demand and constant marginal cost. -/
 def linearSurplus (a b k Q : ℝ) : ℝ := (a - k) * Q - b * Q ^ 2 / 2
@@ -242,7 +241,7 @@ theorem commitment_welfare_gap (a b k : ℝ) (hb : 0 < b) (hk : k ≤ a) :
   unfold linearSurplus symmetricQuantity
   norm_num
   field_simp [hb.ne']
-  <;> ring
+  ring
 
 /-- Exact leader gain and follower loss against the native Cournot profile. -/
 theorem commitment_profit_gaps (a b k : ℝ) (hb : 0 < b) (hk : k ≤ a) :
@@ -270,7 +269,7 @@ theorem commitment_price_nonneg (a b k : ℝ) (hb : 0 < b)
   rw [hF, hL]
   have h : b * ((a - k) / (2 * b) + (a - k) / (4 * b)) = 3 * (a - k) / 4 := by
     field_simp [hb.ne']
-    <;> ring
+    ring
   linarith
 
 end MathEconLib.Competition.Cournot
