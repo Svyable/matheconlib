@@ -44,15 +44,14 @@ private theorem step_energy (n : ℕ) :
       (⨅ w : target, ‖cumulative n - w‖) ^ 2 + ‖gain n‖ ^ 2 := by
   rw [step_eq]
   apply sq_inf_norm_add_le target_zero (project_zero _)
-  cases n <;> simp [cumulative, gain, Real.inner_apply]
+  cases n <;> simp [cumulative, gain]
 
 /-- The actual two-stage energy gives the average-distance certificate one half. -/
 theorem two_stage_bound :
     ∃ v ∈ target, ‖(2 : ℝ)⁻¹ • cumulative 2 - v‖ ≤ 1 / 2 := by
   have hc : Convex ℝ target := by
-    simpa [target] using (convex_singleton (𝕜 := ℝ) (0 : ℝ))
-  have hcl : IsClosed target := by simpa [target] using
-    (isClosed_singleton : IsClosed ({0} : Set ℝ))
+    simp [target]
+  have hcl : IsClosed target := by simp [target]
   have hs : ∀ (c : ℝ), 0 ≤ c → ∀ k ∈ target, c • k ∈ target := by
     intro c _ k hk
     have hk0 : k = 0 := by simpa [target] using hk
