@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 401d70aba0d231781ae5a595e80dbe798fbb70bd
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 401d70aba0d231781ae5a595e80dbe798fbb70bd
+          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
@@ -34,6 +34,12 @@ jobs:
           #print axioms IntervalDP.seek
           #print axioms IntervalDP.greedy
           #print axioms IntervalDP.greedy_realizes
+          #print axioms IntervalDP.greedy_complete
+          #print axioms IntervalDP.decision
+          #print axioms IntervalDP.feasible
+          #print axioms IntervalDP.accelerate
+          #print axioms IntervalDP.feasible_iff
+          #print axioms IntervalDP.accelerated
           open IntervalDP
           #eval show IO Unit from do
             let a := run (S := Fin 4) (fun i => if i = 0 then 0 else if i = 1 then 3 else if i = 2 then 4 else 7)
@@ -57,7 +63,7 @@ jobs:
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==4
+          assert len(groups)+log.count("does not depend on any axioms")==10
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
