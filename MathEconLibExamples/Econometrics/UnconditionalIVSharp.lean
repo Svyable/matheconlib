@@ -41,10 +41,10 @@ def d : Fin 4 → Fin 3 := ![0, 1, 1, 2]
 
 /-- The four-atom population. -/
 def p : FinDist (Fin 4) :=
-  ⟨![1/8, 1/8, 3/8, 3/8], by intro i; fin_cases i <;> norm_num,
+  ⟨![1 / 8, 1 / 8, 3 / 8, 3 / 8], by intro i; fin_cases i <;> norm_num,
     by norm_num [Fin.sum_univ_succ]⟩
 
-private theorem mass (i : Fin 4) : p i = ![(1:ℝ)/8, 1/8, 3/8, 3/8] i := rfl
+private theorem mass (i : Fin 4) : p i = ![(1:ℝ)/8, 1 / 8, 3 / 8, 3 / 8] i := rfl
 
 /-- Unconditional treatment rows and observed moments. -/
 def A : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) := (joint p z d).mulVecLin
@@ -53,7 +53,7 @@ def A : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) := (joint p z d).mulVecLin
 def m : Fin 3 → ℝ := moments p z ![3, -1, 1, 5]
 
 /-- Scale the conditional moment radii by the actual instrument masses. -/
-def r (a b : ℝ) : Fin 3 → ℝ := ![a/4, 3*b/4, 0]
+def r (a b : ℝ) : Fin 3 → ℝ := ![a / 4, 3 * b / 4, 0]
 
 /-- The target is the difference between treatments 2 and 0. -/
 def L : (Fin 3 → ℝ) →ₗ[ℝ] ℝ := total ![-1, 0, 1]
@@ -69,7 +69,8 @@ theorem m_eq : m = ![1/4, 9/4, 0] := by
   fin_cases i <;> norm_num [m, moments, mass, z, Fin.sum_univ_succ]
 
 theorem L_apply (h : Fin 3 → ℝ) : L h = h 2 - h 0 := by
-  simp [L, total_apply, Fin.sum_univ_three] <;> ring
+  simp [L, total_apply, Fin.sum_univ_three]
+  ring
 
 /-- Positive-mass rows, moments and radii are all scaled consistently.
 The unused row contributes no restriction. -/
@@ -110,11 +111,12 @@ theorem dual_compatibility (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) :
 theorem contrast_weights (h : Fin 3 → ℝ) :
     ![(-8:ℝ), 8/3, 0] ⬝ᵥ A h = L h := by
   rw [A_apply, L_apply]
-  simp [dotProduct, Fin.sum_univ_three] <;> ring
+  simp [dotProduct, Fin.sum_univ_three]
+  ring
 
 /-- An explicit structural function attains every point in the proposed interval. -/
 theorem attainable (a b t : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b)
-    (hl : 4 - 2*(a+b) ≤ t) (hu : t ≤ 4 + 2*(a+b)) :
+    (hl : 4 - 2 * (a + b) ≤ t) (hu : t ≤ 4 + 2 * (a + b)) :
     ∃ h, (∀ i, |m i - A h i| ≤ r a b i) ∧ L h = t := by
   let x := max (1-a) (3-b-t/2)
   have hx₀ : 1-a ≤ x := le_max_left _ _
@@ -131,7 +133,7 @@ theorem attainable (a b t : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b)
 theorem sharp_contrast (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) :
     identifiedSet {v : (Fin 3 → ℝ) × (Fin 3 → ℝ) | ∀ i, |v.2 i| ≤ r a b i}
       (fun v => A v.1 + v.2) (fun v => L v.1) m =
-      Set.Icc (4 - 2*(a+b)) (4 + 2*(a+b)) := by
+      Set.Icc (4 - 2 * (a + b)) (4 + 2 * (a + b)) := by
   ext t
   constructor
   · intro ht
