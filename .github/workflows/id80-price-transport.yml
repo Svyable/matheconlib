@@ -1,0 +1,59 @@
+name: ID80 price composition focused gate
+on:
+  push:
+    branches: [research/molecule-80-price-transport]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.IndexNumber.TransportComposition
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/IndexNumber/Bilateral.lean MathEconLib/IndexNumber/TransportComposition.lean MathEconLibTest/IndexNumber/TransportComposition.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID80Audit.lean <<'LEAN'
+          import MathEconLib.IndexNumber.TransportComposition
+          import MathEconLibTest.IndexNumber.TransportComposition
+          #print axioms MathEconLib.IndexNumber.expenditureShares
+          #print axioms MathEconLib.IndexNumber.expect_relative
+          #print axioms MathEconLib.IndexNumber.composition_gap_le
+          #print axioms MathEconLib.IndexNumber.composition_gap_le_lipschitz
+          #print axioms MathEconLibTest.IndexNumber.sharp_transport_price_gap
+          #print axioms MathEconLibTest.IndexNumber.sharp_native_coupling
+          #print axioms MathEconLibTest.IndexNumber.unequal_base_price_boundary
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID80Audit.lean | tee /tmp/id80-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id80-audits.txt').read()
+          names = ["MathEconLib.IndexNumber.expenditureShares","MathEconLib.IndexNumber.expect_relative","MathEconLib.IndexNumber.composition_gap_le","MathEconLib.IndexNumber.composition_gap_le_lipschitz","MathEconLibTest.IndexNumber.sharp_transport_price_gap","MathEconLibTest.IndexNumber.sharp_native_coupling","MathEconLibTest.IndexNumber.unequal_base_price_boundary"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.IndexNumber.TransportComposition
+          lake env leanchecker --fresh MathEconLibTest.IndexNumber.TransportComposition
