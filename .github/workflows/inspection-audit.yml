@@ -1,0 +1,31 @@
+name: Inspection replay
+on:
+  push:
+    branches: [audit/inspection-f7b4ef8b7]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f7b4ef8b7618e52d34ebc5b0bdd268005b9333ea
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f7b4ef8b7618e52d34ebc5b0bdd268005b9333ea"
+          test "$(git rev-parse HEAD^{tree})" = "36d9b0a2104cc20d809a3df1407a6fdce49259db"
+          lake build MathEconLibExamples.Competition.MergerInspection
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerInspection.lean
+          echo 'import MathEconLibExamples.Competition.MergerInspection' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.exists_value MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.attained MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.value_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.contingent MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.fee_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.fee_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.no_subsidy_le MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.no_subsidy_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.informed_cashless_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.revealed_cashless MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.exists_best MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.best_spec MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.best_mono MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.buy_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.welfare_eq MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.optimal_allocation MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.pooled_example MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.worker_gain_example; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
