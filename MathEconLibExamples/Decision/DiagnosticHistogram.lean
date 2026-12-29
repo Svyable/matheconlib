@@ -35,7 +35,7 @@ noncomputable def experiment : FiniteExperiment Bool (Fin 2 → Bool) where
   kernel_sum_one := by
     intro θ
     classical
-    change (∑ w : Fin 2 → Bool, (1 / 8 : ℝ) + if w = (fun _ => θ) then 1 / 2 else 0) = 1
+    change (∑ w : Fin 2 → Bool, ((1 / 8 : ℝ) + if w = (fun _ => θ) then 1 / 2 else 0)) = 1
     norm_num [Finset.sum_add_distrib, Fintype.card_pi, Finset.prod_const]
 
 /-- Each state's report distribution is invariant under swapping reports. -/
