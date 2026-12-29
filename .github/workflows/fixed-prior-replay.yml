@@ -1,0 +1,26 @@
+name: Interval rounding audit
+on:
+  pull_request:
+    branches: [research/compressed-call-alphabet]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Build and replay the exact contribution
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/WeightedSum,Probability/FinDist/{Basic,Expect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.IntervalRounding
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.IntervalRounding
