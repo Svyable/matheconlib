@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-git rev-parse HEAD
+revision=$(git rev-parse HEAD)
+echo "$revision"
+test "${GITHUB_SHA:-$revision}" = "$revision"
+git diff --exit-code HEAD -- MathEconLibExamples/Decision/Recovery MathEconLib lean-toolchain lake-manifest.json
 lake build MathEconLib.Probability.FinDist.Expect
 export PATH="$(lake env printenv PATH)"
 out=$(mktemp -d)
@@ -18,7 +21,18 @@ import MathEconLibExamples.Decision.Recovery.Conflict
 #print axioms SharedGate.reliefPrice
 EOF
 lean "$out/Audit.lean" | tee "$out/check"
-test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' "$out/check")" = 4
+python3 - "$out/check" <<'PY'
+import re,sys
+expected={"SharedGate."+name for name in ("repair","exactPrice","reliefGap","reliefPrice")}
+found=set()
+for line in open(sys.argv[1]):
+    m=re.fullmatch(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",line.strip())
+    assert m,line
+    found.add(m[1])
+    if m[2]:
+        assert set(m[2].split(", ")) <= {"propext","Classical.choice","Quot.sound"},line
+assert found==expected,found
+PY
 for mod in SharedGate Conflict; do
   leanchecker -v "MathEconLibExamples.Decision.Recovery.$mod"
 done
