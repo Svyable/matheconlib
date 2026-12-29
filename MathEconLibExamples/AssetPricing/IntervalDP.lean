@@ -120,7 +120,7 @@ private theorem join {k : ℕ} (all s : Finset S) (i : S)
     ext j
     simp only [mem_filter, t, prepend, after]
     by_cases h : x j ≤ x i
-    · simp [h, h.not_gt]
+    · simp [h, h.not_gt, Ne.symm (Fin.succ_ne_zero b)]
     have lt := lt_of_not_ge h
     simp only [ite_eq_right h, Fin.succ_inj]
     exact ⟨fun e => ⟨⟨hs e.1, lt⟩, e.2⟩, fun e => ⟨up _ e.1.1 lt, e.2⟩⟩
@@ -200,7 +200,7 @@ theorem table_min [DecidableEq B] [Nonempty B] (cover : ∀ i ∈ all, i ∈ sta
       exact ⟨r i, fun j hj => card_le_one.mp count _ (mem_image_of_mem r hj)
         _ (mem_image_of_mem r hi)⟩
     have eq : (s.filter fun j => r j = b) = s := filter_true_of_mem hb
-    simpa only [eq] using bound b
+    simpa only [eq, table, pool] using bound b
   | succ k ih =>
     have st := step x block all states cover k s hs.1
     obtain e | ne := s.eq_empty_or_nonempty
@@ -362,6 +362,77 @@ theorem error_iff [Nonempty B] (hr : IntervalReport x r) (E : ℝ) :
   rw [sum_eq_zero (fun b _ => nz b)]
   obtain ⟨b⟩ := ‹Nonempty B›
   exact (gap_nonneg x p (s b) K).trans (((peak x p _).2 K).trans (h b))
+
+variable [DecidableEq S]
+
+/-- Solve the finite fixed-law problem with k+1 available labels. -/
+def solve (k : ℕ) := table x (quote x p.pmf) univ univ.toList k univ
+
+omit [DecidableEq S] in
+private theorem cover (i : S) (_ : i ∈ (univ : Finset S)) :
+    i ∈ (univ : Finset S).toList := by simp
+
+omit [DecidableEq S] in
+private theorem full : suffix x univ univ := ⟨Subset.rfl, fun _ _ _ hj _ => hj⟩
+
+omit [DecidableEq S] in
+private theorem free (s : Finset S) : (quote x p.pmf ∅).1 ≤ (quote x p.pmf s).1 := by
+  have z : (quote x p.pmf ∅).1 = 0 := by simp [quote]
+  rw [z, ← (peak x p s).1]
+  exact gap_nonneg x p _ _
+
+/-- Both witnesses are returned: a feasible interval encoder and a strike
+at which its uniform valuation loss is attained. -/
+theorem attained (k : ℕ) :
+    let a := solve x p k
+    IntervalReport x a.report ∧
+      (∀ K, call x p K - compressed x a.report p K ≤ a.value) ∧
+      call x p a.strike - compressed x a.report p a.strike = a.value := by
+  let a := solve x p k
+  have h : realizes x (quote x p.pmf) univ a :=
+    table_realizes x _ univ univ.toList cover (free x p) k univ (full x)
+  have hr : IntervalReport x a.report := h.1
+  have bound := (error_iff x p a.report hr a.value).mpr h.2.1
+  refine ⟨hr, bound, (bound a.strike).antisymm ?_⟩
+  obtain ⟨b, hb⟩ := h.2.2
+  have eq := (peak x p (univ.filter fun i => a.report i = b)).1
+  rw [hb] at eq
+  exact eq.symm.le.trans (single x p a.report b a.strike)
+
+/-- Exact minimum over interval reports. The competing alphabet can have
+any type with at most k+1 elements. -/
+theorem optimal (k : ℕ) (size : Fintype.card B ≤ k + 1) (hr : IntervalReport x r)
+    {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
+    (solve x p k).value ≤ E := by
+  have : Nonempty S := by
+    by_contra! he
+    have h1 := p.sum_one
+    simp at h1
+  have hb : Nonempty B := this.map r
+  have cells := (error_iff x p r hr E).mp h
+  have count : (univ.image r).card ≤ k + 1 := (card_le_univ _).trans size
+  obtain ⟨b⟩ := hb
+  exact table_min x (quote x p.pmf) univ univ.toList cover k univ (full x) r hr count
+    ((free x p _).trans (cells b)) cells
+
+open scoped goldenRatio
+
+/-- A certified approximation to the unrestricted optimum on distinct
+prices. More generally the competitor may have ties if it respects them. -/
+theorem approx (k : ℕ) (size : Fintype.card B ≤ k + 1)
+    (tie : ∀ i j, x i = x j → r i = r j)
+    {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
+    (solve x p k).value ≤ φ * E := by
+  obtain ⟨q, hq, he⟩ := Golden.rounding x r p Real.one_lt_goldenRatio Real.goldenRatio_sq tie h
+  exact optimal x p q k size hq he
+
+/-- When arbitrary reports can distinguish tied observations, the same
+algorithm has the factor-two guarantee. -/
+theorem approx_two (k : ℕ) (size : Fintype.card B ≤ k + 1)
+    {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
+    (solve x p k).value ≤ 2 * E := by
+  obtain ⟨q, hq, he⟩ := interval_two x r p h
+  exact optimal x p q k size hq he
 end
 
 end MathEconLib.Examples.CompressedCall.IntervalDP

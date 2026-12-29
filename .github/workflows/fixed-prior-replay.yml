@@ -30,19 +30,35 @@ jobs:
           cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
           import MathEconLibExamples.AssetPricing.IntervalDP
           open MathEconLib.Examples.CompressedCall
+          #print axioms IntervalDP.Plan
+          #print axioms IntervalDP.after
+          #print axioms IntervalDP.through
+          #print axioms IntervalDP.pool
+          #print axioms IntervalDP.prepend
+          #print axioms IntervalDP.best
           #print axioms IntervalDP.table
+          #print axioms IntervalDP.intervals
+          #print axioms IntervalDP.realizes
+          #print axioms IntervalDP.suffix
           #print axioms IntervalDP.table_realizes
           #print axioms IntervalDP.table_min
           #print axioms IntervalDP.quote
+          #print axioms IntervalDP.gap
+          #print axioms IntervalDP.gap_nonneg
           #print axioms IntervalDP.peak
           #print axioms IntervalDP.error_iff
+          #print axioms IntervalDP.solve
+          #print axioms IntervalDP.attained
+          #print axioms IntervalDP.optimal
+          #print axioms IntervalDP.approx
+          #print axioms IntervalDP.approx_two
           EOF
           lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
           python3 - "$RUNNER_TEMP/audit" <<'PY'
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==6
+          assert len(groups)+log.count("does not depend on any axioms")==22
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
