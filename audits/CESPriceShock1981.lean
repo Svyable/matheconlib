@@ -82,7 +82,7 @@ theorem single_price_shock {I : Type*} [Fintype I] [DecidableEq I]
   have hratio : A' / A = f := by
     dsimp only [f, s]
     rw [hAeq]
-    field_simp [hA.ne'] <;> ring
+    field_simp [hA.ne']; ring
   refine ⟨?_, unit_spending_share hσ hp hA j, ?_⟩
   · rw [cesPriceIndex, cesPriceIndex, integral_count, integral_count]
     change A' ^ (1 / (1 - σ)) / A ^ (1 / (1 - σ)) = _
@@ -90,8 +90,8 @@ theorem single_price_shock {I : Type*} [Fintype I] [DecidableEq I]
   · rw [unit_spending_share hσ hp' hA' j]
     change b j * p' j ^ (1 - σ) / A' = s * shock ^ (1 - σ) / f
     rw [← hratio]
-    simp only [p', ite_eq_left rfl, ite_true, Real.mul_rpow hshock.le (hp j).le, s, W]
-    field_simp [hA.ne', hA'.ne'] <;> ring
+    simp only [p', ite_eq_left rfl, Real.mul_rpow hshock.le (hp j).le, s, W]
+    field_simp [hA.ne', hA'.ne']
 
 #print axioms single_price_shock
 
