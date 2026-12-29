@@ -40,8 +40,8 @@ namespace MathEconLib.Decision.Histogram
 open Finset
 variable {α : Type*} {n : ℕ}
 
-/-- Number of occurrences of an observation in a finite sample. -/
 open Classical in
+/-- Number of occurrences of an observation in a finite sample. -/
 noncomputable def letterCount (w : Fin n → α) (a : α) : ℕ :=
   #{l | w l = a}
 
@@ -71,7 +71,8 @@ theorem card_image_le_of_comp_perm [Fintype α] {β : Type*} [DecidableEq β]
   let count (b a) : Fin (n + 1) :=
     ⟨letterCount (w b) a, Nat.lt_succ_of_le (card_finset_fin_le _)⟩
   have injective : count.Injective := fun b b' same ↦ by
-    obtain ⟨σ, hσ⟩ := exists_perm_of_letterCount_eq (funext fun a ↦ congrArg Fin.val (congrFun same a))
+    obtain ⟨σ, hσ⟩ := exists_perm_of_letterCount_eq
+      (funext fun a ↦ congrArg Fin.val (congrFun same a))
     rw [Subtype.ext_iff, ← eq, ← eq, hσ, hτ]
   simpa using Fintype.card_le_of_injective count injective
 
@@ -89,7 +90,7 @@ theorem signalPayoff_eq_of_letterCount_eq
 
 /-- The decision maker can use a common optimal action for every sample in
 any fixed histogram class. In particular this choice is order-blind. -/
-theorem exists_common_optimal_action [Fintype A] [Nonempty A]
+theorem exists_common_optimal_action [Finite A] [Nonempty A]
     (E : FiniteExperiment Θ (Fin n → α)) (p : Θ → ℝ) (u : Θ → A → ℝ)
     (h : ∀ θ w (σ : Equiv.Perm (Fin n)), E.kernel θ (w ∘ σ) = E.kernel θ w)
     (w : Fin n → α) :
