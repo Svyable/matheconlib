@@ -14,7 +14,7 @@ From the repository root run `bash research/MatchedMenu/verify.sh`. The checker 
 
 ## Exchange test
 
-A. Yu. Smetanin [2008, p. 535 and reference 3](https://www.mathnet.ru/eng/zvmmf173) cites Isaev and Zhuravlev [1979](https://www.mathnet.ru/eng/zvmmf5406) and discusses a conditional matroid argument. Here the ground elements are controls. By fits_iff, one component fits a collection precisely when it uses at most one class. The blocked theorem gives an augmentation failure whenever a singleton requests a different class from a feasible set of at least two controls. This is a test in our model. It makes no claim that Smetanin's hypotheses hold for it. The script also requests full fresh replay of the welfare module and its transitive imports.
+A. Yu. Smetanin [2008, p. 535 and reference 3](https://www.mathnet.ru/eng/zvmmf173) cites Isaev and Zhuravlev [1979](https://www.mathnet.ru/eng/zvmmf5406) and discusses a conditional matroid argument. Here the ground elements are controls. By fits_iff, one component fits a collection precisely when it uses at most one class. The blocked theorem gives an augmentation failure whenever a singleton requests a different class from a feasible set of at least two controls. This is a test in our model. It makes no claim that Smetanin's hypotheses hold for it. The verification script audits each named theorem and replays all three modules.
 
 ## Sharp guarantee beyond common matches
 

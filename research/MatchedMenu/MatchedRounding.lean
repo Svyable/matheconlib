@@ -25,7 +25,7 @@ theorem factor_trim (b : R → C) (hb : Function.Injective b)
       (∀ j t, 0 ≤ x j t) ∧ trim b m = scores w x := by
   refine ⟨fun t c => if c = b t then 1 else 0,fun j t => m j (b t),
     fun t c => ?_,fun j t => hm j (b t),?_⟩
-  · split <;> simp
+  · by_cases he : c = b t <;> simp [he]
   funext j c
   unfold trim scores
   split
