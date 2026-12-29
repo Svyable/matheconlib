@@ -25,9 +25,9 @@ def Hits (x : I → J → ℝ) (p D : I → Prop) : Prop :=
   ∀ i, ¬ p i → ∀ w : J → I, (∀ j, p (w j) ∧ x (w j) j ≤ x i j) →
     D i ∨ ∃ j, D (w j)
 
-variable [Fintype I] [Nonempty I]
+variable [Nonempty I]
 
-theorem repair (x : I → J → ℝ) (p D : I → Prop) :
+theorem repair [Finite I] (x : I → J → ℝ) (p D : I → Prop) :
     Hits x p D ↔ ∃ t, ∀ i, ¬ D i → (gate x t i ↔ p i) := by
   classical
   constructor
@@ -55,13 +55,15 @@ theorem repair (x : I → J → ℝ) (p D : I → Prop) :
     exact hn ((ht i hh.1).mp fun j =>
       le_trans (((ht (w j) (hh.2 j)).mpr (hw j).1) j) (hw j).2)
 
+variable [Fintype I]
+
 noncomputable def charge (μ : FinDist I) (c : I → ℝ) (D : I → Prop) : ℝ := by
   classical
   exact μ.expect (fun i => if D i then c i else 0)
 
 def errors (p q : I → Prop) (i : I) := ¬ (q i ↔ p i)
 
-variable [Fintype J]
+variable [Finite J]
 
 /-- The optimum loss and minimum transversal price coincide and are attained
 by the same error set. Zero masses and zero prices are allowed. -/

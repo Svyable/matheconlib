@@ -11,7 +11,7 @@ export LEAN_PATH="$out:$(lake env printenv LEAN_PATH)"
 dir=MathEconLibExamples/Decision/Recovery
 mkdir -p "$out/$dir"
 for mod in SharedGate Conflict; do
-  lean -j2 -DwarningAsError=true -DautoImplicit=false -o "$out/$dir/$mod.olean" "$dir/$mod.lean"
+  lean -j2 -Dlinter.unusedFintypeInType=true -DwarningAsError=true -DautoImplicit=false -o "$out/$dir/$mod.olean" "$dir/$mod.lean"
 done
 cat > "$out/Audit.lean" <<'EOF'
 import MathEconLibExamples.Decision.Recovery.Conflict
