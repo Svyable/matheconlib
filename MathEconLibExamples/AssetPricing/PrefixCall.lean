@@ -111,6 +111,7 @@ def extend (f : Fin n → ℚ) (z : Array ℚ) (i : ℕ) : Array ℚ :=
 def sums (f : Fin n → ℚ) : Array ℚ := (List.range n).foldl (extend f) #[0]
 
 private theorem invariant (f : Fin n → ℚ) (m : ℕ) (hm : m ≤ n) :
+    let z := (List.range m).foldl (extend f) #[0]
     z.size = m + 1 ∧ ∀ j ≤ m, z[j]? = some (∑ i : Fin n with i.val < j, f i) := by
   induction m with
   | zero => simp
