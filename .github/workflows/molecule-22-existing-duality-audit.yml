@@ -1,0 +1,77 @@
+name: ID22 existing constrained-control independent audit
+on:
+  push:
+    branches: [audit/molecule-22-constrained-duality]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Identify immutable prior proof
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4778a52714bda10c20fa1317cf8d49e98921e095
+          git diff --exit-code 4778a52714bda10c20fa1317cf8d49e98921e095 HEAD -- MathEconLib MathEconLibExamples MathEconLibTest lean-toolchain lakefile.toml lakefile.lean lake-manifest.json
+          for src in MathEconLib/DynamicProgramming/ConstrainedOccupancy.lean MathEconLib/DynamicProgramming/ConstrainedDuality.lean MathEconLib/ForMathlib/LinearProgramming.lean MathEconLibExamples/DynamicProgramming/ConstrainedJobSearch.lean MathEconLibExamples/DynamicProgramming/ConstrainedJobSearchPrice.lean MathEconLibExamples/DynamicProgramming/ConstrainedDualityFalsifier.lean MathEconLibTest/DynamicProgramming/ConstrainedDuality.lean; do
+            git rev-parse "HEAD:$src"
+          done
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native prior proof and worked clients
+        run: lake build MathEconLibTest.DynamicProgramming.ConstrainedDuality MathEconLibExamples.DynamicProgramming.ConstrainedJobSearchPrice MathEconLibExamples.DynamicProgramming.ConstrainedDualityFalsifier
+      - name: Warning-fatal exact source and client
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/DynamicProgramming/ConstrainedOccupancy.lean MathEconLib/DynamicProgramming/ConstrainedDuality.lean MathEconLib/ForMathlib/LinearProgramming.lean MathEconLibExamples/DynamicProgramming/ConstrainedJobSearch.lean MathEconLibExamples/DynamicProgramming/ConstrainedJobSearchPrice.lean MathEconLibExamples/DynamicProgramming/ConstrainedDualityFalsifier.lean MathEconLibTest/DynamicProgramming/ConstrainedDuality.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID22Audit.lean <<'LEAN'
+          import MathEconLib.DynamicProgramming.ConstrainedDuality
+          import MathEconLibExamples.DynamicProgramming.ConstrainedJobSearchPrice
+          import MathEconLibExamples.DynamicProgramming.ConstrainedDualityFalsifier
+          #print axioms MathEconLib.LinearProgramming.exists_nonneg_coeffs_of_forall_nonneg
+          #print axioms MathEconLib.LinearProgramming.exists_optimal_of_feasible
+          #print axioms MathEconLib.LinearProgramming.not_primalFeasible_iff_exists_ray
+          #print axioms MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.exists_certificate
+          #print axioms MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.exists_optimal_prices
+          #print axioms MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.not_feasible_iff_unbounded
+          #print axioms MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.occupancyMeasure_eq_iff
+          #print axioms MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_eq_dualBound_iff
+          #print axioms MathEconLib.Examples.ConstrainedJobSearch.lagrangianBound_eq_half_iff
+          #print axioms MathEconLib.Examples.ConstrainedJobSearch.optimal_price_eq_one
+          #print axioms MathEconLib.Examples.ConstrainedJobSearch.negative_budget_unbounded
+          #print axioms MathEconLib.Examples.ConstrainedJobSearch.zero_budget_not_slater
+          #print axioms MathEconLib.Examples.ConstrainedJobSearch.zero_budget_optimal_price
+          #print axioms MathEconLib.Examples.ConstrainedDualityFalsifier.sqrtProgram_no_optimal_price
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID22Audit.lean | tee /tmp/id22-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id22-audits.txt').read()
+          names = ["MathEconLib.LinearProgramming.exists_nonneg_coeffs_of_forall_nonneg","MathEconLib.LinearProgramming.exists_optimal_of_feasible","MathEconLib.LinearProgramming.not_primalFeasible_iff_exists_ray","MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.exists_certificate","MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.exists_optimal_prices","MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.not_feasible_iff_unbounded","MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.occupancyMeasure_eq_iff","MathEconLib.DynamicProgramming.FiniteMarkovDecisionProblem.pair_eq_dualBound_iff","MathEconLib.Examples.ConstrainedJobSearch.lagrangianBound_eq_half_iff","MathEconLib.Examples.ConstrainedJobSearch.optimal_price_eq_one","MathEconLib.Examples.ConstrainedJobSearch.negative_budget_unbounded","MathEconLib.Examples.ConstrainedJobSearch.zero_budget_not_slater","MathEconLib.Examples.ConstrainedJobSearch.zero_budget_optimal_price","MathEconLib.Examples.ConstrainedDualityFalsifier.sqrtProgram_no_optimal_price"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.DynamicProgramming.ConstrainedDuality
+          lake env leanchecker --fresh MathEconLibExamples.DynamicProgramming.ConstrainedJobSearchPrice
+          lake env leanchecker --fresh MathEconLibExamples.DynamicProgramming.ConstrainedDualityFalsifier
