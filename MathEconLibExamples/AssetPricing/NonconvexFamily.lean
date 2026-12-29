@@ -43,6 +43,7 @@ def law (hm : 0 < m) : FinDist (Fin m × Bool) :=
 
 theorem law_pmf (hm : 0 < m) (i : Fin m × Bool) :
     (law hm).pmf i = 1 / (2 * (m : ℝ)) := by
+  let : Nonempty (Fin m × Bool) := ⟨(⟨0,hm⟩,false)⟩
   unfold law
   rw [FinDist.uniform_pmf]
   simp [Fintype.card_prod, one_div, mul_comm]
@@ -92,7 +93,7 @@ theorem quote_mean (hm : 0 < m) (j : Fin m) :
   dsimp only
   apply (div_eq_iff (denominator hm j).ne').mpr
   rw [sum_cell,sum_cell]
-  simp only [law_pmf,price,center,Bool.false_eq_true,if_false,if_true,add_zero]
+  simp only [law_pmf,price,center,Bool.false_eq_true,ite_false,ite_true,add_zero]
   ring
 
 /-- Each cell's exact peak call loss is its atom mass. -/
@@ -105,7 +106,7 @@ theorem quote_peak (hm : 0 < m) (j : Fin m) :
   unfold IntervalDP.quote
   dsimp only
   rw [h,sum_cell]
-  simp only [law_pmf,price,center,Bool.false_eq_true,if_false,if_true,add_zero]
+  simp only [law_pmf,price,center,Bool.false_eq_true,ite_false,ite_true,add_zero]
   have h1 : 4*(j.val : ℝ) - (4*(j.val : ℝ)+1) = -1 := by ring
   have h2 : 4*(j.val : ℝ)+2 - (4*(j.val : ℝ)+1) = 1 := by ring
   rw [h1,h2]
@@ -115,7 +116,7 @@ theorem quote_peak (hm : 0 < m) (j : Fin m) :
 controls every real strike, independently of the number of labels. -/
 theorem call_bound (hm : 0 < m) (K : ℝ) :
     call price (law hm) K - compressed price report (law hm) K ≤ 1 / (2 * (m : ℝ)) := by
-  letI : Nonempty (Fin m) := ⟨⟨0,hm⟩⟩
+  let : Nonempty (Fin m) := ⟨⟨0,hm⟩⟩
   exact (IntervalDP.error_iff price (law hm) report interval _).mpr
     (fun j => (quote_peak hm j).le) K
 
@@ -129,11 +130,13 @@ theorem call_peak (hm : 0 < m) (j : Fin m) :
   rw [eq] at h
   exact (call_bound hm _).antisymm h
 
-private def distances (z : ℝ) : Finset ℝ := by
+/-- All absolute distances to the conditional mean prices, with duplicates removed. -/
+def distances (z : ℝ) : Finset ℝ := by
   classical
   exact univ.image fun j : Fin m => |z - center j|
 
-private theorem distances_nonempty (hm : 0 < m) (z : ℝ) : (distances (m := m) z).Nonempty := by
+/-- A positive number of report cells ensures the set of distances is nonempty. -/
+theorem distances_nonempty (hm : 0 < m) (z : ℝ) : (distances (m := m) z).Nonempty := by
   classical
   exact ⟨|z-center ⟨0,hm⟩|,mem_image_of_mem _ (mem_univ (⟨0,hm⟩ : Fin m))⟩
 
@@ -145,14 +148,18 @@ private theorem payoff_le (hm : 0 < m) (z : ℝ) (j : Fin m) :
     payoff hm z ≤ |z - center j| := by
   classical
   unfold payoff
-  exact Finset.min'_le _ _ (mem_image_of_mem _ (mem_univ j))
+  apply Finset.min'_le
+  unfold distances
+  exact mem_image_of_mem (fun k : Fin m => |z-center k|) (mem_univ j)
 
 private theorem payoff_attains (hm : 0 < m) (z : ℝ) :
     ∃ j : Fin m, payoff hm z = |z-center j| := by
   classical
   have h := (distances (m := m) z).min'_mem (distances_nonempty hm z)
   obtain ⟨j,_,hj⟩ := mem_image.mp h
-  exact ⟨j,hj.symm⟩
+  refine ⟨j,?_⟩
+  unfold payoff
+  exact hj.symm
 
 theorem payoff_nonneg (hm : 0 < m) (z : ℝ) : 0 ≤ payoff hm z := by
   obtain ⟨j,h⟩ := payoff_attains hm z
@@ -189,7 +196,7 @@ private theorem separation (i : Fin m × Bool) (j : Fin m) : 1 ≤ |price i-cent
     rcases i with ⟨k,b⟩
     change k = j at e
     subst k
-    cases b <;> simp only [price,center,Bool.false_eq_true,if_false,if_true,add_zero]
+    cases b <;> simp only [price,center,Bool.false_eq_true,ite_false,ite_true,add_zero]
     · rw [show 4*(j.val : ℝ) - (4*(j.val : ℝ)+1) = -1 by ring]
       norm_num
     · rw [show 4*(j.val : ℝ)+2 - (4*(j.val : ℝ)+1) = 1 by ring]
@@ -210,7 +217,7 @@ theorem payoff_price (hm : 0 < m) (i : Fin m × Bool) : payoff hm (price i) = 1 
   have hi := payoff_le hm (price i) i.1
   have ha : |price i - center i.1| = 1 := by
     rcases i with ⟨j,b⟩
-    cases b <;> simp only [price,center,Bool.false_eq_true,if_false,if_true,add_zero]
+    cases b <;> simp only [price,center,Bool.false_eq_true,ite_false,ite_true,add_zero]
     · rw [show 4*(j.val : ℝ) - (4*(j.val : ℝ)+1) = -1 by ring]
       norm_num
     · rw [show 4*(j.val : ℝ)+2 - (4*(j.val : ℝ)+1) = 1 by ring]
