@@ -1,7 +1,7 @@
 name: Fixed prior independent replay
 on:
-  push:
-    branches: [verify/fixed-prior-a8590b9e]
+  pull_request:
+    branches: [research/compressed-call-alphabet]
 permissions:
   contents: read
 jobs:
@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a8590b9efe1b763a03df15b62fe409c9a2eb487f
+          ref: caf17a47aa65a99c01f3f2e7ade55e22cdeba492
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = a8590b9efe1b763a03df15b62fe409c9a2eb487f
+          test "$(git rev-parse HEAD)" = caf17a47aa65a99c01f3f2e7ade55e22cdeba492
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
