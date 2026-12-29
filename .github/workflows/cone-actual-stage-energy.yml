@@ -1,0 +1,63 @@
+name: Cone actual-stage energy replay
+on:
+  push:
+    branches:
+      - research/cone-actual-stage-energy-ci
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Check source, actual-stage control and independent replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object MathEconLib/GameTheory/Approachability/Cone.lean)" = "87fc2695921afd45ced1935303f3d26278729349"
+          native=MathEconLib/GameTheory/Approachability/Cone.lean
+          lib=MathEconLib/GameTheory/Approachability/ConeEnergy.lean
+          client=MathEconLibTest/GameTheory/ConeEnergy.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.GameTheory.ConeEnergy
+          for file in "$native" "$lib" "$client"; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$file"
+          done
+          cat > "$RUNNER_TEMP/ConeEnergyAudit.lean" <<'LEAN'
+          import MathEconLibTest.GameTheory.ConeEnergy
+          #print axioms MathEconLib.GameTheory.Approachability.cone_energy_bound
+          #print axioms MathEconLib.GameTheory.Approachability.cone_average_energy_bound
+          #print axioms MathEconLibTest.GameTheory.ConeEnergy.two_stage_bound
+          #print axioms MathEconLibTest.GameTheory.ConeEnergy.two_stage_attained
+          #print axioms MathEconLibTest.GameTheory.ConeEnergy.two_stage_strict
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/ConeEnergyAudit.lean" | tee "$RUNNER_TEMP/cone-audit.log"
+          AUDIT="$RUNNER_TEMP/cone-audit.log" python3 - <<'PY'
+          import os,re
+          text=open(os.environ['AUDIT']).read()
+          names=['cone_energy_bound','cone_average_energy_bound','two_stage_bound','two_stage_attained','two_stage_strict']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m:
+                  if re.search(r"'[^']*\."+re.escape(n)+r"' does not depend on any axioms",text):
+                      continue
+                  raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all five named endpoints standard axioms only')
+          PY
+          lake env leanchecker -v MathEconLib.GameTheory.Approachability.ConeEnergy
+          lake env leanchecker -v MathEconLibTest.GameTheory.ConeEnergy
+          echo "PASS: independent replay of source and control"
