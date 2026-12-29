@@ -1,0 +1,59 @@
+name: Isolated convex payoff transfer audit
+on:
+  push:
+    branches: [verify/convex-payoff-transfer]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 724eed8c1550e36269b6b02afbf64a6d901380d7
+          persist-credentials: false
+      - name: Build warning-fatal exact source and replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 724eed8c1550e36269b6b02afbf64a6d901380d7
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/{WeightedSum,Analysis/Convex/Hinge},Probability/FinDist/{Basic,Expect,ConditionalOn,ConditionalExpect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding,GoldenInterval,IntervalDP,StrikeInterval,ConvexPayoff}.lean | sort -u)
+          lake exe cache get Mathlib.NumberTheory.Real.GoldenRatio "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.ConvexPayoff
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/ConvexPayoff.lean
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.ConvexPayoff
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.ConvexPayoff
+          open MathEconLib.Examples.CompressedCall.ConvexPayoff
+          #print axioms OneLipschitz
+          #print axioms bounded_hinges
+          #print axioms payoffGap
+          #print axioms gap_call
+          #print axioms gap_put
+          #print axioms gap_abs
+          #print axioms transfer
+          #print axioms abs_convex
+          #print axioms abs_lipschitz
+          #print axioms budget_iff
+          #print axioms solver_attains
+          #print axioms solver_phi
+          #print axioms Nonconvex.lipschitz
+          #print axioms Nonconvex.call_bound
+          #print axioms Nonconvex.call_peak
+          #print axioms Nonconvex.gap_exact
+          #print axioms Nonconvex.counterexample
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==17
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.ConvexPayoff
+          echo 'Fresh replay passed'
