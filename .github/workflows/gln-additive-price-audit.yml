@@ -29,7 +29,7 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.elan/bin:$PATH"
           lean --version
-          lake exe cache get Mathlib/Analysis/Convex/Topology.lean Mathlib/Topology/Algebra/Module/ContinuousLinearMap/PiProd.lean Mathlib/Analysis/SpecificLimits/Basic.lean Mathlib/Topology/Order/Compact.lean Mathlib/Order/Filter/Ultrafilter/Basic.lean Mathlib/Tactic/Field.lean Mathlib/Tactic/Choose.lean Mathlib/Tactic/FunProp.lean Mathlib/Tactic/LinearCombination.lean Mathlib/Tactic/Linarith.lean Mathlib/Tactic/Positivity.lean Mathlib/Tactic/NormNum.lean Mathlib/Tactic/Ring.lean
+          lake exe cache get Mathlib.Analysis.Convex.Topology Mathlib.Topology.Algebra.Module.ContinuousLinearMap.PiProd Mathlib.Analysis.SpecificLimits.Basic Mathlib.Topology.Order.Compact Mathlib.Order.Filter.Ultrafilter.Basic Mathlib.Tactic.Field Mathlib.Tactic.Choose Mathlib.Tactic.FunProp Mathlib.Tactic.LinearCombination Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
       - name: Targeted native build and warning-fatal source
         run: |
           set -euo pipefail
