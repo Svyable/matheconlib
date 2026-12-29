@@ -1,0 +1,66 @@
+name: ID87 conditioning stability focused gate
+on:
+  push:
+    branches: [research/molecule-87-conditioning-stability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.Probability.FinDistConditionalStability
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Probability/FinDist/ConditionalStability.lean MathEconLibTest/Probability/FinDistConditionalStability.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID87Audit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.ConditionalStability
+          import MathEconLibTest.Probability.FinDistConditionalStability
+          #print axioms MathEconLib.Probability.FinDist.eventPositiveGap
+          #print axioms MathEconLib.Probability.FinDist.eventPositiveGap_le_tv
+          #print axioms MathEconLib.Probability.FinDist.conditionalOn_mul_tv_le_eventPositiveGap
+          #print axioms MathEconLib.Probability.FinDist.conditionalOn_max_mul_tv_le
+          #print axioms MathEconLib.Probability.FinDist.conditionalOn_tv_le
+          #print axioms MathEconLib.Probability.FinDist.conditionalOn_abs_expect_sub_le
+          #print axioms MathEconLib.Probability.FinDist.conditionalOn_optimum_gap_le
+          #print axioms MathEconLibTest.Probability.rareEvent
+          #print axioms MathEconLibTest.Probability.threeLaw
+          #print axioms MathEconLibTest.Probability.threeLaw_event
+          #print axioms MathEconLibTest.Probability.rare_event_sharp
+          #print axioms MathEconLibTest.Probability.rare_event_no_uniform_linear
+          #print axioms MathEconLibTest.Probability.partial_overlap_sharp
+          #print axioms MathEconLibTest.Probability.null_event_boundary
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID87Audit.lean | tee /tmp/id87-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id87-audits.txt').read()
+          names = ["MathEconLib.Probability.FinDist.eventPositiveGap","MathEconLib.Probability.FinDist.eventPositiveGap_le_tv","MathEconLib.Probability.FinDist.conditionalOn_mul_tv_le_eventPositiveGap","MathEconLib.Probability.FinDist.conditionalOn_max_mul_tv_le","MathEconLib.Probability.FinDist.conditionalOn_tv_le","MathEconLib.Probability.FinDist.conditionalOn_abs_expect_sub_le","MathEconLib.Probability.FinDist.conditionalOn_optimum_gap_le","MathEconLibTest.Probability.rareEvent","MathEconLibTest.Probability.threeLaw","MathEconLibTest.Probability.threeLaw_event","MathEconLibTest.Probability.rare_event_sharp","MathEconLibTest.Probability.rare_event_no_uniform_linear","MathEconLibTest.Probability.partial_overlap_sharp","MathEconLibTest.Probability.null_event_boundary"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.ConditionalStability
+          lake env leanchecker --fresh MathEconLibTest.Probability.FinDistConditionalStability
