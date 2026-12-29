@@ -50,6 +50,7 @@ def positive (g : J → Y → ℝ) (e : Y → Z) (j : J) (z : Z) : ℝ :=
 def loss (g : J → Y → ℝ) (e : Y → Z) : ℝ :=
   ∑ j, ∑ z, min (positive g e j z) (positive (fun j y => -g j y) e j z)
 
+omit [Fintype J] [Fintype Z] in
 theorem positive_nonneg (g : J → Y → ℝ) (e : Y → Z) (j : J) (z : Z) :
     0 ≤ positive g e j z := by
   unfold positive
@@ -60,6 +61,7 @@ theorem loss_nonneg (g : J → Y → ℝ) (e : Y → Z) : 0 ≤ loss g e := by
   exact sum_nonneg fun j _ => sum_nonneg fun z _ =>
     le_min (positive_nonneg g e j z) (positive_nonneg _ e j z)
 
+omit [Fintype J] [Fintype Z] in
 theorem positive_pos_iff (g : J → Y → ℝ) (e : Y → Z) (j : J) (z : Z) :
     0 < positive g e j z ↔ ∃ y, e y = z ∧ 0 < g j y := by
   unfold positive
@@ -100,11 +102,13 @@ theorem loss_pos_iff (g : J → Y → ℝ) (e : Y → Z) :
 def conflictGraph (g : J → Y → ℝ) : SimpleGraph Y where
   Adj y y' := ∃ j, (0 < g j y ∧ g j y' < 0) ∨ (g j y < 0 ∧ 0 < g j y')
   symm := by
+    constructor
     intro y y'
     rintro ⟨j, h | h⟩
     · exact ⟨j, Or.inr ⟨h.2, h.1⟩⟩
     · exact ⟨j, Or.inl ⟨h.2, h.1⟩⟩
   loopless := by
+    constructor
     rintro y ⟨j, h | h⟩ <;> linarith [h.1,h.2]
 
 /-- Zero loss is exactly the proper-coloring condition for the conflict graph. -/
@@ -176,7 +180,7 @@ theorem commonLoss_zero_iff_actions (e : Y → Z) :
       (h j).symm
     intro z
     obtain ⟨a, ha⟩ := hh z
-    refine ⟨a, fun y hy b => ha y (by simp [FinDist.pure_pmf,hy]) b⟩
+    refine ⟨a, fun y hy b => ha y (by simp [hy]) b⟩
   · intro h j
     symm
     apply (decisionValue_garble_eq_iff π P (u j) (fun y => FinDist.pure (e y))).2
@@ -184,7 +188,7 @@ theorem commonLoss_zero_iff_actions (e : Y → Z) :
     obtain ⟨a, ha⟩ := h j z
     refine ⟨a, fun y hy b => ha y ?_ b⟩
     by_contra hn
-    simp [FinDist.pure_pmf,hn] at hy
+    simp [hn] at hy
 
 /-- Unit-spread losses are at most one native menu-loss allowance per job. -/
 theorem commonLoss_le_menuLoss [Nonempty Y] (e : Y → Z)
@@ -247,11 +251,9 @@ theorem triangle_loss (e : Fin 3 → M) :
   simp_rw [h0, h1, h2, sum_same]
 
 theorem triangle_one_symbol (e : Fin 3 → Unit) : loss triangle e = 6 := by
-  rw [triangle_loss]
-  have h01 : e 0 = e 1 := Subsingleton.elim _ _
-  have h12 : e 1 = e 2 := Subsingleton.elim _ _
-  have h02 : e 0 = e 2 := Subsingleton.elim _ _
-  norm_num [h01,h12,h02]
+  have h : e = (fun _ => ()) := funext fun _ => Subsingleton.elim _ _
+  rw [h, triangle_loss]
+  norm_num
 
 theorem triangle_two_symbol_lower (e : Fin 3 → Bool) : 1 ≤ loss triangle e := by
   rw [triangle_loss]
