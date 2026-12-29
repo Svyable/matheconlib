@@ -25,11 +25,11 @@ open scoped BigOperators
 
 namespace MathEconLib.RevealedPreference
 
-variable {I : Type*} [Fintype I]
+variable {I : Type*}
 
 /-- A matrix with nonnegative symmetric part entrywise has a probability
 vector with nonnegative value in every row. -/
-theorem exists_mixture_of_pairwise_nonnegative [Nonempty I]
+theorem exists_mixture_of_pairwise_nonnegative [Fintype I] [Nonempty I]
     (M : I → I → ℝ) (hM : ∀ i j, 0 ≤ M i j + M j i) :
     ∃ w : FinDist I, ∀ i, 0 ≤ ∑ j, w j * M i j := by
   classical
@@ -67,7 +67,7 @@ theorem exists_mixture_of_pairwise_nonnegative [Nonempty I]
 variable {L : ℕ}
 
 /-- Dot product of a weighted mixture. -/
-private theorem dot_mixture (p : Bundle L) (w : I → ℝ) (y : I → Bundle L) :
+private theorem dot_mixture [Fintype I] (p : Bundle L) (w : I → ℝ) (y : I → Bundle L) :
     dot p (fun k ↦ ∑ j, w j * y j k) = ∑ j, w j * dot p (y j) := by
   unfold dot dotProduct
   simp_rw [Finset.mul_sum]
@@ -95,7 +95,7 @@ private theorem sum_ge_two {a b : ℝ} (ha : 0 < a) (hb : 0 < b) (h : 1 ≤ a * 
 
 /-- Normalized pairwise reciprocal inequalities guarantee a simultaneous
 nonnegative expenditure margin by mixing old normalized bundles. -/
-theorem exists_normalized_mixture [Nonempty I] (p : Bundle L)
+theorem exists_normalized_mixture [Finite I] [Nonempty I] (p : Bundle L)
     (q y : I → Bundle L)
     (hq : ∀ i k, 0 < q i k) (hy : ∀ i, Nonnegative (y i))
     (hbudget : ∀ i, dot p (y i) = 1)
@@ -103,6 +103,7 @@ theorem exists_normalized_mixture [Nonempty I] (p : Bundle L)
       dot (q i) (y j) * dot (q j) (y i)) :
     ∃ (x : Bundle L), Nonnegative x ∧ dot p x = 1 ∧
       (∀ i, dot (q i) (y i) ≤ dot (q i) x) := by
+  letI := Fintype.ofFinite I
   have hn (i : I) : y i ≠ 0 := by
     intro e
     have h := hbudget i
@@ -130,19 +131,20 @@ theorem exists_normalized_mixture [Nonempty I] (p : Bundle L)
   · intro i
     have h := hw i
     change 0 ≤ ∑ j, w j * (dot (q i) (y j) / dot (q i) (y i) - 1) at h
-    simp only [mul_sub, Finset.sum_sub_distrib, mul_one, w.sum_one] at h
+    simp only [mul_sub, Finset.sum_sub_distrib, mul_one] at h
+    have hsumw : ∑ j, w j = 1 := w.sum_one
     have hs : (∑ j, w j * (dot (q i) (y j) / dot (q i) (y i))) =
         dot (q i) x / dot (q i) (y i) := by
       rw [show dot (q i) x = ∑ j, w j * dot (q i) (y j) from dot_mixture _ w y]
       simp only [div_eq_mul_inv, ← mul_assoc, Finset.sum_mul]
-    rw [hs] at h
+    rw [hs, hsumw] at h
     have hh := (le_div_iff₀ (hpos i i)).mp (show 1 ≤ dot (q i) x / dot (q i) (y i) from by linarith)
     simpa using hh
 
 /-- Pairwise products are invariant under normalizing old purchases to a common
 positive price vector. For positive-budget observations the resulting mixture
 passes every new homothetic pair test. -/
-theorem exists_homothetic_pair_prediction [Nonempty I] (D : Dataset L I)
+theorem exists_homothetic_pair_prediction [Finite I] [Nonempty I] (D : Dataset L I)
     (p : Bundle L) (hp : ∀ k, 0 < p k) (hD : ∀ i, D.choice i ≠ 0)
     (hpair : ∀ i j, expenditure D i (D.choice i) * expenditure D j (D.choice j) ≤
       expenditure D i (D.choice j) * expenditure D j (D.choice i))
@@ -190,12 +192,227 @@ theorem negative_constant_no_mixture :
     ¬ ∃ w : FinDist (Fin 1), ∀ i : Fin 1, 0 ≤ ∑ j, w j * (-1 : ℝ) := by
   rintro ⟨w, hw⟩
   have h := hw 0
-  rw [← Finset.sum_mul, w.sum_one] at h
+  have hsumw : ∑ j, w j = 1 := w.sum_one
+  rw [← Finset.sum_mul, hsumw] at h
   norm_num at h
+
+/-- Independent positive rescalings of observed bundles, holding prices fixed. -/
+def Dataset.scaleChoices (D : Dataset L I) (r : I → ℝ) (hr : ∀ i, 0 < r i) :
+    Dataset L I where
+  price := D.price
+  choice i := r i • D.choice i
+  price_pos := D.price_pos
+  choice_nonneg i k := mul_nonneg (hr i).le (D.choice_nonneg i k)
+
+/-- WGARP is preserved by every independently chosen positive scaling. -/
+def HomotheticWGARP (D : Dataset L I) : Prop :=
+  ∀ (r : I → ℝ) (hr : ∀ i, 0 < r i), WGARP (D.scaleChoices r hr)
+
+/-- The reciprocal pair expenditure test, including zero observed bundles. -/
+def ReciprocalPairs (D : Dataset L I) : Prop :=
+  ∀ i j, expenditure D i (D.choice i) * expenditure D j (D.choice j) ≤
+    expenditure D i (D.choice j) * expenditure D j (D.choice i)
+
+private theorem dot_nonnegative (p x : Bundle L) (hp : ∀ k, 0 < p k)
+    (hx : Nonnegative x) : 0 ≤ dot p x :=
+  Finset.sum_nonneg fun k _ ↦ mul_nonneg (hp k).le (hx k)
+
+private theorem scale_gap (D : Dataset L I) (r : I → ℝ) (hr : ∀ i, 0 < r i)
+    (i j : I) :
+    expenditureGap (D.scaleChoices r hr) i j =
+      r i * expenditure D i (D.choice i) - r j * expenditure D i (D.choice j) := by
+  rw [expenditureGap_eq]
+  simp [Dataset.scaleChoices, expenditure, dot_scale]
+
+/-- The homothetic condition is exactly the pair-product test. It is not
+equivalent to the longer-cycle conditions of full HARP. -/
+theorem homotheticWGARP_iff_reciprocalPairs (D : Dataset L I) :
+    HomotheticWGARP D ↔ ReciprocalPairs D := by
+  classical
+  constructor
+  · intro H i j
+    by_cases e : i = j
+    · subst j
+      exact le_rfl
+    by_cases hi : D.choice i = 0
+    · simp [expenditure, hi]
+    by_cases hj : D.choice j = 0
+    · simp [expenditure, hj]
+    let a := expenditure D i (D.choice i)
+    let b := expenditure D i (D.choice j)
+    have ha : 0 < a := dot_pos _ _ (D.price_pos i) (D.choice_nonneg i) hi
+    have hb : 0 < b := dot_pos _ _ (D.price_pos i) (D.choice_nonneg j) hj
+    let r : I → ℝ := fun k ↦ if k = j then a/b else 1
+    have hr (k : I) : 0 < r k := by
+      dsimp [r]
+      split
+      · exact div_pos ha hb
+      · exact zero_lt_one
+    have hw : 0 ≤ expenditureGap (D.scaleChoices r hr) i j := by
+      rw [scale_gap]
+      change 0 ≤ (r i) * a - (r j) * b
+      have hri : r i = 1 := by simp [r,e]
+      have hrj : r j = a/b := by simp [r]
+      simp [hri, hrj, div_mul_cancel₀ _ hb.ne']
+    have hh := H r hr j i hw
+    rw [scale_gap] at hh
+    simp only [r, ite_true, ite_eq_right e, one_mul] at hh
+    have hp : a / b * expenditure D j (D.choice j) ≤
+        expenditure D j (D.choice i) := sub_nonpos.mp hh
+    have hh' := mul_le_mul_of_nonneg_right hp hb.le
+    change a * expenditure D j (D.choice j) ≤ b * expenditure D j (D.choice i)
+    calc
+      a * expenditure D j (D.choice j) =
+          (a / b * expenditure D j (D.choice j)) * b := by
+        field_simp [hb.ne']
+      _ ≤ expenditure D j (D.choice i) * b := hh'
+      _ = b * expenditure D j (D.choice i) := mul_comm _ _
+  · intro H r hr s t hweak
+    rw [scale_gap] at hweak ⊢
+    by_cases hs : D.choice s = 0
+    · simpa [expenditure, hs] using neg_nonpos.mpr
+        (mul_nonneg (hr t).le (dot_nonnegative _ _ (D.price_pos s) (D.choice_nonneg t)))
+    have hb : 0 < expenditure D t (D.choice s) :=
+      dot_pos _ _ (D.price_pos t) (D.choice_nonneg s) hs
+    have hc : 0 ≤ expenditure D s (D.choice s) :=
+      dot_nonnegative _ _ (D.price_pos s) (D.choice_nonneg s)
+    apply sub_nonpos.mpr
+    apply le_of_mul_le_mul_right _ hb
+    calc
+      (r s * expenditure D s (D.choice s)) * expenditure D t (D.choice s) =
+          (r s * expenditure D t (D.choice s)) * expenditure D s (D.choice s) := by ring
+      _ ≤ (r t * expenditure D t (D.choice t)) * expenditure D s (D.choice s) :=
+        mul_le_mul_of_nonneg_right (sub_nonneg.mp hweak) hc
+      _ = r t * (expenditure D t (D.choice t) * expenditure D s (D.choice s)) := by ring
+      _ ≤ r t * (expenditure D t (D.choice s) * expenditure D s (D.choice t)) :=
+        mul_le_mul_of_nonneg_left (H t s) (hr t).le
+      _ = (r t * expenditure D s (D.choice t)) * expenditure D t (D.choice s) := by ring
+
+/-- Add a single observation at an arbitrary positive price vector. -/
+def Dataset.withHomotheticPurchase (D : Dataset L I) (p : Bundle L) (hp : ∀ k, 0 < p k)
+    (x : Bundle L) (hx : Nonnegative x) : Dataset L (Option I) where
+  price t := t.elim p D.price
+  choice t := t.elim x D.choice
+  price_pos := by
+    rintro (_ | i) k
+    · exact hp k
+    · exact D.price_pos i k
+  choice_nonneg := by
+    rintro (_ | i) k
+    · exact hx k
+    · exact D.choice_nonneg i k
+
+/-- On a nonempty goods set, every finite homothetically consistent history
+has a prediction at every positive price and income, even with zero
+observations or no observations. This is a one-observation extension. -/
+theorem exists_homotheticWGARP_prediction [Finite I] [NeZero L] (D : Dataset L I)
+    (H : HomotheticWGARP D) (p : Bundle L) (hp : ∀ k, 0 < p k)
+    (b : ℝ) (hb : 0 < b) :
+    ∃ (x : Bundle L) (hx : Nonnegative x), dot p x = b ∧
+      HomotheticWGARP (D.withHomotheticPurchase p hp x hx) := by
+  classical
+  letI := Fintype.ofFinite I
+  have hpair := (homotheticWGARP_iff_reciprocalPairs D).mp H
+  let V := {i : I // D.choice i ≠ 0}
+  have candidate : ∃ x : Bundle L, Nonnegative x ∧ dot p x = b ∧
+      ∀ i, expenditure D i (D.choice i) * b ≤ expenditure D i x * dot p (D.choice i) := by
+    by_cases hV : Nonempty V
+    · letI : Nonempty V := hV
+      let E : Dataset L V := ⟨fun i ↦ D.price i.val, fun i ↦ D.choice i.val,
+        fun i ↦ D.price_pos i.val, fun i ↦ D.choice_nonneg i.val⟩
+      obtain ⟨x,hx,he,hxpair⟩ := exists_homothetic_pair_prediction E p hp
+        (fun i ↦ i.property) (fun i j ↦ hpair i.val j.val) b hb
+      refine ⟨x,hx,he,fun i ↦ ?_⟩
+      by_cases hi : D.choice i = 0
+      · simp [expenditure,hi]
+      · exact hxpair ⟨i,hi⟩
+    · let k : Fin L := ⟨0, NeZero.pos L⟩
+      let x : Bundle L := Pi.single k (b / p k)
+      have hx : Nonnegative x := by
+        intro j
+        simp only [x, Pi.single_apply]
+        split
+        · exact (div_pos hb (hp k)).le
+        · exact le_rfl
+      refine ⟨x,hx,?_,fun i ↦ ?_⟩
+      · simp only [x, dot, dotProduct_single]
+        field_simp [(hp k).ne']
+      · have hi : D.choice i = 0 := by
+          by_contra h
+          exact hV ⟨⟨i,h⟩⟩
+        simp [expenditure,hi]
+  obtain ⟨x,hx,he,hxpair⟩ := candidate
+  refine ⟨x,hx,he,(homotheticWGARP_iff_reciprocalPairs _).mpr ?_⟩
+  intro i j
+  cases i with
+  | none =>
+    cases j with
+    | none => exact le_rfl
+    | some j =>
+      simpa [Dataset.withHomotheticPurchase, expenditure, he, mul_comm] using hxpair j
+  | some i =>
+    cases j with
+    | none =>
+      simpa [Dataset.withHomotheticPurchase, expenditure, he] using hxpair i
+    | some j => exact hpair i j
+
+/-- Three-cycle example: two-cycle products are one but a longer cycle has
+product one eighth. No single observed ray extends the data at unit prices. -/
+def cyclePrice (i : Fin 3) : Bundle 3 :=
+  ![![1, 1/2, 2], ![2, 1, 1/2], ![1/2, 2, 1]] i
+
+def cycleDataset : Dataset 3 (Fin 3) where
+  price := cyclePrice
+  choice i := Pi.single i 1
+  price_pos i j := by
+    fin_cases i <;> fin_cases j <;> norm_num [cyclePrice]
+  choice_nonneg i j := by
+    simp only [Pi.single_apply]
+    split <;> norm_num
+
+theorem cycle_pair_products (i j : Fin 3) :
+    expenditure cycleDataset i (cycleDataset.choice i) *
+      expenditure cycleDataset j (cycleDataset.choice j) =
+    expenditure cycleDataset i (cycleDataset.choice j) *
+      expenditure cycleDataset j (cycleDataset.choice i) := by
+  fin_cases i <;> fin_cases j <;>
+    norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct_single]
+
+theorem cycle_each_ray_fails (i : Fin 3) :
+    ∃ j, expenditure cycleDataset j (cycleDataset.choice i) <
+      expenditure cycleDataset j (cycleDataset.choice j) := by
+  fin_cases i
+  · use 2
+    norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct_single]
+  · use 0
+    norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct_single]
+  · use 1
+    norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct_single]
+
+theorem cycle_mixture_passes :
+    dot (fun _ : Fin 3 ↦ 1) (fun _ ↦ (1 : ℝ)/3) = 1 ∧
+    ∀ i : Fin 3, expenditure cycleDataset i (fun _ ↦ (1 : ℝ)/3) = 7/6 := by
+  constructor
+  · norm_num [dot, dotProduct, Fin.sum_univ_three]
+  · intro i
+    fin_cases i <;> norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct,
+      Fin.sum_univ_three]
+
+theorem cycle_longer_product :
+    expenditure cycleDataset 0 (cycleDataset.choice 1) *
+      expenditure cycleDataset 1 (cycleDataset.choice 2) *
+      expenditure cycleDataset 2 (cycleDataset.choice 0) = 1/8 := by
+  norm_num [expenditure, cycleDataset, cyclePrice, dot, dotProduct_single]
 
 #print axioms negative_constant_no_mixture
 #print axioms exists_mixture_of_pairwise_nonnegative
 #print axioms exists_normalized_mixture
 #print axioms exists_homothetic_pair_prediction
+#print axioms homotheticWGARP_iff_reciprocalPairs
+#print axioms exists_homotheticWGARP_prediction
+#print axioms cycle_pair_products
+#print axioms cycle_each_ray_fails
+#print axioms cycle_mixture_passes
+#print axioms cycle_longer_product
 
 end MathEconLib.RevealedPreference

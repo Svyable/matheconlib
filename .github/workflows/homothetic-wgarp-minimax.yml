@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY'
           import re
           txt = open('/tmp/homo-audit.txt').read()
-          names = ["MathEconLib.RevealedPreference.negative_constant_no_mixture","MathEconLib.RevealedPreference.exists_mixture_of_pairwise_nonnegative","MathEconLib.RevealedPreference.exists_normalized_mixture","MathEconLib.RevealedPreference.exists_homothetic_pair_prediction"]
+          names = ["MathEconLib.RevealedPreference.negative_constant_no_mixture","MathEconLib.RevealedPreference.exists_mixture_of_pairwise_nonnegative","MathEconLib.RevealedPreference.exists_normalized_mixture","MathEconLib.RevealedPreference.exists_homothetic_pair_prediction","MathEconLib.RevealedPreference.homotheticWGARP_iff_reciprocalPairs","MathEconLib.RevealedPreference.exists_homotheticWGARP_prediction","MathEconLib.RevealedPreference.cycle_pair_products","MathEconLib.RevealedPreference.cycle_each_ray_fails","MathEconLib.RevealedPreference.cycle_mixture_passes","MathEconLib.RevealedPreference.cycle_longer_product"]
           for n in names:
               m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
               if m:
