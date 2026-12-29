@@ -1,0 +1,67 @@
+name: ID16 exact final-inspection information loss
+on:
+  push:
+    branches: [research/molecule-16-pandora-report]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.Choice.PandoraReport
+      - name: Warning-fatal source and client
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Choice/PandoraReport.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/PandoraReport.lean
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID16Audit.lean <<'LEAN'
+          import MathEconLib.Choice.PandoraReport
+          import MathEconLibTest.Choice.PandoraReport
+          #print axioms MathEconLib.Pandora.reportGain
+          #print axioms MathEconLib.Pandora.reportGain_eq_mass_mul
+          #print axioms MathEconLib.Pandora.reportGain_nonneg_iff
+          #print axioms MathEconLib.Pandora.reportGain_eq_zero_of_null
+          #print axioms MathEconLib.Pandora.reportValue
+          #print axioms MathEconLib.Pandora.reportValue_attained
+          #print axioms MathEconLib.Pandora.garbledGain
+          #print axioms MathEconLib.Pandora.positiveFlow
+          #print axioms MathEconLib.Pandora.negativeFlow
+          #print axioms MathEconLib.Pandora.garbledGain_reportGain
+          #print axioms MathEconLib.Pandora.reportValue_sub_garbled_eq
+          #print axioms MathEconLib.Pandora.reportValue_garbled_le
+          #print axioms MathEconLibTest.Choice.PandoraReport.gains
+          #print axioms MathEconLibTest.Choice.PandoraReport.blind
+          #print axioms MathEconLibTest.Choice.PandoraReport.report_gains
+          #print axioms MathEconLibTest.Choice.PandoraReport.exact_information_premium
+          #print axioms MathEconLibTest.Choice.PandoraReport.correlated_low_report
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID16Audit.lean | tee /tmp/id16-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id16-audits.txt').read()
+          names = ["MathEconLib.Pandora.reportGain","MathEconLib.Pandora.reportGain_eq_mass_mul","MathEconLib.Pandora.reportGain_nonneg_iff","MathEconLib.Pandora.reportGain_eq_zero_of_null","MathEconLib.Pandora.reportValue","MathEconLib.Pandora.reportValue_attained","MathEconLib.Pandora.garbledGain","MathEconLib.Pandora.positiveFlow","MathEconLib.Pandora.negativeFlow","MathEconLib.Pandora.garbledGain_reportGain","MathEconLib.Pandora.reportValue_sub_garbled_eq","MathEconLib.Pandora.reportValue_garbled_le","MathEconLibTest.Choice.PandoraReport.gains","MathEconLibTest.Choice.PandoraReport.blind","MathEconLibTest.Choice.PandoraReport.report_gains","MathEconLibTest.Choice.PandoraReport.exact_information_premium","MathEconLibTest.Choice.PandoraReport.correlated_low_report"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Choice.PandoraReport
+          lake env leanchecker --fresh MathEconLibTest.Choice.PandoraReport
