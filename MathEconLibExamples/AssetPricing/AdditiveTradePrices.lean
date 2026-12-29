@@ -15,13 +15,17 @@ A net purchase of size `b-a` costs the larger of bid times size and ask times si
 The exact set of supported unit valuations is the closed bid–ask interval.
 -/
 
+@[expose] public section
+
 open Set
 namespace MathEconLib.AdditiveTradePrices
 
-private def bidAsk (bid ask : ℝ) (b a x : ℝ) : Prop :=
+/-- Proportional net purchase cost with bid and ask slopes. -/
+def bidAsk (bid ask : ℝ) (b a x : ℝ) : Prop :=
   max (bid * (b - a)) (ask * (b - a)) ≤ x
 
-private theorem bidAsk_market (bid ask : ℝ) :
+/-- Proportional bid-ask costs satisfy the transaction axioms. -/
+theorem bidAsk_market (bid ask : ℝ) :
     IsIncrementBoundRelationPrice (bidAsk bid ask) where
   trans := by
     intro a b c x y hx hy
@@ -50,14 +54,15 @@ private theorem bidAsk_market (bid ask : ℝ) :
     exact ⟨_, le_rfl⟩
   bddBelow := ⟨0, fun x hx => by simpa [bidAsk] using hx⟩
 
-private theorem unitPrice_iff (bid ask p : ℝ) (hba : bid ≤ ask) :
+/-- Exactly the prices in the closed bid-ask interval support the market. -/
+theorem unitPrice_iff (bid ask p : ℝ) (hba : bid ≤ ask) :
     (∃ η ∈ additiveValues (bidAsk bid ask), η 1 = p) ↔ bid ≤ p ∧ p ≤ ask := by
   constructor
   · rintro ⟨η, hη, rfl⟩
     have hb : bidAsk bid ask 0 1 (-bid) := by
       simpa only [bidAsk, zero_sub, mul_neg, mul_one, max_le_iff, neg_le_neg_iff] using
         And.intro (le_refl bid) hba
-    have ha : bidAsk bid ask 1 0 ask := by simp [bidAsk, max_le_iff, hba]
+    have ha : bidAsk bid ask 1 0 ask := by simp [bidAsk, hba]
     have h₁ := hη.1.2 1 0 (-bid) hb
     have h₂ := hη.1.2 0 1 ask ha
     rw [hη.1.1] at h₁
@@ -86,14 +91,14 @@ example (p : ℝ) :
     (∃ η ∈ additiveValues (bidAsk 3 5), η 1 = p) ↔ 3 ≤ p ∧ p ≤ 5 :=
   unitPrice_iff 3 5 p (by norm_num)
 
--- Two individually executable crossed quotes, closed under composition, create a
--- negative-cost round trip and cannot support even a nonadditive valuation.
-example (R : ℝ → ℝ → ℝ → Prop)
+/-- Two individually executable crossed quotes, closed under composition, create a
+negative-cost round trip and cannot support even a nonadditive valuation. -/
+theorem crossedQuotes_noPrice (R : ℝ → ℝ → ℝ → Prop)
     (compose : ∀ {a b c x y}, R b a x → R c b y → R c a (y + x))
     (buy : R 1 0 3) (sell : R 0 1 (-4)) :
     ¬ (respectingPriceIncrementBounds R).Nonempty := by
   apply not_nonempty_of_negativeLoop (x := -1)
-  · convert compose buy sell using 1 <;> norm_num
+  · convert compose buy sell using 1; norm_num
   · norm_num
 
 end MathEconLib.AdditiveTradePrices

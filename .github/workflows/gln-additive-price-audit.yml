@@ -50,11 +50,12 @@ jobs:
           #print axioms not_nonempty_of_negativeLoop
           LEAN
           lake env lean -DwarningAsError=true /tmp/AdditivePriceAudit.lean | tee /tmp/additive-audits.txt
-          cp MathEconLibExamples/AssetPricing/AdditiveTradePrices.lean /tmp/BidAskAudit.lean
-          cat >> /tmp/BidAskAudit.lean <<'LEAN'
+          cat > /tmp/BidAskAudit.lean <<'LEAN'
+          import MathEconLibExamples.AssetPricing.AdditiveTradePrices
           namespace MathEconLib.AdditiveTradePrices
           #print axioms bidAsk_market
           #print axioms unitPrice_iff
+          #print axioms crossedQuotes_noPrice
           end MathEconLib.AdditiveTradePrices
           LEAN
           lake env lean -DwarningAsError=true /tmp/BidAskAudit.lean | tee -a /tmp/additive-audits.txt
@@ -63,11 +64,11 @@ jobs:
           lines=open('/tmp/additive-audits.txt').read().splitlines()
           receipt='\n'.join(lines)
           names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
-          assert len(names)==8,names
+          assert len(names)==9,names
           allowed={'propext','Classical.choice','Quot.sound'}
           for name, axioms in names:
               assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
-          print('PASS 8/8 standard-only or axiom-free declarations')
+          print('PASS 9/9 standard-only or axiom-free declarations')
           PY
       - name: Fresh kernel replay
         run: |

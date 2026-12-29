@@ -118,11 +118,13 @@ structure IsIncrementBoundRelationPrice : Prop where
 
 variable (R) in
 /-- All zero-normalized valuations that respect the transaction bounds. -/
-def respectingPriceIncrementBounds : Set (X → ℝ) := {η | η 0 = 0 ∧ ∀ a b x, R b a x → η b ≤ η a + x}
+def respectingPriceIncrementBounds : Set (X → ℝ) :=
+  {η | η 0 = 0 ∧ ∀ a b x, R b a x → η b ≤ η a + x}
 
 variable (R) in
 /-- All feasible normalized valuations that are additive across portfolios. -/
-def additiveValues : Set (X → ℝ) := respectingPriceIncrementBounds R ∩ {η | ∀ a b, η (a + b) = η a + η b}
+def additiveValues : Set (X → ℝ) :=
+  respectingPriceIncrementBounds R ∩ {η | ∀ a b, η (a + b) = η a + η b}
 
 omit [Add X] in
 /-- Pointwise convex combinations preserve every bound. -/
@@ -142,8 +144,10 @@ namespace IsIncrementBoundRelationPrice
 variable (h : IsIncrementBoundRelationPrice R)
 include h
 
-/-- Accessibility in both directions bounds each valuation coordinate; the constraints are closed. -/
-theorem isCompact_respectingPriceIncrementBounds : IsCompact (respectingPriceIncrementBounds R) := by
+/-- Accessibility in both directions bounds each valuation coordinate;
+    the constraints are closed. -/
+theorem isCompact_respectingPriceIncrementBounds :
+    IsCompact (respectingPriceIncrementBounds R) := by
   choose upper from_zero using h.from_zero
   choose lower to_zero using h.to_zero
   have bounded : respectingPriceIncrementBounds R ⊆ Icc (-lower) upper := fun η hη =>
@@ -176,21 +180,25 @@ theorem respectingPriceIncrementBounds_nonempty : (respectingPriceIncrementBound
 /-- Commuting normalized translations select an additive supporting valuation. -/
 theorem additiveValues_nonempty : (additiveValues R).Nonempty := by
   let T (e : X) : (X → ℝ) →L[ℝ] X → ℝ := .pi fun a => .proj (a + e) - .proj (0 + e)
-  have maps (e) : MapsTo (T e) (respectingPriceIncrementBounds R) (respectingPriceIncrementBounds R) := fun η hη =>
+  have maps (e) : MapsTo (T e) (respectingPriceIncrementBounds R)
+      (respectingPriceIncrementBounds R) := fun η hη =>
     ⟨sub_self _, fun a b x price => by
       simpa [T, sub_add_eq_add_sub] using hη.2 _ _ x (h.add_right price e)⟩
-  have comm (d e) : ∀ η ∈ respectingPriceIncrementBounds R, T d (T e η) = T e (T d η) := fun η hη => by
+  have comm (d e) : ∀ η ∈ respectingPriceIncrementBounds R,
+      T d (T e η) = T e (T d η) := fun η hη => by
     have le (a d e) : η (a + d + e) ≤ η (a + e + d) := by
       simpa using hη.2 _ _ 0 (h.add_right_comm a d e)
     simp [T, (le _ d e).antisymm (le _ e d)]
-  obtain ⟨η, hη, fixed⟩ := exists_forall_apply_eq_of_commute h.isCompact_respectingPriceIncrementBounds
-    convex_respectingPriceIncrementBounds h.respectingPriceIncrementBounds_nonempty T maps comm
+  obtain ⟨η, hη, fixed⟩ := exists_forall_apply_eq_of_commute
+    h.isCompact_respectingPriceIncrementBounds convex_respectingPriceIncrementBounds
+    h.respectingPriceIncrementBounds_nonempty T maps comm
   refine ⟨η, hη, fun a b => ?_⟩
   have increment : η (a + b) - η (0 + b) = η a := congrFun (fixed b) a
   linarith [hη.2 _ _ _ (h.zero_add b).1, hη.2 _ _ _ (h.zero_add b).2]
 
 end IsIncrementBoundRelationPrice
 
+omit [Add X] in
 /-- A negative-cost closed transaction rules out every supporting valuation.
 No compactness or additivity assumption is needed for this obstruction. -/
 theorem not_nonempty_of_negativeLoop {x : ℝ} (hx : R 0 0 x) (hn : x < 0) :
