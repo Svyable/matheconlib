@@ -28,7 +28,7 @@ strike at which it is attained changes. -/
 theorem quote_mono [Fintype S] (x : S → ℝ) (p : FinDist S)
     {s t : Finset S} (h : s ⊆ t) : (quote x p.pmf s).1 ≤ (quote x p.pmf t).1 := by
   rw [← (peak x p s).1]
-  apply le_trans _ ((peak x p t).2 _)
+  refine le_trans ?_ ((peak x p t).2 (quote x p.pmf s).2)
   generalize (quote x p.pmf s).2 = K
   have up := sum_le_sum_of_subset_of_nonneg h (f := fun i => p.pmf i * max 0 (x i - K))
     (fun i _ _ => mul_nonneg (p.nonneg i) (le_max_left _ _))
@@ -36,7 +36,8 @@ theorem quote_mono [Fintype S] (x : S → ℝ) (p : FinDist S)
     (f := fun i => p.pmf i * max 0 (x i - K) - p.pmf i * (x i - K))
     (fun i _ _ => sub_nonneg.mpr (mul_le_mul_of_nonneg_left (le_max_right _ _) (p.nonneg i)))
   rw [sum_sub_distrib, sum_sub_distrib] at down
-  simp only [gap, max_def]
+  unfold gap
+  rw [max_def 0 (∑ i ∈ s, p.pmf i * (x i - K)), max_def 0 (∑ i ∈ t, p.pmf i * (x i - K))]
   split_ifs <;> linarith
 
 /-- Search a sorted list for the final passing pivot. Each recursive
@@ -61,7 +62,7 @@ private theorem seek_spec (ok : S → Bool) (down : ∀ i j, x i ≤ x j → ok 
     | some j => j ∈ l ∧ ok j ∧ ∀ i ∈ l, ok i → x i ≤ x j := by
   induction d generalizing l with
   | zero =>
-    have e : l = [] := List.length_eq_zero_iff.mp (by simp at len; omega)
+    have e : l = [] := by simpa using len
     simp [e, seek]
   | succ d ih =>
     rw [pow_succ] at len
@@ -99,7 +100,7 @@ private theorem seek_spec (ok : S → Bool) (down : ∀ i j, x i ≤ x j → ok 
         | none =>
           rw [f] at h
           simp only [pass, ite_true, f, Option.getD]
-          refine ⟨back j (Or.inr (Or.inl rfl)), pass, fun i hi hp => ?_⟩
+          refine ⟨back j (Or.inr (Or.inl rfl)), trivial, fun i hi hp => ?_⟩
           rcases mem i hi with a | rfl | a
           · exact left i a
           · exact le_rfl
@@ -286,5 +287,94 @@ theorem accelerated (mono : Monotone fun s => (block s).1)
   exact table_min x block s l cover k s ⟨Subset.rfl, fun _ _ _ hj _ => hj⟩ a.report ha.1 count
     ((mono (empty_subset _)).trans (ha.2.1 0)) ha.2.1
 end Order
+
+section Rational
+variable (x w : S → ℚ)
+
+/-- Sort once, preserving all states. No distinctness assumption is needed. -/
+def prices (states : List S) := states.mergeSort fun i j => decide (x i ≤ x j)
+
+private theorem ordered (states : List S) : (prices x states).Pairwise fun i j => x i ≤ x j := by
+  have h := List.pairwise_mergeSort (le := fun i j => decide (x i ≤ x j))
+    (by simp only [decide_eq_true_eq]; exact fun _ _ _ => le_trans)
+    (by simp only [Bool.or_eq_true, decide_eq_true_eq]; exact fun _ _ => le_total _ _) states
+  simpa only [prices, decide_eq_true_eq] using h
+
+variable [Fintype S]
+
+/-- Executable exact optimizer with a budget of k+1 labels. -/
+def fast (states : List S) (k : ℕ) :=
+  accelerate x (quote x w) (prices x states) k univ
+
+/-- Executable one-pass decision at a prescribed tolerance. -/
+def fits (states : List S) (k : ℕ) (E : ℚ) :=
+  feasible x (quote x w) (prices x states) k univ E
+
+private theorem rational_mono (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i) :
+    Monotone fun s => (quote x w s).1 := by
+  intro s t h
+  have a := quote_mono (fun i => (x i : ℝ)) p h
+  rw [← funext hw, lift_quote, lift_quote] at a
+  exact Rat.cast_le.mp a
+
+variable [DecidableEq S]
+
+/-- A single greedy pass decides the real Bellman budget exactly. -/
+theorem fits_iff (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i)
+    (states : List S) (cover : ∀ i, i ∈ states) (k : ℕ) (E : ℚ) :
+    fits x w states k E ↔
+      (solve (fun i => (x i : ℝ)) p (prices x states) k).value ≤ E := by
+  rw [← run_eq x w p hw]
+  have h := feasible_iff x (quote x w) (prices x states) (rational_mono x w p hw)
+    (ordered x states) k univ (fun i _ => by simpa [prices] using cover i) E
+  simpa only [fits, liftPlan, run, Rat.cast_le] using h
+
+/-- The fast plan may choose different tied cuts from the table but
+certifies the same exact value, with its own maximizing strike. -/
+theorem fast_exact (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i)
+    (states : List S) (cover : ∀ i, i ∈ states) (k : ℕ) :
+    let y := fun i => (x i : ℝ)
+    let a := fast x w states k
+    (a.value : ℝ) = (solve y p (prices x states) k).value ∧
+      IntervalReport y a.report ∧
+      (∀ K, call y p K - compressed y a.report p K ≤ a.value) ∧
+      call y p a.strike - compressed y a.report p a.strike = a.value := by
+  let y := fun i => (x i : ℝ)
+  let a := fast x w states k
+  obtain ⟨ha, eq⟩ := accelerated x (quote x w) (prices x states) (rational_mono x w p hw)
+    (ordered x states) k univ (fun i _ => by simpa [prices] using cover i)
+  have hr : IntervalReport y a.report := fun i j l h g =>
+    ha.1 i j l (Rat.cast_le.mp h) (Rat.cast_le.mp g)
+  have lift (s : Finset S) : quote y p.pmf s =
+      (((quote x w s).1 : ℝ), ((quote x w s).2 : ℝ)) := by
+    rw [← funext hw]
+    exact lift_quote x w s
+  have bound : ∀ K, call y p K - compressed y a.report p K ≤ a.value := by
+    apply (error_iff y p a.report hr _).mpr
+    intro b
+    rw [lift]
+    exact Rat.cast_le.mpr (ha.2.1 b)
+  refine ⟨?_, hr, bound, (bound a.strike).antisymm ?_⟩
+  · rw [← run_eq x w p hw]
+    exact congrArg (fun z : ℚ => (z : ℝ)) eq
+  obtain ⟨b, hb⟩ := ha.2.2
+  have e := (peak y p (univ.filter fun i => a.report i = b)).1
+  change quote x w (univ.filter fun i => a.report i = b) = (a.value, a.strike) at hb
+  rw [lift, hb] at e
+  exact e.symm.le.trans (single y p a.report b a.strike)
+
+/-- Transfer the sharp golden-ratio guarantee directly to the accelerated
+rational plan, against any report that respects tied prices. -/
+theorem fast_approx [Fintype B] [DecidableEq B] (p : FinDist S)
+    (hw : ∀ i, (w i : ℝ) = p.pmf i) (states : List S) (cover : ∀ i, i ∈ states)
+    (k : ℕ) (r : S → B) (size : Fintype.card B ≤ k + 1)
+    (tie : ∀ i j, x i = x j → r i = r j) {E : ℝ}
+    (h : ∀ K, call (fun i => (x i : ℝ)) p K -
+      compressed (fun i => (x i : ℝ)) r p K ≤ E) :
+    ((fast x w states k).value : ℝ) ≤ Real.goldenRatio * E := by
+  rw [(fast_exact x w p hw states cover k).1]
+  exact approx _ p r (prices x states) (fun i => by simpa [prices] using cover i) k size
+    (fun i j e => tie i j (Rat.cast_inj.mp e)) h
+end Rational
 
 end MathEconLib.Examples.CompressedCall.IntervalDP

@@ -326,7 +326,8 @@ private theorem decompose (K : ℝ) :
   rw [sum_sub_distrib, sum_fiberwise]
   simp [call, FinDist.expect, smul_eq_mul]
 
-private theorem single (b : B) (K : ℝ) :
+/-- Any individual cell gap lower-bounds the total call error. -/
+theorem single (b : B) (K : ℝ) :
     gap x p (univ.filter fun i => r i = b) K ≤ call x p K - compressed x r p K := by
   rw [decompose]
   exact single_le_sum (f := fun c => gap x p (univ.filter fun i => r i = c) K)

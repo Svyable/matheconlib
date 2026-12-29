@@ -40,19 +40,25 @@ jobs:
           #print axioms IntervalDP.accelerate
           #print axioms IntervalDP.feasible_iff
           #print axioms IntervalDP.accelerated
+          #print axioms IntervalDP.prices
+          #print axioms IntervalDP.fast
+          #print axioms IntervalDP.fits
+          #print axioms IntervalDP.fits_iff
+          #print axioms IntervalDP.fast_exact
+          #print axioms IntervalDP.fast_approx
           open IntervalDP
           #eval show IO Unit from do
-            let a := run (S := Fin 4) (fun i => if i = 0 then 0 else if i = 1 then 3 else if i = 2 then 4 else 7)
+            let a := fast (S := Fin 4) (fun i => if i = 0 then 0 else if i = 1 then 3 else if i = 2 then 4 else 7)
               (fun i => if i < 2 then 1/6 else 2/6) (List.finRange 4) 1
             IO.println (a.value, a.strike, (List.finRange 4).map a.report)
             unless a.value == 11/24 && a.strike == 11/4 && (List.finRange 4).map a.report == [0,0,0,1] do
               throw (IO.userError "counterexample regression")
-            let t := run (S := Fin 4) (fun i => if i = 0 then 0 else if i = 3 then 2 else 1)
+            let t := fast (S := Fin 4) (fun i => if i = 0 then 0 else if i = 3 then 2 else 1)
               (fun i => if i = 0 then 0 else 1/3) [3,1,2,0] 1
             IO.println (t.value, t.strike, (List.finRange 4).map t.report)
             unless t.value == 0 && t.report 1 == t.report 2 do
               throw (IO.userError "ties or null state regression")
-            let u := run (S := Fin 2) (fun i => if i = 0 then 80 else 120)
+            let u := fast (S := Fin 2) (fun i => if i = 0 then 80 else 120)
               (fun _ => 1/2) [0,1] 0
             IO.println (u.value, u.strike, (List.finRange 2).map u.report)
             unless u.value == 10 && u.strike == 100 do
@@ -63,7 +69,7 @@ jobs:
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==10
+          assert len(groups)+log.count("does not depend on any axioms")==16
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
