@@ -1,4 +1,4 @@
-name: Pruning replay
+name: Feature pruning kernel replay
 on:
   push:
     branches: ['audit/pruning-1']
