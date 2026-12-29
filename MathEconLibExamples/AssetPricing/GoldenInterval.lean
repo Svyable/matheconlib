@@ -39,7 +39,7 @@ private theorem bounds : 3 / 2 < φ ∧ φ < 2 := by
 
 theorem ordered (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) : StrictMono (price s) := by
   intro i j hij
-  have hg := bounds.1
+  have hg := Real.sqrt_nonneg (5 : ℝ)
   fin_cases i <;> fin_cases j <;> norm_num [price] at * <;> linarith [h.1, h.2, bounds.1]
 
 /-- Probability assigned to each endpoint. -/
@@ -91,7 +91,7 @@ theorem upper (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (K : ℝ) :
       max_eq_left (show 1 + s - K ≤ 0 by linarith), max_eq_left (show φ - K ≤ 0 by linarith)]
     nlinarith
   refine (pay id).trans ?_
-  simp [Fin.sum_univ_four, prior, price, alternate, off, on',
+  simp [Fin.sum_univ_four, prior, FinDist.pmf, price, alternate, off, on',
     max_eq_left (show -K ≤ 0 by linarith), max_eq_left (show K - φ ≤ 0 by linarith)]
   have z : φ ^ 2 * s = (φ + 1) * s := congrArg (fun y : ℝ => y * s) Real.goldenRatio_sq
   have m := mul_nonneg (mul_pos Real.goldenRatio_pos a).le (sub_pos.mpr t).le
@@ -120,7 +120,7 @@ theorem lower (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (r : Fin 4 → Bool)
         s * regret (1 + s) K (d (r 2)) + mass s * regret φ K (d (r 3)) =
         call (price s) (prior h) K - compressed (price s) r (prior h) K := by
     obtain ⟨d, hd⟩ := (loss_isLeast (price s) r (prior h) K).1
-    exact ⟨d, by simpa [prior, Fin.sum_univ_four, price] using hd⟩
+    exact ⟨d, by simpa [prior, FinDist.pmf, Fin.sum_univ_four, price] using hd⟩
   by_cases l : r 0 = r 1
   · obtain ⟨d, hd⟩ := lose (8 * s)
     refine ⟨8 * s, ?_⟩
