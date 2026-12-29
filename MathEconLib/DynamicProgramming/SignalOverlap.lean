@@ -34,12 +34,12 @@ private theorem abs_weighted_sub_le {p q f g L : ℝ}
     rw [show p * f - q * g = p * (f - g) + (p - q) * g by ring]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_mul, abs_of_nonneg hp, abs_of_nonpos (sub_nonpos.mpr h)]
-    exact add_le_add_left (mul_le_mul_of_nonneg_left hg (by linarith)) _
+    exact add_le_add le_rfl (mul_le_mul_of_nonneg_left hg (show 0 ≤ -(p - q) by linarith))
   · rw [min_eq_right h, abs_of_nonneg (sub_nonneg.mpr h)]
     rw [show p * f - q * g = q * (f - g) + (p - q) * f by ring]
     refine (abs_add_le _ _).trans ?_
     rw [abs_mul, abs_mul, abs_of_nonneg hq, abs_of_nonneg (sub_nonneg.mpr h)]
-    exact add_le_add_left (mul_le_mul_of_nonneg_left hf (by linarith)) _
+    exact add_le_add le_rfl (mul_le_mul_of_nonneg_left hf (sub_nonneg.mpr h))
 
 /-- Different continuations are charged only on shared mass, while the residual mass pays
 twice the symmetric absolute payoff bound. No support inclusion is needed. -/
@@ -52,7 +52,7 @@ theorem abs_expect_sub_le_overlap {Y : Type*} [Fintype Y]
   refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun y _ ↦
     abs_weighted_sub_le (p.nonneg y) (q.nonneg y) (hf y) (hg y)).trans ?_)
   rw [Finset.sum_add_distrib, ← Finset.sum_mul, tv]
-  ring_nf <;> exact le_rfl
+  ring_nf; exact le_rfl
 
 end MathEconLib.Probability.FinDist
 
@@ -96,7 +96,7 @@ theorem abs_policyValue_withSignal_sub_le_overlap (Q : A → X → FinDist Y)
       rw [policyValue, policyValue, ← Finset.sum_sub_distrib, Finset.mul_sum]
       simp only [withSignal_reward, withSignal_row, withSignal_signal]
       refine Finset.sum_congr rfl fun a _ ↦ ?_
-      simp only [mul_sub, Finset.sum_sub_distrib, Finset.mul_sum]
+      simp only [mul_sub, Finset.sum_sub_distrib]
       ring
     rw [hdiff, abs_mul, abs_of_nonneg β.coe_nonneg, overlapBudget]
     refine mul_le_mul_of_nonneg_left (abs_sum_mul_le _ fun a ↦
@@ -107,7 +107,7 @@ theorem abs_policyValue_withSignal_sub_le_overlap (Q : A → X → FinDist Y)
       (fun y ↦ P.abs_policyValue_le β σ hσ hR n _ _)
       (fun y ↦ (P.withSignal Q).abs_policyValue_le β σ (by exact hσ) (by exact hR) n _ _)
     simp only [FinDist.expect_eq_sum, smul_eq_mul] at H
-    refine H.trans (add_le_add_right (Finset.sum_le_sum fun y _ ↦ ?_) _)
+    refine H.trans (add_le_add (Finset.sum_le_sum fun y _ ↦ ?_) le_rfl)
     exact mul_le_mul_of_nonneg_left (ih _ _)
       (le_min ((P.signal a x').nonneg y) ((Q a x').nonneg y))
 
