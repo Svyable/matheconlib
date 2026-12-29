@@ -2,7 +2,7 @@
 set -euo pipefail
 root=MathEconLibExamples/Decision/Recovery
 pkg=MathEconLibExamples.Decision.Recovery
-list=(SharedGate Profiles Value Dokukin Faden Irrigation)
+list=(SharedGate Conflict Profiles Value Dokukin Faden Irrigation)
 rev=$(git rev-parse HEAD)
 echo "Recovery revision $rev"
 git diff --exit-code HEAD -- "$root" lake-manifest.json lean-toolchain MathEconLib
@@ -32,7 +32,7 @@ for p in sorted(root.glob('*.lean')):
     ns=re.findall(r'^namespace (\S+)',s,re.M)
     assert len(set(ns))==1,(p,ns)
     names.extend(ns[0]+'.'+n for n in re.findall(r'^(?:theorem|lemma) (\S+)',s,re.M))
-assert len(imports)==6 and len(set(names))==len(names)>0
+assert len(imports)==7 and len(set(names))==len(names)>0
 p=Path(sys.argv[2])/'Axioms.lean'
 p.write_text('\n'.join(imports+['#print axioms '+n for n in names])+'\n')
 s=subprocess.check_output(['lean','-j2','-DwarningAsError=true',str(p)],text=True)

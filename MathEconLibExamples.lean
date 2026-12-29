@@ -33,6 +33,7 @@ public import MathEconLibExamples.Decision.Continuity
 public import MathEconLibExamples.Decision.ExpectedUtility
 public import MathEconLibExamples.Decision.Independence
 public import MathEconLibExamples.Decision.Lottery
+public import MathEconLibExamples.Decision.Recovery.Conflict
 public import MathEconLibExamples.Decision.Recovery.Dokukin
 public import MathEconLibExamples.Decision.Recovery.Faden
 public import MathEconLibExamples.Decision.Recovery.Irrigation
