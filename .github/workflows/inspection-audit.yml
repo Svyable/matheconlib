@@ -1,0 +1,31 @@
+name: Inspection replay
+on:
+  push:
+    branches: [audit/inspection-38c1ad0fb]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 38c1ad0fb9ce9b136457b238f96134ba4c2b0271
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "38c1ad0fb9ce9b136457b238f96134ba4c2b0271"
+          test "$(git rev-parse HEAD^{tree})" = "9a68f85f68efacdd2695aa9d3550f6b6797672f2"
+          lake build MathEconLibExamples.Competition.MergerInspection
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerInspection.lean
+          echo 'import MathEconLibExamples.Competition.MergerInspection' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.attained MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.value_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.contingent MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.fee_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.fee_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.no_subsidy_le MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.no_subsidy_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.informed_cashless_iff MathEconLibExamples.SupplierOwnership.SecondBest.Inspection.revealed_cashless; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
