@@ -53,7 +53,8 @@ theorem payoff_formula (z : Bool) (σ : FiniteMixedStrategy (fun _ : Unit ↦ Bo
   rw [Fintype.sum_bool] at hs
   cases z
   · simp [games, FinDist.expect_const]
-  · simp [games, FinDist.expect_eq_sum, smul_eq_mul, Fintype.sum_bool]
+  · simp [games, FinDist.expect_eq_sum, smul_eq_mul]
+    change (σ ()) true + (σ ()) false = 1 at hs
     linarith
 
 theorem margins : shipment.map Prod.fst = nominal ∧ shipment.map Prod.snd = actual := by
@@ -96,7 +97,8 @@ theorem actual_regret_bound (τ : FinDist Bool) :
 /-- The incumbent is genuinely mixed and switching to pure true attains the transport tariff. -/
 theorem sharp_regret :
     (incumbent ()).pmf true = 1 / 2 ∧
-    (stateAverage games actual).finiteExpectedPayoff () (Function.update incumbent () (FinDist.pure true)) -
+    (stateAverage games actual).finiteExpectedPayoff ()
+      (Function.update incumbent () (FinDist.pure true)) -
       (stateAverage games actual).finiteExpectedPayoff () incumbent = shipment.expect distance := by
   constructor
   · norm_num [incumbent, FinDist.uniform_pmf]
