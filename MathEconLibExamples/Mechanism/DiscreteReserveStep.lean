@@ -182,7 +182,13 @@ theorem monopoly_reserve_reversal :
     postedRevenue binaryLaw binaryValue 2 = 4 / 5 ∧
     expectedRevenue binaryLaw binaryValue 1 = 29 / 25 ∧
     expectedRevenue binaryLaw binaryValue 2 = 32 / 25 := by
-  norm_num [postedRevenue, expectedRevenue, binaryLaw, binaryValue,
+  have h0 : binaryLaw (0 : Fin 2) = 3 / 5 := by
+    change (if (0 : Fin 2) = 0 then (3 / 5 : ℝ) else 2 / 5) = 3 / 5
+    norm_num
+  have h1 : binaryLaw (1 : Fin 2) = 2 / 5 := by
+    change (if (1 : Fin 2) = 0 then (3 / 5 : ℝ) else 2 / 5) = 2 / 5
+    norm_num
+  norm_num [postedRevenue, expectedRevenue, binaryValue, h0, h1,
     FinDist.expect, smul_eq_mul, Fin.sum_univ_two, profileRevenue]
 
 end MathEconLib.Examples.Mechanism.ReserveStep
