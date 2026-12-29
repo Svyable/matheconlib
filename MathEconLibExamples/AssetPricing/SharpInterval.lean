@@ -61,16 +61,16 @@ theorem lump_bound (h : δ ∈ Set.Ioo (0 : ℝ) 1) (r : Fin 4 → Bool) (hr : I
   · refine ⟨δ, ?_⟩
     simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
     norm_num [price, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, left, ← tie]
-    cases a : r 1 <;> cases b : r 3 <;> simp only [max_def, zero_add, add_zero] <;>
-      split_ifs <;> linarith
+    cases a : r 1 <;> cases b : r 3 <;> simp only [max_def] <;>
+      split_ifs <;> first | contradiction | linarith
   have right : r 3 = r 1 := by
     have ne : r 0 ≠ r 3 := fun e => left (hr 0 1 3 (by norm_num [price]) (by norm_num [price]) e)
     cases a : r 0 <;> cases b : r 1 <;> cases c : r 3 <;> simp_all
   refine ⟨2 - δ, ?_⟩
   simp only [call, compressed, FinDist.expect, FinDist.pmf, prior, smul_eq_mul]
   norm_num [price, Fin.sum_univ_four, Fintype.univ_bool, sum_filter, right, ← tie]
-  cases a : r 0 <;> cases b : r 1 <;> simp only [max_def, zero_add, add_zero] <;>
-      split_ifs <;> linarith
+  cases a : r 0 <;> cases b : r 1 <;> simp only [max_def] <;>
+      split_ifs <;> first | contradiction | linarith
 
 /-- The denominator in the approximation ratio stays strictly positive.
 Every feasible uniform error bound is at least half the interval obstruction. -/
