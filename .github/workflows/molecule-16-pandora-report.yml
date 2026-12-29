@@ -41,6 +41,7 @@ jobs:
           #print axioms MathEconLib.Pandora.garbledGain_reportGain
           #print axioms MathEconLib.Pandora.reportValue_sub_garbled_eq
           #print axioms MathEconLib.Pandora.reportValue_garbled_le
+          #print axioms MathEconLib.Pandora.reportValue_garbled_eq_iff
           #print axioms MathEconLibTest.Choice.PandoraReport.gains
           #print axioms MathEconLibTest.Choice.PandoraReport.blind
           #print axioms MathEconLibTest.Choice.PandoraReport.report_gains
@@ -51,7 +52,7 @@ jobs:
           python3 - <<'PY'
           import re
           txt = open('/tmp/id16-audits.txt').read()
-          names = ["MathEconLib.Pandora.reportGain","MathEconLib.Pandora.reportGain_eq_mass_mul","MathEconLib.Pandora.reportGain_nonneg_iff","MathEconLib.Pandora.reportGain_eq_zero_of_null","MathEconLib.Pandora.reportValue","MathEconLib.Pandora.reportValue_attained","MathEconLib.Pandora.garbledGain","MathEconLib.Pandora.positiveFlow","MathEconLib.Pandora.negativeFlow","MathEconLib.Pandora.garbledGain_reportGain","MathEconLib.Pandora.reportValue_sub_garbled_eq","MathEconLib.Pandora.reportValue_garbled_le","MathEconLibTest.Choice.PandoraReport.gains","MathEconLibTest.Choice.PandoraReport.blind","MathEconLibTest.Choice.PandoraReport.report_gains","MathEconLibTest.Choice.PandoraReport.exact_information_premium","MathEconLibTest.Choice.PandoraReport.correlated_low_report"]
+          names = ["MathEconLib.Pandora.reportGain","MathEconLib.Pandora.reportGain_eq_mass_mul","MathEconLib.Pandora.reportGain_nonneg_iff","MathEconLib.Pandora.reportGain_eq_zero_of_null","MathEconLib.Pandora.reportValue","MathEconLib.Pandora.reportValue_attained","MathEconLib.Pandora.garbledGain","MathEconLib.Pandora.positiveFlow","MathEconLib.Pandora.negativeFlow","MathEconLib.Pandora.garbledGain_reportGain","MathEconLib.Pandora.reportValue_sub_garbled_eq","MathEconLib.Pandora.reportValue_garbled_le","MathEconLib.Pandora.reportValue_garbled_eq_iff","MathEconLibTest.Choice.PandoraReport.gains","MathEconLibTest.Choice.PandoraReport.blind","MathEconLibTest.Choice.PandoraReport.report_gains","MathEconLibTest.Choice.PandoraReport.exact_information_premium","MathEconLibTest.Choice.PandoraReport.correlated_low_report"]
           for n in names:
               m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
               if m:

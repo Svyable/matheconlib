@@ -29,7 +29,7 @@ open MathEconLib.Probability
 
 namespace MathEconLib.Pandora
 
-variable {I Ω Y Z : Type*} [Fintype Ω] [Fintype Y] [Fintype Z]
+variable {I Ω Y Z : Type*} [Fintype Ω]
 
 /-- Unnormalized expected net gain of inspecting one final box after a report. -/
 def reportGain [DecidableEq Y] (d : FinDist Ω) (report : Ω → Y) (X : Ω → I → ℝ)
@@ -48,7 +48,7 @@ theorem reportGain_eq_mass_mul [DecidableEq Y] (d : FinDist Ω) (report : Ω →
   apply Finset.sum_congr rfl
   intro u _
   have hm := d.probEvent_mul_conditionalOnOrSelf_apply {u | report u = y} u
-  simp only [Set.mem_setOf_eq] at hm
+  simp only [Set.mem_ofPred_eq] at hm
   change d u * (if report u = y then excess (X u) (fun _ ↦ a) i - c else 0) =
     d.probEvent {u | report u = y} *
       ((d.conditionalOnOrSelf {u | report u = y}) u *
@@ -75,6 +75,8 @@ theorem reportGain_eq_zero_of_null [DecidableEq Y] (d : FinDist Ω) (report : Ω
     reportGain d report X i a c y = 0 := by
   rw [reportGain_eq_mass_mul, h, zero_mul]
 
+variable [Fintype Y] [Fintype Z]
+
 /-- Best expected gain of report-contingent inspect/stop decisions. -/
 def reportValue (g : Y → ℝ) : ℝ := ∑ y, max (g y) 0
 
@@ -93,7 +95,7 @@ theorem reportValue_attained (g : Y → ℝ) :
     refine ⟨r, fun y ↦ ?_, Finset.sum_congr rfl fun y _ ↦ ?_⟩
     · by_cases h : 0 ≤ g y <;> simp [r, h]
     · by_cases h : 0 ≤ g y
-      · simp [r, h, max_eq_left h]
+      · simp [r, h]
       · simp [r, h, max_eq_right (le_of_not_ge h)]
 
 /-- Coarse unnormalized gains obtained through a finite report garbling. -/
@@ -171,5 +173,35 @@ theorem reportValue_garbled_le (g : Y → ℝ) (K : Y → FinDist Z) :
   exact Finset.sum_nonneg fun z _ ↦ le_min
     (Finset.sum_nonneg fun y _ ↦ mul_nonneg ((K y).nonneg z) (le_max_right _ _))
     (Finset.sum_nonneg fun y _ ↦ mul_nonneg ((K y).nonneg z) (le_max_right _ _))
+
+/-- No information value is lost precisely when no garbled cell mixes strictly positive
+and strictly negative gain mass. Null cells and zero gains do not matter. -/
+theorem reportValue_garbled_eq_iff (g : Y → ℝ) (K : Y → FinDist Z) :
+    reportValue (garbledGain g K) = reportValue g ↔
+      ∀ z, positiveFlow g K z = 0 ∨ negativeFlow g K z = 0 := by
+  have hp (z : Z) : 0 ≤ positiveFlow g K z :=
+    Finset.sum_nonneg fun y _ ↦ mul_nonneg ((K y).nonneg z) (le_max_right _ _)
+  have hn (z : Z) : 0 ≤ negativeFlow g K z :=
+    Finset.sum_nonneg fun y _ ↦ mul_nonneg ((K y).nonneg z) (le_max_right _ _)
+  constructor
+  · intro h z
+    have hs : ∑ z, min (positiveFlow g K z) (negativeFlow g K z) = 0 := by
+      rw [← reportValue_sub_garbled_eq, h, sub_self]
+    have hz := Finset.single_le_sum
+      (f := fun z ↦ min (positiveFlow g K z) (negativeFlow g K z))
+      (fun z _ ↦ le_min (hp z) (hn z)) (Finset.mem_univ z)
+    rw [hs] at hz
+    rcases le_total (positiveFlow g K z) (negativeFlow g K z) with hle | hle
+    · rw [min_eq_left hle] at hz
+      exact Or.inl (le_antisymm hz (hp z))
+    · rw [min_eq_right hle] at hz
+      exact Or.inr (le_antisymm hz (hn z))
+  · intro h
+    have hs := reportValue_sub_garbled_eq g K
+    rw [Finset.sum_eq_zero (fun z _ ↦ by
+      rcases h z with hzero | hzero
+      · rw [hzero, min_eq_left (hn z)]
+      · rw [hzero, min_eq_right (hp z)])] at hs
+    linarith
 
 end MathEconLib.Pandora
