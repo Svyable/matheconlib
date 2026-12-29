@@ -1,0 +1,78 @@
+name: Pruning replay
+on:
+  push:
+    branches: ['audit/pruning-2']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6b8759bfec12c5e98ca0ba0087575253bb483ef9
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = 6b8759bfec12c5e98ca0ba0087575253bb483ef9
+          test "$(git rev-parse HEAD^{tree})" = 202fce3071a897ef1757332ad9e041c976392514
+          sha256sum MathEconLibExamples/Decision/FeaturePruning.lean
+          lake build MathEconLibExamples.Decision.FeaturePruning
+          lake env lean -DwarningAsError=true MathEconLibExamples/Decision/FeaturePruning.lean
+          cat >/tmp/PruningCheck.lean <<'EOF'
+          import MathEconLibExamples.Decision.FeaturePruning
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.exists_plans
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.loss_eq_zero_iff
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.loss_le_exposure
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.penalty_exact
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.sharp_envelope
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.aggregate
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.xor_tight
+          EOF
+          lake env lean /tmp/PruningCheck.lean | tee /tmp/axioms
+          python3 - <<'PY'
+          import re
+          log=open('/tmp/axioms').read()
+          assert log.count("depends on axioms")+log.count("does not depend on any axioms")==7
+          for line in re.findall(r'depends on axioms: \[(.*?)\]',log):
+              assert set(line.split(', ')) <= {'propext','Quot.sound','Classical.choice'}
+          PY
+          lake env leanchecker -v MathEconLibExamples.Decision.FeaturePruning
+          lake env leanchecker --fresh -v MathEconLibExamples.Decision.FeaturePruning
+          echo "Fresh replay passed for 6b8759bfec12c5e98ca0ba0087575253bb483ef9"
+          cat >/tmp/CheckRefs.lean <<'EOF'
+          import Lean
+          import MathEconLibExamples.Decision.FeaturePruning
+          
+          /- Match only proof-body references. A module import or statement is insufficient. -/
+          open Lean Elab Command MathEconLib.Probability
+          open MathEconLib.Examples.Decision.FeaturePruning
+          run_cmd do
+            let env ← getEnv
+            let edges := [
+              (``loss_eq_zero_iff, ``FinDist.eq_expect_of_pmf_pos_of_forall_le_expect),
+              (``loss_eq_zero_iff, ``FinDist.expect_mono_of_support),
+              (``loss_le_exposure, ``FinDist.expect_sub),
+              (``aggregate, ``FinDist.expect_mono),
+              (``sharp_envelope, ``loss_le_exposure)]
+            for (source, target) in edges do
+              let some ci := env.find? source | throwError "missing consumer {source}"
+              let some body := ci.value? (allowOpaque := true) | throwError "no compiled body {source}"
+              unless body.getUsedConstants.contains target do
+                throwError "absent direct reference from {source} to {target}"
+              if ci.type.getUsedConstants.contains target then
+                throwError "unexpected type reference to {target}"
+              if body.getUsedConstants.contains ``FinDist.expect_pure then
+                throwError "import-only control failed"
+              IO.println s!"compiledBody {source} -> {target}"
+            IO.println "Five direct references. Negative import-only control passed."
+          EOF
+          lake env lean -DwarningAsError=true /tmp/CheckRefs.lean
