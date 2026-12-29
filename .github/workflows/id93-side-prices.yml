@@ -1,0 +1,68 @@
+name: ID93 submodular side-price focused gate
+on:
+  push:
+    branches: [research/molecule-93-edmonds-side-prices]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.Optimization.EdmondsSidePrices
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Optimization/EdmondsSidePrices.lean MathEconLibTest/Optimization/EdmondsSidePrices.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID93Audit.lean <<'LEAN'
+          import MathEconLib.Optimization.EdmondsSidePrices
+          import MathEconLibTest.Optimization.EdmondsSidePrices
+          #print axioms MathEconLib.Optimization.Edmonds.sideFeasible
+          #print axioms MathEconLib.Optimization.Edmonds.adjusted
+          #print axioms MathEconLib.Optimization.Edmonds.sideBill
+          #print axioms MathEconLib.Optimization.Edmonds.value_le_sideBill
+          #print axioms MathEconLib.Optimization.Edmonds.exists_exact_sideBill
+          #print axioms MathEconLib.Optimization.Edmonds.side_price_certificate
+          #print axioms MathEconLibTest.Optimization.shared
+          #print axioms MathEconLibTest.Optimization.rewards
+          #print axioms MathEconLibTest.Optimization.capMatrix
+          #print axioms MathEconLibTest.Optimization.cap
+          #print axioms MathEconLibTest.Optimization.halfAllocation
+          #print axioms MathEconLibTest.Optimization.sidePrice
+          #print axioms MathEconLibTest.Optimization.half_feasible
+          #print axioms MathEconLibTest.Optimization.original_greedy_violates_cap
+          #print axioms MathEconLibTest.Optimization.exact_side_price
+          #print axioms MathEconLibTest.Optimization.capped_optimum
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID93Audit.lean | tee /tmp/id93-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id93-audits.txt').read()
+          names = ["MathEconLib.Optimization.Edmonds.sideFeasible","MathEconLib.Optimization.Edmonds.adjusted","MathEconLib.Optimization.Edmonds.sideBill","MathEconLib.Optimization.Edmonds.value_le_sideBill","MathEconLib.Optimization.Edmonds.exists_exact_sideBill","MathEconLib.Optimization.Edmonds.side_price_certificate","MathEconLibTest.Optimization.shared","MathEconLibTest.Optimization.rewards","MathEconLibTest.Optimization.capMatrix","MathEconLibTest.Optimization.cap","MathEconLibTest.Optimization.halfAllocation","MathEconLibTest.Optimization.sidePrice","MathEconLibTest.Optimization.half_feasible","MathEconLibTest.Optimization.original_greedy_violates_cap","MathEconLibTest.Optimization.exact_side_price","MathEconLibTest.Optimization.capped_optimum"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Optimization.EdmondsSidePrices
+          lake env leanchecker --fresh MathEconLibTest.Optimization.EdmondsSidePrices
