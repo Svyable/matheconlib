@@ -156,7 +156,7 @@ private theorem gap_scale (a : ℝ) (f : ℝ → ℝ) :
   rw [h1,h2]
   ring
 
-private theorem gap_sum (P : Finset ℝ) (w : ℝ → ℝ) (h : ℝ → ℝ → ℝ) :
+private theorem gap_sum {I : Type*} (P : Finset I) (w : I → ℝ) (h : I → ℝ → ℝ) :
     payoffGap x r p (fun z => ∑ k ∈ P, w k * h k z) =
       ∑ k ∈ P, w k * payoffGap x r p (h k) := by
   classical
@@ -198,7 +198,8 @@ theorem gap_abs (K : ℝ) :
   rw [h,gap_add,gap_call,gap_put]
   ring
 
-private theorem call_nonnegative (K : ℝ) :
+/-- The conditional-mean report never increases the value of a call. -/
+theorem call_nonnegative (K : ℝ) :
     0 ≤ call x p K - compressed x r p K := by
   obtain ⟨d,hd⟩ := (loss_isLeast x r p K).1
   rw [← hd]
@@ -309,6 +310,28 @@ theorem solver_phi [DecidableEq S] (states : List S) (cover : ∀ i, i ∈ state
     simpa only [show 2*(E/2) = E by ring] using h f hc hl)
   have hh := IntervalDP.approx x p r states cover k size tie hcall
   linarith only [hh]
+
+/-- A signed sum of call hinges prices exactly by summing signed call losses.
+The affine term cancels under the mass- and mean-preserving report. -/
+theorem signed_hinge_gap {I : Type*} (P : Finset I) (w k : I → ℝ) (a c : ℝ) :
+    payoffGap x r p (fun z => c + a * z + ∑ j ∈ P, w j * max 0 (z - k j)) =
+      ∑ j ∈ P, w j * (call x p (k j) - compressed x r p (k j)) := by
+  rw [gap_add,gap_add,gap_const,gap_scale,gap_id,mul_zero,zero_add,zero_add,gap_sum]
+  exact sum_congr rfl fun j _ => by rw [gap_call]
+
+/-- The signed decomposition need only hold on actual prices and report
+conditional means; no global piecewise-linear extension is required. -/
+theorem signed_hinge_gap_on {I : Type*} (P : Finset I) (w k : I → ℝ) (a c : ℝ)
+    (f : ℝ → ℝ)
+    (hX : ∀ i, f (x i) = c + a * x i + ∑ j ∈ P, w j * max 0 (x i - k j))
+    (hY : ∀ b,
+      let z := (p.conditionalOnOrSelf {i | r i = b}).expect x
+      f z = c + a * z + ∑ j ∈ P, w j * max 0 (z - k j)) :
+    payoffGap x r p f =
+      ∑ j ∈ P, w j * (call x p (k j) - compressed x r p (k j)) := by
+  rw [gap_congr x r p f (fun z => c + a * z +
+    ∑ j ∈ P, w j * max 0 (z - k j)) hX hY]
+  exact signed_hinge_gap x r p P w k a c
 
 /-! A four-state control: Lipschitz continuity alone is insufficient. -/
 namespace Nonconvex
