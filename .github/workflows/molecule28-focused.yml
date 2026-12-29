@@ -75,7 +75,7 @@ jobs:
           test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
           test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
           test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/BellmanTransport.lean')" = "5d078f56f96c36622f4099f571caa61ca670f4b8"
-          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/BellmanTransport.lean')" = "64c28aca2f462655300dc81497db30c34b1d4f13"
+          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/BellmanTransport.lean')" = "4ad1753ae5e87d0331414aff67af6f5d41188fa2"
           lake build MathEconLibTest.DynamicProgramming.BellmanTransport
           lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/BellmanTransport.lean
           lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/BellmanTransport.lean

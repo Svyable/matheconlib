@@ -27,7 +27,10 @@ def model (b : Bool) : Model Bool Unit where
 /-- Discount one half. -/
 def half : ℝ≥0 := ⟨1 / 2, by norm_num⟩
 
-theorem half_lt : half < 1 := by norm_num [half]
+@[local simp] private theorem half_coe : (half : ℝ) = 1/2 := rfl
+
+theorem half_lt : half < 1 := by
+  exact_mod_cast (show (half : ℝ) < 1 by norm_num)
 
 /-- Unit cost for a change of state, zero cost otherwise. -/
 def cost (x y : Bool) : ℝ := if x = y then 0 else 1
@@ -43,14 +46,12 @@ def perturbed (s : Bool) : ℝ := if s then 2 else 1
 theorem joint_fst : joint.map Prod.fst = FinDist.pure true := by
   apply FinDist.ext
   intro s
-  cases s <;> simp [joint, FinDist.map_apply, FinDist.pure_pmf,
-    Finset.sum_filter, Fintype.sum_prod_type]
+  cases s <;> simp [joint, FinDist.map_apply]
 
 theorem joint_snd : joint.map Prod.snd = FinDist.pure false := by
   apply FinDist.ext
   intro s
-  cases s <;> simp [joint, FinDist.map_apply, FinDist.pure_pmf,
-    Finset.sum_filter, Fintype.sum_prod_type]
+  cases s <;> simp [joint, FinDist.map_apply]
 
 theorem joint_cost : rowTransportCost joint cost = 1 := by
   simp [rowTransportCost, joint, FinDist.expect_pure, cost]
@@ -59,13 +60,13 @@ theorem reference_fixed : valueFunction (model false) half half_lt = reference :
   symm
   apply (contracts (model false) half half_lt).fixedPoint_unique
   funext s
-  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, half, reference]
+  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, reference]
 
 theorem perturbed_fixed : valueFunction (model true) half half_lt = perturbed := by
   symm
   apply (contracts (model true) half half_lt).fixedPoint_unique
   funext s
-  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, half, perturbed]
+  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, perturbed]
 
 theorem reference_lipschitz (x y : Bool) : |reference x - reference y| ≤ 1 * cost x y := by
   cases x <;> cases y <;> norm_num [reference, cost]
@@ -81,7 +82,7 @@ theorem certified_bound :
     (fun _ ↦ rfl) (fun _ _ ↦ joint)
     (fun _ _ _ ↦ joint_fst) (fun _ _ _ ↦ joint_snd)
     (fun _ _ _ ↦ joint_cost.le) (fun s _ _ ↦ by simp [model])
-  norm_num [half] at h
+  norm_num at h
   exact h
 
 /-- The actual loss attains the general upper bound. -/
@@ -96,6 +97,6 @@ theorem sharp_fixed :
 /-- The one-step score bound is also exact in the same native model. -/
 theorem sharp_step (s : Bool) :
     |bellman (model true) half reference s - bellman (model false) half reference s| = 1/2 := by
-  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, half, reference]
+  cases s <;> norm_num [bellman, score, model, FinDist.expect_pure, reference]
 
 end MathEconLibTest.BellmanTransport
