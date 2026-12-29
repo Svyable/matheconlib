@@ -46,7 +46,8 @@ private theorem perfect_value :
     decisionValue (FinDist.uniform : FinDist Bool) (fun θ => FinDist.pure θ) guess = 1 := by
   have hl := rulePayoff_le_decisionValue (FinDist.uniform : FinDist Bool)
     (fun θ => FinDist.pure θ) guess id
-  have hOne : rulePayoff (FinDist.uniform : FinDist Bool) (fun θ => FinDist.pure θ) guess id = 1 := by
+  have hOne : rulePayoff (FinDist.uniform : FinDist Bool)
+      (fun θ => FinDist.pure θ) guess id = 1 := by
     simp [rulePayoff, FinDist.expect_pure, guess, FinDist.expect_const]
   rw [hOne] at hl
   obtain ⟨r, hr⟩ := exists_rulePayoff_eq_decisionValue
@@ -64,30 +65,52 @@ theorem fine_value (S : Finset (Fin 2)) :
     decisionValue (FinDist.uniform : FinDist Bool) (fine S) guess =
       if S.Nonempty then 1 else 1/2 := by
   by_cases h : S.Nonempty
-  · simp only [fine, ite_eq_left h, perfect_value]
-  · simp only [fine, ite_eq_right h, blind_value]
+  · have he : fine S = (fun θ => FinDist.pure θ) := by
+      funext θ
+      unfold fine
+      exact ite_eq_left h
+    rw [he, ite_eq_left h]
+    exact perfect_value
+  · have he : fine S = (fun _ => FinDist.pure false) := by
+      funext θ
+      unfold fine
+      exact ite_eq_right h
+    rw [he, ite_eq_right h]
+    exact blind_value
 
 theorem coarse_value (S : Finset (Fin 2)) :
     decisionValue (FinDist.uniform : FinDist Bool) (garbledCoalition fine coarseChannel S) guess =
       if 0 ∈ S then 1 else 1/2 := by
   by_cases h : 0 ∈ S
   · have hS : S.Nonempty := ⟨0,h⟩
-    simp only [garbledCoalition, fine, coarseChannel, ite_eq_left h, ite_eq_left hS,
-      FinDist.finMixture_pure_left, perfect_value]
-  · by_cases hS : S.Nonempty
-    · simp only [garbledCoalition, fine, coarseChannel, ite_eq_right h, ite_eq_left hS,
-        FinDist.finMixture_pure_left, blind_value]
-    · simp only [garbledCoalition, fine, coarseChannel, ite_eq_right h, ite_eq_right hS,
-        FinDist.finMixture_pure_left, blind_value]
+    have he : garbledCoalition fine coarseChannel S = (fun θ => FinDist.pure θ) := by
+      funext θ
+      unfold garbledCoalition fine
+      rw [ite_eq_left hS, FinDist.finMixture_pure_left]
+      exact ite_eq_left h
+    rw [he, ite_eq_left h]
+    exact perfect_value
+  · have he : garbledCoalition fine coarseChannel S = (fun _ => FinDist.pure false) := by
+      funext θ
+      unfold garbledCoalition fine
+      by_cases hS : S.Nonempty
+      · rw [ite_eq_left hS, FinDist.finMixture_pure_left]
+        exact ite_eq_right h
+      · rw [ite_eq_right hS, FinDist.finMixture_pure_left]
+        exact ite_eq_right h
+    rw [he, ite_eq_right h]
+    exact blind_value
 
 /-- The two explicit orders for two participants. -/
 def forward : OrderOf (Fin 2) :=
-  Equiv.cast (congrArg Fin (Fintype.card_fin 2).symm)
+  finCongr (Fintype.card_fin 2).symm
+
+instance orderNonempty : Nonempty (OrderOf (Fin 2)) := ⟨forward⟩
 
 def reverse : OrderOf (Fin 2) := (Equiv.swap 0 1).trans forward
 
 private theorem forward_val (i : Fin 2) : (forward i).val = i.val := by
-  simp [forward]
+  rfl
 
 private theorem reverse_val (i : Fin 2) : (reverse i).val = ((Equiv.swap 0 1) i).val := by
   simp [reverse, forward_val]
@@ -121,7 +144,7 @@ private theorem uniform_share_zero (v : Finset (Fin 2) → ℝ) :
   rw [FinDist.expect_eq_sum, all_orders, sum_insert (by simpa using orders_ne),
     sum_singleton]
   simp only [FinDist.uniform_pmf, card_orders, Nat.cast_ofNat, smul_eq_mul, pay,
-    forward_prior, reverse_prior]
+    forward_prior, reverse_prior, insert_empty_eq]
   have hh : (insert (0 : Fin 2) {1} : Finset (Fin 2)) = univ := by
     ext i
     fin_cases i <;> simp

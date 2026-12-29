@@ -76,6 +76,7 @@ def coalitionGain (π : FinDist Θ) (P : Finset I → Θ → FinDist Y)
     (M : Finset I → Y → FinDist Z) (u : A → Θ → ℝ) (S : Finset I) : ℝ :=
   decisionValue π (P S) u - decisionValue π (garbledCoalition P M S) u
 
+omit [Fintype I] [DecidableEq I] in
 /-- Every coalition weakly gains from the more informative experiment. -/
 theorem coalitionGain_nonneg (π : FinDist Θ) (P : Finset I → Θ → FinDist Y)
     (M : Finset I → Y → FinDist Z) (u : A → Θ → ℝ) (S : Finset I) :
