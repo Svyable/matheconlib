@@ -52,7 +52,7 @@ theorem weightedRows_gram (μ : FinDist K) (z : C → K → ℝ) :
   ext i j
   have hdiag (c : C) (k : K) :
       (Zᵀ * Matrix.diagonal μ.pmf) c k = z c k * μ.pmf k := by
-    simp only [Matrix.mul_diagonal, Matrix.transpose_apply, Z]
+    exact Matrix.mul_diagonal μ.pmf Zᵀ c k
   change ((weightedRows μ z)ᵀ * weightedRows μ z) i j =
     ((Zᵀ * Matrix.diagonal μ.pmf) * Z) i j
   calc
