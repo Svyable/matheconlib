@@ -1,0 +1,80 @@
+name: ID52 continuum commitment focused gate
+on:
+  push:
+    branches: [research/molecule-52-continuum-commitment]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.Competition.Stackelberg
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Competition/Cournot/Stackelberg.lean MathEconLibTest/Competition/Stackelberg.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID52Audit.lean <<'LEAN'
+          import MathEconLib.Competition.Cournot.Stackelberg
+          import MathEconLibTest.Competition.Stackelberg
+          #print axioms MathEconLib.Competition.Cournot.leaderFollower
+          #print axioms MathEconLib.Competition.Cournot.profit_leaderFollower_left
+          #print axioms MathEconLib.Competition.Cournot.profit_leaderFollower_right
+          #print axioms MathEconLib.Competition.Cournot.followerResponse
+          #print axioms MathEconLib.Competition.Cournot.followerResponse_nonneg
+          #print axioms MathEconLib.Competition.Cournot.followerResponse_active
+          #print axioms MathEconLib.Competition.Cournot.followerResponse_inactive
+          #print axioms MathEconLib.Competition.Cournot.follower_gap_active
+          #print axioms MathEconLib.Competition.Cournot.follower_gap_inactive
+          #print axioms MathEconLib.Competition.Cournot.follower_strict
+          #print axioms MathEconLib.Competition.Cournot.follower_best_iff
+          #print axioms MathEconLib.Competition.Cournot.commitmentValue
+          #print axioms MathEconLib.Competition.Cournot.commitmentValue_active
+          #print axioms MathEconLib.Competition.Cournot.commitmentValue_inactive
+          #print axioms MathEconLib.Competition.Cournot.commitmentQuantity
+          #print axioms MathEconLib.Competition.Cournot.commitment_gap_active
+          #print axioms MathEconLib.Competition.Cournot.commitment_strict
+          #print axioms MathEconLib.Competition.Cournot.commitment_best_iff
+          #print axioms MathEconLib.Competition.Cournot.commitment_outcome
+          #print axioms MathEconLib.Competition.Cournot.linearSurplus
+          #print axioms MathEconLib.Competition.Cournot.commitment_welfare_gap
+          #print axioms MathEconLib.Competition.Cournot.commitment_profit_gaps
+          #print axioms MathEconLib.Competition.Cournot.commitment_price_nonneg
+          #print axioms MathEconLibTest.Competition.continuum_calibration
+          #print axioms MathEconLibTest.Competition.continuum_global
+          #print axioms MathEconLibTest.Competition.continuum_welfare_profit
+          #print axioms MathEconLibTest.Competition.shutdown_global
+          #print axioms MathEconLibTest.Competition.truncated_boundary
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID52Audit.lean | tee /tmp/id52-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id52-audits.txt').read()
+          names = ["MathEconLib.Competition.Cournot.leaderFollower","MathEconLib.Competition.Cournot.profit_leaderFollower_left","MathEconLib.Competition.Cournot.profit_leaderFollower_right","MathEconLib.Competition.Cournot.followerResponse","MathEconLib.Competition.Cournot.followerResponse_nonneg","MathEconLib.Competition.Cournot.followerResponse_active","MathEconLib.Competition.Cournot.followerResponse_inactive","MathEconLib.Competition.Cournot.follower_gap_active","MathEconLib.Competition.Cournot.follower_gap_inactive","MathEconLib.Competition.Cournot.follower_strict","MathEconLib.Competition.Cournot.follower_best_iff","MathEconLib.Competition.Cournot.commitmentValue","MathEconLib.Competition.Cournot.commitmentValue_active","MathEconLib.Competition.Cournot.commitmentValue_inactive","MathEconLib.Competition.Cournot.commitmentQuantity","MathEconLib.Competition.Cournot.commitment_gap_active","MathEconLib.Competition.Cournot.commitment_strict","MathEconLib.Competition.Cournot.commitment_best_iff","MathEconLib.Competition.Cournot.commitment_outcome","MathEconLib.Competition.Cournot.linearSurplus","MathEconLib.Competition.Cournot.commitment_welfare_gap","MathEconLib.Competition.Cournot.commitment_profit_gaps","MathEconLib.Competition.Cournot.commitment_price_nonneg","MathEconLibTest.Competition.continuum_calibration","MathEconLibTest.Competition.continuum_global","MathEconLibTest.Competition.continuum_welfare_profit","MathEconLibTest.Competition.shutdown_global","MathEconLibTest.Competition.truncated_boundary"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Competition.Cournot.Stackelberg
+          lake env leanchecker --fresh MathEconLibTest.Competition.Stackelberg
