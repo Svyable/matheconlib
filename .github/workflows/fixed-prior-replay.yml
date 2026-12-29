@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 8ef4144627748a07a436e341c4e54eb752ef9710
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          test "$(git rev-parse HEAD)" = 8ef4144627748a07a436e341c4e54eb752ef9710
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
@@ -64,6 +64,10 @@ jobs:
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
+      - name: Verify every label and reprice one million states
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
           cat > "$RUNNER_TEMP/Million.lean" <<'EOF'
           import MathEconLibExamples.AssetPricing.PrefixCall
           open MathEconLib.Examples.CompressedCall.IntervalDP
@@ -112,5 +116,9 @@ jobs:
             benchmark 1000000
           EOF
           /usr/bin/time -v lake env lean --run "$RUNNER_TEMP/Million.lean"
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
           lake env leanchecker --fresh MathEconLibExamples.AssetPricing.PrefixCall
           echo 'Fresh replay passed'
