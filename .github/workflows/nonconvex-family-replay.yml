@@ -1,0 +1,62 @@
+name: Isolated nonconvex payoff unbounded-family audit
+on:
+  push:
+    branches: [verify/nonconvex-family]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 3d8d7e6343bf54b4b43f28c16ec44e49182c7be6
+          persist-credentials: false
+      - name: Build warning-fatal exact source and replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3d8d7e6343bf54b4b43f28c16ec44e49182c7be6
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/{WeightedSum,Analysis/Convex/Hinge},Probability/FinDist/{Basic,Expect,ConditionalOn,ConditionalExpect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding,GoldenInterval,IntervalDP,StrikeInterval,ConvexPayoff,NonconvexFamily}.lean | sort -u)
+          lake exe cache get Mathlib.NumberTheory.Real.GoldenRatio "${mods[@]}"
+          lake build MathEconLibExamples.AssetPricing.NonconvexFamily
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/NonconvexFamily.lean
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.NonconvexFamily
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.NonconvexFamily
+          open MathEconLib.Examples.CompressedCall.ConvexPayoff.NonconvexFamily
+          #print axioms price
+          #print axioms center
+          #print axioms report
+          #print axioms law
+          #print axioms law_pmf
+          #print axioms interval
+          #print axioms quote_mean
+          #print axioms quote_peak
+          #print axioms call_bound
+          #print axioms call_peak
+          #print axioms payoff
+          #print axioms payoff_nonneg
+          #print axioms lipschitz
+          #print axioms payoff_center
+          #print axioms payoff_price
+          #print axioms conditional_mean
+          #print axioms gap_exact
+          #print axioms ratio
+          #print axioms not_convex
+          #print axioms no_universal_multiplier
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==20
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.NonconvexFamily
+          echo 'Fresh replay passed'
