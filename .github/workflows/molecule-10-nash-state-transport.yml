@@ -1,0 +1,69 @@
+name: ID10 mixed Nash state transport
+on:
+  push:
+    branches: [research/molecule-10-nash-state-transport]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.GameTheory.StateTransport
+      - name: Warning-fatal source and client
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/GameTheory/Strategic/StateTransport.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/GameTheory/StateTransport.lean
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID10Audit.lean <<'LEAN'
+          import MathEconLib.GameTheory.Strategic.StateTransport
+          import MathEconLibTest.GameTheory.StateTransport
+          #print axioms MathEconLib.GameTheory.StrategicGame.stateAverage
+          #print axioms MathEconLib.GameTheory.StrategicGame.stateAverage_finiteExpectedPayoff
+          #print axioms MathEconLib.GameTheory.StrategicGame.stateDeviationGain
+          #print axioms MathEconLib.GameTheory.StrategicGame.stateAverage_deviationGain
+          #print axioms MathEconLib.GameTheory.StrategicGame.stateAverage_deviationGap_le_transport
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteMixedNash_transport
+          #print axioms MathEconLibTest.GameTheory.StateTransport.games
+          #print axioms MathEconLibTest.GameTheory.StateTransport.incumbent
+          #print axioms MathEconLibTest.GameTheory.StateTransport.nominal
+          #print axioms MathEconLibTest.GameTheory.StateTransport.actual
+          #print axioms MathEconLibTest.GameTheory.StateTransport.shipment
+          #print axioms MathEconLibTest.GameTheory.StateTransport.distance
+          #print axioms MathEconLibTest.GameTheory.StateTransport.payoff_formula
+          #print axioms MathEconLibTest.GameTheory.StateTransport.margins
+          #print axioms MathEconLibTest.GameTheory.StateTransport.exact_gain
+          #print axioms MathEconLibTest.GameTheory.StateTransport.nominal_nash
+          #print axioms MathEconLibTest.GameTheory.StateTransport.gain_modulus
+          #print axioms MathEconLibTest.GameTheory.StateTransport.actual_regret_bound
+          #print axioms MathEconLibTest.GameTheory.StateTransport.sharp_regret
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID10Audit.lean | tee /tmp/id10-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id10-audits.txt').read()
+          names = ["MathEconLib.GameTheory.StrategicGame.stateAverage","MathEconLib.GameTheory.StrategicGame.stateAverage_finiteExpectedPayoff","MathEconLib.GameTheory.StrategicGame.stateDeviationGain","MathEconLib.GameTheory.StrategicGame.stateAverage_deviationGain","MathEconLib.GameTheory.StrategicGame.stateAverage_deviationGap_le_transport","MathEconLib.GameTheory.StrategicGame.finiteMixedNash_transport","MathEconLibTest.GameTheory.StateTransport.games","MathEconLibTest.GameTheory.StateTransport.incumbent","MathEconLibTest.GameTheory.StateTransport.nominal","MathEconLibTest.GameTheory.StateTransport.actual","MathEconLibTest.GameTheory.StateTransport.shipment","MathEconLibTest.GameTheory.StateTransport.distance","MathEconLibTest.GameTheory.StateTransport.payoff_formula","MathEconLibTest.GameTheory.StateTransport.margins","MathEconLibTest.GameTheory.StateTransport.exact_gain","MathEconLibTest.GameTheory.StateTransport.nominal_nash","MathEconLibTest.GameTheory.StateTransport.gain_modulus","MathEconLibTest.GameTheory.StateTransport.actual_regret_bound","MathEconLibTest.GameTheory.StateTransport.sharp_regret"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.GameTheory.Strategic.StateTransport
+          lake env leanchecker --fresh MathEconLibTest.GameTheory.StateTransport
