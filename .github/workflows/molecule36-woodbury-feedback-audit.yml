@@ -1,0 +1,64 @@
+name: Focused native Woodbury feedback receipt
+on:
+  push:
+    branches: ['audit/molecule36-leontief-feedback-native']
+permissions:
+  contents: read
+concurrency:
+  group: molecule36-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Native exact source and targeted dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean')" = "f471b585eaf32792653daca143f2dece88c92413"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Macroeconomics/LeontiefProductivity.lean')" = "bfa86c25422ef1000fc6f455f85df32b787f9c50"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Macroeconomics/LeontiefSavings.lean')" = "e599440e5c84f92fdbd12f4457ff69ca58de86b4"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          lake exe cache get Mathlib.LinearAlgebra.Matrix.NonsingularInverse Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Algebra.Order.BigOperators.Ring.Finset Mathlib.Tactic.Linarith Mathlib.Data.Matrix.Basis Mathlib.Tactic.NormNum
+          lake build MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Macroeconomics/LeontiefProductivity.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Macroeconomics/LeontiefSavings.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Macroeconomics/LeontiefCoupledFeedback.lean'
+      - name: Named declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true docs/research/Molecule36NativeAudit.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'audit.log').read_text()
+          expected=sum(l.startswith('#print axioms ') for l in pathlib.Path('docs/research/Molecule36NativeAudit.lean').read_text().splitlines())
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target module replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLibExamples.Macroeconomics.LeontiefCoupledFeedback
