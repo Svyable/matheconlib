@@ -28,14 +28,18 @@ private theorem bool_floor {X : Type*} (u : Bool → X → ℝ) (x : X) :
     · exact min_le_left _ _
     · exact min_le_right _ _
 
-private noncomputable def payoff (i ω a : Bool) : ℝ :=
+/-- Risky action rotates the beneficiary; safe action pays both equally. -/
+noncomputable def payoff (i ω a : Bool) : ℝ :=
   if a then 1 / 2 else if i = ω then 2 else 0
 
-private noncomputable def prior : FinDist Bool := FinDist.uniform
+/-- A fair two-state prior. -/
+noncomputable def prior : FinDist Bool := FinDist.uniform
 
-private noncomputable def blind (_ : Bool) : FinDist Unit := FinDist.pure ()
+/-- No information about the realized state. -/
+noncomputable def blind (_ : Bool) : FinDist Unit := FinDist.pure ()
 
-private noncomputable def chooseAction (a : Bool) (_ : Unit) : FinDist Bool := FinDist.pure a
+/-- The common policy chooses one deterministic action. -/
+noncomputable def chooseAction (a : Bool) (_ : Unit) : FinDist Bool := FinDist.pure a
 
 /-- The risky rotating-beneficiary action gives each agent expected utility one, but
 a realized worst utility of zero in both states. -/
