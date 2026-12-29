@@ -3,10 +3,14 @@ Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Hardy Benson
 -/
-import MathEconLib.Welfare.PublicInformationFloors
+module
+
+public import MathEconLib.Welfare.PublicInformationFloors
 import Mathlib.Tactic.NormNum
 
 /-! # Exact ranking reversal of before-risk and after-risk welfare floors -/
+
+@[expose] public section
 
 namespace MathEconLibTest.Welfare.PublicInformationFloors
 

@@ -43,6 +43,7 @@ noncomputable def exPostFloor (prior : FinDist Ω) (experiment : Ω → FinDist 
   kernelValue prior experiment (fun (_ : Unit) ω a => floorScore (fun i => u i ω) a)
     () policy
 
+omit [Fintype Ω] [Fintype A] in
 private theorem realizedFloor_le (u : I → Ω → A → ℝ) (i : I) (ω : Ω) (a : A) :
     floorScore (fun j => u j ω) a ≤ u i ω a :=
   Finset.inf'_le _ (Finset.mem_univ i)
@@ -109,14 +110,14 @@ theorem exPostFloor_eq_exAnteFloor_iff
       apply Finset.sum_eq_zero
       intro ω _
       by_cases hω : prior.pmf ω = 0
-      · simp [hω]
+      · rw [hω, zero_smul]
       · have hω' : 0 < prior.pmf ω := lt_of_le_of_ne (prior.nonneg ω) (Ne.symm hω)
         have hzero : G i ω = 0 := by
           unfold G FinDist.expect
           apply Finset.sum_eq_zero
           intro a _
           by_cases ha : (law ω).pmf a = 0
-          · simp [ha]
+          · rw [ha, zero_smul]
           · have ha' : 0 < (law ω).pmf a := lt_of_le_of_ne ((law ω).nonneg a) (Ne.symm ha)
             have he := hi ω hω' a ha'
             simp [g, he]
