@@ -53,7 +53,7 @@ jobs:
           test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
           test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
           test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
-          test "$(git hash-object --no-filters 'MathEconLibExamples/Mechanism/DiscreteReserveStep.lean')" = "c058907af236ecfbfcb177baadc3c16e437bcb05"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Mechanism/DiscreteReserveStep.lean')" = "3cd0c4ed6968fd6432e4b3ffe25d447bdb8997a5"
           lake exe cache get \
             Mathlib.Algebra.BigOperators.Expect \
             Mathlib.Algebra.BigOperators.Fin \

@@ -79,13 +79,13 @@ theorem profile_step {r s x y : ℝ} (hrs : r < s)
       have hyr : ¬ y < r := not_lt_of_ge (hrs.le.trans hys)
       have hm : min x y = x := min_eq_left (hx.le.trans hys)
       simp [profileRevenue, low, hx, hy, hyr, hm, max_eq_left (hxg hx),
-        max_eq_left hx.le] <;> ring
+        max_eq_left hx.le]
   · have hxs : s ≤ x := le_of_not_gt hx
     have hxr : ¬ x < r := not_lt_of_ge (hrs.le.trans hxs)
     by_cases hy : y < s
     · have hm : min x y = y := min_eq_right (hy.le.trans hxs)
       simp [profileRevenue, low, hx, hy, hxr, hm, max_eq_left (hyg hy),
-        max_eq_left hy.le] <;> ring
+        max_eq_left hy.le]
     · have hys : s ≤ y := le_of_not_gt hy
       have hyr : ¬ y < r := not_lt_of_ge (hrs.le.trans hys)
       have hm : s ≤ min x y := le_min hxs hys
@@ -125,8 +125,7 @@ theorem expected_step (d : FinDist α) (v : α → ℝ) {r s : ℝ}
       ring
     _ = _ := by
       rw [expect_affine]
-      change _ = 2 * (s - r) * below d v s * (1 - below d v s) -
-        r * (below d v s ^ 2 - below d v r ^ 2)
+      simp only [below]
       ring
 
 /-- The one-buyer revenue is reserve times sale probability. -/
@@ -158,14 +157,11 @@ auction on its nonnegative bid domain, including ties. -/
 theorem zero_native (b : Fin 2 → ℝ≥0) :
     profileRevenue 0 (b 0 : ℝ) (b 1 : ℝ) = SecondPricePivot.auction.revenue b := by
   have h0 : ¬ (b 0 : ℝ) < 0 := not_lt_of_ge (b 0).property
-  have h1 : 0 ≤ (b 1 : ℝ) := (b 1).property
-  simp only [profileRevenue, h0, false_and, if_false,
-    max_eq_right (le_min (b 0).property h1),
+  simp only [profileRevenue, h0, false_and, ite_false,
     MathEconLib.Mechanism.revenue_eq_sum_payment, Fin.sum_univ_two,
     SecondPricePivot.payment]
   by_cases h : b 1 ≤ b 0
-  · have h' : (b 1 : ℝ) ≤ (b 0 : ℝ) := h
-    simp [SecondPricePivot.winner, SecondPricePivot.other, h, min_eq_right h']
+  · simp [SecondPricePivot.winner, SecondPricePivot.other, h]
   · have h' : (b 0 : ℝ) ≤ (b 1 : ℝ) := (le_of_not_ge h : b 0 ≤ b 1)
     simp [SecondPricePivot.winner, SecondPricePivot.other, h, min_eq_left h']
 
@@ -173,7 +169,7 @@ theorem zero_native (b : Fin 2 → ℝ≥0) :
 noncomputable def binaryLaw : FinDist (Fin 2) :=
   ⟨fun i ↦ if i = 0 then 3 / 5 else 2 / 5, by
     intro i
-    split_ifs <;> norm_num, by norm_num [Fin.sum_univ_two]⟩
+    by_cases h : i = 0 <;> norm_num [h], by norm_num [Fin.sum_univ_two]⟩
 
 /-- Values one and two. -/
 def binaryValue (i : Fin 2) : ℝ := if i = 0 then 1 else 2
