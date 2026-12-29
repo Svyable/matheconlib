@@ -1,0 +1,50 @@
+name: Pruning replay
+on:
+  push:
+    branches: ['audit/pruning-1']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 37c1ce01503606ec00a1f2e1d2baa36d0bdb7751
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - run: |
+          set -euo pipefail
+          git rev-parse HEAD HEAD^{tree}
+          test "$(git rev-parse HEAD)" = 37c1ce01503606ec00a1f2e1d2baa36d0bdb7751
+          test "$(git rev-parse HEAD^{tree})" = ba6561a3d6141de8c9cf08ce848659856d3f5b19
+          sha256sum MathEconLibExamples/Decision/FeaturePruning.lean
+          lake build MathEconLibExamples.Decision.FeaturePruning
+          lake env lean -DwarningAsError=true MathEconLibExamples/Decision/FeaturePruning.lean
+          cat >/tmp/PruningCheck.lean <<'EOF'
+          import MathEconLibExamples.Decision.FeaturePruning
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.exists_plans
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.loss_eq_zero_iff
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.loss_le_exposure
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.penalty_exact
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.sharp_envelope
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.aggregate
+          #print axioms MathEconLib.Examples.Decision.FeaturePruning.xor_tight
+          EOF
+          lake env lean /tmp/PruningCheck.lean | tee /tmp/axioms
+          python3 - <<'PY'
+          import re
+          log=open('/tmp/axioms').read()
+          assert log.count("depends on axioms")+log.count("does not depend on any axioms")==7
+          for line in re.findall(r'depends on axioms: \[(.*?)\]',log):
+              assert set(line.split(', ')) <= {'propext','Quot.sound','Classical.choice'}
+          PY
+          lake env leanchecker -v MathEconLibExamples.Decision.FeaturePruning
+          lake env leanchecker --fresh -v MathEconLibExamples.Decision.FeaturePruning
+          echo "Fresh replay passed for 37c1ce01503606ec00a1f2e1d2baa36d0bdb7751"
