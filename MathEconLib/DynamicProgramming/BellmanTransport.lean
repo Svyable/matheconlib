@@ -50,8 +50,10 @@ theorem abs_expect_sub_le_transport (p q : FinDist S) (J : FinDist (S × S))
   have h₂ := J.expect_mono (fun z ↦ v z.2 - v z.1) (fun z ↦ L * c z.1 z.2)
     (fun z ↦ by have h := (abs_le.mp (hv z.1 z.2)).1; linarith)
   have he : J.expect (fun z ↦ L * c z.1 z.2) = L * rowTransportCost J c := by
-    simpa only [rowTransportCost, Pi.smul_apply, smul_eq_mul] using
-      J.expect_smul L (fun z ↦ c z.1 z.2)
+    have heq : (fun z : S × S ↦ L * c z.1 z.2) = L • (fun z ↦ c z.1 z.2) := by
+      funext z
+      simp only [Pi.smul_apply, smul_eq_mul]
+    rw [heq, FinDist.expect_smul, rowTransportCost, smul_eq_mul]
   rw [he, ← expect_sub_eq_joint p q J hp hq v] at h₁
   rw [he, FinDist.expect_sub] at h₂
   have hf : J.expect (fun z ↦ v z.1) = p.expect v := by
