@@ -13,6 +13,8 @@ module
 public import MathEconLib.Decision.BlackwellGarbling
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Data.Fintype.Card
+import Mathlib.Data.Fintype.Lattice
+import Mathlib.Tactic.Choose
 public import Mathlib.Logic.Equiv.Basic
 
 /-!
@@ -45,8 +47,9 @@ noncomputable def letterCount (w : Fin n → α) (a : α) : ℕ :=
 
 /-- Reordering observations does not change their counts. -/
 theorem letterCount_comp_perm (w : Fin n → α) (σ : Equiv.Perm (Fin n)) :
-    letterCount (w ∘ σ) = letterCount w :=
-  funext fun _ ↦ card_equiv σ (by simp)
+    letterCount (w ∘ σ) = letterCount w := by
+  classical
+  exact funext fun _ ↦ card_equiv σ (by simp)
 
 /-- Observations with identical histogram differ by a permutation. -/
 theorem exists_perm_of_letterCount_eq {w w₀ : Fin n → α}
@@ -54,7 +57,7 @@ theorem exists_perm_of_letterCount_eq {w w₀ : Fin n → α}
     ∃ σ : Equiv.Perm (Fin n), w = w₀ ∘ σ := by
   classical
   have e (a : α) : {l // w l = a} ≃ {l // w₀ l = a} :=
-    Fintype.equivOfCardEq (by simpa [Fintype.card_subtype, letterCount] using congr($eq a))
+    Fintype.equivOfCardEq (by simpa [Fintype.card_subtype, letterCount] using congrFun eq a)
   exact ⟨Equiv.ofFiberEquiv e, funext fun l ↦ (Equiv.ofFiberEquiv_map e l).symm⟩
 
 /-- The range of a permutation-invariant statistic grows only polynomially
@@ -68,7 +71,7 @@ theorem card_image_le_of_comp_perm [Fintype α] {β : Type*} [DecidableEq β]
   let count (b a) : Fin (n + 1) :=
     ⟨letterCount (w b) a, Nat.lt_succ_of_le (card_finset_fin_le _)⟩
   have injective : count.Injective := fun b b' same ↦ by
-    obtain ⟨σ, hσ⟩ := exists_perm_of_letterCount_eq (funext fun a ↦ congr(($same a).val))
+    obtain ⟨σ, hσ⟩ := exists_perm_of_letterCount_eq (funext fun a ↦ congrArg Fin.val (congrFun same a))
     rw [Subtype.ext_iff, ← eq, ← eq, hσ, hτ]
   simpa using Fintype.card_le_of_injective count injective
 
@@ -108,3 +111,10 @@ theorem first_observation_falsifier :
   decide
 
 end MathEconLib.Decision.Histogram
+
+#print axioms MathEconLib.Decision.Histogram.letterCount_comp_perm
+#print axioms MathEconLib.Decision.Histogram.exists_perm_of_letterCount_eq
+#print axioms MathEconLib.Decision.Histogram.card_image_le_of_comp_perm
+#print axioms MathEconLib.Decision.Histogram.signalPayoff_eq_of_letterCount_eq
+#print axioms MathEconLib.Decision.Histogram.exists_common_optimal_action
+#print axioms MathEconLib.Decision.Histogram.first_observation_falsifier
