@@ -95,11 +95,11 @@ theorem sharp [Fintype J] [DecidableEq J] (s : Finset J)
     apply eq_univ_of_forall
     intro i
     rcases h i i with he | ⟨k,hk,he⟩
-    · simp only [ite_eq_left (rfl : i = i)] at he
+    · simp only at he
       exact (zero_lt_one.not_ge he).elim
     by_cases e : k = i
     · exact e ▸ hk
-    simp only [ite_eq_left (rfl : i = i), ite_eq_right e] at he
+    simp only [ite_eq_right e] at he
     exact (zero_lt_one.not_ge he).elim
   rw [hu, card_univ]
 
