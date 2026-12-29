@@ -1,0 +1,78 @@
+name: GLn05 × GLn06 rank prediction transfer audit
+on:
+  push:
+    branches: [research/gln05-gln06-rank-prediction-transfer-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: gln-rank-prediction-transfer
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable sources and parent proof blobs
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          test "$(git hash-object MathEconLib/Statistics/ControlCompression.lean)" = "b0240149e93bbf31725c6d92fd0118e9a0a7ae17"
+          test "$(git hash-object MathEconLib/ForMathlib/LinearAlgebra/Matrix/PositiveTraceBound.lean)" = "54fa9b7717a471c64f95332786bcc39d8e4d83eb"
+          test "$(git hash-object MathEconLibExamples/Econometrics/PositiveTraceTransfer.lean)" = "dd90f304efc2f4183083a4cb030ab93c89de5e5d"
+          grep -F 'b0d97d97748ec30d21a662e2fc362e4e55b80dce' MathEconLibExamples/Econometrics/RankPredictionTransfer.lean
+          ! grep -nE '\b(sorry|admit|axiom|unsafe)\b' MathEconLib/Statistics/RankPredictionTransfer.lean MathEconLibExamples/Econometrics/RankPredictionTransfer.lean
+      - name: Pinned Lean and Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get Mathlib.Analysis.InnerProductSpace.PiL2 Mathlib.Analysis.InnerProductSpace.Projection.Basic Mathlib.LinearAlgebra.Prod Mathlib.Tactic.Abel Mathlib.LinearAlgebra.Dimension.StrongRankCondition Mathlib.LinearAlgebra.Finsupp.LinearCombination Mathlib.Tactic.Choose Mathlib.LinearAlgebra.Matrix.PosDef Mathlib.LinearAlgebra.Matrix.NonsingularInverse Mathlib.LinearAlgebra.Matrix.Trace Mathlib.Analysis.Matrix.Order Mathlib.LinearAlgebra.SesquilinearForm.Basic Mathlib.LinearAlgebra.Matrix.ToLin Mathlib.LinearAlgebra.Basis.VectorSpace Mathlib.LinearAlgebra.Isomorphisms Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Analysis.Real.Sqrt Mathlib.Tactic.Ring Mathlib.Tactic.NormNum Mathlib.Tactic.FinCases
+      - name: Native build and warning-fatal source checks
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Statistics.RankPredictionTransfer +MathEconLibExamples.Econometrics.RankPredictionTransfer
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Statistics/RankPredictionTransfer.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/Econometrics/RankPredictionTransfer.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/RankPredictionAudit.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.RankPredictionTransfer
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.gram_quadratic
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.mul_selector
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.exists_rank_columns
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.gram_posDef_of_injective
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.compressed_trace_bound
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.exists_rank_compressed_bound
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.uniform_sq_error_iff_kernel
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.uniform_sq_error_iff_identified
+          #print axioms MathEconLib.Statistics.RankPredictionTransfer.uniform_sq_error_on_directions_iff
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.weightedRows_gram
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.weightedRows_distance
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.post_gap_rank_compressed
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.post_gap_on_simplex_directions
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.redundant_positive_exact
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.redundant_kernel
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.invisible_pre_visible_post
+          #print axioms MathEconLib.Examples.Econometrics.RankPredictionTransfer.invisible_direction_no_uniform_bound
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/RankPredictionAudit.lean | tee /tmp/rank-prediction-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/rank-prediction-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==17,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 17/17 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Econometrics.RankPredictionTransfer
