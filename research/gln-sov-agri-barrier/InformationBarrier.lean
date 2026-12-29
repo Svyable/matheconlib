@@ -9,6 +9,7 @@ public import MathEconLib.Decision.Histogram
 public import MathEconLib.Decision.ThresholdEncoding
 public import MathEconLibExamples.Decision.DiagnosticHistogram
 public import AgriLib.DownsideReport
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Linarith
 
@@ -49,12 +50,12 @@ theorem visiblePayoff_cells (e : H → M) (p : M → Bool) :
   apply sum_congr rfl
   intro h _
   by_cases he : p (e h) = true
-  · simp only [he, if_true, net]
+  · simp only [he, ite_true, net]
     apply sum_congr rfl
     intro i hi
     rw [(mem_filter.mp hi).2]
     simp [he]
-  · simp only [he, if_false]
+  · simp only [he]
     apply sum_eq_zero
     intro i hi
     rw [(mem_filter.mp hi).2]
@@ -84,7 +85,7 @@ theorem threshold_attains :
   change (if binaryEncoder (net w x t r) 0 h then net w x t r h else 0) =
     max 0 (net w x t r h)
   by_cases he : 0 ≤ net w x t r h
-  · simp [binaryEncoder, he, max_eq_right he]
+  · simp [binaryEncoder, he]
   · simp [binaryEncoder, he, max_eq_left (le_of_not_ge he)]
 
 /-- SOV-02 provides a canonical representative producing the same observable bit. -/
@@ -168,8 +169,13 @@ theorem order_blind_payoff (s s' : Scenario) (h : report s = report s') (a : Boo
 /-- The hidden-state full-information benchmark and report-visible optimum differ. -/
 theorem diagnostic_values :
     downsideExposure weight harvest 2 = 1 ∧ pooledDownside weight harvest 2 report = 1/2 := by
-  norm_num [downsideExposure, pooledDownside, weight, harvest, report, Finset.sum_filter,
-    Fintype.sum_prod_type, Fintype.sum_bool, Fin.sum_univ_three, max_def]
+  constructor
+  · norm_num [downsideExposure, weight, harvest, Fintype.sum_prod_type,
+      Fintype.sum_bool, max_def]
+  · unfold pooledDownside
+    rw [Fin.sum_univ_three]
+    simp_rw [Finset.sum_filter]
+    norm_num [weight, harvest, report, Fintype.sum_prod_type, Fintype.sum_bool, max_def]
 
 /-- Even an unrestricted finite report encoder cannot exceed one half. -/
 theorem diagnostic_upper {M : Type*} (e : Fin 3 → M) (p : M → Bool) :
