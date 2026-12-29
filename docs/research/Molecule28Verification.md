@@ -1,0 +1,7 @@
+# ID28 Bellman × Kantorovich (initial held candidate)
+
+Frozen upstream main 6bca3e19a81f1622a5ed7b868824c1e825463816. Native StochasticBellman already provides TV-span, contraction, fixed point and menus. The proposed result uses the actual finite joint law supplied for each feasible state-action row; map marginals must equal the two models' rows. It bounds continuation change by its cost-Lipschitz constant times the coupling's expected cost, adds reward error, and compares common-menu Bellman maps. Fixed-point sensitivity requires only regularity of the reference model's value. Finite-horizon composition requires that regularity for every reference iterate and an explicit scalar error ledger.
+
+Related design #1113 is restricted intervention return kernels with fixed common dynamics, not row perturbation. Search on current MEL for Bellman Wasserstein, Bellman transport and coupling sensitivity found no competing result. This does not claim a generic optimal transport solver, a single global shared adversarial budget, or mathematical priority. The supplied coupling need not be optimal. The exact two-state candidate has common rewards 0/1, deterministic next states differing, discount 1/2, unit transport cost; reference values (0,1), perturbed values (1,2), proposed sharp bound 1 and one-step loss 1/2.
+
+Initial status UNVERIFIED: the focused exact workflow must pass warning-fatal source/test/audit and separate official kernel replay. Do not count before its success. AI-assisted proof candidate.
