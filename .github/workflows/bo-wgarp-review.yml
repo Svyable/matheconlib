@@ -1,7 +1,7 @@
 name: Independent Bo WGARP review
 on:
   push:
-    branches: [verify/bo-wgarp-1995-1998]
+    branches: [verify/bo-wgarp-1995-1998-fresh]
 permissions:
   contents: read
 jobs:
@@ -74,5 +74,11 @@ jobs:
           for module in MathEconLib.RevealedPreference.WGARP.{Counterfactual,IncomePattern,HomotheticPrediction} MathEconLibTest.RevealedPreference.{Counterfactual,IncomePattern,HomotheticPrediction};do
             lake env leanchecker -v "$module"
           done
-          lake env leanchecker --fresh MathEconLibTest.RevealedPreference.Counterfactual MathEconLibTest.RevealedPreference.IncomePattern MathEconLibTest.RevealedPreference.HomotheticPrediction
+          cat > MathEconLibTest/RevealedPreference/IndependentReplay.lean <<'EOF'
+          import MathEconLibTest.RevealedPreference.Counterfactual
+          import MathEconLibTest.RevealedPreference.IncomePattern
+          import MathEconLibTest.RevealedPreference.HomotheticPrediction
+          EOF
+          lake build MathEconLibTest.RevealedPreference.IndependentReplay
+          lake env leanchecker --fresh MathEconLibTest.RevealedPreference.IndependentReplay
           echo 'Independent review fresh replay passed'
