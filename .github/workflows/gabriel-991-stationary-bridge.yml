@@ -1,0 +1,75 @@
+name: Gabriel #991 stationary bridge audit
+on:
+  push:
+    branches: [research/gabriel-991-stationary-bridge-20261229]
+permissions:
+  contents: read
+concurrency:
+  group: gabriel-991-stationary-bridge
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable sources and parent proof blobs
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          test "$(git hash-object MathEconLib/GameTheory/Stochastic/Basic.lean)" = "c6bb64ddbcfd95c6be9a644c1ce8433559411781"
+          test "$(git hash-object MathEconLib/GameTheory/Stochastic/Payoffs.lean)" = "a207ac1400ba98c0f79a212f93ed9e92f928b186"
+          test "$(git hash-object MathEconLib/GameTheory/Strategic/StochasticContinuation.lean)" = "6061b0aae229d015748ef5541823a67fa5459cf9"
+          ! grep -nE '\b(sorry|admit|axiom|unsafe)\b' MathEconLibExamples/GameTheory/StationaryProfileBridge.lean MathEconLibExamples/GameTheory/StationaryProfileRegression.lean
+      - name: Pinned Lean and Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset Mathlib.Order.Max Mathlib.Order.Defs.LinearOrder Mathlib.Algebra.BigOperators.Field Mathlib.MeasureTheory.Measure.FiniteMeasurePi Mathlib.Probability.Notation Mathlib.MeasureTheory.Measure.Prokhorov Mathlib.MeasureTheory.Constructions.Pi Mathlib.MeasureTheory.Function.LocallyIntegrable Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Analysis.Normed.Ring.Lemmas Mathlib.Topology.Algebra.InfiniteSum.Defs Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+      - name: Native build and warning-fatal source checks
+        run: |
+          set -euo pipefail
+          lake build +MathEconLibExamples.GameTheory.StationaryProfileBridge +MathEconLibExamples.GameTheory.StationaryProfileRegression
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/GameTheory/StationaryProfileBridge.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/GameTheory/StationaryProfileRegression.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/StationaryProfileAudit.lean <<'LEAN'
+          import MathEconLibExamples.GameTheory.StationaryProfileRegression
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.stationary_apply
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.jointLaw_stationary
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.mixedRow_stationary
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.discounted_stationary
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.stage_stationary_history
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.stage_stationary_succ
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.jointLaw_update
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.oneShot_le
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileBridge.oneShot_iff
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.different_cardinalities
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.different_histories
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.stage_at_one
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.next_stage_at_one
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.statewise_certificate
+          #print axioms MathEconLib.Examples.GameTheory.StationaryProfileRegression.local_deviation
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/StationaryProfileAudit.lean | tee /tmp/stationary-profile-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/stationary-profile-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==15,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 15/15 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.GameTheory.StationaryProfileRegression
