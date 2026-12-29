@@ -363,14 +363,10 @@ theorem error_iff [Nonempty B] (hr : IntervalReport x r) (E : ℝ) :
   obtain ⟨b⟩ := ‹Nonempty B›
   exact (gap_nonneg x p (s b) K).trans (((peak x p _).2 K).trans (h b))
 
-variable [DecidableEq S]
+variable [DecidableEq S] (states : List S)
 
 /-- Solve the finite fixed-law problem with k+1 available labels. -/
-def solve (k : ℕ) := table x (quote x p.pmf) univ univ.toList k univ
-
-omit [DecidableEq S] in
-private theorem cover (i : S) (_ : i ∈ (univ : Finset S)) :
-    i ∈ (univ : Finset S).toList := by simp
+def solve (k : ℕ) := table x (quote x p.pmf) univ states k univ
 
 omit [DecidableEq S] in
 private theorem full : suffix x univ univ := ⟨Subset.rfl, fun _ _ _ hj _ => hj⟩
@@ -383,14 +379,14 @@ private theorem free (s : Finset S) : (quote x p.pmf ∅).1 ≤ (quote x p.pmf s
 
 /-- Both witnesses are returned: a feasible interval encoder and a strike
 at which its uniform valuation loss is attained. -/
-theorem attained (k : ℕ) :
-    let a := solve x p k
+theorem attained (cover : ∀ i, i ∈ states) (k : ℕ) :
+    let a := solve x p states k
     IntervalReport x a.report ∧
       (∀ K, call x p K - compressed x a.report p K ≤ a.value) ∧
       call x p a.strike - compressed x a.report p a.strike = a.value := by
-  let a := solve x p k
+  let a := solve x p states k
   have h : realizes x (quote x p.pmf) univ a :=
-    table_realizes x _ univ univ.toList cover (free x p) k univ (full x)
+    table_realizes x _ univ states (fun i _ => cover i) (free x p) k univ (full x)
   have hr : IntervalReport x a.report := h.1
   have bound := (error_iff x p a.report hr a.value).mpr h.2.1
   refine ⟨hr, bound, (bound a.strike).antisymm ?_⟩
@@ -401,9 +397,9 @@ theorem attained (k : ℕ) :
 
 /-- Exact minimum over interval reports. The competing alphabet can have
 any type with at most k+1 elements. -/
-theorem optimal (k : ℕ) (size : Fintype.card B ≤ k + 1) (hr : IntervalReport x r)
-    {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
-    (solve x p k).value ≤ E := by
+theorem optimal (cover : ∀ i, i ∈ states) (k : ℕ) (size : Fintype.card B ≤ k + 1)
+    (hr : IntervalReport x r) {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
+    (solve x p states k).value ≤ E := by
   have : Nonempty S := by
     by_contra! he
     have h1 := p.sum_one
@@ -411,28 +407,88 @@ theorem optimal (k : ℕ) (size : Fintype.card B ≤ k + 1) (hr : IntervalReport
   have hb : Nonempty B := this.map r
   have cells := (error_iff x p r hr E).mp h
   have count : (univ.image r).card ≤ k + 1 := (card_le_univ _).trans size
-  obtain ⟨b⟩ := hb
-  exact table_min x (quote x p.pmf) univ univ.toList cover k univ (full x) r hr count
+  let b := Classical.choice hb
+  exact table_min x (quote x p.pmf) univ states (fun i _ => cover i) k univ (full x) r hr count
     ((free x p _).trans (cells b)) cells
 
 open scoped goldenRatio
 
 /-- A certified approximation to the unrestricted optimum on distinct
 prices. More generally the competitor may have ties if it respects them. -/
-theorem approx (k : ℕ) (size : Fintype.card B ≤ k + 1)
+theorem approx (cover : ∀ i, i ∈ states) (k : ℕ) (size : Fintype.card B ≤ k + 1)
     (tie : ∀ i j, x i = x j → r i = r j)
     {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
-    (solve x p k).value ≤ φ * E := by
+    (solve x p states k).value ≤ φ * E := by
   obtain ⟨q, hq, he⟩ := Golden.rounding x r p Real.one_lt_goldenRatio Real.goldenRatio_sq tie h
-  exact optimal x p q k size hq he
+  exact optimal x p q states cover k size hq he
 
 /-- When arbitrary reports can distinguish tied observations, the same
 algorithm has the factor-two guarantee. -/
-theorem approx_two (k : ℕ) (size : Fintype.card B ≤ k + 1)
+theorem approx_two (cover : ∀ i, i ∈ states) (k : ℕ) (size : Fintype.card B ≤ k + 1)
     {E : ℝ} (h : ∀ K, call x p K - compressed x r p K ≤ E) :
-    (solve x p k).value ≤ 2 * E := by
+    (solve x p states k).value ≤ 2 * E := by
   obtain ⟨q, hq, he⟩ := interval_two x r p h
-  exact optimal x p q k size hq he
+  exact optimal x p q states cover k size hq he
 end
+
+section Rational
+variable (x w : S → ℚ)
+
+/-- Cast a computed plan without changing its labels. -/
+noncomputable def liftPlan {k : ℕ} (a : Plan S ℚ k) : Plan S ℝ k :=
+  ⟨a.value, a.strike, a.report⟩
+
+private theorem lift_best {k : ℕ} (seed : Plan S ℚ k) (l : List (Plan S ℚ k)) :
+    liftPlan (best seed l) = best (liftPlan seed) (l.map liftPlan) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [best, List.map_cons, best, ← ih]
+    by_cases h : a.value < (best seed l).value <;> simp [liftPlan, h]
+
+private theorem lift_quote (s : Finset S) :
+    quote (fun i => (x i : ℝ)) (fun i => (w i : ℝ)) s =
+      (((quote x w s).1 : ℝ), ((quote x w s).2 : ℝ)) := by
+  simp only [quote]
+  push_cast
+  rfl
+
+private theorem lift_prepend {k : ℕ} (s : Finset S) (i : S) (a : Plan S ℚ k) :
+    liftPlan (prepend x (quote x w) s i a) =
+      prepend (fun j => (x j : ℝ)) (quote (fun j => (x j : ℝ)) (fun j => (w j : ℝ)))
+        s i (liftPlan a) := by
+  simp only [prepend, liftPlan, through, Rat.cast_le, lift_quote, Rat.cast_max]
+  split <;> rfl
+
+variable [DecidableEq S]
+
+/-- Exact rational execution agrees with real execution, including the
+chosen policy and strike even when several cuts have the same cost. -/
+theorem lift_table (all : Finset S) (states : List S) (k : ℕ) (s : Finset S) :
+    liftPlan (table x (quote x w) all states k s) =
+      table (fun i => (x i : ℝ)) (quote (fun i => (x i : ℝ)) (fun i => (w i : ℝ)))
+        all states k s := by
+  induction k generalizing s with
+  | zero => simp only [table, pool, liftPlan, lift_quote]
+  | succ k ih =>
+    rw [table, table, lift_best]
+    simp only [List.filter_map, List.map_map, Function.comp_def]
+    have seed : liftPlan (pool (quote x w) (k + 1) s) =
+        pool (quote (fun i => (x i : ℝ)) (fun i => (w i : ℝ))) (k + 1) s := by
+      simp only [pool, liftPlan, lift_quote]
+    simp only [seed, lift_prepend, ih, after, Rat.cast_lt]
+
+/-- Executable rational optimizer. List every state at least once. -/
+def run [Fintype S] (states : List S) (k : ℕ) :=
+  table x (quote x w) univ states k univ
+
+/-- The executable calculation, interpreted in the native fixed-law model. -/
+theorem run_eq [Fintype S] (p : FinDist S) (hw : ∀ i, (w i : ℝ) = p.pmf i)
+    (states : List S) (k : ℕ) :
+    liftPlan (run x w states k) = solve (fun i => (x i : ℝ)) p states k := by
+  unfold run solve
+  rw [lift_table, funext hw]
+
+end Rational
 
 end MathEconLib.Examples.CompressedCall.IntervalDP

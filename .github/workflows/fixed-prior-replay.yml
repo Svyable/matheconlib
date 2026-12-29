@@ -52,13 +52,17 @@ jobs:
           #print axioms IntervalDP.optimal
           #print axioms IntervalDP.approx
           #print axioms IntervalDP.approx_two
+          #print axioms IntervalDP.liftPlan
+          #print axioms IntervalDP.lift_table
+          #print axioms IntervalDP.run
+          #print axioms IntervalDP.run_eq
           EOF
           lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
           python3 - "$RUNNER_TEMP/audit" <<'PY'
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==22
+          assert len(groups)+log.count("does not depend on any axioms")==26
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
