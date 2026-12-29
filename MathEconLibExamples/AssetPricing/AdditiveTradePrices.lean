@@ -87,7 +87,7 @@ example (p : ℝ) :
   unitPrice_iff 3 5 p (by norm_num)
 
 -- Two individually executable crossed quotes, closed under composition, create a
--- negative-cost round trip and cannot admit even a nonadditive valuation.
+-- negative-cost round trip and cannot support even a nonadditive valuation.
 example (R : ℝ → ℝ → ℝ → Prop)
     (compose : ∀ {a b c x y}, R b a x → R c b y → R c a (y + x))
     (buy : R 1 0 3) (sell : R 0 1 (-4)) :
