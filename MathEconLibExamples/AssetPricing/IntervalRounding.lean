@@ -31,6 +31,7 @@ def IntervalReport {ι β : Type*} (price : ι → ℝ) (report : ι → β) : P
 private def center (b : B) : ℝ :=
   (∑ i ∈ univ with r i = b, p.pmf i * x i) / ∑ i ∈ univ with r i = b, p.pmf i
 
+omit [Fintype B] in
 private theorem net (b : B) (t : ℝ) :
     (∑ i ∈ univ with r i = b, p.pmf i * (x i - t)) =
       (∑ i ∈ univ with r i = b, p.pmf i) * (center x r p b - t) := by
@@ -56,14 +57,13 @@ private theorem account (t : ℝ) (d : B → Bool) :
   congr 1
   rw [← sum_fiberwise univ r]
   refine sum_congr rfl fun b _ => ?_
-  cases hd : d b <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  split
+  · apply sum_congr rfl
+    intro i hi
+    simp only [(mem_filter.mp hi).2, ‹d b = true›, ↓reduceIte]
   · apply sum_eq_zero
     intro i hi
-    rw [(mem_filter.mp hi).2, hd]
-    simp
-  · refine sum_congr rfl fun i hi => ?_
-    rw [(mem_filter.mp hi).2, hd]
-    simp
+    simp only [(mem_filter.mp hi).2, ‹¬d b = true›, ↓reduceIte, mul_zero]
 
 private theorem optimal (d : B → Bool) (t : ℝ)
     (h : ∀ b, if d b then t ≤ center x r p b else center x r p b ≤ t) :
@@ -76,8 +76,8 @@ private theorem optimal (d : B → Bool) (t : ℝ)
   have hw : 0 ≤ ∑ i ∈ univ with r i = b, p.pmf i := sum_nonneg fun i _ => p.nonneg i
   specialize h b
   split at h
-  · rw [if_pos ‹d b = true›, max_eq_right (mul_nonneg hw (sub_nonneg.mpr h))]
-  · rw [if_neg ‹¬d b = true›, max_eq_left (mul_nonpos_of_nonneg_of_nonpos hw (sub_nonpos.mpr h))]
+  · rw [ite_eq_left ‹d b = true›, max_eq_right (mul_nonneg hw (sub_nonneg.mpr h))]
+  · rw [ite_eq_right ‹¬d b = true›, max_eq_left (mul_nonpos_of_nonneg_of_nonpos hw (sub_nonpos.mpr h))]
 private theorem midpoint {u a b : ℝ} (ha : a < b) (h : |u - a| ≤ |u - b|) :
     2 * u ≤ a + b := by
   rcases le_total u b with e | e
@@ -86,10 +86,11 @@ private theorem midpoint {u a b : ℝ} (ha : a < b) (h : |u - a| ≤ |u - b|) :
   rw [abs_of_nonneg (sub_nonneg.mpr e)] at h
   linarith [le_abs_self (u - a)]
 
-omit [Fintype S] [DecidableEq B] in
-private theorem nearest [Nonempty B] (m : B → ℝ) :
+omit [Fintype S] [Fintype B] [DecidableEq B] in
+private theorem nearest [Finite B] [Nonempty B] (m : B → ℝ) :
     ∃ q : S → B, IntervalReport x q ∧ ∀ i b, |x i - m (q i)| ≤ |x i - m b| := by
   classical
+  let _ := Fintype.ofFinite B
   choose f _ hf using fun y : ℝ => univ.exists_min_image (fun b => |y - m b|) univ_nonempty
   let q := fun i => Function.invFun m (m (f (x i)))
   have eq (i : S) : m (q i) = m (f (x i)) := Function.invFun_eq (Set.mem_range_self _)
@@ -112,12 +113,13 @@ private theorem nearest [Nonempty B] (m : B → ℝ) :
   rw [eq, eq] at same
   exact congrArg (Function.invFun m) same
 
-omit [Fintype S] [DecidableEq B] in
-private theorem bracket (m : B → ℝ) (K : ℝ) :
+omit [Fintype S] [Fintype B] [DecidableEq B] in
+private theorem bracket [Finite B] (m : B → ℝ) (K : ℝ) :
     ∃ a b : ℝ, a ≤ K ∧ K ≤ b ∧
       (∀ j, m j ≤ K → m j ≤ a ∧ ∃ i, m i = a) ∧
       (∀ j, K < m j → K < b ∧ b ≤ m j ∧ ∃ i, m i = b) := by
   classical
+  let _ := Fintype.ofFinite B
   have left : ∃ a, a ≤ K ∧ ∀ j, m j ≤ K → m j ≤ a ∧ ∃ i, m i = a := by
     let s := univ.filter fun i => m i ≤ K
     by_cases h : s.Nonempty
@@ -142,7 +144,7 @@ theorem interval_rounding :
   classical
   cases isEmpty_or_nonempty B with
   | inl he =>
-    letI : IsEmpty S := ⟨fun i => he.false (r i)⟩
+    let _ : IsEmpty S := ⟨fun i => he.false (r i)⟩
     have h := p.sum_one
     simp at h
   | inr hb =>
