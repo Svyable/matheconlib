@@ -1,0 +1,57 @@
+name: Local policy experiment replay
+on:
+  push:
+    branches:
+      - research/bellman-local-experiments
+  pull_request:
+    paths:
+      - MathEconLib/DynamicProgramming/BellmanLocalExperiments.lean
+      - MathEconLibTest/DynamicProgramming/BellmanLocalExperiments.lean
+      - .github/workflows/bellman-local-experiments.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay local policy experiment and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/DynamicProgramming/BellmanLocalExperiments.lean
+          client=MathEconLibTest/DynamicProgramming/BellmanLocalExperiments.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.DynamicProgramming.BellmanLocalExperiments
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/DynamicProgramming/BellmanLocalExperimentsFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.DynamicProgramming.BellmanLocalExperiments/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          lake build MathEconLibTest.DynamicProgramming.BellmanLocalExperiments
+          lake env lean -DwarningAsError=true "$client" | tee residual-audit.log
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BellmanLocalExperiments
+          lake env leanchecker -v MathEconLibTest.DynamicProgramming.BellmanLocalExperiments
+          python3 - <<'PY'
+          import re
+          text=open('residual-audit.log').read()
+          names=['singleStatePolicy_feasible','singleStateResponse_replaceReward','one_le_singleStateResponse','singleStateImprovement_eq_mul_response','singleStateImprovement_eq_iff_signature','singleStateImprovement_eq_iff_potential','nonoptimal_baseline','omitted_action']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all eight named endpoints audited')
+          PY
