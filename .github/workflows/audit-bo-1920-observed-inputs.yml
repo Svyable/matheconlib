@@ -1,0 +1,61 @@
+name: Independent review of Bo's combined observed-input example
+on:
+  push:
+    branches: [audit/bo-1920-observed-inputs]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Exact Bo source and combined parents
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 0b6ff7073e498e75365acfdea4dd6e78e67e65fd
+          git diff --exit-code HEAD^ HEAD -- MathEconLib MathEconLibTest MathEconLibExamples lean-toolchain lake-manifest.json
+          test "$(git rev-parse HEAD:MathEconLibExamples/ComparativeStatics/Topkis.lean)" = b6a100f13066b11cd44fe8c15701c426a7741923
+          test "$(git rev-parse HEAD:MathEconLib/ComparativeStatics/MilgromShannon.lean)" = aa9afca247d0c44dddc67c582c8a011dae70eba6
+          test "$(git rev-parse HEAD:MathEconLibTest/ComparativeStatics/Compatibility.lean)" = a1f9cb12674a55dc360bbe01b2ab559cb9ab1593
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Actual umbrella example and compatibility pins
+        run: lake build MathEconLibExamples.ComparativeStatics.Topkis MathEconLibTest.ComparativeStatics.Compatibility
+      - name: Warning-fatal exact example and pins
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true "MathEconLibExamples/ComparativeStatics/Topkis.lean"
+          lake env lean -DwarningAsError=true MathEconLibTest/ComparativeStatics/Compatibility.lean
+      - name: Audit exact local private characterization
+        run: |
+          set -euo pipefail
+          cp "MathEconLibExamples/ComparativeStatics/Topkis.lean" /tmp/TopkisAudit.lean
+          cat >>/tmp/TopkisAudit.lean <<'LEAN'
+          namespace MathEconLibExamples.ComparativeStatics.Topkis
+          #print axioms inputChoices_iff
+          #print axioms switchInputs_fits
+          #print axioms complementaryInputs_supermodular
+          #print axioms complementaryInputs_increasingDifferences
+          end MathEconLibExamples.ComparativeStatics.Topkis
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/TopkisAudit.lean | tee /tmp/topkis-audit.txt
+          python3 - <<'PY'
+          import re
+          t=open('/tmp/topkis-audit.txt').read()
+          for n in ['inputChoices_iff','switchInputs_fits','complementaryInputs_supermodular','complementaryInputs_increasingDifferences']:
+              m=re.search(r"'[^'\n]*\."+n+r"' depends on axioms: \[(.*?)\]",t,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert re.search(r"'[^'\n]*\."+n+r"' does not depend on any axioms",t), n
+          print('Four named axiom audits passed')
+          PY
+      - name: Independent fresh replay
+        run: lake env leanchecker --fresh MathEconLibExamples.ComparativeStatics.Topkis
