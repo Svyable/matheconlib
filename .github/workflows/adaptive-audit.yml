@@ -1,0 +1,33 @@
+name: Adaptive merger replay
+on:
+  push:
+    branches: [audit/adaptive-fc8502515]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fc85025150c115c0bb2bb9e1863d625b2a46a771
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "fc85025150c115c0bb2bb9e1863d625b2a46a771"
+          test "$(git rev-parse HEAD^{tree})" = "12f56d61c5a593bb5bce348d4fd0f05514b8b01d"
+          lake build MathEconLibExamples.Competition.AdaptiveMerger
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/AdaptiveMerger.lean
+          echo 'import MathEconLibExamples.Competition.AdaptiveMerger' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.le_peak MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.peak_at MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.dedicated_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.pooled_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.pooling_le MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.common_peak_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.factor_bound MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.exclusive MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.cash_nonneg MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.implement_cash MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.reduce_cell MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.reserve_mono MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.reaches_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.relax MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.maximize MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.minimize MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.welfare_strict_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.capital_strict_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.window_iff MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.capital_bound MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.rotation_cap MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive.sharp_capital; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.AdaptiveMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerBudget
