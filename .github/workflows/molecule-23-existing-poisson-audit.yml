@@ -1,0 +1,68 @@
+name: ID23 existing Poisson corrector audit
+on:
+  push:
+    branches: [audit/molecule-23-poisson-corrector]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Identify immutable prior proof
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 053c5d3f5989a9ea95fa25fd8118f97c54ee7820
+          git diff --exit-code HEAD^ HEAD -- MathEconLib MathEconLibTest lean-toolchain lake-manifest.json
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/RewardVariance.lean)" = 867d08d29f88566661734da30eea9aa19d0aa4f8
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/FinDistRewardVariance.lean)" = e86eb732275e0bad62b8a85b034d518dc826a84a
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.Probability.FinDistRewardVariance
+      - name: Warning-fatal source and client
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Probability/FinDist/RewardVariance.lean MathEconLibTest/Probability/FinDistRewardVariance.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID23Audit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.RewardVariance
+          import MathEconLibTest.Probability.FinDistRewardVariance
+          #print axioms MathEconLib.Probability.FinDist.reward_rms_error
+          #print axioms MathEconLib.Probability.FinDist.reward_variance_rate
+          #print axioms RewardVarianceTest.pay
+          #print axioms RewardVarianceTest.moment
+          #print axioms RewardVarianceTest.iid
+          #print axioms RewardVarianceTest.flip
+          #print axioms RewardVarianceTest.iid_rate
+          #print axioms RewardVarianceTest.flip_sharp
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID23Audit.lean | tee /tmp/id23-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id23-audit.txt').read()
+          names = ["MathEconLib.Probability.FinDist.reward_rms_error","MathEconLib.Probability.FinDist.reward_variance_rate","RewardVarianceTest.pay","RewardVarianceTest.moment","RewardVarianceTest.iid","RewardVarianceTest.flip","RewardVarianceTest.iid_rate","RewardVarianceTest.flip_sharp"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.RewardVariance
+          lake env leanchecker --fresh MathEconLibTest.Probability.FinDistRewardVariance
