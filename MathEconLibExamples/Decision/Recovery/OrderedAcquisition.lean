@@ -42,7 +42,7 @@ variable [Preorder L]
 /-- A finite lottery enforces the upper bound. One feasible prior enforces
 the lower bound against every pure plan, hence against every lottery. -/
 def Saddle (C : T → L → ℝ) (v : ℝ) : Prop :=
-  (∃ (K : Type) (inst : Fintype K) (q : FinDist K) (t : K → T),
+  (∃ (K : Type) (_inst : Fintype K) (q : FinDist K) (t : K → T),
     ∀ p : FinDist L, Antitone p.pmf → q.expect (fun i => p.expect (C (t i))) ≤ v) ∧
   ∃ p : FinDist L, Antitone p.pmf ∧ ∀ t, v ≤ p.expect (C t)
 
@@ -80,7 +80,7 @@ theorem adaptive_saddle (n : ℕ) (x : X) :
       Worst (fun p => value M (average u p) n x) v := by
   apply dual
   intro p
-  simp only [evaluate, average]
+  simp only [evaluate]
   exact ⟨attain M _ n x, by rintro _ ⟨t,rfl⟩; exact lower M _ n x t⟩
 
 theorem fixed_saddle (n : ℕ) (x : X) :
@@ -112,6 +112,7 @@ theorem robust_gap (n : ℕ) (x : X) {v w : ℝ}
   · obtain ⟨p, hp, he⟩ := ha.2
     obtain ⟨⟨s, hh⟩, _⟩ := adaptivity M (average u p) n x
     have hv := waste_nonneg M (average u p) n x s
+    dsimp only at he
     rw [hh, he] at hv
     exact hv.trans (sub_le_sub (hs.1 p hp) le_rfl)
   · obtain ⟨p, hp, he⟩ := hs.2
@@ -124,14 +125,15 @@ omit [Nonempty L] in
 stopping prior also rules out every first purchase with optimal continuation.
 The planner may need to mix terminal actions. -/
 theorem robust_stop_iff (n : ℕ) (x : X) {v b : ℝ}
-    (ha : Worst (fun p => value M (average u p) (n+1) x) v)
+    (ha : Worst (fun p => value M (average u p) (n + 1) x) v)
     (hb : Worst (fun p => stop (average u p) x) b) :
     v = b ↔ ∃ p : FinDist L, Antitone p.pmf ∧ stop (average u p) x = b ∧
       ∀ j, b - (M.law x j).expect
         (fun y => value M (average u p) n (M.step x j y)) ≤ M.fee x j := by
   obtain ⟨r, hr, he⟩ := ha.2
-  have hi := stop_bound M (average u r) (n+1) x
+  have hi := stop_bound M (average u r) (n + 1) x
   have hu := hb.1 r hr
+  dsimp only at he hu
   rw [he] at hi
   constructor
   · intro h

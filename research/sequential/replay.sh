@@ -6,6 +6,7 @@ rev=$(git rev-parse HEAD)
 echo "Sequential acquisition HEAD $rev"
 test "$rev" = "${GITHUB_SHA:-$rev}"
 git diff --exit-code HEAD -- "$base" MathEconLib research/sequential lean-toolchain lake-manifest.json
+(cd research/sequential; python3 verify_economics.py | diff -u economics.json -; python3 check_desk.py)
 export LEAN_NUM_THREADS=2
 lake build MathEconLib.Probability.FinDist.Expect Mathlib.Topology.Sion Mathlib.Data.Fintype.Sum
 export PATH=$(lake env printenv PATH)

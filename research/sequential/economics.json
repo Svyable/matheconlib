@@ -1,0 +1,14 @@
+{
+  "prices": 97,
+  "sample_c_v_w_gain_mix_prior": [
+    "1/8",
+    "13/12",
+    "3/2",
+    "5/12",
+    "2/3",
+    "7/12"
+  ],
+  "markets": 500,
+  "enumerated_trees": 101000,
+  "strict_gains": 71
+}

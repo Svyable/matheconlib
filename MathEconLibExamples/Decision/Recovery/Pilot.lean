@@ -41,7 +41,7 @@ noncomputable def opt (c : ℝ) := 1/2 + prior c
 
 /-- An uninformative purchase in isolation can still have positive option value. -/
 theorem alone (c p : ℝ) : cost c p (.pilot false false) = c + cost c p .stop := by
-  simp only [cost, Bool.false_eq_true, if_false]
+  simp only [cost, Bool.false_eq_true, ite_false]
   ring
 
 theorem fixed_lower {c : ℝ} (hc : 0 ≤ c) (d : Choice) (hd : Fixed d) :
@@ -85,9 +85,14 @@ theorem optimal (c p : ℝ) (hp : p ≤ 1) :
     cost c p .stop ≤ 3/2 := by
   by_cases h : c < 3/4
   · have he : prior c = 1/2 + 2*c/3 := min_eq_right (by linarith)
-    norm_num [rate, h, opt, he, cost] <;> linarith
+    refine ⟨by norm_num [rate, h], by norm_num [rate, h], ?_, ?_⟩
+    · simp only [rate, ite_eq_left h, cost, opt, he, Bool.false_eq_true, ite_false, ite_true]
+      exact le_of_eq (by ring)
+    · rw [cost]
+      linarith
   · have he : prior c = 1 := min_eq_left (by linarith)
-    norm_num [rate, h, opt, he, cost] <;> linarith
+    norm_num [rate, h, opt, he, cost]
+    linarith
 
 theorem stop_iff (c : ℝ) : opt c = 3/2 ↔ 3/4 ≤ c := by
   unfold opt prior
@@ -96,6 +101,14 @@ theorem stop_iff (c : ℝ) : opt c = 3/2 ↔ 3/4 ≤ c := by
     constructor <;> intro <;> linarith
   · rw [min_eq_right h]
     constructor <;> intro <;> linarith
+
+/-- Buying the pilot and testing high sites minimizes expected loss
+at the fixed buyer's least favorable prior when the fee is 1/8. -/
+theorem pointwise (d : Choice) :
+    cost (1/8) 1 (.pilot true false) ≤ cost (1/8) 1 d := by
+  cases d with
+  | stop | full => norm_num [cost]
+  | pilot h l => cases h <;> cases l <;> norm_num [cost]
 
 /-- The worst fixed prior is 1. Its pointwise advantage exceeds the
 robust advantage by exactly 5/24. -/

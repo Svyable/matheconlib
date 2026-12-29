@@ -10,7 +10,7 @@ for m in mods:
     s=(src/(m+'.lean')).read_text()
     assert not re.search(r'\b(sorry|admit|axiom|native_decide)\b',s)
     ns=re.search(r'^namespace (\S+)',s,re.M)[1]
-    names.extend(ns+'.'+x for x in re.findall(r'^(?:theorem|lemma|abbrev|structure|instance|(?:noncomputable )?def) (\S+)',s,re.M))
+    names.extend(ns+'.'+x for x in re.findall(r'^(?:theorem|lemma|abbrev|structure|inductive|instance|(?:noncomputable )?def) (\S+)',s,re.M))
 commands+=''.join('#print axioms '+x+'\n' for x in names)
 p=subprocess.run(['lean','-j1','-DwarningAsError=true','--stdin'],text=True,input=commands,stdout=subprocess.PIPE)
 print(p.stdout,flush=True)

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When is a pilot worth buying?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#183837;font:16px/1.55 system-ui,sans-serif}
+main{max-width:970px;padding:32px 5vw 60px;margin:auto}header{border-top:4px solid;padding-top:12px}
+h1,h2,strong{font:normal 32px/1.12 Georgia,serif;margin:16px 0}h1{font-size:clamp(37px,5.2vw,63px);letter-spacing:-.04em}p{max-width:75ch}
+small{color:#536969}label,.eyebrow,th{font-weight:650}.eyebrow{letter-spacing:1.5px;font:600 12px/1.5 monospace;text-transform:uppercase;color:#35766b}
+.box{padding:22px;background:#fffefb;border:1px solid #cdd5ce;border-radius:10px;margin:22px 0}label{display:flex;justify-content:space-between;gap:8px}input{width:100%;margin:14px 0;accent-color:#12685b}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:15px}strong{font-size:clamp(26px,4vw,42px);display:block;margin:6px 0;color:#105a4f}
+button{font:inherit;font-size:14px;border-radius:5px;padding:4px 12px;border:1px solid #a2b4ac;background:none;cursor:pointer;color:inherit}button:hover{background:#e5f3ef}
+.note{background:#113c38;color:white;border-radius:8px;padding:16px 18px;margin-top:16px}.note b{color:#c9edcb}
+svg{width:100%;display:block;margin-top:10px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid #c9d3cc;padding:9px 1px}td:first-child,th:first-child{text-align:left}a{color:#235a59}
+@media(max-width:550px){main{padding:18px 4vw}.box{padding:13px}.grid{gap:10px;font-size:13px}table{font-size:14px}button{padding:4px 8px}}
+</style><main>
+<header><span class="eyebrow">Decision theory · sequential acquisition</span><h1>When is a pilot worth buying?</h1><p>A pilot tells you which of two equally likely sites you face. It leaves the loss unchanged by itself. A full test eliminates loss for a fee of 3/2. The pilot lets you pay for that test only at a high site.</p></header>
+<div class="box">
+<label for="fee">Pilot fee <output id="c"></output></label><input type="range" min="0" max="96" step="1" value="8" id="fee">
+<button data-fee="0">Free</button> <button data-fee="8">Example</button> <button data-fee="48">Cutoff</button> <button data-fee="64">Fee of 1</button>
+<div class="grid"><div>Fixed loss<strong>3/2</strong></div><div>Adaptive loss<strong id="v"></strong></div><div>Saving<strong id="g"></strong></div></div>
+<div class="note" id="decision" aria-live="polite"></div>
+</div>
+<h2>Why the worst case moves</h2>
+<p>The weight p of the first layer ranges from 1/2 to 1. Without a test the high site costs 3p and the low site costs 1 − p. The planner commits to a lottery before nature chooses p. Nature cannot see the private draw.</p>
+<div class="box">
+<div class="eyebrow">Expected loss for each possible weight</div>
+<svg id="plot" role="img" aria-label="Loss against first-layer weight by policy" viewBox="0 0 610 310"></svg>
+<p><b style="color:#9e491d">Stop immediately</b> · <b style="color:#4268a2">Pilot, then test high sites</b> · <b style="color:#136754">Robust policy</b></p>
+<p id="explain"></p>
+</div>
+<h2>All six purchase policies</h2>
+<table><thead><tr><th>Plan</th><th>p = 1/2</th><th>p = 1</th><th>At p*</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="lower"></p>
+<h2>What the example assumes</h2><p>The pilot and full test can each be bought once. A full test ends the problem. The weights change the stakes, while the site probabilities stay fixed. The planner minimizes expected loss including fees. The cutoff includes ties.</p>
+<small>The chart evaluates the reduced game in Pilot.lean. Fractions come from exact integer arithmetic on the displayed fee grid. This synthetic decision model makes no empirical claim.</small>
+</main>
+<script>
+const el=x=>document.getElementById(x), gcd=(x,y)=>y?gcd(y,x%y):x;
+function frac(n,d=384){const g=gcd(n,d);return String(n/g)+(g===d?'':'/'+(d/g))}
+function draw(){
+const n=Number(el('fee').value), c=6*n, p=Math.min(384,192+4*n), v=192+p, g=576-v;
+const values=x=>[192+x,576,c+192+x,c+288+3*x/2,c+480-x/2,c+576];
+el('c').textContent=frac(c); el('v').textContent=frac(v);el('g').textContent=frac(g);
+el('decision').innerHTML=n<48?'Buy the pilot with probability <b>2/3</b>. Stop immediately otherwise. After the pilot, test a high site and stop at a low site.':n===48?'<b>Stop immediately</b> is optimal at the tie. The 2/3 pilot lottery also attains 3/2.':'<b>Stop immediately.</b> The pilot costs more than its maximum robust benefit. A full test at the root also guarantees 3/2.';
+const px=x=>48+532*(x-192)/192,py=y=>263-237*y/1152;
+let s='<g fill="#405959" font-family="system-ui" font-size="17">';
+for (let y=0;y<=1152;y+=192)s+='<path d="M48 '+py(y)+'h532" stroke="#dce0da"/><text x="5" y="'+(py(y)+5)+'">'+frac(y)+'</text>';
+for(let x of [192,240,288,336,384])s+='<text x="'+px(x)+'" y="290" text-anchor="middle">'+frac(x)+'</text>';
+s+='</g><path stroke="#6c857b" stroke-dasharray="5 5" d="M'+px(p)+' 25V263"/>';
+for(let [f,col] of [[x=>values(x)[0],'#9e491d'],[x=>values(x)[4],'#4268a2'],[x=>n<48?v:values(x)[0],'#136754']]){
+ s+='<path stroke="'+col+'" stroke-width="4" d="M48 '+py(f(192))+'L580 '+py(f(384))+'"/>'}
+el('plot').innerHTML=s+'<circle cx="'+px(p)+'" cy="'+py(v)+'" r="7" fill="#136754" stroke="white" stroke-width="2"/>';
+el('explain').textContent='A worst prior for the fixed buyer is 1. For the adaptive buyer p* = '+frac(p)+'. At p = 1 alone the saving from adaptation is '+frac(576-Math.min(...values(384)))+'. Its robust value is '+frac(g)+'.';
+el('rows').innerHTML=['Stop','Full test','Pilot only','Pilot → test low','Pilot → test high','Pilot → test both'].map((a,i)=>'<tr><td>'+a+'</td>'+[192,384,p].map(x=>'<td>'+frac(values(x)[i])+'</td>').join('')+'</tr>').join('');
+el('lower').textContent='At p* every policy costs at least '+frac(v)+'. The recommended lottery never exceeds that amount. This proves optimality against any private randomization over the six policies.';
+}
+el('fee').oninput=draw;for(let b of document.querySelectorAll('button')) b.onclick=()=>{el('fee').value=b.dataset.fee;draw()}; draw()
+</script></html>

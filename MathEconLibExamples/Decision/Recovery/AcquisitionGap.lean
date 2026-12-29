@@ -31,7 +31,7 @@ noncomputable def committed : (n : ℕ) → X → Script J n → ℝ
 theorem decode (n : ℕ) (x : X) (s : Script J n) :
     ∃ t : Plan J Y A n, Follows n t s ∧ run M u n x t = committed M u n x s := by
   induction n generalizing x with
-  | zero => exact ⟨arg (u x), trivial, rfl⟩
+  | zero => exact ⟨arg (D := A) (u x), trivial, rfl⟩
   | succ n ih =>
     change Option (J × Script J n) at s
     rcases s with _ | ⟨j,r⟩
