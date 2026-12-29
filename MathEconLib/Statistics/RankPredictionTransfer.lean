@@ -69,6 +69,7 @@ def selected (A : Matrix m n ℝ) (pick : r → n) : Matrix m r ℝ :=
 def selector [DecidableEq n] (pick : r → n) : Matrix n r ℝ :=
   fun j i ↦ if j = pick i then 1 else 0
 
+omit [Fintype m] [Fintype r] in
 /-- Choosing columns is multiplication by their selector matrix. -/
 theorem mul_selector [DecidableEq n] (A : Matrix m n ℝ) (pick : r → n) :
     A * selector pick = selected A pick := by
@@ -79,6 +80,7 @@ theorem mul_selector [DecidableEq n] (A : Matrix m n ℝ) (pick : r → n) :
 def column (A : Matrix m n ℝ) (j : n) : EuclideanSpace ℝ m :=
   WithLp.toLp 2 (A.col j)
 
+omit [Fintype m] in
 private theorem combination_column (A : Matrix m n ℝ) (u : n → ℝ) :
     (Fintype.linearCombination ℝ (column A) u).ofLp = A *ᵥ u := by
   funext i
@@ -86,15 +88,17 @@ private theorem combination_column (A : Matrix m n ℝ) (u : n → ℝ) :
     Pi.smul_apply, smul_eq_mul, mul_comm]
 
 /-- Rank of the pre-design's column span, including rank zero. -/
-def preRank (A : Matrix m n ℝ) : ℕ :=
+abbrev preRank (A : Matrix m n ℝ) : ℕ :=
   Module.finrank ℝ (Submodule.span ℝ (Set.range (column A)))
 
+omit [Fintype m] in
 /-- The native rank-sized control selection gives an injective pre-design whose range
 covers every original pre-prediction. The selected columns are original columns. -/
-theorem exists_rank_columns (A : Matrix m n ℝ) :
+theorem exists_rank_columns [Finite m] (A : Matrix m n ℝ) :
     ∃ pick : Fin (preRank A) → n,
       Function.Injective pick ∧ Function.Injective (selected A pick).mulVec ∧
       ∀ x : n → ℝ, ∃ y : Fin (preRank A) → ℝ, selected A pick *ᵥ y = A *ᵥ x := by
+  let := Fintype.ofFinite m
   obtain ⟨pick, hpick, hinj, hrange⟩ :=
     MathEconLib.Statistics.LinearRegression.exists_rankSized_controls (column A)
   have hcol : column (selected A pick) = column A ∘ pick := rfl
@@ -114,6 +118,7 @@ theorem exists_rank_columns (A : Matrix m n ℝ) :
     rw [← hcol, combination_column, combination_column] at he
     exact he
 
+omit [Fintype n] in
 private theorem gram_nonneg (A : Matrix m n ℝ) :
     (Aᵀ * A).PosSemidef := by
   have ht : Aᴴ = Aᵀ := by ext i j; rfl
@@ -138,13 +143,14 @@ def compressedTrace [DecidableEq r] (A : Matrix m n ℝ) (B : Matrix p n ℝ)
 
 /-- A range-covering injective column compression transfers every pre error to a post error
 when the observation kernel is contained in the post kernel. -/
-theorem compressed_trace_bound [DecidableEq n] [DecidableEq r]
+theorem compressed_trace_bound [DecidableEq r]
     (A : Matrix m n ℝ) (B : Matrix p n ℝ) (pick : r → n)
     (hker : A.mulVecLin.ker ≤ B.mulVecLin.ker)
     (hinj : Function.Injective (selected A pick).mulVec)
     (hcover : ∀ x : n → ℝ, ∃ y : r → ℝ, selected A pick *ᵥ y = A *ᵥ x) :
     0 ≤ compressedTrace A B pick ∧ ∀ x : n → ℝ,
       outputSquare (B *ᵥ x) ≤ compressedTrace A B pick * outputSquare (A *ᵥ x) := by
+  classical
   have hQ := gram_posDef_of_injective (selected A pick) hinj
   have hN := gram_nonneg (selected B pick)
   refine ⟨hQ.trace_inv_mul_nonneg hN, fun x ↦ ?_⟩
@@ -167,7 +173,7 @@ theorem compressed_trace_bound [DecidableEq n] [DecidableEq r]
   exact h
 
 /-- An explicit, finite trace allowance exists on a rank-sized subfamily of original columns. -/
-theorem exists_rank_compressed_bound [DecidableEq n] (A : Matrix m n ℝ) (B : Matrix p n ℝ)
+theorem exists_rank_compressed_bound (A : Matrix m n ℝ) (B : Matrix p n ℝ)
     (hker : A.mulVecLin.ker ≤ B.mulVecLin.ker) :
     ∃ pick : Fin (preRank A) → n, Function.Injective pick ∧
       Function.Injective (selected A pick).mulVec ∧ 0 ≤ compressedTrace A B pick ∧
@@ -178,7 +184,7 @@ theorem exists_rank_compressed_bound [DecidableEq n] (A : Matrix m n ℝ) (B : M
 
 /-- Uniform finite squared-error transfer holds precisely when the pre-kernel is
 contained in the post-kernel. No inverse of the original pre Gram is used. -/
-theorem uniform_sq_error_iff_kernel [DecidableEq n] (A : Matrix m n ℝ) (B : Matrix p n ℝ) :
+theorem uniform_sq_error_iff_kernel (A : Matrix m n ℝ) (B : Matrix p n ℝ) :
     (∃ c : ℝ, 0 ≤ c ∧ ∀ x : n → ℝ,
       outputSquare (B *ᵥ x) ≤ c * outputSquare (A *ᵥ x)) ↔
       A.mulVecLin.ker ≤ B.mulVecLin.ker := by
@@ -196,7 +202,7 @@ theorem uniform_sq_error_iff_kernel [DecidableEq n] (A : Matrix m n ℝ) (B : Ma
 
 /-- The quantitative criterion is the finite-data version of the native EC1 point
 identification theorem, not a new algebraic identification criterion. -/
-theorem uniform_sq_error_iff_identified [DecidableEq n] (A : Matrix m n ℝ) (B : Matrix p n ℝ) :
+theorem uniform_sq_error_iff_identified (A : Matrix m n ℝ) (B : Matrix p n ℝ) :
     (∃ c : ℝ, 0 ≤ c ∧ ∀ x : n → ℝ,
       outputSquare (B *ᵥ x) ≤ c * outputSquare (A *ᵥ x)) ↔
       MathEconLib.Identification.IsPointIdentified Set.univ A.mulVecLin B.mulVecLin
@@ -206,7 +212,7 @@ theorem uniform_sq_error_iff_identified [DecidableEq n] (A : Matrix m n ℝ) (B 
 
 /-- Restrict to any matrix-parametrized direction subspace. The kernel criterion
 applies to the restricted pre/post maps, not necessarily the full coefficient space. -/
-theorem uniform_sq_error_on_directions_iff [DecidableEq r] (A : Matrix m n ℝ)
+theorem uniform_sq_error_on_directions_iff (A : Matrix m n ℝ)
     (B : Matrix p n ℝ) (T : Matrix n r ℝ) :
     (∃ c : ℝ, 0 ≤ c ∧ ∀ x ∈ T.mulVecLin.range,
       outputSquare (B *ᵥ x) ≤ c * outputSquare (A *ᵥ x)) ↔

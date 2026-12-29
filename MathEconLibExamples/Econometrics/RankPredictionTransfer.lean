@@ -44,6 +44,7 @@ variable {C K L R : Type*} [Fintype C] [Fintype K] [Fintype L] [Fintype R]
 def weightedRows (μ : FinDist K) (z : C → K → ℝ) : Matrix K C ℝ :=
   fun k c ↦ Real.sqrt (μ.pmf k) * z c k
 
+omit [Fintype C] [DecidableEq C] in
 /-- The square-root weighted design has the native GLN-06 weighted Gram. -/
 theorem weightedRows_gram (μ : FinDist K) (z : C → K → ℝ) :
     (weightedRows μ z)ᵀ * weightedRows μ z = weightedGram μ z := by
@@ -70,13 +71,16 @@ theorem weightedRows_gram (μ : FinDist K) (z : C → K → ℝ) :
       intro k _
       simp [hdiag, Z]
 
+omit [DecidableEq C] [DecidableEq K] in
 /-- Use the existing GLN-06 weighted Gram distance identity. -/
 theorem weightedRows_distance (μ : FinDist K) (z : C → K → ℝ) (u v : FinDist C) :
     outputSquare (weightedRows μ z *ᵥ (fun c ↦ u.pmf c - v.pmf c)) =
       ∑ k, μ.pmf k * (u.expect (fun c ↦ z c k) - v.expect (fun c ↦ z c k)) ^ 2 := by
+  classical
   rw [← gram_quadratic, weightedRows_gram]
   exact weightedGram_distance μ z u v
 
+omit [DecidableEq C] [DecidableEq K] [DecidableEq L] in
 /-- On an estimable post design, the exact pre-fit gap in #1393 controls the full post grid.
 The finite multiplier is calculated using a rank-sized subfamily of original donor columns. -/
 theorem post_gap_rank_compressed (μ : FinDist K) (ν : FinDist L)
@@ -88,6 +92,7 @@ theorem post_gap_rank_compressed (μ : FinDist K) (ν : FinDist L)
         (∑ k, μ.pmf k * (u.expect (fun c ↦ x c k) - v.expect (fun c ↦ x c k)) ^ 2 ≤ gap) →
         ∑ l, ν.pmf l * (u.expect (fun c ↦ z c l) - v.expect (fun c ↦ z c l)) ^ 2 ≤
           compressedTrace (weightedRows μ x) (weightedRows ν z) pick * gap := by
+  classical
   obtain ⟨pick, hpick, _, hnonneg, hbound⟩ :=
     exists_rank_compressed_bound (weightedRows μ x) (weightedRows ν z) hker
   refine ⟨pick, hpick, hnonneg, fun u v gap hgap ↦ ?_⟩
@@ -95,6 +100,7 @@ theorem post_gap_rank_compressed (μ : FinDist K) (ν : FinDist L)
   rw [weightedRows_distance ν z u v, weightedRows_distance μ x u v] at h
   exact h.trans (mul_le_mul_of_nonneg_left hgap hnonneg)
 
+omit [DecidableEq C] [DecidableEq K] [DecidableEq L] [DecidableEq R] in
 /-- A weaker criterion suffices when the weight difference has zero total mass.
 T may be any parametrization of the zero-sum tangent space; the kernel test is imposed
 on A*T and B*T, not on the full original donor coefficient domain. -/
@@ -105,6 +111,7 @@ theorem post_gap_on_simplex_directions (μ : FinDist K) (ν : FinDist L)
     ∃ c : ℝ, 0 ≤ c ∧ ∀ (u v : FinDist C) (gap : ℝ),
       (∑ k, μ.pmf k * (u.expect (fun c ↦ x c k) - v.expect (fun c ↦ x c k)) ^ 2 ≤ gap) →
       ∑ l, ν.pmf l * (u.expect (fun c ↦ z c l) - v.expect (fun c ↦ z c l)) ^ 2 ≤ c * gap := by
+  classical
   obtain ⟨c, hc, hbound⟩ := (uniform_sq_error_on_directions_iff
     (weightedRows μ x) (weightedRows ν z) T).mpr hker
   refine ⟨c, hc, fun u v gap hgap ↦ ?_⟩
