@@ -16,6 +16,13 @@ Assign each terminal price to a nearest conditional mean of the original report.
 At strike K compare with the original exercise decisions at the two adjacent
 means. Their combined regret pays for the rounded report's exercise errors.
 Null cells and repeated prices need no positivity assumption.
+
+If the original report respects price ties, a different rounding improves
+the factor from two to the golden ratio. For each price y choose the least
+original center a for which the expected positive part of X − a restricted
+to X ≤ y is at most φ times the error budget. The eligible set shrinks as y
+increases. Thus the new centers are monotone and at any strike the exercise
+policy can make errors in only one direction.
 -/
 @[expose] public noncomputable section
 namespace MathEconLib.Examples.CompressedCall
@@ -81,6 +88,32 @@ private theorem optimal (d : B → Bool) (t : ℝ)
   · rw [ite_eq_left ‹d b = true›, max_eq_right (mul_nonneg hw (sub_nonneg.mpr h))]
   · rw [ite_eq_right ‹¬d b = true›,
       max_eq_left (mul_nonpos_of_nonneg_of_nonpos hw (sub_nonpos.mpr h))]
+
+/-- The loss is attained by an exercise policy and is no larger than the
+expected regret of any policy based on the report. -/
+theorem loss_isLeast (K : ℝ) :
+    IsLeast (Set.range fun d : B → Bool => ∑ i, p.pmf i * regret (x i) K (d (r i)))
+      (call x p K - compressed x r p K) := by
+  constructor
+  · let d := fun b => decide (K < center x r p b)
+    refine ⟨d, optimal x r p d K ?_⟩
+    intro b
+    simp only [d, decide_eq_true_eq]
+    split <;> linarith
+  rintro _ ⟨d, rfl⟩
+  dsimp only
+  rw [account]
+  apply sub_le_sub_left
+  unfold compressed
+  apply sum_le_sum
+  intro j _
+  split
+  · exact le_max_right _ _
+  · exact le_max_left _ _
+
+private theorem policy_bound (K : ℝ) (d : B → Bool) :
+    call x p K - compressed x r p K ≤ ∑ i, p.pmf i * regret (x i) K (d (r i)) :=
+  (loss_isLeast x r p K).2 ⟨d, rfl⟩
 
 private theorem midpoint {u a b : ℝ} (ha : a < b) (h : |u - a| ≤ |u - b|) :
     2 * u ≤ a + b := by
@@ -166,15 +199,7 @@ theorem interval_rounding :
     refine ⟨a, b, ha, hb', ?_⟩
     rw [← optimal x r p d a (good a le_rfl (ha.trans hb')),
         ← optimal x r p d b (good b (ha.trans hb') le_rfl)]
-    apply le_trans (b := ∑ i, p.pmf i * regret (x i) K (d (q i)))
-    · rw [account]
-      apply sub_le_sub_left
-      unfold compressed
-      apply sum_le_sum
-      intro j _
-      split
-      · exact le_max_right _ _
-      · exact le_max_left _ _
+    refine le_trans (policy_bound x q p K d) ?_
     rw [← sum_add_distrib]
     apply sum_le_sum
     intro i _
@@ -203,26 +228,6 @@ theorem interval_two {ε : ℝ} (h : ∀ t, call x p t - compressed x r p t ≤ 
   refine ⟨q, hq, fun t => ?_⟩
   obtain ⟨a, b, -, -, hab⟩ := he t
   linarith [h a, h b]
-
-/-- The loss is attained by an exercise policy and is no larger than the
-expected regret of any policy based on the report. -/
-theorem loss_isLeast (K : ℝ) :
-    IsLeast (Set.range fun d : B → Bool => ∑ i, p.pmf i * regret (x i) K (d (r i)))
-      (call x p K - compressed x r p K) := by
-  constructor
-  · refine ⟨fun b => decide (K < center x r p b), optimal x r p _ K ?_⟩
-    intro b
-    simp only [decide_eq_true_eq]
-    split <;> linarith
-  rintro _ ⟨d, rfl⟩
-  rw [account]
-  apply sub_le_sub_left
-  unfold compressed
-  apply sum_le_sum
-  intro j _
-  split
-  · exact le_max_right _ _
-  · exact le_max_left _ _
 
 
 /-! ## Reports that respect price ties
@@ -365,15 +370,7 @@ theorem rounding {f ε : ℝ} (hf : 1 < f) (hs : f ^ 2 = f + 1)
     rw [eq, eq] at same
     exact congrArg (Function.invFun m) same
   let d := fun j => decide (K < m j)
-  apply le_trans (b := ∑ i, p.pmf i * regret (x i) K (d (q i)))
-  · rw [account]
-    apply sub_le_sub_left
-    unfold compressed
-    apply sum_le_sum
-    intro j _
-    split
-    · exact le_max_right _ _
-    · exact le_max_left _ _
+  refine le_trans (policy_bound x q p K d) ?_
   by_cases miss : ∃ i, m (q i) ≤ K ∧ K < x i
   · obtain ⟨i, hi, hx⟩ := miss
     obtain ⟨j, hj, hj'⟩ := (univ.filter fun k => m (q k) ≤ K).exists_max_image x

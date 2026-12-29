@@ -95,6 +95,7 @@ theorem upper (h : s ∈ Set.Ioo (0 : ℝ) (1 / 100)) (K : ℝ) :
   dsimp only at z
   have m := mul_nonneg (mul_pos Real.goldenRatio_pos a).le (sub_pos.mpr t).le
   simp only [max_def]
+  have aux := mul_pos Real.goldenRatio_pos a
   split_ifs <;> nlinarith [mul_le_mul_of_nonneg_right e.le (sq_nonneg s)]
 
 private theorem nn (u K : ℝ) (e : Bool) : 0 ≤ regret u K e := by
