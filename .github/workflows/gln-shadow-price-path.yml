@@ -1,0 +1,45 @@
+name: GLn shadow price path native receipt
+on:
+  push:
+    branches: [research/gln-shadow-price-path]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frozen native consumer
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:MathEconLibExamples/Choice/HouseholdLiquidity.lean)" = f2a4081c622b6a571255ad52902bdefbb97757f2
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and actual household liquidity client
+        run: lake build MathEconLibExamples.Choice.HouseholdLiquidityPath
+      - name: Warning-fatal exact source and named standard-only audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Optimization/ShadowPricePath.lean | tee /tmp/path-audit.txt
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/HouseholdLiquidityPath.lean | tee -a /tmp/path-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/path-audit.txt').read()
+          names = ["MathEconLib.Optimization.ShadowPricePath.Supports.bracket","MathEconLib.Optimization.ShadowPricePath.Supports.antitoneOn","MathEconLib.Optimization.ShadowPricePath.Supports.dyadic_bound","MathEconLib.Optimization.ShadowPricePath.Supports.integral_eq_gain","MathEconLib.Optimization.ShadowPricePath.Supports.endpoint_width","MathEconLib.Optimization.ShadowPricePath.capped_value_supports","MathEconLib.Optimization.ShadowPricePath.capped_value_integral","MathEconLib.Examples.PortfolioCover.liquidity_path_supports","MathEconLib.Examples.PortfolioCover.liquidity_path_integral","MathEconLib.Examples.PortfolioCover.liquidity_path_antitone"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay of client and dependency closure
+        run: lake env leanchecker --fresh MathEconLibExamples.Choice.HouseholdLiquidityPath
