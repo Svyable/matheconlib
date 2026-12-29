@@ -21,3 +21,4 @@ for name in names:
     assert set((m.group(1) or '').replace(',',' ').split()) <= {'propext','Classical.choice','Quot.sound'},name
 print('Named audits passed',len(names))
 PY
+leanchecker -v --fresh MatchedWelfare

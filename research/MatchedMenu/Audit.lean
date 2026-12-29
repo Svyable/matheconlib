@@ -12,3 +12,7 @@ import MatchedWelfare
 #print axioms MatchedMenu.count_bound
 #print axioms MatchedMenu.count_attained
 #print axioms MatchedMenu.two_controls
+#print axioms MatchedMenu.welfare_iff
+#print axioms MatchedMenu.fits_iff
+#print axioms MatchedMenu.fit_single
+#print axioms MatchedMenu.blocked

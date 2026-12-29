@@ -11,3 +11,7 @@ MatchedWelfare uses FinDist to prove attainment with arbitrary state utilities, 
 This restriction matters. With class-dependent matches one component may win many different classes. Plurality also invalidates the proof. The claim concerns strict majority with freely selectable common columns. It makes no historical or mathematical priority claim and no prediction guarantee outside the specified table.
 
 From the repository root run `bash research/MatchedMenu/verify.sh`. The checker replays the new modules against their imports. The axiom audit lists the named results.
+
+## Exchange test
+
+A. Yu. Smetanin [2008, p. 535 and reference 3](https://www.mathnet.ru/eng/zvmmf173) cites Isaev and Zhuravlev [1979](https://www.mathnet.ru/eng/zvmmf5406) and discusses a conditional matroid argument. Here the ground elements are controls. By fits_iff, one component fits a collection precisely when it uses at most one class. The blocked theorem gives an augmentation failure whenever a singleton requests a different class from a feasible set of at least two controls. This is a test in our model. It makes no claim that Smetanin's hypotheses hold for it. The script also requests full fresh replay of the welfare module and its transitive imports.
