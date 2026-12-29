@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: f246449670d0f9e46dec54e3f0cc86bb1888e23e
+          ref: 98897c6c397a2b0b6e244d24bae380c08caa5220
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "f246449670d0f9e46dec54e3f0cc86bb1888e23e"
+      - run: test "$(git rev-parse HEAD)" = "98897c6c397a2b0b6e244d24bae380c08caa5220"
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
