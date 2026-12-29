@@ -59,8 +59,8 @@ theorem single_price_shock {I : Type*} [Fintype I] [DecidableEq I]
     p' j * cesDemand Measure.count σ b p' 1 j = s * shock ^ (1 - σ) / f
   have hp' (i : I) : 0 < p' i := by
     by_cases hi : i = j
-    · simp only [p', if_pos hi]; exact mul_pos hshock (hp i)
-    · simp only [p', if_neg hi]; exact hp i
+    · simp only [p', ite_eq_left hi]; exact mul_pos hshock (hp i)
+    · simp only [p', ite_eq_right hi]; exact hp i
   obtain ⟨k, hk⟩ := hb_pos
   have hA : 0 < A :=
     Finset.sum_pos' (fun i _ => mul_nonneg (hb i) (Real.rpow_pos_of_pos (hp i) _).le)
@@ -72,7 +72,7 @@ theorem single_price_shock {I : Type*} [Fintype I] [DecidableEq I]
       W i + (if i = j then (shock ^ (1 - σ) - 1) * W j else 0) := by
     by_cases hi : i = j
     · subst i
-      simp only [p', if_pos rfl, Real.mul_rpow hshock.le (hp j).le, W]
+      simp only [p', ite_eq_left rfl, ite_true, Real.mul_rpow hshock.le (hp j).le, W]
       ring
     · simp [p', hi, W]
   have hAeq : A' = A + (shock ^ (1 - σ) - 1) * W j := by
@@ -90,7 +90,7 @@ theorem single_price_shock {I : Type*} [Fintype I] [DecidableEq I]
   · rw [unit_spending_share hσ hp' hA' j]
     change b j * p' j ^ (1 - σ) / A' = s * shock ^ (1 - σ) / f
     rw [← hratio]
-    simp only [p', if_pos rfl, Real.mul_rpow hshock.le (hp j).le, s, W]
+    simp only [p', ite_eq_left rfl, ite_true, Real.mul_rpow hshock.le (hp j).le, s, W]
     field_simp [hA.ne', hA'.ne'] <;> ring
 
 #print axioms single_price_shock
