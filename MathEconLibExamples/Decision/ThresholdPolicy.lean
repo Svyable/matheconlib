@@ -48,7 +48,7 @@ theorem optimal_threshold_policy (f : S → ℝ) (d : FinDist S) (u : S → A �
       ∀ t : ℝ, ∀ q : Bool → A,
         payoff d u fee (binaryEncoder f t) q ≤ payoff d u fee (binaryEncoder f r) p := by
   classical
-  letI : Fintype A := Fintype.ofFinite A
+  let := Fintype.ofFinite A
   let options : Finset (ℝ × (Bool → A)) := (representatives f) ×ˢ univ
   have hn : options.Nonempty := (representatives_nonempty f).product univ_nonempty
   obtain ⟨⟨r, p⟩, hr, hmax⟩ :=
