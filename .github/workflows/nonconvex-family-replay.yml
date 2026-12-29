@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 3d8d7e6343bf54b4b43f28c16ec44e49182c7be6
+          ref: 12a9f54a9b3dd93704c920d710b39f7cb4b73f97
           persist-credentials: false
       - name: Build warning-fatal exact source and replay
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 3d8d7e6343bf54b4b43f28c16ec44e49182c7be6
+          test "$(git rev-parse HEAD)" = 12a9f54a9b3dd93704c920d710b39f7cb4b73f97
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
@@ -38,6 +38,8 @@ jobs:
           #print axioms quote_peak
           #print axioms call_bound
           #print axioms call_peak
+          #print axioms distances
+          #print axioms distances_nonempty
           #print axioms payoff
           #print axioms payoff_nonneg
           #print axioms lipschitz
@@ -54,7 +56,7 @@ jobs:
           import re,sys
           log=open(sys.argv[1]).read()
           groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
-          assert len(groups)+log.count("does not depend on any axioms")==20
+          assert len(groups)+log.count("does not depend on any axioms")==22
           for group in groups:
               assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
           PY
