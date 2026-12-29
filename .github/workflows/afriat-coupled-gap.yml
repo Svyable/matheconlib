@@ -1,0 +1,67 @@
+name: Afriat coupled expenditure gaps
+on:
+  push:
+    branches:
+      - research/afriat-coupled-gap
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Check source, strict-gap boundary and independent replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object MathEconLib/RevealedPreference/Afriat.lean)" = "ae546c04bce9952882dc7b14cf28739f2bc269af"
+          test "$(git hash-object MathEconLib/Probability/FinDist/Map.lean)" = "d10c0ba167d129d7e2cf99824e4fe0cfade99687"
+          native=MathEconLib/RevealedPreference/Afriat.lean
+          lib=MathEconLib/RevealedPreference/GapTransport.lean
+          client=MathEconLibTest/RevealedPreference/GapTransport.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.RevealedPreference.GapTransport
+          for file in "$native" "$lib" "$client"; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$file"
+          done
+          cat > "$RUNNER_TEMP/GapTransportAudit.lean" <<'LEAN'
+          import MathEconLibTest.RevealedPreference.GapTransport
+          #print axioms MathEconLib.RevealedPreference.abs_gap_sub_le_transport
+          #print axioms MathEconLib.RevealedPreference.abs_gap_sub_le_of_coupling
+          #print axioms MathEconLib.RevealedPreference.not_garp_of_paid_path
+          #print axioms MathEconLib.RevealedPreference.no_regular_rationalization_of_transport
+          #print axioms MathEconLib.RevealedPreference.gapTransport_eq_zero_of_shared_shift
+          #print axioms MathEconLibTest.RevealedPreference.GapTransport.original_violation
+          #print axioms MathEconLibTest.RevealedPreference.GapTransport.repaired_garp
+          #print axioms MathEconLibTest.RevealedPreference.GapTransport.joint_charge_attains
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/GapTransportAudit.lean" | tee "$RUNNER_TEMP/transport-audit.log"
+          AUDIT="$RUNNER_TEMP/transport-audit.log" python3 - <<'PY'
+          import os,re
+          text=open(os.environ['AUDIT']).read()
+          names=["abs_gap_sub_le_transport","abs_gap_sub_le_of_coupling","not_garp_of_paid_path","no_regular_rationalization_of_transport","gapTransport_eq_zero_of_shared_shift","original_violation","repaired_garp","joint_charge_attains"]
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m:
+                  if re.search(r"'[^']*\."+re.escape(n)+r"' does not depend on any axioms",text):
+                      continue
+                  raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all eight named endpoints standard axioms only')
+          PY
+          lake env leanchecker -v MathEconLib.RevealedPreference.GapTransport
+          lake env leanchecker -v MathEconLibTest.RevealedPreference.GapTransport
+          echo "PASS: independent replay of source and control"
