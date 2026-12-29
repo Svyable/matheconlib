@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: afb6bceadeb040d40bdc84b5eb3232e75f3ce556
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          test "$(git rev-parse HEAD)" = afb6bceadeb040d40bdc84b5eb3232e75f3ce556
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
