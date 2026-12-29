@@ -1,0 +1,70 @@
+name: ID6 capped lossy participation duality
+on:
+  push:
+    branches: [research/molecule-6-lossy-transfer]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client
+        run: lake build MathEconLibTest.Competition.TransferParticipation
+      - name: Warning-fatal source and client
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Competition/TransferParticipation.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/TransferParticipation.lean
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID6Audit.lean <<'LEAN'
+          import MathEconLib.Competition.TransferParticipation
+          import MathEconLibTest.Competition.TransferParticipation
+          #print axioms MathEconLib.Competition.TransferParticipation.incidence
+          #print axioms MathEconLib.Competition.TransferParticipation.Pays
+          #print axioms MathEconLib.Competition.TransferParticipation.edgeCharge
+          #print axioms MathEconLib.Competition.TransferParticipation.bill
+          #print axioms MathEconLib.Competition.TransferParticipation.edgeCharge_incidence
+          #print axioms MathEconLib.Competition.TransferParticipation.topup_lower_bound
+          #print axioms MathEconLib.Competition.TransferParticipation.exists_exact_topup
+          #print axioms MathEconLib.Competition.TransferParticipation.exists_payments_iff
+          #print axioms MathEconLibTest.Competition.TransferParticipation.source
+          #print axioms MathEconLibTest.Competition.TransferParticipation.target
+          #print axioms MathEconLibTest.Competition.TransferParticipation.gains
+          #print axioms MathEconLibTest.Competition.TransferParticipation.cap
+          #print axioms MathEconLibTest.Competition.TransferParticipation.network
+          #print axioms MathEconLibTest.Competition.TransferParticipation.flow
+          #print axioms MathEconLibTest.Competition.TransferParticipation.prices
+          #print axioms MathEconLibTest.Competition.TransferParticipation.gross_positive
+          #print axioms MathEconLibTest.Competition.TransferParticipation.exact_plan
+          #print axioms MathEconLibTest.Competition.TransferParticipation.exact_price
+          #print axioms MathEconLibTest.Competition.TransferParticipation.exact_minimum
+          #print axioms MathEconLibTest.Competition.TransferParticipation.no_payment_only
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID6Audit.lean | tee /tmp/id6-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id6-audits.txt').read()
+          names = ["MathEconLib.Competition.TransferParticipation.incidence","MathEconLib.Competition.TransferParticipation.Pays","MathEconLib.Competition.TransferParticipation.edgeCharge","MathEconLib.Competition.TransferParticipation.bill","MathEconLib.Competition.TransferParticipation.edgeCharge_incidence","MathEconLib.Competition.TransferParticipation.topup_lower_bound","MathEconLib.Competition.TransferParticipation.exists_exact_topup","MathEconLib.Competition.TransferParticipation.exists_payments_iff","MathEconLibTest.Competition.TransferParticipation.source","MathEconLibTest.Competition.TransferParticipation.target","MathEconLibTest.Competition.TransferParticipation.gains","MathEconLibTest.Competition.TransferParticipation.cap","MathEconLibTest.Competition.TransferParticipation.network","MathEconLibTest.Competition.TransferParticipation.flow","MathEconLibTest.Competition.TransferParticipation.prices","MathEconLibTest.Competition.TransferParticipation.gross_positive","MathEconLibTest.Competition.TransferParticipation.exact_plan","MathEconLibTest.Competition.TransferParticipation.exact_price","MathEconLibTest.Competition.TransferParticipation.exact_minimum","MathEconLibTest.Competition.TransferParticipation.no_payment_only"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Competition.TransferParticipation
+          lake env leanchecker --fresh MathEconLibTest.Competition.TransferParticipation
