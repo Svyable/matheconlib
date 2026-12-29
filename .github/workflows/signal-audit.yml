@@ -1,0 +1,34 @@
+name: Merger signal replay
+on:
+  push:
+    branches: [audit/merger-signal-52ef4c204]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 52ef4c204fb6eac1a9a95b08b624f0691cb63289
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "52ef4c204fb6eac1a9a95b08b624f0691cb63289"
+          test "$(git rev-parse HEAD^{tree})" = "dfccd4932e934966b9b3d4eab66427875befa409"
+          lake build MathEconLibExamples.Competition.MergerSignal
+          lake env lean -DwarningAsError=true MathEconLibExamples/Competition/MergerSignal.lean
+          echo 'import MathEconLibExamples.Competition.MergerSignal' >/tmp/Test.lean
+          for decl in MathEconLibExamples.SupplierOwnership.SecondBest.Signal.allowed_iff MathEconLibExamples.SupplierOwnership.SecondBest.Signal.score_sum MathEconLibExamples.SupplierOwnership.SecondBest.Signal.optimal_signal MathEconLibExamples.SupplierOwnership.SecondBest.Signal.least_capital MathEconLibExamples.SupplierOwnership.SecondBest.Signal.welfare_count MathEconLibExamples.SupplierOwnership.SecondBest.Signal.budget_iff MathEconLibExamples.SupplierOwnership.SecondBest.Signal.count_le MathEconLibExamples.SupplierOwnership.SecondBest.Signal.pack MathEconLibExamples.SupplierOwnership.SecondBest.Signal.frontier MathEconLibExamples.SupplierOwnership.SecondBest.Signal.full_iff MathEconLibExamples.SupplierOwnership.SecondBest.Signal.bits_iff MathEconLibExamples.SupplierOwnership.SecondBest.Signal.required_le MathEconLibExamples.SupplierOwnership.SecondBest.Signal.capital_iff MathEconLibExamples.SupplierOwnership.SecondBest.Signal.exact_capital MathEconLibExamples.SupplierOwnership.SecondBest.Signal.minimum_bits; do echo "#print axioms $decl" >>/tmp/Test.lean; done
+          lake env lean /tmp/Test.lean
+          lake env leanchecker -v MathEconLibExamples.Competition.SecondBestMerger
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerPolicy
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerSignal
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerInspection
+          lake env leanchecker -v MathEconLibExamples.Competition.MergerBudget
+          lake env leanchecker -v MathEconLibExamples.Competition.AdaptiveMerger
