@@ -1,0 +1,69 @@
+name: ID95 coalition information focused gate
+on:
+  push:
+    branches: [research/molecule-95-information-sharing]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native source and client build
+        run: lake build MathEconLibTest.InformationSharing
+      - name: Warning-fatal sources
+        run: |
+          set -euo pipefail
+          for src in MathEconLib/Decision/Information.lean MathEconLibExamples/GameTheory/MarginalOrders.lean MathEconLibExamples/GameTheory/InformationSharing.lean MathEconLibTest/InformationSharing.lean; do
+            lake env lean -DwarningAsError=true "$src"
+          done
+      - name: Named standard-only audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID95Audit.lean <<'LEAN'
+          import MathEconLibExamples.GameTheory.InformationSharing
+          import MathEconLibTest.InformationSharing
+          #print axioms MathEconLib.Examples.MarginalOrders.informationShare
+          #print axioms MathEconLib.Examples.MarginalOrders.informationShare_sum
+          #print axioms MathEconLib.Examples.MarginalOrders.garbledCoalition
+          #print axioms MathEconLib.Examples.MarginalOrders.coalitionGain
+          #print axioms MathEconLib.Examples.MarginalOrders.coalitionGain_nonneg
+          #print axioms MathEconLib.Examples.MarginalOrders.informationShare_change
+          #print axioms MathEconLib.Examples.MarginalOrders.informationShare_change_sum
+          #print axioms MathEconLib.Examples.MarginalOrders.informationShare_mono_of_gain
+          #print axioms MathEconLibTest.InformationSharing.guess
+          #print axioms MathEconLibTest.InformationSharing.fine
+          #print axioms MathEconLibTest.InformationSharing.coarseChannel
+          #print axioms MathEconLibTest.InformationSharing.fine_value
+          #print axioms MathEconLibTest.InformationSharing.coarse_value
+          #print axioms MathEconLibTest.InformationSharing.forward
+          #print axioms MathEconLibTest.InformationSharing.reverse
+          #print axioms MathEconLibTest.InformationSharing.share_falls
+          #print axioms MathEconLibTest.InformationSharing.blackwell_not_shapley_monotone
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ID95Audit.lean | tee /tmp/id95-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id95-audits.txt').read()
+          names = ["MathEconLib.Examples.MarginalOrders.informationShare","MathEconLib.Examples.MarginalOrders.informationShare_sum","MathEconLib.Examples.MarginalOrders.garbledCoalition","MathEconLib.Examples.MarginalOrders.coalitionGain","MathEconLib.Examples.MarginalOrders.coalitionGain_nonneg","MathEconLib.Examples.MarginalOrders.informationShare_change","MathEconLib.Examples.MarginalOrders.informationShare_change_sum","MathEconLib.Examples.MarginalOrders.informationShare_mono_of_gain","MathEconLibTest.InformationSharing.guess","MathEconLibTest.InformationSharing.fine","MathEconLibTest.InformationSharing.coarseChannel","MathEconLibTest.InformationSharing.fine_value","MathEconLibTest.InformationSharing.coarse_value","MathEconLibTest.InformationSharing.forward","MathEconLibTest.InformationSharing.reverse","MathEconLibTest.InformationSharing.share_falls","MathEconLibTest.InformationSharing.blackwell_not_shapley_monotone"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]", txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt, n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replays
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.GameTheory.InformationSharing
+          lake env leanchecker --fresh MathEconLibTest.InformationSharing
