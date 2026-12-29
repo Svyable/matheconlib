@@ -121,10 +121,9 @@ theorem capped_value_supports : Supports 0 2 (fun t => min t 1)
     (fun t => if t ≤ 1 then 1 else 0) := by
   intro s hs t ht
   by_cases h : s ≤ 1
-  · simp [h, min_eq_left h]
-    linarith [min_le_left t (1 : ℝ)]
+  · simp [h]
   · have h' : 1 ≤ s := le_of_not_ge h
-    simpa [h, min_eq_right h'] using sub_nonpos.mpr (min_le_right t (1 : ℝ))
+    simp [h, min_eq_right h']
 
 theorem capped_value_integral :
     (∫ t in (0:ℝ)..2, if t ≤ 1 then (1:ℝ) else 0) = 1 := by
