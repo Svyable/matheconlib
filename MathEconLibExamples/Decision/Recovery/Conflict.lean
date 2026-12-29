@@ -180,12 +180,13 @@ theorem sharpBlock [Fintype J] [DecidableEq J] :
       · rintro hg rfl
         have hh := hg j
         simp [privateZero] at hh
+        exact (not_le.mpr zero_lt_one) hh
       · intro hn l
         by_cases e : l = j
         · subst l
           have ne : k ≠ some j := fun he => hi (he ▸ hk)
           simp [privateZero, hn, ne]
-        · rw [ite_eq_right e]
+        · simp only [ite_eq_right e]
           unfold privateZero
           split <;> simp
   · rintro rfl ⟨t,ht⟩
