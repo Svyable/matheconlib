@@ -72,7 +72,7 @@ hypothesis is needed because the column index is itself a site. -/
 theorem envelope [Finite X] (c : X → X → ℝ) (a : X → ℝ) :
     ∃ u : X → ℝ, (∀ x y, u y ≤ c x y - a x) ∧ ∀ y, ∃ x, u y = c x y - a x := by
   classical
-  letI := Fintype.ofFinite X
+  let := Fintype.ofFinite X
   have aux (y : X) : ∃ p : ℝ, (∀ x, p ≤ c x y - a x) ∧ ∃ x, p = c x y - a x := by
     obtain ⟨i, _, hm⟩ := Finset.univ.exists_min_image (fun j => c j y - a j)
       ⟨y, Finset.mem_univ _⟩

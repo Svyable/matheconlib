@@ -118,7 +118,7 @@ theorem rotating [Nonempty C] (s : Finset C) :
     captured FinDist.uniform id (fun _ : C => 1) s =
       (s.card : ℝ) / Fintype.card C := by
   rw [captured_sum]
-  simp [FinDist.expect_eq_sum, FinDist.uniform_pmf, mul_ite, div_eq_mul_inv]
+  simp [FinDist.expect_eq_sum, mul_ite, div_eq_mul_inv]
 
 theorem sharpRotating [Nonempty C] (K : Type) [Fintype K] :
     ∃ f : C → Option C, Implements K f ∧

@@ -95,11 +95,11 @@ theorem sharp [Fintype J] [DecidableEq J] (s : Finset J)
     apply eq_univ_of_forall
     intro i
     rcases h i i with he | ⟨k,hk,he⟩
-    · simp at he
+    · simp only [ite_eq_left (rfl : i = i)] at he
       exact (zero_lt_one.not_ge he).elim
     by_cases e : k = i
     · exact e ▸ hk
-    simp [e] at he
+    simp only [ite_eq_left (rfl : i = i), ite_eq_right e] at he
     exact (zero_lt_one.not_ge he).elim
   rw [hu, card_univ]
 
@@ -109,7 +109,7 @@ the weak cutoff when no observation is excluded. -/
 theorem open_up [Finite I] (x : I → J → ℝ) (t : J → ℝ) (ht : ∀ j, 0 ≤ t j) :
     ∃ u : J → ℝ, (∀ j, 0 < u j) ∧ strictBox x u = weakBox x t := by
   classical
-  letI := Fintype.ofFinite I
+  let := Fintype.ofFinite I
   have col (j : J) : ∃ b : ℝ, 0 < b ∧ ∀ i, x i j < b ↔ x i j ≤ t j := by
     let r := univ.filter fun i => t j < x i j
     by_cases hr : r.Nonempty
@@ -140,6 +140,7 @@ theorem compress [Finite I] (x : I → J → ℝ) (priority : I → Prop)
       (∀ i, hull x w i → strictBox x t i) ∧
       (∀ i, priority i → strictBox x t i → hull x w i) := by
   classical
+  let := Fintype.ofFinite I
   let s := univ.filter fun i => priority i ∧ strictBox x t i
   obtain ⟨w, hw, hc, he⟩ := thin x s
   refine ⟨w, hc, fun _ hi => (mem_filter.mp (hw hi)).2, ?_, ?_⟩
@@ -230,8 +231,8 @@ theorem optimum [Finite I] [Finite A] [Nonempty A] (x : I → J → ℝ)
       (∀ j, 0 < t j) ∧ strictBox x t = hull x w ∧
       ∀ b u, (∀ j, 0 < u j) → value (strictBox x u) b ≤ value (strictBox x t) a := by
   classical
-  letI := Fintype.ofFinite I
-  letI := Fintype.ofFinite A
+  let := Fintype.ofFinite I
+  let := Fintype.ofFinite A
   let menu := univ.filter fun z : A × Finset I =>
     z.2.card ≤ Fintype.card J ∧ ∀ i ∈ z.2, priority z.1 i
   have hn : menu.Nonempty := ⟨(Classical.arbitrary A, ∅), by simp [menu]⟩

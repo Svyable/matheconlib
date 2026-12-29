@@ -28,7 +28,7 @@ def gate (x : I → J → ℝ) (t : J → ℝ) (i : I) : Prop := ∀ j, t j ≤ 
 theorem attainable [Finite I] (x : I → J → ℝ) (p : I → Prop) :
     (∃ t, gate x t = p) ↔ ∀ i, ¬ p i → ∃ j, ∀ k, p k → x i j < x k j := by
   classical
-  letI := Fintype.ofFinite I
+  let := Fintype.ofFinite I
   constructor
   · rintro ⟨t, rfl⟩ i hi
     unfold gate at hi
@@ -85,8 +85,8 @@ variable [Finite J] [Finite A] [Nonempty A]
 theorem joint (x : I → J → ℝ) (v : (I → Prop) → A → ℝ) :
     ∃ a b, ∀ t c, v (gate x t) c ≤ v (gate x (grid x a)) b := by
   classical
-  letI := Fintype.ofFinite J
-  letI := Fintype.ofFinite A
+  let := Fintype.ofFinite J
+  let := Fintype.ofFinite A
   obtain ⟨⟨a,b⟩, _, hm⟩ := univ.exists_max_image
     (fun z : (J → Option I) × A => v (gate x (grid x z.1)) z.2) univ_nonempty
   refine ⟨a,b, fun t c => ?_⟩

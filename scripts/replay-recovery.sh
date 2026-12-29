@@ -14,10 +14,12 @@ trap 'rm -rf "$out"' EXIT
 export LEAN_PATH="$out:$(lake env printenv LEAN_PATH)"
 mkdir -p "$out/$root"
 lean --version
+fail=0
 for mod in "${list[@]}"; do
   echo "Checking $mod"
-  lean -j2 -DwarningAsError=true -DautoImplicit=false -o "$out/$root/$mod.olean" "$root/$mod.lean"
+  lean -j2 -DwarningAsError=true -DautoImplicit=false -o "$out/$root/$mod.olean" "$root/$mod.lean" || fail=1
 done
+test "$fail" = 0
 python3 - "$root" "$out" <<'PY'
 from pathlib import Path
 import re,sys,subprocess
