@@ -6,6 +6,7 @@ Authors: Sven Benson
 module
 
 public import MathEconLib.Competition.TransferParticipation
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 
