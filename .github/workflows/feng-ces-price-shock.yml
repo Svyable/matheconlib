@@ -1,0 +1,69 @@
+name: Exact Feng Lin CES price-shock review
+on:
+  push:
+    branches: [verify/feng-ces-price-shock-v3]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: bde00b20652561285e479a933a26511524d8bae5
+          persist-credentials: false
+          path: audit-source
+      - uses: actions/checkout@v6
+        with:
+          repository: flin2/matheconlib
+          ref: 80a49beb6c3ece13919eefb9a03ee99e6145835f
+          persist-credentials: false
+          path: donor
+      - name: Verify exact donor and native CES client
+        working-directory: donor
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 80a49beb6c3ece13919eefb9a03ee99e6145835f
+          test "$(git -C ../audit-source rev-parse HEAD)" = bde00b20652561285e479a933a26511524d8bae5
+          git hash-object MathEconLib/Demand/CES/{Basic,Cost,Finite}.lean
+          cp ../audit-source/audits/CESPriceShock1981.lean MathEconLibTest/Demand/CES/PriceShockReview.lean
+          sha256sum MathEconLibTest/Demand/CES/PriceShockReview.lean
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          python3 - <<'PY' > "$RUNNER_TEMP/mods"
+          from pathlib import Path
+          import re
+          seen=set()
+          math=set()
+          todo=['MathEconLibTest.Demand.CES.PriceShockReview','MathEconLibTest.Demand.CES.Compatibility']
+          while todo:
+              m=todo.pop()
+              if m in seen: continue
+              seen.add(m)
+              p=Path(m.replace('.','/')+'.lean')
+              if not p.exists(): continue
+              for im in re.findall(r'^(?:(?:public|private|meta)\s+)*import\s+([\w.]+)',p.read_text(),re.M):
+                  if im=='Mathlib' or im.startswith('Mathlib.'): math.add(im)
+                  elif im.startswith('MathEconLib'):todo.append(im)
+          print('\n'.join(sorted(math)))
+          PY
+          mapfile -t mods < "$RUNNER_TEMP/mods"
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLibTest.Demand.CES.Compatibility MathEconLibTest.Demand.CES.PriceShockReview
+          for file in MathEconLib/Demand/CES/{Basic,Cost,Finite}.lean MathEconLibTest/Demand/CES/{Compatibility,PriceShockReview}.lean; do
+            echo "Warning-fatal: $file"
+            lake env lean -DwarningAsError=true "$file"
+          done
+          lake env lean -DwarningAsError=true MathEconLibTest/Demand/CES/PriceShockReview.lean | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          text=open(sys.argv[1]).read()
+          m=re.search(r'IndependentCESReview.single_price_shock[^\n]*depends on axioms: \[([^\]]*)\]',text)
+          assert m,text
+          assert set(map(str.strip,m.group(1).split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker -v MathEconLibTest.Demand.CES.PriceShockReview
+          lake env leanchecker --fresh MathEconLibTest.Demand.CES.PriceShockReview
+          echo 'Independent exact CES shock replay passed'
