@@ -39,7 +39,7 @@ def policy (s : Fin 2) (i : Fin 2) : FinDist (Actions s i) :=
 /-- Two absorbing states, payoff equal to the chosen action index. -/
 def game : Game Actions where
   transition s _ := FinDist.pure s
-  stageGame s := ⟨fun i a ↦ (a i).val⟩
+  stageGame _s := ⟨fun i a ↦ (a i).val⟩
 
 /-- A different history (one completed stage). At state one it is unreachable
 from state zero in the absorbing game, but is still a well-typed history. -/
@@ -71,7 +71,6 @@ theorem stage_at_one :
 theorem next_stage_at_one :
     game.stage (stationaryProfile policy) 0 1 [] 1 = 1 := by
   rw [stage_stationary_succ]
-  change (StrategicGame.mixedTransitionRow game.transition policy 1).expect _ = _
   rw [StrategicGame.mixedTransitionRow]
   change (FinDist.finMixture
     (FinDist.productD (fun i ↦ FinDist.pure (chooseAction 1 i))) _).expect _ = _

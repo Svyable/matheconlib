@@ -1,4 +1,4 @@
-name: Gabriel #991 stationary bridge audit
+name: 'Gabriel #991 stationary bridge audit'
 on:
   push:
     branches: [research/gabriel-991-stationary-bridge-20261229]
