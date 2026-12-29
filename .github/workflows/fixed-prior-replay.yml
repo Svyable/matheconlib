@@ -11,16 +11,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 8637d89a1dc6f099cdaee04d232fc4394c82caea
           persist-credentials: false
       - name: Build and replay the exact contribution
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = ${{ github.event.pull_request.head.sha }}
+          test "$(git rev-parse HEAD)" = 8637d89a1dc6f099cdaee04d232fc4394c82caea
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
-          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/WeightedSum,Probability/FinDist/{Basic,Expect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,SharpInterval}.lean | sort -u)
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/{ForMathlib/WeightedSum,Probability/FinDist/{Basic,Expect}}.lean MathEconLibExamples/AssetPricing/{CompressedCall,IntervalRounding,SharpInterval}.lean | sort -u)
           lake exe cache get "${mods[@]}"
           lake build MathEconLibExamples.AssetPricing.SharpInterval
-          lake env leanchecker -v MathEconLibExamples.AssetPricing.SharpInterval
+          for f in IntervalRounding SharpInterval; do
+            lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/$f.lean
+            lake env leanchecker -v MathEconLibExamples.AssetPricing.$f
+          done
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.SharpInterval
+          open MathEconLib.Examples.CompressedCall
+          #print axioms IntervalReport
+          #print axioms interval_rounding
+          #print axioms interval_two
+          #print axioms Sharp.price
+          #print axioms Sharp.divide
+          #print axioms Sharp.prior
+          #print axioms Sharp.split_bound
+          #print axioms Sharp.lump_bound
+          #print axioms Sharp.positive_floor
+          #print axioms Sharp.sharp
+          #print axioms Sharp.least_factor
+          #print axioms Sharp.Distinct.x
+          #print axioms Sharp.Distinct.ordered
+          #print axioms Sharp.Distinct.law
+          #print axioms Sharp.Distinct.alternate
+          #print axioms Sharp.Distinct.upper
+          #print axioms Sharp.Distinct.lower
+          #print axioms Sharp.Distinct.penalty
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==18
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.SharpInterval
+          echo 'Fresh replay passed'
