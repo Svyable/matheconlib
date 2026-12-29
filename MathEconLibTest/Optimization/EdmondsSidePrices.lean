@@ -125,6 +125,7 @@ theorem capped_optimum :
   intro x hx
   have h := value_le_sideBill shared rewards capMatrix cap sidePrice x
     shared_zero shared_submod hx (fun r => by cases r; norm_num [sidePrice])
-  rwa [exact_side_price.2, exact_side_price.1] at h
+  rw [exact_side_price.2] at h
+  rwa [exact_side_price.1]
 
 end MathEconLibTest.Optimization

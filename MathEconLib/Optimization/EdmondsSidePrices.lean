@@ -101,6 +101,7 @@ private theorem coalition_row (S : Finset V) (x : V → ℝ) :
   ext i
   simp
 
+omit [Fintype R] in
 private theorem sideFeasible_iff_lp (f : Finset V → ℝ) (A : Matrix R V ℝ)
     (b : R → ℝ) (x : V → ℝ) :
     sideFeasible f A b x ↔
