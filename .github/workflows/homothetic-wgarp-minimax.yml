@@ -1,0 +1,45 @@
+name: Homothetic WGARP native minimax receipt
+on:
+  push:
+    branches: [research/homothetic-wgarp-minimax]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Frozen source pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:MathEconLib/RevealedPreference/WGARP/Basic.lean)" = 861b59de80f1ef8b29d4909f36f6a05169642595
+          test "$(git rev-parse HEAD:MathEconLib/GameTheory/Strategic/Mixed/Minimax.lean)" = 26cf4a1e625b162aa4e13c0c8c8e4ba55618aa30
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native exact target
+        run: lake build MathEconLib.RevealedPreference.WGARP.HomotheticPrediction
+      - name: Warning-fatal exact source and named standard-only audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/RevealedPreference/WGARP/HomotheticPrediction.lean | tee /tmp/homo-audit.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/homo-audit.txt').read()
+          names = ["MathEconLib.RevealedPreference.negative_constant_no_mixture","MathEconLib.RevealedPreference.exists_mixture_of_pairwise_nonnegative","MathEconLib.RevealedPreference.exists_normalized_mixture","MathEconLib.RevealedPreference.exists_homothetic_pair_prediction"]
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  assert {v.strip() for v in m[1].split(',') if v.strip()} <= {'propext','Classical.choice','Quot.sound'}
+              else:
+                  assert ("'" + n + "' does not depend on any axioms") in txt,n
+          print(len(names), 'named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLib.RevealedPreference.WGARP.HomotheticPrediction
