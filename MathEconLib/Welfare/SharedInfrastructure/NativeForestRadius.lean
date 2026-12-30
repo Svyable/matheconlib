@@ -165,6 +165,7 @@ private theorem deletion_only_cut (hc : ∀ e, 0 < c e) (hG : G.IsAcyclic)
     exact graph_cut_mem G c hc _ hab ((mem_deletionSide G _ _ _).2
       (SimpleGraph.Reachable.refl _)) (fun hn => hsep ((mem_deletionSide G _ _ _).1 hn))
 
+omit [Fintype G.edgeSet] in
 private theorem deletion_fiber (hc : ∀ e, 0 < c e) (hG : G.IsAcyclic)
     {a b : I} (hab : G.Adj a b) :
     fiber (component (graphUsers G) c) (univ \ deletionSide G a b)
@@ -182,6 +183,7 @@ private theorem deletion_fiber (hc : ∀ e, 0 < c e) (hG : G.IsAcyclic)
     refine ⟨fun ha => hsep (ha.trans hr.symm), ?_⟩
     exact (hr.mono (deleteEdges_le _)).symm.trans hab.reachable.symm
 
+omit [Fintype G.edgeSet] in
 private theorem deletion_tariff (hc : ∀ e, 0 < c e) (hG : G.IsAcyclic)
     {a b : I} (hab : G.Adj a b)
     (hsmall : (deletionSide G a b).card ≤ (deletionSide G b a).card) :
