@@ -195,18 +195,506 @@ theorem report_equiv (n : ℕ) : Nonempty (GoodPair n ≃ Report (0 : V) n) := b
     refine ⟨P,Subtype.ext ?_⟩
     exact add_left_cancel ((hf P).symm.trans e)
 
-#check Nat.card_sum
-#check Nat.card_congr
-#check Set.ncard_congr
-#check Set.ncard_union_eq
-#check Set.ncard_coe_set_eq
-#check Nat.card_coe_set_eq
-#check Nat.card_eq_fintype_card
-#check Fintype.card_coe
-#check Nat.card_eq_one_iff_unique
-#check Nat.card_eq_zero_of_isEmpty
-#check Set.ncard_eq_toFinset_card
-#check Nat.card_eq_card_finite_toFinset
-#check Set.Nat.card_coe_set_eq
+
+variable {X : Type}
+
+/-- Split a finite count without introducing a probability carrier. -/
+theorem cardSplit (P Q : X → Prop) [Finite {x // P x}] :
+    Nat.card {x // P x} = Nat.card {x // P x ∧ Q x} +
+      Nat.card {x // P x ∧ ¬ Q x} := by
+  classical
+  let f : {x // P x ∧ Q x} ⊕ {x // P x ∧ ¬ Q x} → {x // P x}
+    | .inl a => ⟨a.val,a.property.1⟩
+    | .inr a => ⟨a.val,a.property.1⟩
+  have h : Function.Bijective f := by
+    constructor
+    · rintro (⟨a,ha⟩|⟨a,ha⟩) (⟨b,hb⟩|⟨b,hb⟩) e <;>
+        simp only [f,Subtype.mk.injEq] at e <;> subst b <;> simp_all
+    · rintro ⟨a,ha⟩
+      by_cases q : Q a
+      · exact ⟨.inl ⟨a,ha,q⟩,rfl⟩
+      · exact ⟨.inr ⟨a,ha,q⟩,rfl⟩
+  have : Finite {x // P x ∧ Q x} := Finite.of_injective
+    (fun a : {x // P x ∧ Q x} => (⟨a.val,a.property.1⟩ : {x // P x}))
+    (by intro a b e; exact Subtype.ext (congrArg Subtype.val e))
+  have : Finite {x // P x ∧ ¬ Q x} := Finite.of_injective
+    (fun a : {x // P x ∧ ¬ Q x} => (⟨a.val,a.property.1⟩ : {x // P x}))
+    (by intro a b e; exact Subtype.ext (congrArg Subtype.val e))
+  rw [← Nat.card_congr (Equiv.ofBijective f h),Nat.card_sum]
+
+def count (n : ℕ) (t : V) (P : Code → Prop) :=
+  Nat.card {u : Code // Code.Good t n u ∧ P u}
+
+theorem countSplit (n : ℕ) (t : V) (P Q : Code → Prop) :
+    count n t P = count n t (fun u => P u ∧ Q u) +
+      count n t (fun u => P u ∧ ¬ Q u) := by
+  obtain ⟨e⟩ := report_equiv n
+  have : Finite (GoodPair n) := Finite.of_injective e e.injective
+  let f : {u : Code // Code.Good t n u ∧ P u} → GoodPair n :=
+    fun u => ⟨(t,u.val),u.property.1⟩
+  have : Finite {u : Code // Code.Good t n u ∧ P u} :=
+    Finite.of_injective f (by
+      intro a b h
+      exact Subtype.ext (congrArg (fun q : GoodPair n => q.val.2) h))
+  unfold count
+  rw [cardSplit _ Q]
+  simp only [and_assoc]
+
+def allCodes (_ : Code) : Prop := True
+
+theorem byTerminal (n : ℕ) : alphabet (0 : V) n =
+    count n 0 allCodes + count n 1 allCodes + count n 2 allCodes := by
+  obtain ⟨e⟩ := report_equiv n
+  have : Finite (GoodPair n) := Finite.of_injective e e.injective
+  let F (t : V) := {u : Code // Code.Good t n u ∧ allCodes u}
+  have ff (t : V) : Finite (F t) :=
+    Finite.of_injective (fun u : F t => (⟨(t,u.val),u.property.1⟩ : GoodPair n))
+      (by intro a b h; exact Subtype.ext (congrArg (fun q : GoodPair n => q.val.2) h))
+  let f : (F 0 ⊕ F 1) ⊕ F 2 → GoodPair n
+    | .inl (.inl u) => ⟨(0,u.val),u.property.1⟩
+    | .inl (.inr u) => ⟨(1,u.val),u.property.1⟩
+    | .inr u => ⟨(2,u.val),u.property.1⟩
+  have h : Function.Bijective f := by
+    constructor
+    · rintro ((⟨a,ha⟩|⟨a,ha⟩)|⟨a,ha⟩) ((⟨b,hb⟩|⟨b,hb⟩)|⟨b,hb⟩) e' <;>
+        simp [f] at e' ⊢ <;> assumption
+    · rintro ⟨⟨t,u⟩,h⟩
+      fin_cases t
+      · exact ⟨.inl (.inl ⟨u,h,trivial⟩),rfl⟩
+      · exact ⟨.inl (.inr ⟨u,h,trivial⟩),rfl⟩
+      · exact ⟨.inr ⟨u,h,trivial⟩,rfl⟩
+  have : Finite (F 0) := ff 0
+  have : Finite (F 1) := ff 1
+  have : Finite (F 2) := ff 2
+  rw [alphabet_eq,← Nat.card_eq_fintype_card,← Nat.card_congr e,
+    ← Nat.card_congr (Equiv.ofBijective f h),Nat.card_sum,Nat.card_sum]
+  rfl
+
+def ways (f : X → ℕ) (s n : ℕ) := Nat.card {x : X // f x + s = n}
+def extend (w : ℕ) (f : X → ℕ) (x : ℕ × X) := w * x.1 + f x.2
+
+theorem waysShift (f : X → ℕ) (s n : ℕ) : ways f s (n+s) = ways f 0 n := by
+  simp [ways]
+
+theorem waysSmall (f : X → ℕ) (s n : ℕ) (h : n < s) : ways f s n = 0 := by
+  have : IsEmpty {x : X // f x + s = n} := ⟨fun x => by have := x.property; omega⟩
+  unfold ways
+  simp
+
+def Proper (f : X → ℕ) := ∀ n : ℕ, Finite {x : X // f x ≤ n}
+theorem properExtend {f : X → ℕ} (hf : Proper f) {w : ℕ} (hw : 0 < w) :
+    Proper (extend w f) := by
+  intro n
+  have : Finite {x : X // f x ≤ n} := hf n
+  let g : {x : ℕ × X // extend w f x ≤ n} → Fin (n+1) × {x : X // f x ≤ n} :=
+    fun x => by
+      have h := x.property
+      unfold extend at h
+      have := Nat.mul_le_mul_right x.val.1 (show 1 ≤ w from hw)
+      exact (⟨x.val.1,by simp only [one_mul] at this; omega⟩,⟨x.val.2,by omega⟩)
+  apply Finite.of_injective g
+  intro a b h
+  exact Subtype.ext (Prod.ext (congrArg (fun x => x.1.val) h) (congrArg (fun x => x.2.val) h))
+
+theorem waysRec {f : X → ℕ} (hf : Proper f) {w : ℕ} (hw : 0 < w) (n : ℕ) :
+    ways (extend w f) 0 n = ways f 0 n + ways (extend w f) w n := by
+  have : Finite {x // extend w f x ≤ n} := properExtend hf hw n
+  have : Finite {x // extend w f x + 0 = n} := Finite.of_injective
+    (fun x : {x // extend w f x + 0 = n} => (⟨x.val,le_of_eq x.property⟩ :
+      {x // extend w f x ≤ n})) (by intro a b h; exact Subtype.ext (congrArg Subtype.val h))
+  unfold ways
+  rw [cardSplit _ (fun x => x.1 = 0)]
+  congr 1
+  · symm
+    apply Nat.card_congr
+    refine Equiv.ofBijective (fun x => ⟨(0,x.val),by simpa [extend] using x.property,rfl⟩) ?_
+    constructor
+    · intro a b h
+      exact Subtype.ext (congrArg (fun x => x.val.2) h)
+    · rintro ⟨⟨i,x⟩,h,hi⟩
+      change i = 0 at hi
+      subst i
+      exact ⟨⟨x,by simpa [extend] using h⟩,rfl⟩
+  · symm
+    apply Nat.card_congr
+    refine Equiv.ofBijective (fun x => ⟨(x.val.1+1,x.val.2),?_,Nat.succ_ne_zero _⟩) ?_
+    · have h := x.property
+      simp only [extend,mul_add,mul_one,add_zero] at h ⊢
+      omega
+    · constructor
+      · rintro ⟨⟨i,x⟩,h⟩ ⟨⟨j,y⟩,g⟩ e
+        simpa using e
+      · rintro ⟨⟨_|i,x⟩,h,hi⟩
+        · exact (hi rfl).elim
+        · refine ⟨⟨(i,x),?_⟩,rfl⟩
+          simp only [extend,Nat.mul_succ,add_zero] at h ⊢
+          omega
+
+def w1 (a : ℕ) := a
+def w2 := extend 1 w1
+def w3 := extend 2 w2
+def w4 := extend 1 w3
+def w5 := extend 2 w4
+def w6 := extend 2 w5
+def w7 := extend 3 w6
+
+theorem proper1 : Proper w1 := by
+  intro n
+  exact Finite.of_injective (fun x : {i // w1 i ≤ n} => (⟨x.val,Nat.lt_succ_of_le x.property⟩ :
+    Fin (n+1))) (by intro a b h; exact Subtype.ext (congrArg Fin.val h))
+theorem proper2 : Proper w2 := properExtend proper1 (by decide : 0 < 1)
+theorem proper3 : Proper w3 := properExtend proper2 (by decide : 0 < 2)
+theorem proper4 : Proper w4 := properExtend proper3 (by decide : 0 < 1)
+theorem proper5 : Proper w5 := properExtend proper4 (by decide : 0 < 2)
+theorem proper6 : Proper w6 := properExtend proper5 (by decide : 0 < 2)
+theorem proper7 : Proper w7 := properExtend proper6 (by decide : 0 < 3)
+
+private theorem piece1 (n : ℕ) : count n 0 (fun u : Code => allCodes u ∧ (0 < u.x)) = ways w7 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 3 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => allCodes u ∧ (0 < u.x)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6+1,d5,d3,d1,d2,d4,d0+1,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(x-1,p,q,c,r,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece2 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 3 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6+1,d5,d3,d1,d2,d4,0,d0+1⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(y-1,p,q,c,r,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece3 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ (0 < u.q)) = ways w6 4 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w6 d + 4 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ (0 < u.q)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,h⟩
+    refine ⟨⟨d5+1,d4,d2,d0+1,d1+1,d3,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,q-1,c,r,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece4 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) = ways w5 4 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w5 d + 4 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4⟩,h⟩
+    refine ⟨⟨d4+1,d3,d1,d0+1,0,d2+1,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,c,r-1,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece5 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 2 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w3 d + 2 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2⟩,h⟩
+    refine ⟨⟨d2+1,d1,0,d0+1,0,0,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2⟩,_⟩ ⟨⟨d0',d1',d2'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem part6 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) =
+    (ways w5 4 n + ways w3 2 n) := by
+  rw [countSplit n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) (fun u : Code => 0 < u.r), piece4, piece5]
+
+private theorem part7 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) =
+    (ways w6 4 n + (ways w5 4 n + ways w3 2 n)) := by
+  rw [countSplit n 0 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) (fun u : Code => 0 < u.q), piece3, part6]
+
+private theorem piece8 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) u ∧ (0 < u.r)) = ways w5 4 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w5 d + 4 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) u ∧ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4⟩,h⟩
+    refine ⟨⟨d4+1,d3,d1,0,d0+1,d2+1,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(q-1,c,r-1,b,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece9 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 2 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w3 d + 2 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) u ∧ ¬ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2⟩,h⟩
+    refine ⟨⟨d2+1,0,d1,0,d0+1,0,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2⟩,_⟩ ⟨⟨d0',d1',d2'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(q-1,c,a-1),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem part10 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) =
+    (ways w5 4 n + ways w3 2 n) := by
+  rw [countSplit n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) (fun u : Code => 0 < u.r), piece8, piece9]
+
+private theorem piece11 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ ¬ (0 < u.q)) = ways w1 0 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w1 d + 0 = n} → {u // Code.Good 0 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ ¬ (0 < u.q)) u} := by
+    rintro ⟨d0,h⟩
+    refine ⟨⟨d0+1,0,0,0,0,0,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w1] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨d0,_⟩ ⟨d0',_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨a-1,?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w1] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem part12 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) =
+    ((ways w5 4 n + ways w3 2 n) + ways w1 0 n) := by
+  rw [countSplit n 0 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) (fun u : Code => 0 < u.q), part10, piece11]
+
+private theorem part13 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) =
+    ((ways w6 4 n + (ways w5 4 n + ways w3 2 n)) + ((ways w5 4 n + ways w3 2 n) + ways w1 0 n)) := by
+  rw [countSplit n 0 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) (fun u : Code => 0 < u.p), part7, part12]
+
+private theorem part14 (n : ℕ) : count n 0 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) =
+    (ways w7 3 n + ((ways w6 4 n + (ways w5 4 n + ways w3 2 n)) + ((ways w5 4 n + ways w3 2 n) + ways w1 0 n))) := by
+  rw [countSplit n 0 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) (fun u : Code => 0 < u.y), piece2, part13]
+
+theorem terminal0 (n : ℕ) : count n 0 (allCodes) =
+    (ways w7 3 n + (ways w7 3 n + ((ways w6 4 n + (ways w5 4 n + ways w3 2 n)) + ((ways w5 4 n + ways w3 2 n) + ways w1 0 n)))) := by
+  rw [countSplit n 0 (allCodes) (fun u : Code => 0 < u.x), piece1, part14]
+
+private theorem piece16 (n : ℕ) : count n 1 (fun u : Code => allCodes u ∧ (0 < u.x)) = ways w7 4 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 4 = n} → {u // Code.Good 1 n u ∧ (fun u : Code => allCodes u ∧ (0 < u.x)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6,d5,d3,d1+1,d2,d4,d0+1,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(x-1,p-1,q,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece17 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 2 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 2 = n} → {u // Code.Good 1 n u ∧ (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6,d5,d3,d1,d2,d4,0,d0+1⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(y-1,p,q,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece18 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.q)) = ways w6 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w6 d + 3 = n} → {u // Code.Good 1 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.q)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,h⟩
+    refine ⟨⟨d5,d4,d2,d0+1,d1+1,d3,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,q-1,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece19 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) = ways w5 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w5 d + 3 = n} → {u // Code.Good 1 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4⟩,h⟩
+    refine ⟨⟨d4,d3,d1,d0+1,0,d2+1,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,c,r-1,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece20 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 1 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w3 d + 1 = n} → {u // Code.Good 1 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2⟩,h⟩
+    refine ⟨⟨d2,d1,0,d0+1,0,0,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2⟩,_⟩ ⟨⟨d0',d1',d2'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem part21 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) =
+    (ways w5 3 n + ways w3 1 n) := by
+  rw [countSplit n 1 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) (fun u : Code => 0 < u.r), piece19, piece20]
+
+private theorem part22 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) =
+    (ways w6 3 n + (ways w5 3 n + ways w3 1 n)) := by
+  rw [countSplit n 1 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) (fun u : Code => 0 < u.q), piece18, part21]
+
+private theorem part23 (n : ℕ) : count n 1 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) =
+    (ways w7 2 n + (ways w6 3 n + (ways w5 3 n + ways w3 1 n))) := by
+  rw [countSplit n 1 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) (fun u : Code => 0 < u.y), piece17, part22]
+
+theorem terminal1 (n : ℕ) : count n 1 (allCodes) =
+    (ways w7 4 n + (ways w7 2 n + (ways w6 3 n + (ways w5 3 n + ways w3 1 n)))) := by
+  rw [countSplit n 1 (allCodes) (fun u : Code => 0 < u.x), piece16, part23]
+
+private theorem piece25 (n : ℕ) : count n 2 (fun u : Code => allCodes u ∧ (0 < u.x)) = ways w7 2 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 2 = n} → {u // Code.Good 2 n u ∧ (fun u : Code => allCodes u ∧ (0 < u.x)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6,d5,d3,d1,d2,d4,d0+1,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(x-1,p,q,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece26 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 4 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w7 d + 4 = n} → {u // Code.Good 2 n u ∧ (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,h⟩
+    refine ⟨⟨d6,d5,d3,d1,d2+1,d4,0,d0+1⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5,d6⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5',d6'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(y-1,p,q-1,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece27 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) = ways w6 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w6 d + 3 = n} → {u // Code.Good 2 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,h⟩
+    refine ⟨⟨d5,d4,d2,d0+1,d1+1,d3,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4,d5⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4',d5'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(p-1,q-1,c,r,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece28 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.r)) = ways w5 3 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w5 d + 3 = n} → {u // Code.Good 2 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2,d3,d4⟩,h⟩
+    refine ⟨⟨d4,d3,d1,0,d0+1,d2+1,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2,d3,d4⟩,_⟩ ⟨⟨d0',d1',d2',d3',d4'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(q-1,c,r-1,b,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem piece29 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ ¬ (0 < u.r)) = ways w3 1 n := by
+  unfold count ways
+  symm
+  apply Nat.card_congr
+  let f : {d // w3 d + 1 = n} → {u // Code.Good 2 n u ∧ (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ ¬ (0 < u.r)) u} := by
+    rintro ⟨⟨d0,d1,d2⟩,h⟩
+    refine ⟨⟨d2,0,d1,0,d0+1,0,0,0⟩,?_⟩
+    simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · rintro ⟨⟨d0,d1,d2⟩,_⟩ ⟨⟨d0',d1',d2'⟩,_⟩ e
+    simp [f] at e ⊢ <;> omega
+  · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
+    refine ⟨⟨(q-1,c,a),?_⟩,?_⟩
+    · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
+    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+
+private theorem part30 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) =
+    (ways w5 3 n + ways w3 1 n) := by
+  rw [countSplit n 2 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) (fun u : Code => 0 < u.r), piece28, piece29]
+
+private theorem part31 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) =
+    (ways w6 3 n + (ways w5 3 n + ways w3 1 n)) := by
+  rw [countSplit n 2 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) (fun u : Code => 0 < u.p), piece27, part30]
+
+private theorem part32 (n : ℕ) : count n 2 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) =
+    (ways w7 4 n + (ways w6 3 n + (ways w5 3 n + ways w3 1 n))) := by
+  rw [countSplit n 2 (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) (fun u : Code => 0 < u.y), piece26, part31]
+
+theorem terminal2 (n : ℕ) : count n 2 (allCodes) =
+    (ways w7 2 n + (ways w7 4 n + (ways w6 3 n + (ways w5 3 n + ways w3 1 n)))) := by
+  rw [countSplit n 2 (allCodes) (fun u : Code => 0 < u.x), piece25, part32]
 
 end MathEconLib.Examples.MarkovFlow.Ternary
