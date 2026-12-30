@@ -1,0 +1,65 @@
+name: Held billing-radius exact source verification
+on:
+  push:
+    branches: [verify/shared-billing-radius]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 5cc2f63a9a86c7d5fc4f65fa61ed330c3d87d70e
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5cc2f63a9a86c7d5fc4f65fa61ed330c3d87d70e
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure.lean)" = 05a9522e0cfc55979ed4c9f378cf46e517de248e
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/Welfare/SharedInfrastructure{,/BillingRadius}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Welfare/SharedInfrastructure/BillingRadius.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          open MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          #print axioms fiber
+          #print axioms Balanced
+          #print axioms tariff
+          #print axioms sum_zero
+          #print axioms increase_le
+          #print axioms attain_increase
+          #print axioms Stable
+          #print axioms slack
+          #print axioms charge_stable
+          #print axioms EdgeConstant
+          #print axioms stable_component_total
+          #print axioms necessary_balance
+          #print axioms Safe
+          #print axioms safe_iff
+          #print axioms Adjacent
+          #print axioms component
+          #print axioms component_eq_iff
+          #print axioms component_edge_constant
+          #print axioms stable_difference_balanced
+          #print axioms slack_pos_of_tariff_pos
+          #print axioms unbounded_safe
+          #print axioms sharp_radius
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==22,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          lake env leanchecker --fresh MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          echo 'Fresh billing-radius replay passed'
