@@ -68,7 +68,7 @@ theorem logUpdate_add_const (A : Matrix S S ℝ) (reward v : S → ℝ)
   simp only [logUpdate, hm, Real.log_mul hp.ne' (Real.exp_pos c).ne', Real.log_exp]
   ring
 
-private theorem ordered_le_spread (f : S → ℝ) (i j : S) :
+private theorem ordered_le_spread {T : Type*} [Finite T] (f : T → ℝ) (i j : T) :
     f i - f j ≤ spread f :=
   (le_abs_self _).trans (abs_sub_le_spread (Set.finite_range f).isBounded i j)
 
@@ -118,7 +118,8 @@ theorem error_le_residual_div (A : Matrix S S ℝ) (reward : S → ℝ)
   have hh := (residual_bounds A reward hA hq hr v w hw).1
   have hqpos : 0 < q + 1 := by linarith
   have he : 1 - (q - 1) / (q + 1) = 2 / (q + 1) := by
-    field_simp [hqpos.ne'] <;> ring
+    field_simp [hqpos.ne']
+    ring
   rw [he, div_mul_eq_mul_div] at hh
   have hh' := (div_le_iff₀ hqpos).mp hh
   calc

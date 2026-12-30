@@ -20,7 +20,7 @@ jobs:
       - name: Exact source and toolchain pins
         run: |
           set -euo pipefail
-          test "$(git hash-object MathEconLib/DynamicProgramming/ProjectiveResidual.lean)" = bfebf5dca8aea3116d2f1f01aa0865e6a92119cb
+          test "$(git hash-object MathEconLib/DynamicProgramming/ProjectiveResidual.lean)" = b10ab3471f96fdf52c72641dbb36372a9d3fa4c3
           test "$(git hash-object MathEconLibTest/DynamicProgramming/ProjectiveResidual.lean)" = 079f631ea8a6540d51674e02b53081e3d8e0c03c
           test "$(git hash-object research/projective-residual-controls.py)" = 681678667c7b2f313eb2e50b0eadfeb7a0a4684a
           test "$(git hash-object MathEconLib/ForMathlib/BirkhoffHopf.lean)" = e5ba19f91c6ba86d5cf1380acdd82213f7c16edb
