@@ -81,7 +81,8 @@ section Kernel
 
 variable [Fintype S] [Nonempty S] [DecidableEq R]
 
-private theorem fibre_pos (x : S) :
+/-- Every realized report has positive probability under the uniform reference law. -/
+theorem fibre_pos (x : S) :
     0 < (uniform : FinDist S).probEvent {y | r y = r x} := by
   rw [probEvent_uniform]
   have h : 0 < (Finset.univ.filter (fun y ↦ r y = r x)).card :=
@@ -99,18 +100,19 @@ theorem kernel_apply (x y : S) :
       if r y = r x then ((Finset.univ.filter fun z ↦ r z = r x).card : ℝ)⁻¹ else 0 := by
   have hc : (Fintype.card S : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
   rw [kernel, conditionalOn_apply, condProb_eq_ite]
-  rw [and_iff_left (fibre_pos r x), probEvent_uniform, uniform_apply]
-  simp only [Set.mem_setOf_eq]
+  simp only [fibre_pos, and_true, Set.mem_setOf_eq, uniform_apply]
+  simp only [probEvent_uniform, Set.mem_setOf_eq]
   rw [div_eq_mul_inv, div_eq_mul_inv, mul_inv, inv_inv, mul_left_comm, inv_mul_cancel₀ hc,
     mul_one]
 
 /-- Positive probability is equivalent to agreement of public reports. -/
 theorem kernel_pos_iff (x y : S) : 0 < kernel r x y ↔ r y = r x := by
   rw [kernel, conditionalOn_apply, condProb_eq_ite]
-  rw [and_iff_left (fibre_pos r x), uniform_apply]
+  simp only [fibre_pos, and_true, Set.mem_setOf_eq, uniform_apply]
   split
-  next h => exact iff_of_true
-      (div_pos (inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos)) (fibre_pos r x)) h
+  next h =>
+    exact iff_of_true (div_pos (inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos))
+      (fibre_pos r x)) h
   next h => exact iff_of_false (lt_irrefl _) h
 
 /-- An observer of the new state cannot distinguish inputs with the same report. -/
@@ -225,7 +227,7 @@ private theorem lookUp_mass (x y : S) :
   have ha (z : S) (f : Table r) :
       a (lookUpEquiv r (z, f)) = if z = x then w else 0 := by
     change (if (lookUp r (z, f)).2.1 (invFun r (r (lookUp r (z, f)).1)) = x then w else 0) = _
-    rw [report_lookUp, recover_lookUp]
+    rw [report_lookUp r z f, recover_lookUp r z f]
   have hb (z : S) (f : Table r) : b (lookUpEquiv r (z, f)) =
       if z = x then w * (FinDist.pure (lookUpEquiv r (z, f)).1 : FinDist S) y else 0 := by
     simp only [b, ha, pure_apply]
@@ -258,8 +260,8 @@ theorem uniform_lookUp_eq_kernel (x : S) :
       rw [hd]
       apply Finset.sum_eq_zero
       intro g _
-      refine if_neg fun he ↦ h ?_
-      rw [← he, g.2, report_rep]
+      refine ite_eq_right fun he ↦ h ?_
+      rw [← he, g.2, report_rep r y]
     exact hy.ne' hz
   exact hfix.symm.trans (mix_of_supported r d hs _ fun _ ↦ kernel_eq_of_report_eq r)
 

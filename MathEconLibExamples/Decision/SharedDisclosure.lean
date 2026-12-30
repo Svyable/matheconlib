@@ -58,18 +58,18 @@ theorem eligibility_alone_insufficient :
   intro h
   have hh := (shared_disclosure_iff (S := Bool × Bool × Bool) Prod.fst Prod.fst
     (fun s ↦ s.2.1)).mp h (true, true, false) (true, false, false) rfl
-  exact Bool.true_ne_false hh.2
+  exact Bool.false_ne_true hh.2.symm
 
 /-- On two states with a constant report, the full-support law (3/4, 1/4) is changed
 to (1/2, 1/2). Reversibility on the augmented space cannot prevent this loss. -/
 theorem nonuniform_two_states :
-    let d := mixture ⟨3 / 4, by constructor <;> norm_num⟩
+    let d := mixture ⟨3 / 4, by norm_num⟩
       (FinDist.pure true) (FinDist.pure false)
     let k := kernel (fun _ : Bool ↦ ())
     finMixture d k = uniform ∧ finMixture d k ≠ d := by
   intro d k
   have hmass : d.pmf true = 3 / 4 ∧ d.pmf false = 1 / 4 := by
-    norm_num [d, mixture_pmf, pure_pmf]
+    norm_num [d, ← pmf_eq_coe, mixture_pmf, pure_pmf]
   constructor
   · apply FinDist.ext
     intro y

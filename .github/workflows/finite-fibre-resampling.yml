@@ -34,7 +34,7 @@ jobs:
           example = "MathEconLib.Decision.SharedDisclosure."
           names = [core + n for n in """
             Table lookUp report_lookUp recover_lookUp bijective_lookUp lookUpEquiv
-            kernel kernel_apply kernel_pos_iff kernel_eq_of_report_eq kernel_symmetric
+            fibre_pos kernel kernel_apply kernel_pos_iff kernel_eq_of_report_eq kernel_symmetric
             kernel_idempotent resampled_eq_of_report_eq invariant_iff uniform_invariant
             disclosure_iff report_preserved kernel_singleton uniform_lookUp_eq_kernel
           """.split()] + [example + n for n in """
