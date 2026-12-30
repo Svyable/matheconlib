@@ -417,4 +417,64 @@ theorem graph_safe_iff_bond_cuts (hc : ∀ e, 0 < c e) {ε : ℝ} (hε : 0 ≤ �
             (fun U hU hlt => ih _ (by rwa [hn] at hlt) U hU rfl)
     exact main _ S hS rfl
 
+/-- The sharp radius in any nonempty-edge finite positive user graph is
+attained by a bond in one connected component, without acyclicity. -/
+theorem graph_sharp_bond_radius (hc : ∀ e, 0 < c e) [Nonempty G.edgeSet] :
+    ∃ r : ℝ, 0 < r ∧
+      (∀ ε : ℝ, 0 ≤ ε → (Safe (graphUsers G) c (component (graphUsers G) c) ε ↔ ε ≤ r)) ∧
+      ∃ k S : Finset I, (∀ x ∈ S, component (graphUsers G) c x = k) ∧
+        SideConnected G S ∧
+        SideConnected G (fiber (component (graphUsers G) c) (univ \ S) k) ∧
+        0 < componentCutSize (component (graphUsers G) c) k S ∧
+        r = graphCutCost G c S / (componentCutSize (component (graphUsers G) c) k S : ℝ) := by
+  classical
+  obtain ⟨r, hr, hsafe, _⟩ := graph_sharp_component_radius G c hc
+  let C := component (graphUsers G) c
+  let f : Finset I × Finset I → ℝ := fun p => graphCutCost G c p.2 / (componentCutSize C p.1 p.2 : ℝ)
+  let cs : Finset (Finset I × Finset I) := univ.filter fun p =>
+    (∀ i ∈ p.2, C i = p.1) ∧ SideConnected G p.2 ∧
+    SideConnected G (fiber C (univ \ p.2) p.1) ∧ 0 < componentCutSize C p.1 p.2
+  let vals := cs.image f
+  have hv : vals.Nonempty := by
+    by_contra hn
+    have hpos : 0 ≤ r + 1 := by linarith
+    have H : Safe (graphUsers G) c C (r + 1) := by
+      apply (graph_safe_iff_bond_cuts G c hc hpos).2
+      intro k S hS hs ht
+      have hz : componentCutSize C k S = 0 := by
+        by_contra hz
+        exact hn ⟨f (k,S), mem_image.mpr ⟨(k,S),
+          mem_filter.mpr ⟨mem_univ _, hS, hs, ht, Nat.pos_of_ne_zero hz⟩, rfl⟩⟩
+      change (r + 1) * (componentCutSize C k S : ℝ) ≤ graphCutCost G c S
+      rw [hz, Nat.cast_zero, mul_zero]
+      exact sum_nonneg fun e _ => div_nonneg (hc e).le two_pos.le
+    have hle := (hsafe _ hpos).mp H
+    linarith
+  let q := vals.min' hv
+  obtain ⟨p, hp, hq⟩ := mem_image.mp (min'_mem vals hv)
+  obtain ⟨hlabel, hconn, hconn', hsize⟩ := (mem_filter.mp hp).2
+  change f p = q at hq
+  have hpos : 0 < (componentCutSize C p.1 p.2 : ℝ) := Nat.cast_pos.mpr hsize
+  have Hr := (graph_safe_iff_bond_cuts G c hc hr.le).mp ((hsafe _ hr.le).mpr le_rfl)
+    p.1 p.2 hlabel hconn hconn'
+  have hrq : r ≤ q := by
+    rw [← hq]
+    exact (le_div_iff₀ hpos).2 Hr
+  have hqpos : 0 ≤ q := hr.le.trans hrq
+  have Hq : Safe (graphUsers G) c C q := by
+    apply (graph_safe_iff_bond_cuts G c hc hqpos).2
+    intro k S hs hconn hcomp
+    by_cases hz : componentCutSize C k S = 0
+    · change q * (componentCutSize C k S : ℝ) ≤ graphCutCost G c S
+      rw [hz, Nat.cast_zero, mul_zero]
+      exact sum_nonneg fun e _ => div_nonneg (hc e).le two_pos.le
+    · have hp' := Nat.pos_of_ne_zero hz
+      have hm : q ≤ f (k,S) :=
+        min'_le vals _ (mem_image.mpr ⟨(k,S),
+          mem_filter.mpr ⟨mem_univ _, hs, hconn, hcomp, hp'⟩, rfl⟩)
+      exact (le_div_iff₀ (Nat.cast_pos.mpr hp')).1 hm
+  have hqr : q ≤ r := (hsafe _ hqpos).mp Hq
+  exact ⟨r, hr, hsafe, p.1, p.2, hlabel, hconn, hconn', hsize,
+    (le_antisymm hrq hqr).trans hq.symm⟩
+
 end MathEconLib.Welfare.SharedInfrastructure.BillingRadius
