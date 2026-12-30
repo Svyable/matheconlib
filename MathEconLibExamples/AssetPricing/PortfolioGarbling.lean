@@ -81,11 +81,11 @@ private theorem reportScore_eq {R : Type*} [Fintype R] (π : FinDist Θ)
         (fun a ↦ (wealth r w a.1 a.2)^2) -
        ((jointLaw π P).expect
         (fun a ↦ wealth r w a.1 a.2))^2) = _
-  rw [joint_expect, joint_expect]
+  rw [joint_expect π P (wealth r w), joint_expect π P (fun θ a ↦ (wealth r w θ a)^2)]
   rfl
 
-/-- Every row's wealth equals the conditional mean of the garbled policy. -/
 omit [Fintype Θ] [Fintype Y] in
+/-- Every row's wealth equals the conditional mean of the garbled policy. -/
 theorem wealth_lift (M : Y → FinDist Z) (r : I → Θ → ℝ)
     (w : Z → FinDist I) (θ : Θ) (y : Y) :
     wealth r (lift M w) θ y = (M y).expect (wealth r w θ) := by
@@ -147,7 +147,12 @@ theorem score_lift_gap (π : FinDist Θ) (P : Θ → FinDist Y) (Q : Θ → FinD
   have hm : moment π (fun θ ↦ FinDist.finMixture (P θ) M) (wealth r w) =
       moment π P (wealth r (lift M w)) := by
     unfold moment
-    simp only [FinDist.expect_finMixture, wealth_lift]
+    congr 1
+    funext θ
+    rw [FinDist.expect_finMixture]
+    congr 1
+    funext y
+    exact (wealth_lift M r w θ y).symm
   have hv : moment π (fun θ ↦ FinDist.finMixture (P θ) M)
           (fun θ z ↦ (wealth r w θ z)^2) -
         moment π P (fun θ y ↦ (wealth r (lift M w) θ y)^2) =
@@ -159,6 +164,9 @@ theorem score_lift_gap (π : FinDist Θ) (P : Θ → FinDist Y) (Q : Θ → FinD
     rw [FinDist.expect_finMixture, ← FinDist.expect_sub]
     congr 1
     funext y
+    change (M y).expect (fun z ↦ (wealth r w θ z)^2) -
+      (wealth r (lift M w) θ y)^2 =
+      (M y).expect (fun z ↦ (wealth r w θ z - wealth r (lift M w) θ y)^2)
     rw [wealth_lift, square_gap]
   rw [hm]
   rw [sub_eq_iff_eq_add.mp hv]
