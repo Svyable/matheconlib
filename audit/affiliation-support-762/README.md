@@ -1,0 +1,9 @@
+# Held support-local companion to Ruiz Chen's #762
+
+Exact donor: `c75ea16eabfbeac043dc0d848ceebe813e06c4ae`. No author changes and no PR. This is a candidate source file, not compiled or kernel-replayed. CI intentionally withheld. The original proof, marginalization, and integration APIs are Ruiz Chen and the MathEconLib contributors' work. Keep this optional, not a scope or merge condition.
+
+For nonnegative affiliated f, the set where f is strictly positive is closed under meet and join, since its pairwise product is bounded by the meet/join product. This permits both monotonicity and nonnegativity of g only on that support. If the product of the two pinned weights vanishes, the four-functions left product is zero and the right product is nonnegative; otherwise both pinned inputs and the meet/join lie on support, so the same pointwise order comparison applies. Reuse exactly the four fibre-integrability hypotheses and existing marginalization and ratio proof. No law-level conditional expectation or measure semantics added.
+
+Finite controls: diagonal weights (1,0,0,1), supported payoffs 1 and 2, off-support payoffs -100 and 100 on (0,1),(1,0). The weight is affiliated and conditional slice averages are 1 then 2, but global monotonicity and nonnegativity both fail. Reversing supported values falsifies the theorem without support monotonicity. Dropping support nonnegativity can fail the four-functions certificate with f=(1,1,1,2), g=-1; final averages are still equal, so this is not a falsifier of final normalized monotonicity. Python checks are finite, not Lean evidence.
+
+Replay once approved: `lake build MathEconLibTest.AuditSupport762`, `lake env lean -DwarningAsError=true MathEconLibTest/AuditSupport762.lean`, `lake env leanchecker --fresh MathEconLibTest.AuditSupport762`, `python3 audit/affiliation-support-762/controls.py`. Inspect six named axiom prints for standard-only.
