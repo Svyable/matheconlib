@@ -147,10 +147,10 @@ theorem schedule_le_adaptive (bs : List Bool) :
         _ ≤ score (retirement cash recovery next) β
             (adaptiveReturn (retirement cash recovery next) β bs.length) s b := by
           unfold score
-          exact add_le_add_left
+          exact add_le_add le_rfl
             (mul_le_mul_of_nonneg_left
               (((retirement cash recovery next).row s b).expect_mono _ _
-                (fun t => ih t)) β.coe_nonneg) _
+                (fun t => ih t)) β.coe_nonneg)
         _ ≤ _ := score_le_bellman _ _ _ _ (by simp [retirement])
 
 /-- Identical sunk investment costs cannot change the option comparison. -/
