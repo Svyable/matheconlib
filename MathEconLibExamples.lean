@@ -61,6 +61,7 @@ public import MathEconLibExamples.Preferences.Finite
 public import MathEconLibExamples.Probability.ComplementarySignals
 public import MathEconLibExamples.Probability.Lorenz
 public import MathEconLibExamples.Probability.StochasticDominance
+public import MathEconLibExamples.Resources.CurvedReserve
 public import MathEconLibExamples.Resources.DynamicReserve
 public import MathEconLibExamples.Resources.ReserveCertificate
 public import MathEconLibExamples.RevealedPreference
