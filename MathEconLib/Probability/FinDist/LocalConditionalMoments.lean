@@ -99,7 +99,7 @@ private theorem conditional_weighted (d : FinDist Ω) (C : Finset Ω) (g : Ω �
     d.probEvent {x | x ∈ C} * (d.conditionalOnOrSelf {x | x ∈ C}).expect g =
       restricted d C g := by
   have h := d.probEvent_smul_expect_conditionalOnOrSelf {x | x ∈ C} g
-  rw [expect_eq_sum] at h
+  rw [expect_eq_sum, expect_eq_sum] at h
   simp only [smul_eq_mul, mul_ite, mul_zero, Set.mem_ofPred_eq] at h
   rw [← sum_filter] at h
   have he : univ.filter (fun x : Ω => x ∈ C) = C := by ext x; simp
@@ -185,7 +185,7 @@ private theorem weighted_moment_succ (d : FinDist Ω) (term : I → Ω → ℝ)
     let C := observationCell obs S a
     have hbudget (i : I) : (S ∪ loc i).card + h*k ≤ m := by
       calc
-        _ ≤ S.card + (loc i).card + h*k := Nat.add_le_add_right card_union_le _
+        _ ≤ S.card + (loc i).card + h*k := Nat.add_le_add_right (card_union_le S (loc i)) _
         _ ≤ S.card + h + h*k := Nat.add_le_add_right (Nat.add_le_add_left (hsize i) _) _
         _ = S.card + h*(k+1) := by rw [Nat.mul_succ]; omega
         _ ≤ m := hs
@@ -201,7 +201,9 @@ private theorem weighted_moment_succ (d : FinDist Ω) (term : I → Ω → ℝ)
         _ = ∑ x ∈ C, d.pmf x * (∑ i, term i x * X x ^ (k+1)) := by
           apply sum_congr rfl
           intro x _
-          rw [pow_succ', show X x = ∑ i, term i x from rfl, sum_mul]
+          rw [← sum_mul]
+          change d.pmf x * X x^(k+2) = d.pmf x * (X x * X x^(k+1))
+          exact congrArg (fun y => d.pmf x * y) (pow_succ' (X x) (k+1))
         _ = _ := by simp only [mul_sum]; rw [sum_comm]
     have hlin : ∑ i, restricted d C (term i) = restricted d C X := by
       unfold restricted X
@@ -248,7 +250,7 @@ theorem conditional_local_moment_le (d : FinDist Ω) (term : I → Ω → ℝ)
     have h' := weighted_moment_succ obs d term loc h m ν hν hn hsize hlocal hm k S a
       (by simpa using hbudget)
     rw [← conditional_weighted, ← probEvent_cell_sum, mul_comm (ν ^ (k+1))] at h'
-    exact (mul_le_mul_left₀ hp).mp h'
+    exact le_of_mul_le_mul_left h' hp
 
 omit [DecidableEq O] in
 /-- Conditional Markov inequality with a locality-certified kth moment.
@@ -280,8 +282,11 @@ theorem conditional_local_tail_le (d : FinDist Ω) (term : I → Ω → ℝ)
       exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ht.le hx k) (D.nonneg x)
     · rw [ite_eq_right hx, mul_zero]
       exact mul_nonneg (D.nonneg x) (pow_nonneg (hX x) _)
+  change D.probEvent {x | t ≤ X x} ≤ (ν/t)^k
   rw [div_pow]
-  exact (le_div_iff₀ (pow_pos ht k)).2 (by simpa [mul_comm] using hmark.trans hm)
+  apply (le_div_iff₀ (pow_pos ht k)).2
+  rw [mul_comm]
+  exact hmark.trans hm
 
 /-! ## Specializations and boundary controls -/
 
@@ -304,6 +309,9 @@ section Permutation
 
 variable {P J : Type*} [Fintype P] [DecidableEq P] [Fintype J]
 
+local instance : Fintype (Equiv.Perm P) := fintypePerm
+local instance : DecidableEq (Equiv.Perm P) := Classical.decEq _
+
 /-- A direct two-position uniform-permutation specialization, with exact
 geometric tail bound; conditioning can prescribe any consistent initial set
 of positions. Unlike Lemma 4.5, the moment order and exposure budget are free. -/
@@ -311,7 +319,7 @@ theorem uniform_permutation_local_tail_le (term : J → Equiv.Perm P → ℝ)
     (loc : J → Finset P) (m : ℕ) (ν : ℝ) (hν : 0 ≤ ν)
     (hn : ∀ i x, 0 ≤ term i x) (hsize : ∀ i, (loc i).card ≤ 2)
     (hlocal : ∀ i x y, (∀ j ∈ loc i, x j = y j) → term i x = term i y)
-    (hmean : ∀ S a, S.card ≤ m →
+    (hmean : ∀ (S : Finset P) (a : Equiv.Perm P), S.card ≤ m →
       0 < (FinDist.uniform (α := Equiv.Perm P)).probEvent
         {x | x ∈ observationCell (fun j (σ : Equiv.Perm P) => σ j) S a} →
       ((FinDist.uniform (α := Equiv.Perm P)).conditionalOnOrSelf
@@ -329,16 +337,18 @@ theorem uniform_permutation_local_tail_le (term : J → Equiv.Perm P → ℝ)
 
 end Permutation
 
+omit [DecidableEq Ω] in
 /-- A full event leaves a finite distribution unchanged. -/
-private theorem conditional_univ_eq (d : FinDist Ω) :
-    d.conditionalOnOrSelf Set.univ = d := by
-  classical
-  have hp : d.probEvent Set.univ = 1 := by
-    simp [probEvent, ← pmf_eq_coe, d.sum_one]
+private theorem conditional_eq_self_of_forall (d : FinDist Ω) (E : Set Ω)
+    [DecidablePred (· ∈ E)] (he : ∀ x, x ∈ E) :
+    d.conditionalOnOrSelf E = d := by
+  have hp : d.probEvent E = 1 := by
+    rw [probEvent_eq_sum_ite]
+    simp only [he, ite_true, ← pmf_eq_coe, d.sum_one]
   apply FinDist.ext
   intro x
-  have h := d.probEvent_mul_conditionalOnOrSelf_apply Set.univ x
-  simp only [hp, one_mul, Set.mem_univ, ite_true] at h
+  have h := d.probEvent_mul_conditionalOnOrSelf_apply E x
+  simp only [hp, one_mul, he, ite_true] at h
   simpa only [pmf_eq_coe] using h
 
 /-- With exposure budget zero, an equiprobable nonnegative binary statistic
@@ -357,9 +367,13 @@ theorem local_moment_budget_counterexample :
   let obs : Unit → Bool → Bool := fun _ x => x
   let d : FinDist Bool := FinDist.uniform
   let g : Bool → ℝ := fun x => if x = true then 2 else 0
-  have hfull (a : Bool) : {x | x ∈ observationCell obs ∅ a} = (Set.univ : Set Bool) := by
-    ext x
+  have hfull (a x : Bool) : x ∈ observationCell obs ∅ a := by
     simp [observationCell]
+  have hcell (a : Bool) : d.conditionalOnOrSelf {x | x ∈ observationCell obs ∅ a} = d :=
+    conditional_eq_self_of_forall d _ (hfull a)
+  have hmass (a : Bool) : d.probEvent {x | x ∈ observationCell obs ∅ a} = 1 := by
+    rw [probEvent_eq_sum_ite]
+    simp only [Set.mem_ofPred_eq, hfull, ite_true, ← pmf_eq_coe, d.sum_one]
   have hmean : d.expect g = 1 := by
     norm_num [expect_eq_sum, smul_eq_mul, d, g, uniform_pmf, Fintype.sum_bool]
   have hsq : d.expect (fun x => g x ^ 2) = 2 := by
@@ -368,11 +382,11 @@ theorem local_moment_budget_counterexample :
   · cases x <;> norm_num [g]
   · intro S a hS
     have he : S = ∅ := card_eq_zero.mp (Nat.eq_zero_of_le_zero hS)
-    rw [he, hfull, conditional_univ_eq]
+    rw [he, hcell]
     exact hmean
-  · rw [hfull]
-    norm_num [probEvent, d, Fintype.sum_bool]
-  · rw [hfull, conditional_univ_eq]
+  · rw [hmass]
+    norm_num
+  · rw [hcell]
     exact hsq
 
 end MathEconLib.Probability.FinDist
