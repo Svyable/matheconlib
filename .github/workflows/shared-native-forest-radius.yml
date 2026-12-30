@@ -1,0 +1,48 @@
+name: Held native exact user forest radius verification
+on:
+  push:
+    branches: [verify/shared-native-forest-radius-v2]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 00bfda8d99cafe2c4b5d4ade094662d0947e2642
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 00bfda8d99cafe2c4b5d4ade094662d0947e2642
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure.lean)" = 05a9522e0cfc55979ed4c9f378cf46e517de248e
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/Welfare/SharedInfrastructure{,/BillingRadius,/ForestRadius,/PathPairing,/NativeForestRadius}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.Welfare.SharedInfrastructure.NativeForestRadius
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Welfare/SharedInfrastructure/NativeForestRadius.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Welfare.SharedInfrastructure.NativeForestRadius
+          open MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          #print axioms graph_component_eq_iff
+          #print axioms graph_tariff_le_cut
+          #print axioms graph_safe_iff_edges
+          #print axioms graph_sharp_radius
+          #print axioms graph_safe_edgeless
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==5,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.SharedInfrastructure.NativeForestRadius
+          lake env leanchecker --fresh MathEconLib.Welfare.SharedInfrastructure.NativeForestRadius
+          echo 'Fresh native exact forest radius replay passed'
