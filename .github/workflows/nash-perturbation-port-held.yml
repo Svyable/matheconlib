@@ -1,0 +1,73 @@
+name: Held Nash payoff perturbation exact port
+on:
+  push:
+    branches: [research/nash-perturbation-port-held]
+    paths:
+      - 'MathEconLib/GameTheory/Strategic/PayoffPerturbation.lean'
+      - 'MathEconLibTest/GameTheory/PayoffPerturbation.lean'
+      - '.github/workflows/nash-perturbation-port-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          test "$(git hash-object MathEconLib/GameTheory/Strategic/PayoffPerturbation.lean)" = ce7519e7ba53fbaabab7bd26e3e141ff2a91140f
+          test "$(git hash-object MathEconLibTest/GameTheory/PayoffPerturbation.lean)" = 46c5b6ee4ba6688deb52b9c0e44f6bb9746d27cc
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/GameTheory/Strategic/PayoffPerturbation.lean MathEconLibTest/GameTheory/PayoffPerturbation.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Data.Fintype.Pi Mathlib.Analysis.LocallyConvex.WeakDual Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.DiracProba Mathlib.MeasureTheory.Measure.Prokhorov Mathlib.Analysis.Convex.Quasiconvex Mathlib.Analysis.Normed.Module.Basic Mathlib.Topology.Algebra.Module.LocallyConvex Mathlib.Topology.Compactness.Paracompact Mathlib.Topology.MetricSpace.HausdorffDistance Mathlib.Topology.Semicontinuity.Hemicontinuity Mathlib.Analysis.Convex.PartitionOfUnity Mathlib.Analysis.LocallyConvex.WithSeminorms Mathlib.Analysis.Normed.Module.Convex Mathlib.Topology.EMetricSpace.Paracompact Mathlib.Topology.ShrinkingLemma Mathlib.Topology.Semicontinuity.Defs Mathlib.Order.Max Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset Mathlib.Analysis.InnerProductSpace.Basic Mathlib.Analysis.RCLike.Lemmas Mathlib.Algebra.Order.Ring.Star Mathlib.Combinatorics.SimpleGraph.Connectivity.Subgraph Mathlib.Algebra.Order.Star.Int Mathlib.Data.Nat.Nth Mathlib.Order.Defs.LinearOrder Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.BigOperators.Field Mathlib.Order.Monotone.Basic Mathlib.Data.Set.Card Mathlib.Order.Preorder.Finite Mathlib.MeasureTheory.Measure.FiniteMeasurePi Mathlib.Probability.Notation Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.MeasureTheory.Constructions.Pi Mathlib.MeasureTheory.Function.LocallyIntegrable Mathlib.Order.Filter.Extr Mathlib.Order.Prod.Lex.Basic Mathlib.Order.Antisymmetrization Mathlib.Order.WellFounded
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.GameTheory.Strategic.PayoffPerturbation MathEconLibTest.GameTheory.PayoffPerturbation
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLib/GameTheory/Strategic/PayoffPerturbation.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibTest/GameTheory/PayoffPerturbation.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLibTest.GameTheory.PayoffPerturbation
+          #print axioms MathEconLib.GameTheory.StrategicGame.nashWithin_iff
+          #print axioms MathEconLib.GameTheory.StrategicGame.nashWithin_zero_iff
+          #print axioms MathEconLib.GameTheory.StrategicGame.nashWithin_of_errorBand
+          #print axioms MathEconLib.GameTheory.StrategicGame.nashWithin_of_abs_error
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteMixed_errorBand
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteMixed_nashWithin_of_errorBand
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteMixed_nashWithin_of_abs_error
+          #print axioms MathEconLib.GameTheory.StrategicGame.exists_nominal_mixedNash_with_actual_band
+          #print axioms MathEconLib.GameTheory.StrategicGame.exists_nominal_mixedNash_with_actual_abs
+          #print axioms MathEconLibTest.PayoffPerturbation.error_radius
+          #print axioms MathEconLibTest.PayoffPerturbation.nominal_pure
+          #print axioms MathEconLibTest.PayoffPerturbation.sharp_pure
+          #print axioms MathEconLibTest.PayoffPerturbation.nominal_mixed
+          #print axioms MathEconLibTest.PayoffPerturbation.sharp_mixed
+          LEAN
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.GameTheory.StrategicGame.nashWithin_iff","MathEconLib.GameTheory.StrategicGame.nashWithin_zero_iff","MathEconLib.GameTheory.StrategicGame.nashWithin_of_errorBand","MathEconLib.GameTheory.StrategicGame.nashWithin_of_abs_error","MathEconLib.GameTheory.StrategicGame.finiteMixed_errorBand","MathEconLib.GameTheory.StrategicGame.finiteMixed_nashWithin_of_errorBand","MathEconLib.GameTheory.StrategicGame.finiteMixed_nashWithin_of_abs_error","MathEconLib.GameTheory.StrategicGame.exists_nominal_mixedNash_with_actual_band","MathEconLib.GameTheory.StrategicGame.exists_nominal_mixedNash_with_actual_abs","MathEconLibTest.PayoffPerturbation.error_radius","MathEconLibTest.PayoffPerturbation.nominal_pure","MathEconLibTest.PayoffPerturbation.sharp_pure","MathEconLibTest.PayoffPerturbation.nominal_mixed","MathEconLibTest.PayoffPerturbation.sharp_mixed"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.GameTheory.PayoffPerturbation
