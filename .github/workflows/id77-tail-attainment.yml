@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: 0BSD
+name: ID77 attained finite tail and variance
+on:
+  push:
+    branches: ["research/id77-tail-attainment-held"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/TailAttainment.lean)" = "03c5917430e26f2a579b2a42be33e7e42ecc5f14"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/BayesianTailRestart.lean)" = "170afcbbb91ba4d654fe8174b96814328d6f88bd"
+          lake build MathEconLib.Probability.FinDist.TailAttainment
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/BayesianTailRestart.lean
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/TailAttainment.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID77Audit.lean <<'EOF'
+          import MathEconLib.Probability.FinDist.TailAttainment
+          #print axioms MathEconLib.Probability.FinDist.tail_threshold_attained
+          #print axioms MathEconLib.Probability.FinDist.tail_mean_variance
+          #print axioms MathEconLib.Probability.FinDist.tail_mean_full
+          #print axioms MathEconLib.Probability.FinDist.tail_mean_variance_sharp
+          #print axioms MathEconLib.Probability.FinDist.equal_moments_distinct_tail
+          #print axioms MathEconLib.Probability.FinDist.tail_law_le_threshold
+          #print axioms MathEconLib.Probability.FinDist.cap_expect_mul_le
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID77Audit.lean | tee /tmp/id77-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id77-audits.txt').read()
+          names = ["MathEconLib.Probability.FinDist.tail_threshold_attained","MathEconLib.Probability.FinDist.tail_mean_variance","MathEconLib.Probability.FinDist.tail_mean_full","MathEconLib.Probability.FinDist.tail_mean_variance_sharp","MathEconLib.Probability.FinDist.equal_moments_distinct_tail","MathEconLib.Probability.FinDist.tail_law_le_threshold","MathEconLib.Probability.FinDist.cap_expect_mul_le"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.TailAttainment
