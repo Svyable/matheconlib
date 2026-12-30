@@ -1,0 +1,52 @@
+name: Held portfolio garbling native verification
+on:
+  push:
+    branches: [verify/portfolio-garbling-20261230]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 788a0daf5654921933ecb11225f39c817b169806
+          persist-credentials: false
+      - name: Compile exact native leaf and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 788a0daf5654921933ecb11225f39c817b169806
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLibExamples/AssetPricing/PortfolioGarbling.lean)" = f80d670a20f8450a2f6dfe267913b511651eeb4e
+          test "$(git hash-object MathEconLibExamples/AssetPricing/PortfolioAllocation.lean)" = fad00fe146437add26e84c54e15282397e9c950c
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.Order.Preorder.Finite Mathlib.Tactic.Ring Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+          lake build MathEconLibExamples.AssetPricing.PortfolioGarbling
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/AssetPricing/PortfolioGarbling.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.AssetPricing.PortfolioGarbling
+          open MathEconLibExamples.PortfolioGarbling
+          #print axioms MathEconLibExamples.PortfolioGarbling.wealth_lift
+          #print axioms MathEconLibExamples.PortfolioGarbling.conditionalRisk_nonneg
+          #print axioms MathEconLibExamples.PortfolioGarbling.score_lift_gap
+          #print axioms MathEconLibExamples.PortfolioGarbling.score_lift_le
+          #print axioms MathEconLibExamples.PortfolioGarbling.robust_floor
+          #print axioms MathEconLibExamples.PortfolioGarbling.conditionalRisk_eq_zero_iff
+          #print axioms MathEconLibExamples.PortfolioGarbling.score_lift_eq_iff
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==7,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLibExamples.AssetPricing.PortfolioGarbling
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.PortfolioGarbling
+          echo 'Fresh native portfolio garbling replay passed'
