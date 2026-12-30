@@ -49,7 +49,7 @@ private theorem tail_no_profitable_transfer (X : Ω → ℝ) {Q : FinDist Ω}
     · by_cases he : x = j
       · subst x
         simpa [r,hi] using sub_nonneg.mpr hδj
-      · simpa [r,hi,he] using Q.nonneg x
+      · simp [r,hi,he]
   have hrs : ∑ x, r x = 1 := by
     simp [r,Finset.sum_sub_distrib,Finset.sum_add_distrib]
   let R : FinDist Ω := ⟨r,hrn,hrs⟩
@@ -185,10 +185,11 @@ def p75 : FinDist Bool := bernoulli ⟨3/4,by norm_num,by norm_num⟩
 private theorem binary_event (p : unitInterval) (A : Finset Bool)
     [DecidablePred (· ∈ (A : Set Bool))] :
     (bernoulli p).probEvent (A : Set Bool) =
-      (if true ∈ (A : Set Bool) then p.val else 0) + (if false ∈ (A : Set Bool) then 1-p.val else 0) := by
+      (if true ∈ (A : Set Bool) then p.val else 0) +
+        (if false ∈ (A : Set Bool) then 1-p.val else 0) := by
   have hu : (Finset.univ : Finset Bool) = {true,false} := by decide
-  rw [FinDist.probEvent_eq_sum_ite,hu,Finset.sum_insert (by decide : true ∉ ({false} : Finset Bool)),
-    Finset.sum_singleton]
+  rw [FinDist.probEvent_eq_sum_ite, hu,
+    Finset.sum_insert (by decide : true ∉ ({false} : Finset Bool)), Finset.sum_singleton]
   change (if true ∈ (A : Set Bool) then (bernoulli p).pmf true else 0) +
     (if false ∈ (A : Set Bool) then (bernoulli p).pmf false else 0) = _
   rw [bernoulli_true,bernoulli_false]
@@ -217,7 +218,17 @@ theorem quarter_tail_indistinguishable (X : Bool → ℝ) (hX : ∀ x, X x ∈ S
   have h := FinDist.distortionRisk_gap_le p75 p25 _ X hgap
   exact sub_eq_zero.mp (abs_eq_zero.mp (le_antisymm h (abs_nonneg _)))
 
-set_option maxHeartbeats 800000 in
+private theorem binary_true_event (p : unitInterval)
+    [DecidablePred (· ∈ ({true} : Set Bool))] :
+    (bernoulli p).probEvent ({true} : Set Bool) = p.val := by
+  have hu : (Finset.univ : Finset Bool) = {true,false} := by decide
+  have ht : true ∈ ({true} : Set Bool) := by simp
+  have hf : false ∉ ({true} : Set Bool) := by simp
+  rw [FinDist.probEvent_eq_sum_ite, hu,
+    Finset.sum_insert (by decide : true ∉ ({false} : Finset Bool)), Finset.sum_singleton]
+  simp only [ht,hf,if_true,if_false,add_zero]
+  exact bernoulli_true p
+
 /-- At the same tail mass, the second pair has a unit CVaR difference,
 attained by the indicator of the true outcome. -/
 theorem quarter_tail_unit_gap :
@@ -227,7 +238,7 @@ theorem quarter_tail_unit_gap :
     cases x <;> simp [FinDist.unitLoss]
   rw [cvar_eq_distortionRisk _ _ _ hX,cvar_eq_distortionRisk _ _ _ hX,
     FinDist.distortionRisk_unitLoss,FinDist.distortionRisk_unitLoss]
-  norm_num [p0,p50,binary_event,quarterTail]
+  norm_num [p0,p50,binary_true_event,quarterTail]
 
 end DistortionExamples
 end MathEconLibExamples.FirmCapacity
