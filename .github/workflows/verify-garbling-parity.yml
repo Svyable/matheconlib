@@ -1,0 +1,50 @@
+name: Held garbling parity native verification
+on:
+  push:
+    branches: [verify/garbling-parity-20261230-v2]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 7217a6ca2741bd6efb714978679effc1b192f1db
+          persist-credentials: false
+      - name: Compile exact native leaf and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7217a6ca2741bd6efb714978679effc1b192f1db
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Decision/GarblingParity.lean)" = 5bef7fd40d94e5844cf061dd42d37bd1a0bfc57f
+          test "$(git hash-object MathEconLib/ForMathlib/MeasurementBasis.lean)" = 260d4cc97793e141d15ea0de8695d91577969bd5
+          test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = af527c499c2d5de0aa0013b6b644493583fd2f5a
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.LinearAlgebra.Matrix.Adjugate Mathlib.Basic.Real.Basic Mathlib.Data.Fintype.Lattice Mathlib.Tactic.FieldSimp Mathlib.Tactic.Ring Mathlib.Tactic.Linarith Mathlib.Data.Finset.Card Mathlib.Data.Finset.Max Mathlib.Tactic.NormNum Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset
+          lake build MathEconLib.Decision.GarblingParity
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Decision/GarblingParity.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Decision.GarblingParity
+          #print axioms MathEconLib.Decision.GarblingParity.affine_abs_sum_le
+          #print axioms MathEconLib.Decision.GarblingParity.stochastic_coeff_sum
+          #print axioms MathEconLib.Decision.GarblingParity.garble_row_relation
+          #print axioms MathEconLib.Decision.GarblingParity.tv_basis_bound
+          #print axioms MathEconLib.Decision.GarblingParity.tv_basis_parity
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==5,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Decision.GarblingParity
+          lake env leanchecker --fresh MathEconLib.Decision.GarblingParity
+          echo 'Fresh native garbling parity replay passed'
