@@ -45,13 +45,13 @@ private theorem tail_no_profitable_transfer (X : Ω → ℝ) {Q : FinDist Ω}
   have hrn (x) : 0 ≤ r x := by
     by_cases hi : x = i
     · subst x
-      simp [r,hn,hδ.le,Q.nonneg]
+      simpa [r,hn] using add_nonneg (Q.nonneg i) hδ.le
     · by_cases he : x = j
       · subst x
         simpa [r,hi] using sub_nonneg.mpr hδj
-      · simp [r,hi,he,Q.nonneg]
+      · simpa [r,hi,he] using Q.nonneg x
   have hrs : ∑ x, r x = 1 := by
-    simp [r,Finset.sum_sub_distrib,Finset.sum_add_distrib,Q.sum_one]
+    simp [r,Finset.sum_sub_distrib,Finset.sum_add_distrib]
   let R : FinDist Ω := ⟨r,hrn,hrs⟩
   have hR : R ∈ tailLaws P τ := by
     intro x
@@ -73,7 +73,15 @@ private theorem tail_no_profitable_transfer (X : Ω → ℝ) {Q : FinDist Ω}
         apply Finset.sum_congr rfl
         intro x _
         change r x * X x = _
-        by_cases hi : x = i <;> by_cases he : x = j <;> simp [r,hi,he] <;> ring
+        by_cases hi : x = i
+        · subst x
+          simp [r,hn]
+          ring
+        · by_cases he : x = j
+          · subst x
+            simp [r,hn.symm]
+            ring
+          · simp [r,hi,he]
       _ = _ := by simp [Finset.sum_sub_distrib,Finset.sum_add_distrib]
   have hw := hmax R hR
   rw [he] at hw
@@ -90,7 +98,9 @@ theorem maximizing_tail_event (X : Ω → ℝ) {Q : FinDist Ω}
     rw [FinDist.probEvent_eq_sum_ite,FinDist.probEvent_eq_sum_ite,Finset.mul_sum]
     apply Finset.sum_le_sum
     intro x hx
-    by_cases hm : t ≤ X x <;> simp [hm,hQ x]
+    by_cases hm : t ≤ X x
+    · simpa [hm] using hQ x
+    · simp [hm]
   have hle : Q.probEvent {x | t ≤ X x} ≤
       min 1 (P.probEvent {x | t ≤ X x} / τ.val) :=
     le_min (Q.probEvent_le_one _) ((le_div_iff₀ τ.property.1).mpr
@@ -110,7 +120,7 @@ theorem maximizing_tail_event (X : Ω → ℝ) {Q : FinDist Ω}
       by_cases ht : t ≤ X x
       · simp [ht]
       · have hzero : Q.pmf x = 0 := le_antisymm (hnone x (lt_of_not_ge ht)) (Q.nonneg x)
-        simp [ht,hzero]
+        simpa [ht] using hzero.symm
     exact hmass.ne he
   obtain ⟨i,hti,hi⟩ : ∃ i, t ≤ X i ∧ τ.val * Q.pmf i < P.pmf i := by
     by_contra! hnone
@@ -119,7 +129,7 @@ theorem maximizing_tail_event (X : Ω → ℝ) {Q : FinDist Ω}
       apply Finset.sum_congr rfl
       intro x hx
       by_cases ht : t ≤ X x
-      · simp [ht,le_antisymm (hQ x) (hnone x ht)]
+      · simpa [ht] using le_antisymm (hQ x) (hnone x ht)
       · simp [ht]
     exact hslack.ne he
   exact tail_no_profitable_transfer P τ X hQ hmax (hjt.trans_le hti) hi hj
@@ -155,27 +165,32 @@ theorem exists_sharp_cvar_gap (Q : FinDist Ω) :
 
 namespace DistortionExamples
 
-private def bernoulli (p : unitInterval) : FinDist Bool :=
+def bernoulli (p : unitInterval) : FinDist Bool :=
   FinDist.mixture p (FinDist.pure true) (FinDist.pure false)
 
 private theorem bernoulli_true (p : unitInterval) : (bernoulli p).pmf true = p.val := by
-  simp [bernoulli,FinDist.mixture_pmf,FinDist.pure_pmf]
+  rw [bernoulli,FinDist.mixture_pmf,FinDist.pure_pmf,FinDist.pure_pmf]
+  simp
 
 private theorem bernoulli_false (p : unitInterval) : (bernoulli p).pmf false = 1-p.val := by
-  simp [bernoulli,FinDist.mixture_pmf,FinDist.pure_pmf]
+  rw [bernoulli,FinDist.mixture_pmf,FinDist.pure_pmf,FinDist.pure_pmf]
+  simp
 
-private def quarterTail : Set.Ioc (0 : ℝ) 1 := ⟨1/4,by norm_num,by norm_num⟩
-private def p0 : FinDist Bool := bernoulli ⟨0,by norm_num,by norm_num⟩
-private def p25 : FinDist Bool := bernoulli ⟨1/4,by norm_num,by norm_num⟩
-private def p50 : FinDist Bool := bernoulli ⟨1/2,by norm_num,by norm_num⟩
-private def p75 : FinDist Bool := bernoulli ⟨3/4,by norm_num,by norm_num⟩
+def quarterTail : Set.Ioc (0 : ℝ) 1 := ⟨1/4,by norm_num,by norm_num⟩
+def p0 : FinDist Bool := bernoulli ⟨0,by norm_num,by norm_num⟩
+def p25 : FinDist Bool := bernoulli ⟨1/4,by norm_num,by norm_num⟩
+def p50 : FinDist Bool := bernoulli ⟨1/2,by norm_num,by norm_num⟩
+def p75 : FinDist Bool := bernoulli ⟨3/4,by norm_num,by norm_num⟩
 
 private theorem binary_event (p : unitInterval) (A : Finset Bool) :
     (bernoulli p).probEvent (A : Set Bool) =
       (if true ∈ A then p.val else 0) + (if false ∈ A then 1-p.val else 0) := by
   have hu : (Finset.univ : Finset Bool) = {true,false} := by decide
   rw [FinDist.probEvent_eq_sum_ite,hu,Finset.sum_insert (by decide : true ∉ ({false} : Finset Bool)),
-    Finset.sum_singleton,bernoulli_true,bernoulli_false]
+    Finset.sum_singleton]
+  change (if true ∈ A then (bernoulli p).pmf true else 0) +
+    (if false ∈ A then (bernoulli p).pmf false else 0) = _
+  rw [bernoulli_true,bernoulli_false]
 
 /-- Both pairs have the same half-L1 probability discrepancy, exactly one half.
 This is the convention of FinDist.tv (#804/#1376), without importing those drafts

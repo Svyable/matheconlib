@@ -59,6 +59,12 @@ jobs:
           #print axioms MathEconLibExamples.FirmCapacity.maximizing_tail_event
           #print axioms MathEconLibExamples.FirmCapacity.cvar_eq_distortionRisk
           #print axioms MathEconLibExamples.FirmCapacity.exists_sharp_cvar_gap
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.bernoulli
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.quarterTail
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.p0
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.p25
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.p50
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.p75
           #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.same_half_l1
           #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.quarter_tail_indistinguishable
           #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.quarter_tail_unit_gap
@@ -68,11 +74,11 @@ jobs:
           import re
           receipt=open('/tmp/price-conditioning-audits.txt').read()
           names=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
-          assert len(names)==17,names
+          assert len(names)==23,names
           allowed={'propext','Classical.choice','Quot.sound'}
           for name, axioms in names:
               assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
-          print('PASS 17/17 standard-only or axiom-free declarations')
+          print('PASS 23/23 standard-only or axiom-free declarations')
           PY
       - name: Fresh independent kernel replay
         run: |
