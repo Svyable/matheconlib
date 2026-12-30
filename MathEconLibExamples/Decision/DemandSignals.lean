@@ -57,7 +57,10 @@ def salesPath (early : Bool) (i : Fin 2) : Bool := if i = 0 then early else !ear
 /-- Both states give exactly the same report. -/
 theorem salesPath_same_counts : histogram (salesPath false) = histogram (salesPath true) := by
   apply histogram_eq_iff.mpr
-  have h : salesPath false = salesPath true ∘ Equiv.swap (0 : Fin 2) 1 := by decide
+  have h : salesPath false = salesPath true ∘ Equiv.swap (0 : Fin 2) 1 := by
+    funext i
+    have hi : i = 0 ∨ i = 1 := by omega
+    rcases hi with rfl | rfl <;> simp [salesPath]
   rw [h, letterCount_comp_perm]
 
 /-- These two independent but non-identically distributed observations cannot be recovered
@@ -73,7 +76,10 @@ theorem timing_not_recoverable :
   have hf := h false (salesPath false)
   have ht := h true (salesPath false)
   simp only [FiniteExperiment.ofFinDist, he] at hf ht
-  have hn : salesPath true ≠ salesPath false := by decide
+  have hn : salesPath true ≠ salesPath false := by
+    intro hs
+    have h0 := congrFun hs 0
+    simp [salesPath] at h0
   have heq := hf.trans ht.symm
   rw [FinDist.pure_pmf_self, FinDist.pure_pmf_of_ne hn] at heq
   exact one_ne_zero heq

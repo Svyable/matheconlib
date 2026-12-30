@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -62,7 +62,7 @@ jobs:
             "$core".{histogram,histogram_surjective,letterCount,letterCount_comp_perm}
             "$core".{exists_perm_of_letterCount_eq,count_histogram,histogram_eq_iff,card_histogram}
             "$core".{iid,iid_pmf,iid_comp_perm,fiber,fiber_nonempty,compress,compress_pmf}
-            "$core".{reconstruct,reconstructed_pmf,reconstruct_iff,reconstruct_iid}
+            "$core".{reconstruct,reconstruct_pmf,reconstructed_pmf,reconstruct_iff,reconstruct_iid}
             "$core".{singleton_reconstruction,exists_histogram_reader}
             "$core".{card_le_of_fullSupport_reconstruction,card_le_of_reconstruction}
             "$dec".{FiniteExperiment.ofFinDist,orderedExperiment,empiricalExperiment}

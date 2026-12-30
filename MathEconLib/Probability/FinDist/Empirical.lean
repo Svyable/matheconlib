@@ -7,9 +7,9 @@ module
 
 public import MathEconLib.Probability.FinDist.Basic
 public import Mathlib.Data.Sym.Card
+public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
+public import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.Fin
-import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 
 /-!
 # Reconstructing an ordered IID sample from its histogram
@@ -133,12 +133,15 @@ noncomputable def reconstruct (t : Sym α n) : FinDist (Fin n → α) :=
     rw [← sum_filter, sum_const, nsmul_eq_mul]
     exact mul_inv_cancel₀ h⟩
 
+/-- The row has a constant positive mass on the reported fiber and zero elsewhere. -/
+theorem reconstruct_pmf (t : Sym α n) (w : Fin n → α) :
+    (reconstruct t).pmf w = if histogram w = t then ((fiber t).card : ℝ)⁻¹ else 0 := rfl
+
 /-- Each output word gets the average input mass over its orbit. -/
 theorem reconstructed_pmf (d : FinDist (Fin n → α)) (w : Fin n → α) :
     (finMixture (compress d) reconstruct).pmf w =
       (compress d).pmf (histogram w) * ((fiber (histogram w)).card : ℝ)⁻¹ := by
-  rw [finMixture_pmf]
-  simp [reconstruct, mul_ite]
+  simp only [finMixture_pmf, reconstruct_pmf, mul_ite, mul_zero, sum_ite_eq, mem_univ, if_true]
 
 /-- Uniform reconstruction fixes exactly the exchangeable finite laws. -/
 theorem reconstruct_iff (d : FinDist (Fin n → α)) :

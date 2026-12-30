@@ -5,7 +5,8 @@ Authors: Sven Benson
 -/
 module
 
-import MathEconLibExamples.Decision.DemandSignals
+public import MathEconLibExamples.Decision.DemandSignals
+import Mathlib.Algebra.BigOperators.Fin
 
 /-!
 # Public interface and boundary checks for the empirical experiment
@@ -40,7 +41,7 @@ public theorem impossible_sale :
     (FinDist.finMixture (compress (iid 2 (FinDist.pure false))) reconstruct).pmf
       (salesPath true) = 0 := by
   rw [reconstruct_iid, iid_pmf, Fin.prod_univ_two]
-  simp [salesPath, FinDist.pure_pmf]
+  rw [FinDist.pure_pmf_of_ne (by decide), zero_mul]
 
 /-- Even at a null report the reverse row has mass one, supported on its own fiber. -/
 public theorem null_report :
@@ -56,7 +57,7 @@ public theorem null_report :
   · rw [← (reconstruct (histogram (salesPath true))).sum_one]
     refine Finset.sum_subset (Finset.subset_univ _) fun w _ hw ↦ ?_
     simp only [fiber, Finset.mem_filter, Finset.mem_univ, true_and] at hw
-    simp [reconstruct, hw]
+    rw [reconstruct_pmf, if_neg hw]
 
 example : ¬ IsGarbling
     (FiniteExperiment.ofFinDist (fun θ ↦ compress (FinDist.pure (salesPath θ))))
