@@ -1,0 +1,100 @@
+name: Held molecule 79 investment price proof
+on:
+  push:
+    branches: ['ci/discrete-investment-price-cliff']
+    paths: ['.github/workflows/molecule-79-price-cliff.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4aff6aea8970d92e087ffc2fc91f23ece369a2bb
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "4aff6aea8970d92e087ffc2fc91f23ece369a2bb"
+          lib=MathEconLibExamples/AssetPricing/DiscreteInvestmentPrice.lean
+          client=MathEconLibTest/Decision/DiscreteInvestmentPrice.lean
+          test "$(git hash-object "$lib")" = e180c6dd76e4e1e71a4cebbd132e1aeebbef5325
+          test "$(git hash-object "$client")" = 49bc21f21fe85854d6dbef0a2a2fa8c5f7d5c02f
+          test "$(git hash-object MathEconLib/DynamicProgramming/StochasticBellman.lean)" = fc8b0f2bc82bb44a90ca52d788db2d4ae963a62b
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Decision.DiscreteInvestmentPrice
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/Molecule79Audit.lean <<'LEAN'
+          import MathEconLibTest.Decision.DiscreteInvestmentPrice
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.affordable
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.mem_affordable
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.affordable_nonempty
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.affordable_subset
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.affordable_interval
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.affordable_eq_iff_no_cliff
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.quotedModel
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.bellman_price_mono
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.horizon_price_mono
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.horizon_price_interval
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.evaluateRules
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.exists_robust_rules
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.errorBudget
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.errorBudget_eq_sum
+          #print axioms MathEconLibExamples.InvestmentPrice.PurchaseBudget.horizon_stable_price_error
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.wealth
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.units
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.budget
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.utility
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.returns
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.half
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.market
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.investment_feasible
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.consumption_feasible
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.consumption_score
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.investment_score
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.value_before_cliff
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.value_after_cliff
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.cliff_jump
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.stable_tariff_attains
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.stable_fixture
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.stable_tariff_certificate
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.rows_price_independent
+          #print axioms MathEconLibTest.DiscreteInvestmentPrice.rewards_lipschitz
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/Molecule79Audit.lean | tee audit79.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/Molecule79Audit.lean').read(), re.M)
+          text = open('audit79.log').read()
+          assert len(names) == 35
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.AssetPricing.DiscreteInvestmentPrice
+          lake env leanchecker --fresh --verbose MathEconLibTest.Decision.DiscreteInvestmentPrice
