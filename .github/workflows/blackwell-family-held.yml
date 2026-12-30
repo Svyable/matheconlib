@@ -1,0 +1,66 @@
+name: Held native common garbling family theorem
+on:
+  push:
+    branches: [research/blackwell-family-common-garbling-held]
+    paths:
+      - 'MathEconLib/Decision/BlackwellFamily.lean'
+      - 'MathEconLibTest/Decision/BlackwellFamilyRegression.lean'
+      - '.github/workflows/blackwell-family-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          test "$(git hash-object MathEconLib/Decision/BlackwellConverse.lean)" = 84ec67afd1b0e0e0eb6b3dd185a83e08e07c64cc
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/Decision/BlackwellFamily.lean MathEconLibTest/Decision/BlackwellFamilyRegression.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic.FinCases Mathlib.Tactic.Linarith Mathlib.Data.Finset.Lattice.Fold Mathlib.Data.Matrix.Mul Mathlib.Analysis.Convex.Topology Mathlib.Analysis.LocallyConvex.Separation Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.Jensen Mathlib.Analysis.Convex.Combination Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.Decision.BlackwellFamily MathEconLibTest.Decision.BlackwellFamilyRegression
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Decision/BlackwellFamily.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Decision/BlackwellFamilyRegression.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLibTest.Decision.BlackwellFamilyRegression
+          #print axioms MathEconLib.Decision.commonGarbling_of_coveringPrior
+          #print axioms MathEconLib.Decision.markReport_uniform_one
+          #print axioms MathEconLib.Decision.markReport_uniform_eq
+          #print axioms MathEconLib.Decision.commonGarblingProperty_iff_hasCoveringPrior
+          #print axioms MathEconLib.Decision.finMixture_familySupport_iff
+          #print axioms MathEconLib.Decision.commonGarblingProperty_of_uniform_mixture
+          #print axioms MathEconLib.Decision.BlackwellFamilyRegression.individualDominance
+          #print axioms MathEconLib.Decision.BlackwellFamilyRegression.noCommonGarbling
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Decision.commonGarbling_of_coveringPrior","MathEconLib.Decision.markReport_uniform_one","MathEconLib.Decision.markReport_uniform_eq","MathEconLib.Decision.commonGarblingProperty_iff_hasCoveringPrior","MathEconLib.Decision.finMixture_familySupport_iff","MathEconLib.Decision.commonGarblingProperty_of_uniform_mixture","MathEconLib.Decision.BlackwellFamilyRegression.individualDominance","MathEconLib.Decision.BlackwellFamilyRegression.noCommonGarbling"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.Decision.BlackwellFamilyRegression
