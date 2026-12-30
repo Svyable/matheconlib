@@ -1,0 +1,62 @@
+name: Held TV coarsening certificate verification
+on:
+  push:
+    branches: [verify/tv-coarsening-certificate]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: e60cc2ca21c9e6b53b65c8fc16a5bee78531b63d
+          persist-credentials: false
+      - name: Compile native companion and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = e60cc2ca21c9e6b53b65c8fc16a5bee78531b63d
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean)" = d45ee8a392fa919dc8c6e49fc687d961716e80ed
+          test "$(git hash-object MathEconLib/Probability/FinDist/Coupling.lean)" = e1fb27e93da0d8876b826675ab8db568fb594349
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = 704064cd389b0247b556a60b681610798ae7fcbe
+          test "$(git hash-object MathEconLib/Probability/FinDist/Map.lean)" = cc8ece40a4fba91212b397dcdda162293e54aab3
+          test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = af527c499c2d5de0aa0013b6b644493583fd2f5a
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Tactic.FinCases Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+          lake build MathEconLib.Probability.FinDist.TVCoarseningCertificate
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Probability.FinDist.TVCoarseningCertificate
+          open MathEconLib.Probability.FinDist.TVCoarsening
+          #print axioms positiveMass
+          #print axioms negativeMass
+          #print axioms tv_sub_map_tv_eq_cancellation
+          #print axioms tv_eq_map_tv_iff_no_opposite
+          #print axioms evenLaw
+          #print axioms oddLaw
+          #print axioms signMap
+          #print axioms blockMap
+          #print axioms noninjective_preserves
+          #print axioms crossJoint
+          #print axioms maximal_coupling_loses_maximality
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==11,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Probability.FinDist.TVCoarseningCertificate
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.TVCoarseningCertificate
+          echo 'Fresh native TV coarsening certificate replay passed'
