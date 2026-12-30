@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-six
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -92,7 +96,7 @@ jobs:
                 "    if env.getModuleIdxFor? n == some i then acc.push n else acc" \
                 "  let allowed : List Name := [\`propext, \`Classical.choice, \`Quot.sound]" \
                 "  let mut used : List Name := []" \
-                "  let mut thms := 0" \
+                "  let mut thms : Nat := 0" \
                 "  for n in names do" \
                 "    if let some (.thmInfo _) := env.find? n then thms := thms + 1" \
                 "    for a in (← liftCoreM (collectAxioms n)) do" \
