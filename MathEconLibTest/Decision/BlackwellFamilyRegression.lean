@@ -28,7 +28,7 @@ theorem individualDominance (i : Fin 2) :
   intro θ hθ
   have he : θ = i := by
     by_contra hn
-    simp [priors, FinDist.pure_pmf, Ne.symm hn] at hθ
+    simp [priors, Ne.symm hn] at hθ
   subst θ
   simp [powerless, reveal]
 
