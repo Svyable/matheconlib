@@ -1,0 +1,51 @@
+name: Held native unicyclic user bond radius
+on:
+  push:
+    branches: [verify/shared-unicyclic-bonds]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 5670982fd62a095f60b286ed69d42322d4114b37
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5670982fd62a095f60b286ed69d42322d4114b37
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure.lean)" = 05a9522e0cfc55979ed4c9f378cf46e517de248e
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure/GraphRadius.lean)" = c4614d35c299bee7d4b30fda54c3341c09b48c3f
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure/UnicyclicBonds.lean)" = 3a9c438cfc808cc62eb18ade221948b468e41bc5
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/Welfare/SharedInfrastructure{,/BillingRadius,/ForestRadius,/PathPairing,/NativeForestRadius,/GraphRadius,/UnicyclicBonds}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.Welfare.SharedInfrastructure.UnicyclicBonds
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Welfare/SharedInfrastructure/UnicyclicBonds.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Welfare.SharedInfrastructure.UnicyclicBonds
+          open MathEconLib.Welfare.SharedInfrastructure.BillingRadius
+          #print axioms internalEdges
+          #print axioms side_card_le_internal_add_one
+          #print axioms internal_cut_partition
+          #print axioms bond_cross_count_le_two
+          #print axioms bond_single_iff_bridge
+          #print axioms graph_sharp_one_two_cut_radius
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==6,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.SharedInfrastructure.UnicyclicBonds
+          lake env leanchecker --fresh MathEconLib.Welfare.SharedInfrastructure.UnicyclicBonds
+          echo 'Fresh native unicyclic bond replay passed'
