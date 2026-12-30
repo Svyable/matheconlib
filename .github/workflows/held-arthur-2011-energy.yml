@@ -14,15 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Exact author donor, held source and lock
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 6b7e17989d4bfb084c11feaf83ab28ad40ee616b
-          test "$(git rev-parse HEAD^^)" = 132f7676f1737abbb56e137ce2b26e089dbce647
-          git diff --exit-code HEAD^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml
-          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryEnergy.lean)" = eea1a922e3cc090de0af57ee244239e422791307
+          test "$(git rev-parse HEAD^)" = f25d03061a4bb3c275b971624e75155b6ebf5ba0
+          test "$(git rev-parse HEAD^^)" = 6b7e17989d4bfb084c11feaf83ab28ad40ee616b
+          test "$(git rev-parse HEAD^^^)" = 132f7676f1737abbb56e137ce2b26e089dbce647
+          git diff --exit-code HEAD^^^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml ':(exclude)MathEconLib/Probability/FinDist/HistoryEnergy.lean'
+          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryEnergy.lean)" = 4637e3fcd795ce1d7cd5a0444bf173b9294542e4
           test "$(git hash-object MathEconLib/Probability/FinDist/HistoryVariance.lean)" = 95f2d64cf805be4147fbab4b2c8507e015f3f442
           test "$(git hash-object MathEconLib/Probability/FinDist/History.lean)" = f879a0608bfa3375c4bf23535567d5c65e3097f3
           test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3

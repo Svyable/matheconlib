@@ -60,7 +60,9 @@ theorem audit2011_expect_predictableVariance_eq (k : Kernel A)
     (law k T).expect (predictableVariance k f T) =
       ∑ t ∈ Finset.range T, expectedVariance k f t := by
   induction T with
-  | zero => simp [predictableVariance, cumulative, expect_const]
+  | zero =>
+    change (law k 0).expect (fun _ ↦ (0 : ℝ)) = 0
+    exact expect_const _ _
   | succ n ih =>
     rw [expect_law_succ, Finset.sum_range_succ, ← ih]
     simp only [predictableVariance, cumulative, expect_const]
