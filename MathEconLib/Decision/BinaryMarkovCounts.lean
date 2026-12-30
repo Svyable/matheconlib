@@ -301,7 +301,7 @@ theorem card_attainableVectors (n : ℕ) :
     Finset.card_univ,Fintype.card_option,Fintype.card_sigma]
   simp only [Fintype.card_fin]
   have hsum : (∑ i : Fin (n + 1), i.val) =
-      ∑ i ∈ Finset.range (n + 1), i := Fin.sum_univ_eq_sum_range _ _
+      ∑ i ∈ Finset.range (n + 1), i := Fin.sum_univ_eq_sum_range (fun i : ℕ ↦ i) (n + 1)
   rw [hsum, Finset.sum_range_id]
   simp [Nat.add_comm, Nat.mul_comm]
 
