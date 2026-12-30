@@ -107,7 +107,7 @@ theorem distortionRisk_gap_le (P Q : FinDist Ω) (h : ℝ → ℝ) (X : Ω → �
 
 /-- An indicator realizes its event's distorted probability exactly. -/
 theorem distortionRisk_unitLoss (P : FinDist Ω) (h : ℝ → ℝ) (A : Finset Ω) :
-    distortionRisk P h (unitLoss A) = h (P.probEvent (A : Set Ω)) := by
+    distortionRisk P h (unitLoss A) = h (by classical exact P.probEvent (A : Set Ω)) := by
   classical
   have hlevels : distortionLevels (unitLoss A) = [] := by
     unfold distortionLevels
@@ -141,7 +141,6 @@ theorem distortionRisk_gap_attained (P Q : FinDist Ω) (h : ℝ → ℝ) :
   · intro x
     by_cases hx : x ∈ A <;> simp [unitLoss,hx]
   · rw [distortionRisk_unitLoss,distortionRisk_unitLoss]
-    rfl
 
 /-- The elementary pointwise layer integral. -/
 def pointLayer (x : ℝ) : ℝ → List ℝ → ℝ
@@ -196,13 +195,15 @@ private theorem distortionLayer_id (P : FinDist Ω) (X : Ω → ℝ) (l : List �
       Finset.mul_sum]
     apply Finset.sum_congr rfl
     intro x hx
-    split <;> ring
+    simp only [Set.mem_setOf_eq,pmf_eq_coe]
+    by_cases h : 1 ≤ X x <;> simp [h] <;> ring
   | cons b bs ih =>
     simp only [distortionLayer,pointLayer,id_eq,ih,expect_eq_sum,probEvent_eq_sum_ite,
       smul_eq_mul,Finset.mul_sum,← Finset.sum_add_distrib]
     apply Finset.sum_congr rfl
     intro x hx
-    split <;> ring
+    simp only [Set.mem_setOf_eq,pmf_eq_coe]
+    by_cases h : b ≤ X x <;> simp [h] <;> ring
 
 /-- Undistorted layer integration is ordinary expectation on the unit interval. -/
 theorem distortionRisk_id (P : FinDist Ω) (X : Ω → ℝ)
