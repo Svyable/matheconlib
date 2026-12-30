@@ -1,0 +1,71 @@
+name: Held finite RI logit response audit
+on:
+  push:
+    branches: [verify/ri-logit-response-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: ri-logit-response
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Exact source and dependency pin
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          git merge-base --is-ancestor 7f1b57e887ea0ba5f3121b1a127a0f7834fb6f12 HEAD
+          test "$(git hash-object MathEconLib/Choice/RationalInattention/Basic.lean)" = "5cb2177d9bc76910a10bebf3a9b151a855c48748"
+          test "$(git hash-object MathEconLib/Choice/RationalInattention/Gibbs.lean)" = "c553ba9a2d49942d3eaf9ce7896921f5222473f4"
+          ! grep -nE '\b(sorry|admit|native_decide|unsafe)\b|^[[:space:]]*axiom ' MathEconLib/Choice/RationalInattention/Response.lean
+      - name: Pinned Lean and targeted Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.SpecialFunctions.Log.Deriv Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+      - name: Native build and warning-fatal sources
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Choice.RationalInattention.Response
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Choice/RationalInattention/Response.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/PriceConditioningAudit.lean <<'LEAN'
+          import MathEconLib.Choice.RationalInattention.Response
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_log_partition
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_expect_tilt
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_tilted_mean
+          #print axioms MathEconLib.Choice.RI.tilted_variance_zero_iff
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_tilt_pmf
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_own_price
+          #print axioms MathEconLib.Choice.RI.hasDerivAt_cross_price
+          #print axioms MathEconLib.Choice.RI.own_price_deriv_neg
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/PriceConditioningAudit.lean | tee /tmp/price-conditioning-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/price-conditioning-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==8,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 8/8 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh independent kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Choice.RationalInattention.Response
