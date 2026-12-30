@@ -72,11 +72,10 @@ theorem transition_total (s : Bool) (path : List Bool) :
 
 /-- The upward-downward count difference is determined by the endpoints. -/
 theorem transition_balance (s : Bool) (path : List Bool) :
-    transitionCount s path false true + (if s then 1 else 0) =
-      transitionCount s path true false +
-        (if path.foldl (fun _ t ↦ t) s then 1 else 0) := by
+    transitionCount s path false true + s.toNat =
+      transitionCount s path true false + (path.foldl (fun _ t ↦ t) s).toNat := by
   induction path generalizing s with
-  | nil => simp
+  | nil => cases s <;> rfl
   | cons t ts ih =>
     have h := ih t
     cases s <;> cases t <;> simp at h ⊢ <;> omega
@@ -89,7 +88,8 @@ theorem no_upward_no_one_loops (path : List Bool)
   | nil => simp
   | cons t ts ih =>
     cases t
-    · simp at h ⊢
+    · simp only [transitionCount_cons, beq_iff_eq, Prod.mk.injEq, Bool.false_eq_true,
+        and_self, ↓reduceIte, add_zero] at h ⊢
       exact ih h
     · simp at h
 
@@ -148,9 +148,10 @@ theorem realize_counts (a d m : ℕ) (hm : 0 < m) :
   obtain ⟨h0,h1,hb,hc⟩ := alternating_counts true (m - 1)
   unfold counts realize
   simp only [count_replicate_append, transitionCount_cons]
-  simp at h0 h1 hb hc ⊢
+  simp only [beq_iff_eq, Prod.mk.injEq, Bool.true_eq_false, and_self, ↓reduceIte,
+    add_zero, and_false, BEq.rfl, and_true, Bool.false_eq_true, Nat.add_eq_right] at h0 h1 hb hc ⊢
   rw [h0,h1,hb,hc]
-  congr <;> omega
+  omega
 
 /-- Characterization of all feasible transition count vectors for n steps.
 The m=0 case cannot allocate any 11 loops; in every other case m=b + c is
@@ -176,8 +177,7 @@ theorem attainable_iff (n a b c d : ℕ) :
       rw [h11] at hD
       omega
     · right
-      by_cases hlast : path.foldl (fun _ t ↦ t) false = true <;>
-        simp [hlast] at hb <;> omega
+      cases hlast : path.foldl (fun _ t ↦ t) false <;> simp_all <;> omega
   · rintro (⟨ha,hb,hc,hd⟩ | ⟨hm,ht,hb,hc⟩)
     · subst a b c d
       refine ⟨List.replicate n false, by simp, ?_⟩
@@ -187,8 +187,15 @@ theorem attainable_iff (n a b c d : ℕ) :
       have h01 := h false true
       have h10 := h true false
       have h11 := h true true
-      simp at h00 h01 h10 h11
-      rw [h00,h01,h10,h11]
+      have h00' : transitionCount false (List.replicate n false) false false = n := by
+        simpa using h00
+      have h01' : transitionCount false (List.replicate n false) false true = 0 := by
+        simpa using h01
+      have h10' : transitionCount false (List.replicate n false) true false = 0 := by
+        simpa using h10
+      have h11' : transitionCount false (List.replicate n false) true true = 0 := by
+        simpa using h11
+      rw [h00',h01',h10',h11']
     · refine ⟨realize a d (b + c), ?_, ?_⟩
       · rw [realize_length _ _ _ hm]
         omega
@@ -231,7 +238,9 @@ theorem decode_injective (n : ℕ) : Function.Injective (decode n) := by
       rcases q with ⟨i',j'⟩
       have hs := congrArg (fun v : ℕ × ℕ × ℕ × ℕ ↦ v.2.1 + v.2.2.1) h
       have hd := congrArg (fun v : ℕ × ℕ × ℕ × ℕ ↦ v.2.2.2) h
-      simp [decode] at hs hd
+      change (n + 1 - i.val + 1) / 2 + (n + 1 - i.val) / 2 =
+        (n + 1 - i'.val + 1) / 2 + (n + 1 - i'.val) / 2 at hs
+      change j.val = j'.val at hd
       have hiBound := i.isLt
       have hiBound' := i'.isLt
       have hi : i = i' := Fin.ext (by omega)
@@ -279,7 +288,8 @@ theorem mem_attainableVectors_iff (n : ℕ) (v : ℕ × ℕ × ℕ × ℕ) :
       let j : Fin i.val := ⟨d,by dsimp [i]; omega⟩
       apply Finset.mem_image.mpr
       refine ⟨some ⟨i,j⟩,Finset.mem_univ _,?_⟩
-      change (n - (n + 1 - i.val) - j.val,(n + 1 - i.val + 1) / 2,(n + 1 - i.val) / 2,j.val) = (a,b,c,d)
+      change (n - (n + 1 - i.val) - j.val, (n + 1 - i.val + 1) / 2,
+        (n + 1 - i.val) / 2, j.val) = (a,b,c,d)
       simp only [i,j]
       congr <;> omega
 
@@ -290,7 +300,9 @@ theorem card_attainableVectors (n : ℕ) :
   rw [attainableVectors,Finset.card_image_of_injective _ (decode_injective n),
     Finset.card_univ,Fintype.card_option,Fintype.card_sigma]
   simp only [Fintype.card_fin]
-  rw [Fin.sum_univ_eq_sum_range, Finset.sum_range_id]
+  have hsum : (∑ i : Fin (n + 1), i.val) =
+      ∑ i ∈ Finset.range (n + 1), i := Fin.sum_univ_eq_sum_range _ _
+  rw [hsum, Finset.sum_range_id]
   simp [Nat.add_comm, Nat.mul_comm]
 
 /-- In particular, a single switch cannot be downward from initial zero. -/
