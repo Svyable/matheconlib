@@ -174,4 +174,124 @@ theorem same_report_predictive_defect_attained [Nonempty S]
     intro s t hst
     exact hmax (s,t) (Finset.mem_filter.mpr ⟨Finset.mem_univ _,hst⟩)
 
+
+/-! ## Multi-step terminal report bounds
+
+The one-step discrepancy is affine in the current reported TV distance,
+with within-fibre bound δ and global projected-row bound D. This is a
+terminal-law estimate, not a claim about the entire reported trace.
+Compare Bian–Abate (2017), arXiv:1701.04547, and the classical Dobrushin
+contraction coefficient; the two bounds coincide with the familiar
+trace bound at D=1. -/
+
+omit [DecidableEq C] in
+private theorem mixture_tv_expect_rows [Fintype I] (w : FinDist I)
+    (R T : I → FinDist C) :
+    (w.finMixture R).tv (w.finMixture T) ≤
+      w.expect (fun i ↦ (R i).tv (T i)) := by
+  have hrow (c : C) :
+      |(w.finMixture R).pmf c - (w.finMixture T).pmf c| ≤
+        ∑ i, w.pmf i * |(R i).pmf c - (T i).pmf c| := by
+    rw [finMixture_pmf, finMixture_pmf, ← Finset.sum_sub_distrib]
+    calc
+      _ = |∑ i, w.pmf i * ((R i).pmf c - (T i).pmf c)| := by simp only [mul_sub]
+      _ ≤ ∑ i, |w.pmf i * ((R i).pmf c - (T i).pmf c)| :=
+        Finset.abs_sum_le_sum_abs _ _
+      _ = _ := by
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [abs_mul, abs_of_nonneg (w.nonneg i)]
+  have hbound : (w.finMixture R).tv (w.finMixture T) ≤
+      w.expect (fun i ↦ (R i).tv (T i)) := by
+    unfold tv
+    calc
+      _ ≤ (∑ c, ∑ i, w.pmf i * |(R i).pmf c - (T i).pmf c|) / 2 :=
+        div_le_div_of_nonneg_right (Finset.sum_le_sum fun c _ ↦ hrow c) (by norm_num)
+      _ = _ := by
+        rw [Finset.sum_comm, Finset.sum_div, expect_eq_sum]
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [← Finset.mul_sum, smul_eq_mul, mul_div_assoc]
+  exact hbound
+
+/-- For arbitrary initial laws the next report discrepancy is bounded by
+the same-fibre defect plus the excess global diameter times current TV. -/
+theorem predictive_tv_affine (q : S → C) (P : S → FinDist S)
+    (δ D : ℝ)
+    (hδ : ∀ s t, q s = q t → ((P s).map q).tv ((P t).map q) ≤ δ)
+    (hD : ∀ s t, ((P s).map q).tv ((P t).map q) ≤ D)
+    (μ ν : FinDist S) :
+    ((μ.finMixture P).map q).tv ((ν.finMixture P).map q) ≤
+      δ + (D - δ) * (μ.map q).tv (ν.map q) := by
+  classical
+  obtain ⟨J, hj₁, hj₂, _, hne⟩ := exists_map_fst_map_snd_tv (μ.map q) (ν.map q)
+  let R : S → FinDist C := fun s ↦ (P s).map q
+  let A : C → FinDist C := fun c ↦ (fibrePost q μ c).finMixture R
+  let B : C → FinDist C := fun c ↦ (fibrePost q ν c).finMixture R
+  have hm (d : FinDist S) : (d.finMixture P).map q =
+      (d.map q).finMixture (fun c ↦ (fibrePost q d c).finMixture R) := by
+    rw [project_mixture, ← finMixture_assoc, fibre_recompose]
+  have ha : (μ.finMixture P).map q = J.finMixture (fun p ↦ A p.1) := by
+    rw [hm μ, ← hj₁, map_eq_finMixture, finMixture_assoc]
+    simp only [finMixture_pure_left, A]
+  have hb : (ν.finMixture P).map q = J.finMixture (fun p ↦ B p.2) := by
+    rw [hm ν, ← hj₂, map_eq_finMixture, finMixture_assoc]
+    simp only [finMixture_pure_left, B]
+  rw [ha, hb]
+  apply (mixture_tv_expect_rows J _ _).trans
+  let ind : C × C → ℝ := fun p ↦ if p.1 ≠ p.2 then 1 else 0
+  have hi : J.expect ind = J.probEvent {p | p.1 ≠ p.2} := by
+    rw [expect_eq_sum, probEvent_eq_sum_ite]
+    apply Finset.sum_congr rfl
+    intro p _
+    by_cases hp : p.1 = p.2 <;> simp [ind, hp, smul_eq_mul]
+  have hr : J.expect (fun p ↦ δ + (D-δ) • ind p) =
+      δ + (D-δ) * (μ.map q).tv (ν.map q) := by
+    rw [expect_const_add, expect_smul, hi, hne, smul_eq_mul]
+  rw [← hr]
+  apply J.expect_mono_of_support
+  intro p hp
+  have hp' : 0 < J.pmf p := by simpa [support] using hp
+  have h₁ : 0 < (μ.map q).pmf p.1 := by
+    rw [← hj₁, map_pmf_eq_probEvent]
+    exact hp'.trans_le (J.pmf_le_probEvent _ (x := p) rfl)
+  have h₂ : 0 < (ν.map q).pmf p.2 := by
+    rw [← hj₂, map_pmf_eq_probEvent]
+    exact hp'.trans_le (J.pmf_le_probEvent _ (x := p) rfl)
+  by_cases he : p.1 = p.2
+  · simp only [ind, he, not_true_eq_false, if_false, smul_zero, add_zero]
+    apply two_fibre_mixtures_tv
+    intro s t hs ht
+    exact hδ s t ((fibre_live q μ p.1 s h₁ hs).trans
+      (he.trans (fibre_live q ν p.2 t h₂ ht).symm))
+  · have hh : (A p.1).tv (B p.2) ≤ D :=
+      two_fibre_mixtures_tv _ _ R D (fun s t _ _ ↦ hD s t)
+    simp only [ind, he, ne_eq, not_false_eq_true, if_true, smul_eq_mul, mul_one]
+    linarith
+
+/-- The exact recursion yields a finite geometric terminal-law bound for
+equal reported initial distributions. This includes D=1 and δ=0. -/
+theorem predictive_tv_geometric (q : S → C) (P : S → FinDist S)
+    (δ D : ℝ) (hgap : δ ≤ D)
+    (hδ : ∀ s t, q s = q t → ((P s).map q).tv ((P t).map q) ≤ δ)
+    (hD : ∀ s t, ((P s).map q).tv ((P t).map q) ≤ D)
+    (μ ν : FinDist S) (he : μ.map q = ν.map q) (n : ℕ) :
+    ((((fun d : FinDist S ↦ d.finMixture P)^[n]) μ).map q).tv
+      ((((fun d : FinDist S ↦ d.finMixture P)^[n]) ν).map q) ≤
+        δ * ∑ j ∈ Finset.range n, (D - δ)^j := by
+  induction n with
+  | zero =>
+    simp only [Function.iterate_zero, id_eq, he, tv, sub_self, abs_zero,
+      Finset.sum_const_zero, zero_div, Finset.range_zero, Finset.sum_empty, mul_zero, le_refl]
+  | succ n ih =>
+    rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+    apply (predictive_tv_affine q P δ D hδ hD _ _).trans
+    calc
+      _ ≤ δ + (D-δ) * (δ * ∑ j ∈ Finset.range n, (D-δ)^j) :=
+        add_le_add_left (mul_le_mul_of_nonneg_left ih (sub_nonneg.mpr hgap)) _
+      _ = _ := by
+        rw [Finset.sum_range_succ']
+        simp only [pow_zero, pow_succ, ← Finset.sum_mul]
+        ring
+
 end MathEconLib.Probability.FinDist
