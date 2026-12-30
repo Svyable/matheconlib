@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: 0BSD
+name: Moment-only polygon risk certificate
+on:
+  push:
+    branches: ["research/polygon-moment-risk-held"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PolygonMomentsGeometry.lean)" = "9f07b92e477f3dd803dcebba2e56a03dc4c2ed96"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PolygonMoments.lean)" = "f93b1fd658011270facb83cd1b4c55705bd26be6"
+          test "$(git rev-parse HEAD:MathEconLibTest/AssetPricing/PolygonMoments.lean)" = "c29a503ca62c29b99d8618b5655d274bac7c8b0c"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PortfolioAllocation.lean)" = "fad00fe146437add26e84c54e15282397e9c950c"
+          lake build MathEconLibTest.AssetPricing.PolygonMoments
+          lake env lean -DwarningAsError=true MathEconLibExamples/AssetPricing/PolygonMomentsGeometry.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/AssetPricing/PolygonMoments.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/AssetPricing/PolygonMoments.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/PolygonAudit.lean <<'EOF'
+          import MathEconLibExamples.AssetPricing.PolygonMomentsGeometry
+          import MathEconLibExamples.AssetPricing.PolygonMoments
+          import MathEconLibTest.AssetPricing.PolygonMoments
+          #print axioms MathEconLibExamples.PolygonMoments.complex_split
+          #print axioms MathEconLibExamples.PolygonMoments.complex_polygon_exists
+          #print axioms MathEconLibExamples.PolygonMoments.norm_sum_lower
+          #print axioms MathEconLibExamples.PolygonMoments.band_iff
+          #print axioms MathEconLibExamples.PolygonMoments.weighted_sd_bound
+          #print axioms MathEconLibExamples.PolygonMoments.mean_realize
+          #print axioms MathEconLibExamples.PolygonMoments.second_realize
+          #print axioms MathEconLibExamples.PolygonMoments.mean_shift_realize
+          #print axioms MathEconLibExamples.PolygonMoments.sd_shift_realize
+          #print axioms MathEconLibExamples.PolygonMoments.weighted_sd_attained
+          #print axioms MathEconLibExamples.PolygonMoments.weighted_sd_attainable_iff
+          #print axioms MathEconLibTest.PolygonMoments.fixed_three_four_five_lower
+          #print axioms MathEconLibTest.PolygonMoments.moment_only_three_four_five
+          #print axioms MathEconLibTest.PolygonMoments.fixed_three_four_five_attained
+          EOF
+          lake env lean -DwarningAsError=true /tmp/PolygonAudit.lean | tee /tmp/polygon-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/polygon-audits.txt').read()
+          names = ["MathEconLibExamples.PolygonMoments.complex_split","MathEconLibExamples.PolygonMoments.complex_polygon_exists","MathEconLibExamples.PolygonMoments.norm_sum_lower","MathEconLibExamples.PolygonMoments.band_iff","MathEconLibExamples.PolygonMoments.weighted_sd_bound","MathEconLibExamples.PolygonMoments.mean_realize","MathEconLibExamples.PolygonMoments.second_realize","MathEconLibExamples.PolygonMoments.mean_shift_realize","MathEconLibExamples.PolygonMoments.sd_shift_realize","MathEconLibExamples.PolygonMoments.weighted_sd_attained","MathEconLibExamples.PolygonMoments.weighted_sd_attainable_iff","MathEconLibTest.PolygonMoments.fixed_three_four_five_lower","MathEconLibTest.PolygonMoments.moment_only_three_four_five","MathEconLibTest.PolygonMoments.fixed_three_four_five_attained"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.PolygonMomentsGeometry
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.PolygonMoments
+          lake env leanchecker --fresh MathEconLibTest.AssetPricing.PolygonMoments
