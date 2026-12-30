@@ -24,8 +24,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/LeontiefRisk.lean)" = "236c676d5c1c7a0ff7af53e419544c7036ac5582"
-          test "$(git rev-parse HEAD:MathEconLibTest/Macroeconomics/LeontiefRisk.lean)" = "cf84215555ef00ea5051a301963b2838301cdcce"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/LeontiefRisk.lean)" = "6161c7025d54e6d273a4244e7a85d29ee6674e05"
+          test "$(git rev-parse HEAD:MathEconLibTest/Macroeconomics/LeontiefRisk.lean)" = "9db353a24721221cd372c127847dd5ca0aab484b"
           test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PortfolioAllocation.lean)" = "fad00fe146437add26e84c54e15282397e9c950c"
           lake build MathEconLibTest.Macroeconomics.LeontiefRisk
           lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefRisk.lean
