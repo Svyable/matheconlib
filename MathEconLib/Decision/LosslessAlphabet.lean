@@ -107,7 +107,7 @@ theorem deterministic_encoding_of_hitting_set (π : FinDist Θ) (P : Θ → FinD
   let e (y : Y) : Fin k := Fin.castLE hcard (H.equivFin ⟨sel y, hmem y⟩)
   have same (y y' : Y) (he : e y = e y') : sel y = sel y' := by
     have hf : H.equivFin ⟨sel y, hmem y⟩ = H.equivFin ⟨sel y', hmem y'⟩ :=
-      Fin.ext (congrArg Fin.val he)
+      Fin.ext (congrArg (fun z : Fin k ↦ z.val) he)
     exact congrArg Subtype.val (H.equivFin.injective hf)
   refine ⟨e, (decisionValue_garble_eq_iff π P u (fun y ↦ FinDist.pure (e y))).mpr ?_⟩
   intro z
@@ -229,7 +229,8 @@ theorem project_lossless_alphabet_iff (k : ℕ) :
     · intro y _
       by_cases hy : y = 0
       · refine ⟨1, by simp, fun b ↦ ?_⟩
-        rw [project_joint, project_joint, ite_eq_right (by simpa [hy])]
+        subst y
+        rw [project_joint, project_joint, ite_eq_right (show (1 : Fin 3) ≠ 0 by decide)]
         split <;> norm_num
       · refine ⟨0, by simp, fun b ↦ ?_⟩
         rw [project_joint, project_joint, ite_eq_right (Ne.symm hy)]

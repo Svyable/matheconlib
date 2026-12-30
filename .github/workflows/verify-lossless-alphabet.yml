@@ -11,15 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 7d6c2bb4d482bce944a17174ee0568a870f12fa7
+          ref: 756e5ce4616f53e5ee66360db680e661fa178115
           persist-credentials: false
       - name: Compile exact #999 companion and independent replay
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 7d6c2bb4d482bce944a17174ee0568a870f12fa7
+          test "$(git rev-parse HEAD)" = 756e5ce4616f53e5ee66360db680e661fa178115
           test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
           test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
-          test "$(git hash-object MathEconLib/Decision/LosslessAlphabet.lean)" = 0d6284562b7905959bf2f8d93cb051eeade68d91
+          test "$(git hash-object MathEconLib/Decision/LosslessAlphabet.lean)" = 20f81f5635378321a4621c8c4afa475255e671d5
           test "$(git hash-object MathEconLib/Decision/CommonAction.lean)" = dc30b42bc4c760c7e73e88c31819dc96dca517d0
           test "$(git hash-object MathEconLib/Decision/Information.lean)" = 43359916d37b895b95886665325bff7242e486af
           test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
