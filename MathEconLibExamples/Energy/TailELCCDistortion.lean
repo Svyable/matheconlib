@@ -217,6 +217,7 @@ theorem quarter_tail_indistinguishable (X : Bool → ℝ) (hX : ∀ x, X x ∈ S
   have h := FinDist.distortionRisk_gap_le p75 p25 _ X hgap
   exact sub_eq_zero.mp (abs_eq_zero.mp (le_antisymm h (abs_nonneg _)))
 
+set_option maxHeartbeats 800000 in
 /-- At the same tail mass, the second pair has a unit CVaR difference,
 attained by the indicator of the true outcome. -/
 theorem quarter_tail_unit_gap :
@@ -226,9 +227,7 @@ theorem quarter_tail_unit_gap :
     cases x <;> simp [FinDist.unitLoss]
   rw [cvar_eq_distortionRisk _ _ _ hX,cvar_eq_distortionRisk _ _ _ hX,
     FinDist.distortionRisk_unitLoss,FinDist.distortionRisk_unitLoss]
-  change |min 1 ((bernoulli _).probEvent (({true} : Finset Bool) : Set Bool) / quarterTail.val) -
-    min 1 ((bernoulli _).probEvent (({true} : Finset Bool) : Set Bool) / quarterTail.val)| = 1
-  norm_num [binary_event,quarterTail]
+  norm_num [p0,p50,binary_event,quarterTail]
 
 end DistortionExamples
 end MathEconLibExamples.FirmCapacity
