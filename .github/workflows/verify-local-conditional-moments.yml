@@ -1,0 +1,52 @@
+name: Held native local conditional moments verification
+on:
+  push:
+    branches: [verify/local-conditional-moments-v2]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 889be6e3468fe31305bcf1ee7d2622adf9e9c085
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 889be6e3468fe31305bcf1ee7d2622adf9e9c085
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = 704064cd389b0247b556a60b681610798ae7fcbe
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalExpect.lean)" = 9d65bbb37a95d05962cf8ef886cd5ef2d73d44a6
+          test "$(git hash-object MathEconLib/Probability/FinDist/LocalConditionalMoments.lean)" = 8cb71280e8ffe0a07a80cb1c6c92af2bb482ba3e
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Data.Fintype.Powerset Mathlib.Data.Fintype.Perm Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset Mathlib.Tactic.Ring Mathlib.Tactic.NormNum Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic.Linarith
+          lake build MathEconLib.Probability.FinDist.LocalConditionalMoments
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Probability/FinDist/LocalConditionalMoments.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Probability.FinDist.LocalConditionalMoments
+          open MathEconLib.Probability.FinDist
+          #print axioms observationCell
+          #print axioms conditional_local_moment_le
+          #print axioms conditional_local_tail_le
+          #print axioms conditional_local_moment_sharp
+          #print axioms uniform_permutation_local_tail_le
+          #print axioms local_moment_budget_counterexample
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==6,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Probability.FinDist.LocalConditionalMoments
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.LocalConditionalMoments
+          echo 'Fresh native local conditional moments replay passed'
