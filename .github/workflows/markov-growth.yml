@@ -1,7 +1,7 @@
 name: Markov growth replay
 on:
-  push:
-    branches: [proof/markov-polytope-growth]
+  pull_request:
+    branches: [proof/finite-markov-flow]
 permissions:
   contents: read
 concurrency:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -25,6 +26,6 @@ jobs:
       - name: Check the growth proof at the pushed revision
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
           lake build MathEconLibExamples.Decision.MarkovFlow
           lake env lean MathEconLibExamples/Decision/MarkovGrowth.lean
