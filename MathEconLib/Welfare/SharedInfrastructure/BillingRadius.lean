@@ -69,8 +69,8 @@ private theorem balance_two_sides (tag : I → B) (S : Finset I) (δ : I → ℝ
   rw [← sum_union (fiber_disjoint tag S k), fiber_union]
   exact hδ k
 
-/-- Component balance implies global budget balance. -/
 omit [DecidableEq I] [Fintype B] in
+/-- Component balance implies global budget balance. -/
 theorem sum_zero [Finite B] (tag : I → B) (δ : I → ℝ) (hδ : Balanced tag δ) :
     ∑ i, δ i = 0 := by
   let := Fintype.ofFinite B
@@ -191,7 +191,8 @@ theorem tariff_zero_iff_injective (tag : I → B) :
     have hle : min (fiber tag {i} (tag i)).card (fiber tag (univ \ {i}) (tag i)).card ≤
         tariff tag {i} := by
       unfold tariff
-      exact single_le_sum (fun _ _ => Nat.zero_le _) (mem_univ (tag i))
+      exact single_le_sum (f := fun k => min (fiber tag {i} k).card
+        (fiber tag (univ \ {i}) k).card) (fun _ _ => Nat.zero_le _) (mem_univ (tag i))
     exact (hp.trans_le hle).ne' (H {i})
   · intro H S
     unfold tariff
@@ -261,9 +262,9 @@ private theorem cost_closed_split (hc : ∀ e, 0 ≤ c e) (S : Finset I)
             ⟨mem_sdiff.mpr ⟨mem_univ _, hsi⟩, (mem_inter.mp hi).2⟩⟩
       rw [ite_eq_right hs, ite_eq_right ht, ite_eq_right hu, add_zero]
 
+omit [Fintype B] in
 /-- Every coalition-stable budget-balanced allocation fixes each positive-cost
 component's total, since its standalone cost and that of its complement add. -/
-omit [Fintype B] in
 theorem stable_component_total (hc : ∀ e, 0 ≤ c e) (tag : I → B)
     (hconst : EdgeConstant users c tag) (x : I → ℝ) (hx : Stable users c x) (k : B) :
     ∑ i ∈ fiber tag univ k, x i = cost users c (fiber tag univ k) := by
@@ -279,9 +280,9 @@ theorem stable_component_total (hc : ∀ e, 0 ≤ c e) (tag : I → B)
   have h2 := hx.2 (univ \ S)
   linarith [hx.1]
 
+omit [Fintype B] in
 /-- A stable allocation can differ from equal sharing only by component-balanced
 transfers, not merely by a globally balanced transfer. -/
-omit [Fintype B] in
 theorem necessary_balance (hc : ∀ e, 0 ≤ c e) (tag : I → B)
     (hconst : EdgeConstant users c tag) (x : I → ℝ) (hx : Stable users c x) :
     Balanced tag (fun i => x i - charge users c univ i) := by
@@ -324,8 +325,8 @@ noncomputable def component (i : I) : Finset I := by
   classical
   exact univ.filter (Relation.EqvGen (Adjacent users c) i)
 
-/-- Component labels are equal exactly for vertices connected by hyperedges. -/
 omit [DecidableEq I] [Fintype E] in
+/-- Component labels are equal exactly for vertices connected by hyperedges. -/
 theorem component_eq_iff (i j : I) :
     component users c i = component users c j ↔ Relation.EqvGen (Adjacent users c) i j := by
   classical
