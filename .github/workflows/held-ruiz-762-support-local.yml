@@ -14,15 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Exact held source and donor lock
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = fba4783235a69e4b7b3fcc08f057e5b651896695
-          test "$(git rev-parse HEAD^^)" = c75ea16eabfbeac043dc0d848ceebe813e06c4ae
-          git diff --exit-code HEAD^^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml
-          test "$(git hash-object MathEconLibTest/AuditSupport762.lean)" = 79eaeb01785bc82ba32188d8f29e49e9f3c864da
+          test "$(git rev-parse HEAD^)" = 64cd5869c139ec234d1a50727ff9d6961ebce27a
+          test "$(git rev-parse HEAD^^)" = fba4783235a69e4b7b3fcc08f057e5b651896695
+          test "$(git rev-parse HEAD^^^)" = c75ea16eabfbeac043dc0d848ceebe813e06c4ae
+          git diff --exit-code HEAD^^^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml
+          test "$(git hash-object MathEconLibTest/AuditSupport762.lean)" = 5812d546dc4347d9c4a2394af45bfee63e96b3c1
           test "$(git hash-object MathEconLib/Auction/Affiliation/Basic.lean)" = 40f283635b2ca26b975615ff014a3a9b0ffd86c3
           test "$(git hash-object MathEconLib/Auction/Affiliation/CondExpGeneral.lean)" = 196f8e435dc9aca51df98c571e1aeaade2fc29e3
           test "$(git hash-object MathEconLib/Auction/Affiliation/Marginal.lean)" = 59e04e6f138a65a428aa0f558b9250f4c7b1212a

@@ -26,6 +26,7 @@ theorem audit762_product_nonneg {n : ℕ} {f g : (Fin n → ℝ) → ℝ}
     (hf0 : 0 ≤ f) (hg0 : ∀ x, 0 < f x → 0 ≤ g x) :
     0 ≤ fun x => g x * f x := by
   intro x
+  change 0 ≤ g x * f x
   by_cases hx : 0 < f x
   · exact mul_nonneg (hg0 x hx) (hf0 x)
   · have hz : f x = 0 := le_antisymm (le_of_not_gt hx) (hf0 x)
@@ -115,7 +116,8 @@ theorem audit762_monotoneOn_condExp {n : ℕ} {μ : Measure ℝ} [SigmaFinite μ
   have ht : 0 < condDenom μ f i t := ht
   have ht' : 0 < condDenom μ f i t' := ht'
   rw [div_le_div_iff₀ ht ht']
-  have h := audit762_condNumer_mul_condDenom_le hf hf0 hg hg0 i hle (hnum t) (hden t') (hden t) (hnum t')
+  have h := audit762_condNumer_mul_condDenom_le hf hf0 hg hg0 i hle
+    (hnum t) (hden t') (hden t) (hnum t')
   linarith
 
 #print axioms audit762_support_meet_join
