@@ -77,6 +77,7 @@ theorem report_variance (d : FinDist S) (q : S → Bool) :
     cases q a <;> norm_num [reportBit]
   simp only [hs, expect_reportBit] at h
   simp only [Real.norm_eq_abs, sq_abs] at h
+  simp only [Real.norm_eq_abs, sq_abs]
   rw [h]
   ring
 
@@ -153,8 +154,9 @@ theorem exists_binary_forecast (P : S → FinDist S) (q : S → Bool) (δ : Bool
     · obtain ⟨lo,hi,m,r,hlo,hhi,_,hr,_,hb,_,_,_⟩ := exists_class_midpoint P q c hc
       refine ⟨m,fun s hs ↦ (hb s hs).trans ?_⟩
       rw [hr]
-      exact div_le_div_of_nonneg_right (by simpa only [hhi] using
-        hrow hi lo (hhi.trans hlo.symm)) (by norm_num)
+      have hh := hrow hi lo (hhi.trans hlo.symm)
+      rw [hhi] at hh
+      exact div_le_div_of_nonneg_right hh (by norm_num)
     · exact ⟨0,fun s hs ↦ (hc ⟨s,hs⟩).elim⟩
   choose m hm using H
   exact ⟨m,fun s ↦ hm (q s) s rfl⟩
@@ -261,22 +263,25 @@ theorem probEvent_reportCrossing_le (P : S → FinDist S) (q : S → Bool) (s₀
         nextOne P q s₀ n h * (1-nextOne P q s₀ n h) :=
     reportInnovation_variance P q s₀ n h
   simp only [hv] at hmax
-  refine le_trans (probEvent_mono (law k T) ?_) hmax
-  rintro h ⟨t,ht,hcross⟩
-  refine ⟨t,ht,?_⟩
-  let u := takePrefix ht h
-  let R := cumulative (reportResidual q s₀ m) t u
-  let M := cumulative f t u
-  have hd := report_drift_le P q s₀ m δ hm t u
-  change |R - M| ≤ _ at hd
-  have htriangle : |R| ≤ |M| + |R-M| := by
-    calc
-      _ = |M + (R-M)| := by rw [show M+(R-M) = R by ring]
-      _ ≤ _ := abs_add_le _ _
-  rw [Real.norm_eq_abs] at hcross ⊢
-  change b ≤ |M|
-  change b + cumulative (reportBiasAllowance q s₀ δ) t u ≤ |R| at hcross
-  linarith
+  have hsub : {h : History S T | ∃ t : ℕ, ∃ ht : t ≤ T,
+        b + cumulative (reportBiasAllowance q s₀ δ) t (takePrefix ht h) ≤
+          ‖cumulative (reportResidual q s₀ m) t (takePrefix ht h)‖} ⊆ reaches f b T := by
+    rintro h ⟨t,ht,hcross⟩
+    refine ⟨t,ht,?_⟩
+    let u := takePrefix ht h
+    let R := cumulative (reportResidual q s₀ m) t u
+    let M := cumulative f t u
+    have hd := report_drift_le P q s₀ m δ hm t u
+    change |R - M| ≤ _ at hd
+    have htriangle : |R| ≤ |M| + |R-M| := by
+      calc
+        _ = |M + (R-M)| := by rw [show M+(R-M) = R by ring]
+        _ ≤ _ := abs_add_le _ _
+    rw [Real.norm_eq_abs] at hcross ⊢
+    change b ≤ |M|
+    change b + cumulative (reportBiasAllowance q s₀ δ) t u ≤ |R| at hcross
+    linarith
+  exact (probEvent_mono (law (markovKernel P s₀) T) hsub).trans hmax
 
 end History
 
