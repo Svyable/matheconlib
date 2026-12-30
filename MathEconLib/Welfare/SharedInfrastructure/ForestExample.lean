@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLib.Welfare.SharedInfrastructure.ForestRadius
+public import MathEconLib.Welfare.SharedInfrastructure.ForestRadius
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
