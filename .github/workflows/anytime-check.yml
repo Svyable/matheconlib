@@ -1,14 +1,14 @@
-name: Verify contributions on upstream main
+name: Verify anytime approachability
 
 on:
   push:
-    branches: [claude/verify-six]
+    branches: [claude/anytime-check]
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-six
+  group: anytime-check
   cancel-in-progress: true
 
 jobs:
@@ -19,25 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: sampled-approachability
-            ref: claude/sampled-approachability
-            modules: MathEconLib.GameTheory.Approachability.SampledCone MathEconLibTest.GameTheory.SampledCone
-          - name: fibre-resampling
-            ref: claude/fibre-resampling
-            modules: MathEconLib.Probability.FinDist.FibreResampling MathEconLibExamples.Decision.SharedDisclosure
-          - name: empirical-experiments
-            ref: claude/empirical-experiments
-            modules: MathEconLib.Probability.FinDist.Empirical MathEconLib.Probability.FinDist.EmpiricalSharp MathEconLibExamples.Decision.DemandSignals MathEconLibTest.Probability.FinDistEmpirical
-          - name: sparse-reserves
-            ref: claude/sparse-reserves
-            modules: MathEconLib.ForMathlib.Analysis.SparseReserve MathEconLibExamples.Choice.SparseReserve
-          - name: binary-markov-reports
-            ref: claude/binary-markov-reports
-            modules: MathEconLibExamples.Decision.BinaryMarkov
-          - name: homothetic-1998-on-main
-            ref: 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e
-            merge: "1998"
-            modules: MathEconLib.RevealedPreference.WGARP.HomotheticPrediction MathEconLibTest.RevealedPreference.HomotheticPrediction
+          - name: anytime-approachability
+            ref: claude/anytime-approachability
+            modules: MathEconLib.GameTheory.Approachability.AnytimeCone
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
