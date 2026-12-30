@@ -1,0 +1,54 @@
+name: Held concrete billing-radius example verification
+on:
+  push:
+    branches: [verify/shared-forest-example-v3]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: e6ce4366d241a324a579abca2af72c82e7762ff0
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = e6ce4366d241a324a579abca2af72c82e7762ff0
+          test "$(git hash-object MathEconLib/Welfare/SharedInfrastructure.lean)" = 05a9522e0cfc55979ed4c9f378cf46e517de248e
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/Welfare/SharedInfrastructure{,/BillingRadius,/ForestRadius,/ForestExample}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.Welfare.SharedInfrastructure.ForestExample
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Welfare/SharedInfrastructure/ForestExample.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Welfare.SharedInfrastructure.ForestExample
+          open MathEconLib.Welfare.SharedInfrastructure.BillingRadius.Examples
+          #print axioms pathUsers
+          #print axioms pathCost
+          #print axioms pathTag
+          #print axioms pathSide
+          #print axioms pathCertificate
+          #print axioms path_connected
+          #print axioms path_radius
+          #print axioms path_bills
+          #print axioms isolatedUsers
+          #print axioms isolatedCost
+          #print axioms isolated_global_balance_fails
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==11,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Welfare.SharedInfrastructure.ForestExample
+          lake env leanchecker --fresh MathEconLib.Welfare.SharedInfrastructure.ForestExample
+          echo 'Fresh concrete path replay passed'
