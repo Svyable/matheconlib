@@ -46,7 +46,6 @@ theorem fixed_start_all_horizons (n : ℕ) :
     | zero => rfl
     | succ m ih =>
       rw [Function.iterate_succ_apply', ih]
-      change (FinDist.pure none).finMixture fine = FinDist.pure none
       simp only [finMixture_pure_left, fine]
   have hc (m : ℕ) : ((fun ν : FinDist Bool ↦ ν.finMixture identityReport)^[m])
       (FinDist.pure false) = FinDist.pure false := by
@@ -54,7 +53,6 @@ theorem fixed_start_all_horizons (n : ℕ) :
     | zero => rfl
     | succ m ih =>
       rw [Function.iterate_succ_apply', ih]
-      change (FinDist.pure false).finMixture identityReport = FinDist.pure false
       simp only [finMixture_pure_left, identityReport]
   simp only [hf, hc, map_eq_finMixture, finMixture_pure_left, report]
 
