@@ -260,7 +260,8 @@ theorem CentroidCertificate.safe_iff_edges [Finite B] (hc : ∀ e, 0 ≤ c e)
   · intro H S
     calc
       _ ≤ ε * ((∑ e ∈ cutEdges users c S, (C.side e).card : ℕ) : ℝ) :=
-        mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (CentroidCertificate.tariff_le_cut users c C S)) hε
+        mul_le_mul_of_nonneg_left
+          (Nat.cast_le.mpr (CentroidCertificate.tariff_le_cut users c C S)) hε
       _ = ∑ e ∈ cutEdges users c S, ε * ((C.side e).card : ℝ) := by
         rw [Nat.cast_sum, mul_sum]
       _ ≤ ∑ e ∈ cutEdges users c S, c e / 2 :=
