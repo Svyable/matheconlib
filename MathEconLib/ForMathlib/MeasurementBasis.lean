@@ -6,6 +6,8 @@ Authors: Sven Hardy Benson
 module
 
 public import Mathlib.LinearAlgebra.Matrix.Adjugate
+public import Mathlib.Basic.Real.Basic
+import Mathlib.Data.Fintype.Lattice
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -19,7 +21,10 @@ ForMathlib/LinearAlgebra/Determinant/MaximalDeterminantBasis.lean
 (`Module.exists_basis_subfamily_weighted_repr_le` and
 `Matrix.exists_abs_inv_mul_le_one`). This is a direct native matrix proof and
 does not import any GLn source or depend on its analytic results. The source
-uses the classical maximal-volume basis argument; no priority claim.
+uses the classical maximal-volume basis argument. See Awerbuch and Kleinberg,
+*Online Linear Optimization and Adaptive Routing*, §2.2, Proposition 2.2
+(https://www.cs.cornell.edu/courses/cs683/2007sp/papers/OLSP.pdf), for the
+unweighted barycentric spanner argument; no priority claim.
 
 Applications: finite linear measurements, calibration, bounded-error forecasts.
 A rank-size set of actual normalized measurements suffices; the exact noise
@@ -31,11 +36,19 @@ amplification is the weighted l1 norm of each reconstruction row.
 open scoped BigOperators
 namespace MathEconLib.MeasurementBasis
 
-variable {K I : Type*} [Fintype K] [DecidableEq K] [Fintype I]
+variable {K I : Type*} [Fintype K] [DecidableEq K] [Finite I]
 
 /-- Matrix with selected measurement vectors as columns. -/
 def columns (a : I → K → ℝ) (p : K → I) : Matrix K K ℝ :=
   fun k j ↦ a (p j) k
+
+omit [Finite I] in
+/-- A nonzero determinant certifies that no measurement was selected twice. -/
+theorem selected_injective (a : I → K → ℝ) (p : K → I)
+    (h : (columns a p).det ≠ 0) : Function.Injective p := by
+  intro i j hij
+  by_contra hne
+  exact h ((columns a p).det_zero_of_column_eq hne (fun k ↦ by simp [columns, hij]))
 
 /-- If an invertible selected family exists, a maximal absolute determinant family
 has all interpolation coefficients bounded by one. -/
@@ -72,7 +85,7 @@ theorem exists_maxdet_basis (a : I → K → ℝ)
     calc
       ∑ j, c i j * a (p j) k =
           (∑ j, B k j * B.cramer (a i) j) / B.det := by
-        rw [Finset.sum_div]
+        rw [div_eq_mul_inv, Finset.sum_mul]
         apply Finset.sum_congr rfl
         intro j _
         change (B.cramer (a i) j / B.det) * B k j = _
@@ -109,8 +122,8 @@ theorem exists_weighted_basis (a : I → K → ℝ) (ε : I → ℝ) (hε : ∀ 
     dsimp [c]
     ring
 
-/-- Exact weighted noise amplification of a single linear reconstruction row. -/
 omit [DecidableEq K] in
+/-- Exact weighted noise amplification of a single linear reconstruction row. -/
 theorem noise_bound (c e ε : K → ℝ) (he : ∀ j, |e j| ≤ ε j) :
     |∑ j, c j * e j| ≤ ∑ j, |c j| * ε j := by
   calc
@@ -119,8 +132,8 @@ theorem noise_bound (c e ε : K → ℝ) (he : ∀ j, |e j| ≤ ε j) :
       rw [abs_mul]
       exact mul_le_mul_of_nonneg_left (he j) (abs_nonneg _)
 
-/-- Independent bounded errors can attain the weighted row norm. -/
 omit [DecidableEq K] in
+/-- Independent bounded errors can attain the weighted row norm. -/
 theorem noise_attains (c ε : K → ℝ) (hε : ∀ j, 0 ≤ ε j) :
     ∃ e : K → ℝ, (∀ j, |e j| ≤ ε j) ∧
       |∑ j, c j * e j| = ∑ j, |c j| * ε j := by
@@ -130,7 +143,7 @@ theorem noise_attains (c ε : K → ℝ) (hε : ∀ j, 0 ≤ ε j) :
   have hs (j : K) : c j * e j = |c j| * ε j := by
     by_cases hj : 0 ≤ c j
     · simp [e, hj, abs_of_nonneg hj]
-    · simp only [e, if_neg hj, abs_of_neg (lt_of_not_ge hj)]
+    · simp only [e, ite_eq_right hj, abs_of_neg (lt_of_not_ge hj)]
       ring
   refine ⟨e, fun j ↦ (he j).le, ?_⟩
   simp_rw [hs]
@@ -151,5 +164,21 @@ theorem weighted_prediction_bound (a : I → K → ℝ) (ε : I → ℝ)
     ∑ j, |c i j| * ε (p j) ≤ ∑ _ : K, ε i :=
       Finset.sum_le_sum fun j _ ↦ hc i j
     _ = _ := by simp
+
+omit [DecidableEq K] [Finite I] in
+/-- The linear reconstruction uses the selected observations themselves.
+Its prediction error is exactly the weighted sum of observation errors. -/
+theorem prediction_error (a : I → K → ℝ) (p : K → I) (c : I → K → ℝ)
+    (hr : ∀ i k, a i k = ∑ j, c i j * a (p j) k)
+    (x e : K → ℝ) (i : I) :
+    (∑ j, c i j * ((∑ k, a (p j) k * x k) + e j)) -
+      (∑ k, a i k * x k) = ∑ j, c i j * e j := by
+  have h : (∑ j, c i j * (∑ k, a (p j) k * x k)) = ∑ k, a i k * x k := by
+    simp_rw [Finset.mul_sum, ← mul_assoc]
+    rw [Finset.sum_comm]
+    simp_rw [← Finset.sum_mul, ← hr]
+  simp_rw [mul_add]
+  rw [Finset.sum_add_distrib, h]
+  ring
 
 end MathEconLib.MeasurementBasis
