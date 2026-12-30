@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-public import MathEconLibExamples.Decision.MarkovFlow
+public import MathEconLibExamples.Decision.MarkovGrowth
 import Mathlib.Tactic
 
 /-!
@@ -209,17 +209,17 @@ theorem cardSplit (P Q : X → Prop) [Finite {x // P x}] :
   have h : Function.Bijective f := by
     constructor
     · rintro (⟨a,ha⟩|⟨a,ha⟩) (⟨b,hb⟩|⟨b,hb⟩) e <;>
-        simp only [f,Subtype.mk.injEq] at e <;> subst b <;> simp_all
+        simp only [f,Subtype.mk.injEq] at e <;> subst b <;> grind
     · rintro ⟨a,ha⟩
       by_cases q : Q a
       · exact ⟨.inl ⟨a,ha,q⟩,rfl⟩
       · exact ⟨.inr ⟨a,ha,q⟩,rfl⟩
   have : Finite {x // P x ∧ Q x} := Finite.of_injective
     (fun a : {x // P x ∧ Q x} => (⟨a.val,a.property.1⟩ : {x // P x}))
-    (by intro a b e; exact Subtype.ext (congrArg Subtype.val e))
+    (by intro a b e; apply Subtype.ext; have w := congrArg Subtype.val e; exact w)
   have : Finite {x // P x ∧ ¬ Q x} := Finite.of_injective
     (fun a : {x // P x ∧ ¬ Q x} => (⟨a.val,a.property.1⟩ : {x // P x}))
-    (by intro a b e; exact Subtype.ext (congrArg Subtype.val e))
+    (by intro a b e; apply Subtype.ext; have w := congrArg Subtype.val e; exact w)
   rw [← Nat.card_congr (Equiv.ofBijective f h),Nat.card_sum]
 
 def count (n : ℕ) (t : V) (P : Code → Prop) :=
@@ -257,7 +257,7 @@ theorem byTerminal (n : ℕ) : alphabet (0 : V) n =
   have h : Function.Bijective f := by
     constructor
     · rintro ((⟨a,ha⟩|⟨a,ha⟩)|⟨a,ha⟩) ((⟨b,hb⟩|⟨b,hb⟩)|⟨b,hb⟩) e' <;>
-        simp [f] at e' ⊢ <;> assumption
+        simp [f] at e' ⊢ <;> subst b <;> rfl
     · rintro ⟨⟨t,u⟩,h⟩
       fin_cases t
       · exact ⟨.inl (.inl ⟨u,h,trivial⟩),rfl⟩
@@ -301,7 +301,7 @@ theorem waysRec {f : X → ℕ} (hf : Proper f) {w : ℕ} (hw : 0 < w) (n : ℕ)
   have : Finite {x // extend w f x ≤ n} := properExtend hf hw n
   have : Finite {x // extend w f x + 0 = n} := Finite.of_injective
     (fun x : {x // extend w f x + 0 = n} => (⟨x.val,le_of_eq x.property⟩ :
-      {x // extend w f x ≤ n})) (by intro a b h; exact Subtype.ext (congrArg Subtype.val h))
+      {x // extend w f x ≤ n})) (by intro a b h; apply Subtype.ext; have w := congrArg Subtype.val h; exact w)
   unfold ways
   rw [cardSplit _ (fun x => x.1 = 0)]
   congr 1
@@ -363,7 +363,8 @@ private theorem piece1 (n : ℕ) : count n 0 (fun u : Code => allCodes u ∧ (0 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(x-1,p,q,c,r,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece2 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 3 n := by
   unfold count ways
@@ -379,7 +380,8 @@ private theorem piece2 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => a
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(y-1,p,q,c,r,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece3 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ (0 < u.q)) = ways w6 4 n := by
   unfold count ways
@@ -395,7 +397,8 @@ private theorem piece3 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,q-1,c,r,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece4 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) = ways w5 4 n := by
   unfold count ways
@@ -411,7 +414,8 @@ private theorem piece4 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,c,r-1,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece5 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 2 n := by
   unfold count ways
@@ -427,7 +431,8 @@ private theorem piece5 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem part6 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) u ∧ ¬ (0 < u.q)) =
     (ways w5 4 n + ways w3 2 n) := by
@@ -451,7 +456,8 @@ private theorem piece8 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(q-1,c,r-1,b,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece9 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 2 n := by
   unfold count ways
@@ -467,7 +473,8 @@ private theorem piece9 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(q-1,c,a-1),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem part10 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.q)) =
     (ways w5 4 n + ways w3 2 n) := by
@@ -487,7 +494,8 @@ private theorem piece11 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨a-1,?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w1] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem part12 (n : ℕ) : count n 0 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) =
     ((ways w5 4 n + ways w3 2 n) + ways w1 0 n) := by
@@ -519,7 +527,8 @@ private theorem piece16 (n : ℕ) : count n 1 (fun u : Code => allCodes u ∧ (0
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(x-1,p-1,q,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece17 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 2 n := by
   unfold count ways
@@ -535,7 +544,8 @@ private theorem piece17 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(y-1,p,q,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece18 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.q)) = ways w6 3 n := by
   unfold count ways
@@ -551,7 +561,8 @@ private theorem piece18 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,q-1,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece19 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ (0 < u.r)) = ways w5 3 n := by
   unfold count ways
@@ -567,7 +578,8 @@ private theorem piece19 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,c,r-1,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece20 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) u ∧ ¬ (0 < u.r)) = ways w3 1 n := by
   unfold count ways
@@ -583,7 +595,8 @@ private theorem piece20 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem part21 (n : ℕ) : count n 1 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.q)) =
     (ways w5 3 n + ways w3 1 n) := by
@@ -615,7 +628,8 @@ private theorem piece25 (n : ℕ) : count n 2 (fun u : Code => allCodes u ∧ (0
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(x-1,p,q,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece26 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ (0 < u.y)) = ways w7 4 n := by
   unfold count ways
@@ -631,7 +645,8 @@ private theorem piece26 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(y-1,p,q-1,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w7,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece27 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ (0 < u.p)) = ways w6 3 n := by
   unfold count ways
@@ -647,7 +662,8 @@ private theorem piece27 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(p-1,q-1,c,r,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w6,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece28 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ (0 < u.r)) = ways w5 3 n := by
   unfold count ways
@@ -663,7 +679,8 @@ private theorem piece28 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(q-1,c,r-1,b,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w5,w4,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem piece29 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) u ∧ ¬ (0 < u.r)) = ways w3 1 n := by
   unfold count ways
@@ -679,7 +696,8 @@ private theorem piece29 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => 
   · rintro ⟨⟨a,b,c,p,q,r,x,y⟩,h⟩
     refine ⟨⟨(q-1,c,a),?_⟩,?_⟩
     · simp [Code.Good,Code.wt,Code.normal,Code.connected,Code.mat,allCodes,w3,w2,w1,extend] at h ⊢ <;> omega
-    · simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
+    · apply Subtype.ext
+      simp [f,Code.Good,Code.normal,Code.connected,Code.mat,allCodes] at h ⊢ <;> omega
 
 private theorem part30 (n : ℕ) : count n 2 (fun u : Code => (fun u : Code => (fun u : Code => allCodes u ∧ ¬ (0 < u.x)) u ∧ ¬ (0 < u.y)) u ∧ ¬ (0 < u.p)) =
     (ways w5 3 n + ways w3 1 n) := by
@@ -696,5 +714,324 @@ private theorem part32 (n : ℕ) : count n 2 (fun u : Code => allCodes u ∧ ¬ 
 theorem terminal2 (n : ℕ) : count n 2 (allCodes) =
     (ways w7 2 n + (ways w7 4 n + (ways w6 3 n + (ways w5 3 n + ways w3 1 n)))) := by
   rw [countSplit n 2 (allCodes) (fun u : Code => 0 < u.x), piece25, part32]
+
+/-! The common scale 17280 clears denominators in every intermediate sum.
+The final expression has a factor of three and only depends on parity. -/
+
+private theorem residues (n : ℕ) :
+    n%6 = 0 ∨ n%6 = 1 ∨ n%6 = 2 ∨ n%6 = 3 ∨ n%6 = 4 ∨ n%6 = 5 := by omega
+
+private theorem extendFormula {f : X → ℕ} {w : ℕ} (hf : Proper f) (hw : 0 < w)
+    (P Q : ℕ → ℕ) (prev : ∀ n, 17280 * ways f 0 n = P n)
+    (base : ∀ n, n < w → Q n = P n)
+    (step : ∀ n, Q (n+w) = P (n+w) + Q n) (n : ℕ) :
+    17280 * ways (extend w f) 0 n = Q n := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    rw [waysRec hf hw,mul_add,prev]
+    by_cases h : n < w
+    · rw [waysSmall _ _ _ h,mul_zero,add_zero,base n h]
+    · obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le (le_of_not_gt h)
+      rw [add_comm w m,waysShift,ih m (by omega),step]
+
+private def p1 (_n : ℕ) : ℕ :=
+  17280
+
+private theorem eval1 (n : ℕ) : 17280 * ways w1 0 n = p1 n := by
+  have h : ways w1 0 n = 1 := by
+    apply Nat.card_eq_one_iff_unique.mpr
+    refine ⟨⟨?_⟩,⟨⟨n,rfl⟩⟩⟩
+    rintro ⟨x,hx⟩ ⟨y,hy⟩
+    exact Subtype.ext (hx.trans hy.symm)
+  rw [h]
+  rfl
+
+private def p2 (n : ℕ) : ℕ :=
+  17280 * n +
+  17280
+
+private theorem eval2 (n : ℕ) : 17280 * ways w2 0 n = p2 n := by
+  refine extendFormula proper1 (by decide : 0 < 1) p1 p2 eval1 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    unfold p2 p1
+    ring
+
+private def p3 (n : ℕ) : ℕ :=
+  4320 * n ^ 2 +
+  17280 * n +
+  (if n % 2 = 0 then 17280 else 12960)
+
+private theorem eval3 (n : ℕ) : 17280 * ways w3 0 n = p3 n := by
+  refine extendFormula proper2 (by decide : 0 < 2) p2 p3 eval2 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    have h : i % 2 = 0 ∨ i % 2 = 1 := by omega
+    rcases h with e|e
+    · have q : (i+2)%2 = 0 := by omega
+      norm_num [p3,p2,e,q] <;> ring
+    · have q : (i+2)%2 = 1 := by omega
+      norm_num [p3,p2,e,q] <;> ring
+
+private def p4 (n : ℕ) : ℕ :=
+  1440 * n ^ 3 +
+  10800 * n ^ 2 +
+  24480 * n +
+  (if n % 2 = 0 then 17280 else 15120)
+
+private theorem eval4 (n : ℕ) : 17280 * ways w4 0 n = p4 n := by
+  refine extendFormula proper3 (by decide : 0 < 1) p3 p4 eval3 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    have h : i % 2 = 0 ∨ i % 2 = 1 := by omega
+    rcases h with e|e
+    · have q : (i+1)%2 = 1 := by omega
+      norm_num [p4,p3,e,q] <;> ring
+    · have q : (i+1)%2 = 0 := by omega
+      norm_num [p4,p3,e,q] <;> ring
+
+private def p5 (n : ℕ) : ℕ :=
+  180 * n ^ 4 +
+  2520 * n ^ 3 +
+  12240 * n ^ 2 +
+  (if n % 2 = 0 then 24480 else 23400) * n +
+  (if n % 2 = 0 then 17280 else 13500)
+
+private theorem eval5 (n : ℕ) : 17280 * ways w5 0 n = p5 n := by
+  refine extendFormula proper4 (by decide : 0 < 2) p4 p5 eval4 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    have h : i % 2 = 0 ∨ i % 2 = 1 := by omega
+    rcases h with e|e
+    · have q : (i+2)%2 = 0 := by omega
+      norm_num [p5,p4,e,q] <;> ring
+    · have q : (i+2)%2 = 1 := by omega
+      norm_num [p5,p4,e,q] <;> ring
+
+private def p6 (n : ℕ) : ℕ :=
+  18 * n ^ 5 +
+  405 * n ^ 4 +
+  3420 * n ^ 3 +
+  (if n % 2 = 0 then 13500 else 13230) * n ^ 2 +
+  (if n % 2 = 0 then 24912 else 22482) * n +
+  (if n % 2 = 0 then 17280 else 12285)
+
+private theorem eval6 (n : ℕ) : 17280 * ways w6 0 n = p6 n := by
+  refine extendFormula proper5 (by decide : 0 < 2) p5 p6 eval5 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    have h : i % 2 = 0 ∨ i % 2 = 1 := by omega
+    rcases h with e|e
+    · have q : (i+2)%2 = 0 := by omega
+      norm_num [p6,p5,e,q] <;> ring
+    · have q : (i+2)%2 = 1 := by omega
+      norm_num [p6,p5,e,q] <;> ring
+
+private def p7 (n : ℕ) : ℕ :=
+  1 * n ^ 6 +
+  36 * n ^ 5 +
+  510 * n ^ 4 +
+  3600 * n ^ 3 +
+  (if n % 6 = 0 then 13224 else if n % 6 = 1 then 13089 else if n % 6 = 2 then 13224 else if n % 6 = 3 then 13089 else if n % 6 = 4 then 13224 else 13089) * n ^ 2 +
+  (if n % 6 = 0 then 23904 else if n % 6 = 1 then 22284 else if n % 6 = 2 then 23904 else if n % 6 = 3 then 22284 else if n % 6 = 4 then 23904 else 22284) * n +
+  (if n % 6 = 0 then 17280 else if n % 6 = 1 then 12320 else if n % 6 = 2 then 16640 else if n % 6 = 3 then 12960 else if n % 6 = 4 then 16640 else 12320)
+
+private theorem eval7 (n : ℕ) : 17280 * ways w7 0 n = p7 n := by
+  refine extendFormula proper6 (by decide : 0 < 3) p6 p7 eval6 ?_ ?_ n
+  · intro i h
+    interval_cases i <;> decide
+  · intro i
+    rcases residues i with e|e|e|e|e|e
+    · have q : (i+3)%6 = 3 := by omega
+      have u : (i+3)%2 = 1 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+    · have q : (i+3)%6 = 4 := by omega
+      have u : (i+3)%2 = 0 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+    · have q : (i+3)%6 = 5 := by omega
+      have u : (i+3)%2 = 1 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+    · have q : (i+3)%6 = 0 := by omega
+      have u : (i+3)%2 = 0 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+    · have q : (i+3)%6 = 1 := by omega
+      have u : (i+3)%2 = 1 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+    · have q : (i+3)%6 = 2 := by omega
+      have u : (i+3)%2 = 0 := by omega
+      norm_num [p7,p6,e,q,u] <;> ring
+
+/-- The numerator of the exact parity formula over the denominator 5760. -/
+def numerator (n : ℕ) : ℕ :=
+  2 * n ^ 6 +
+  54 * n ^ 5 +
+  575 * n ^ 4 +
+  660 * n ^ 3 +
+  4868 * n ^ 2 +
+  (if n % 2 = 0 then 5136 else 5046) * n +
+  (if n % 2 = 0 then 5760 else 6075)
+
+
+private theorem scaleShift {f : X → ℕ} {P : ℕ → ℕ}
+    (h : ∀ n, 17280 * ways f 0 n = P n) (s n : ℕ) :
+    17280 * ways f s n = if s ≤ n then P (n-s) else 0 := by
+  split
+  · rename_i le
+    obtain ⟨a,rfl⟩ := Nat.exists_eq_add_of_le le
+    rw [add_comm s a,waysShift,h,Nat.add_sub_cancel]
+  · rename_i gt
+    rw [waysSmall _ _ _ (by omega),mul_zero]
+
+private def total (n : ℕ) : ℕ :=
+  1 * (if 0 ≤ n then p1 (n-0) else 0) +
+  2 * (if 1 ≤ n then p3 (n-1) else 0) +
+  2 * (if 2 ≤ n then p3 (n-2) else 0) +
+  2 * (if 4 ≤ n then p5 (n-4) else 0) +
+  2 * (if 3 ≤ n then p5 (n-3) else 0) +
+  1 * (if 4 ≤ n then p6 (n-4) else 0) +
+  2 * (if 3 ≤ n then p6 (n-3) else 0) +
+  2 * (if 2 ≤ n then p7 (n-2) else 0) +
+  2 * (if 3 ≤ n then p7 (n-3) else 0) +
+  2 * (if 4 ≤ n then p7 (n-4) else 0)
+
+private theorem scaled (n : ℕ) : 17280 * alphabet (0 : V) n = total n := by
+  rw [byTerminal,terminal0,terminal1,terminal2]
+  simp only [mul_add,scaleShift eval1,scaleShift eval3,scaleShift eval5,
+    scaleShift eval6,scaleShift eval7]
+  unfold total
+  ring
+
+private theorem combine (n : ℕ) : total n = 3 * numerator n := by
+  by_cases hn : n < 4
+  · interval_cases n <;> decide
+  obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le (show 4 ≤ n by omega)
+  rw [add_comm 4 m]
+  have e1 : m+4-1 = m+3 := by omega
+  have e2 : m+4-2 = m+2 := by omega
+  have e3 : m+4-3 = m+1 := by omega
+  have e4 : m+4-4 = m := by omega
+  have l1 : 1 ≤ m+4 := by omega
+  have l2 : 2 ≤ m+4 := by omega
+  have l3 : 3 ≤ m+4 := by omega
+  have l4 : 4 ≤ m+4 := by omega
+  simp only [total,zero_le,l1,l2,l3,l4,ite_true,e1,e2,e3,e4]
+  rcases residues m with e|e|e|e|e|e
+  · have a0 : (m+1) % 6 = 1 := by omega
+    have a1 : (m+2) % 6 = 2 := by omega
+    have a2 : (m) % 2 = 0 := by omega
+    have a3 : (m+1) % 2 = 1 := by omega
+    have a4 : (m+2) % 2 = 0 := by omega
+    have a5 : (m+3) % 2 = 1 := by omega
+    have a6 : (m+4) % 2 = 0 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+  · have a0 : (m+1) % 6 = 2 := by omega
+    have a1 : (m+2) % 6 = 3 := by omega
+    have a2 : (m) % 2 = 1 := by omega
+    have a3 : (m+1) % 2 = 0 := by omega
+    have a4 : (m+2) % 2 = 1 := by omega
+    have a5 : (m+3) % 2 = 0 := by omega
+    have a6 : (m+4) % 2 = 1 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+  · have a0 : (m+1) % 6 = 3 := by omega
+    have a1 : (m+2) % 6 = 4 := by omega
+    have a2 : (m) % 2 = 0 := by omega
+    have a3 : (m+1) % 2 = 1 := by omega
+    have a4 : (m+2) % 2 = 0 := by omega
+    have a5 : (m+3) % 2 = 1 := by omega
+    have a6 : (m+4) % 2 = 0 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+  · have a0 : (m+1) % 6 = 4 := by omega
+    have a1 : (m+2) % 6 = 5 := by omega
+    have a2 : (m) % 2 = 1 := by omega
+    have a3 : (m+1) % 2 = 0 := by omega
+    have a4 : (m+2) % 2 = 1 := by omega
+    have a5 : (m+3) % 2 = 0 := by omega
+    have a6 : (m+4) % 2 = 1 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+  · have a0 : (m+1) % 6 = 5 := by omega
+    have a1 : (m+2) % 6 = 0 := by omega
+    have a2 : (m) % 2 = 0 := by omega
+    have a3 : (m+1) % 2 = 1 := by omega
+    have a4 : (m+2) % 2 = 0 := by omega
+    have a5 : (m+3) % 2 = 1 := by omega
+    have a6 : (m+4) % 2 = 0 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+  · have a0 : (m+1) % 6 = 0 := by omega
+    have a1 : (m+2) % 6 = 1 := by omega
+    have a2 : (m) % 2 = 1 := by omega
+    have a3 : (m+1) % 2 = 0 := by omega
+    have a4 : (m+2) % 2 = 1 := by omega
+    have a5 : (m+3) % 2 = 0 := by omega
+    have a6 : (m+4) % 2 = 1 := by omega
+    norm_num [numerator,p1,p3,p5,p6,p7,e,a0,a1,a2,a3,a4,a5,a6] <;> ring
+
+/-- Exact least alphabet for a ternary chain starting in state zero. -/
+theorem exact_ternary (n : ℕ) :
+    5760 * alphabet (0 : V) n = numerator n := by
+  have h := (scaled n).trans (combine n)
+  omega
+
+theorem parity (n : ℕ) :
+    alphabet (0 : V) n =
+      (2*n^6 + 54*n^5 + 575*n^4 + 660*n^3 + 4868*n^2 +
+        (if n % 2 = 0 then 5136*n + 5760 else 5046*n + 6075)) / 5760 := by
+  have h := exact_ternary n
+  rw [← Nat.mul_div_cancel_left (alphabet (0 : V) n) (by decide : 0 < 5760),h]
+  unfold numerator
+  split <;> ring_nf
+
+example : alphabet (0 : V) 20 = 69468 := by rw [parity]; decide
+
+open Filter Topology
+
+/-- Identify the lattice volume by comparing the general limit with the
+even subsequence of the exact formula. -/
+theorem ternary_volume : volume V = (1 : ℝ) / 8640 := by
+  let f := fun n : ℕ => 2 * (n+1)
+  have hf : Tendsto f atTop atTop := by
+    apply tendsto_atTop_mono (f := fun n : ℕ => n) _ tendsto_id
+    intro n
+    unfold f
+    omega
+  have h := (leading (0 : V)).comp hf
+  have dim3 : dim V = 6 := by simp [dim,V]
+  have k3 : Fintype.card V = 3 := Fintype.card_fin 3
+  simp only [Function.comp_def,dim3,k3,Nat.cast_ofNat] at h
+  let P : ℝ → ℝ := fun z =>
+    (2 + 54*z + 575*z^2 + 660*z^3 + 4868*z^4 + 5136*z^5 + 5760*z^6) / 5760
+  have lim : Tendsto (fun n => P (f n : ℝ)⁻¹) atTop (𝓝 (P 0)) :=
+    (show Continuous P by unfold P; fun_prop).continuousAt.tendsto.comp
+      (tendsto_natCast_atTop_atTop.comp hf).inv_tendsto_atTop
+  have eq : (fun n : ℕ => (alphabet (0 : V) (f n) : ℝ) / (f n : ℝ)^6) =
+      (fun n => P (f n : ℝ)⁻¹) := by
+    funext n
+    have pos : 0 < (f n : ℝ) := by unfold f; positivity
+    have even : f n % 2 = 0 := by unfold f; omega
+    have z := exact_ternary (f n)
+    simp only [numerator,even,ite_true] at z
+    have e : (5760:ℝ) * alphabet (0 : V) (f n) =
+        2*(f n:ℝ)^6 + 54*(f n:ℝ)^5 + 575*(f n:ℝ)^4 + 660*(f n:ℝ)^3 +
+        4868*(f n:ℝ)^2 + 5136*(f n:ℝ) + 5760 := by exact_mod_cast z
+    unfold P
+    field_simp
+    linarith
+  rw [eq] at h
+  have a := tendsto_nhds_unique h lim
+  norm_num [P] at a
+  linarith
+
+theorem ternary_leading :
+    Tendsto (fun n : ℕ => (alphabet (0 : V) n : ℝ) / (n : ℝ)^6) atTop
+      (𝓝 ((1 : ℝ) / 2880)) := by
+  have h := leading (0 : V)
+  rw [ternary_volume,show dim V = 6 by simp [dim,V],
+    show Fintype.card V = 3 from Fintype.card_fin 3] at h
+  norm_num at h ⊢
+  exact h
 
 end MathEconLib.Examples.MarkovFlow.Ternary
