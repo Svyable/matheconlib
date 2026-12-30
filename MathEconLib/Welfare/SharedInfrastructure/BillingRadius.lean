@@ -7,7 +7,7 @@ module
 
 public import MathEconLib.Welfare.SharedInfrastructure
 public import Mathlib.Data.Fintype.Powerset
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Finset.Max
 import Mathlib.Logic.Relation
 import Mathlib.Tactic.Linarith
@@ -43,22 +43,26 @@ def Balanced (tag : I → B) (δ : I → ℝ) : Prop :=
 def tariff (tag : I → B) (S : Finset I) : ℕ :=
   ∑ k, min (fiber tag S k).card (fiber tag (univ \ S) k).card
 
+omit [Fintype I] [DecidableEq I] in
 private theorem fiber_sum (tag : I → B) (S : Finset I) (f : I → ℝ) :
     ∑ k, ∑ i ∈ fiber tag S k, f i = ∑ i ∈ S, f i :=
   Finset.sum_fiberwise S tag f
 
+omit [Fintype B] in
 private theorem fiber_disjoint (tag : I → B) (S : Finset I) (k : B) :
     Disjoint (fiber tag S k) (fiber tag (univ \ S) k) := by
   rw [Finset.disjoint_left]
   intro i hi hj
   exact (mem_sdiff.mp (mem_filter.mp hj).1).2 (mem_filter.mp hi).1
 
+omit [Fintype B] in
 private theorem fiber_union (tag : I → B) (S : Finset I) (k : B) :
     fiber tag S k ∪ fiber tag (univ \ S) k = fiber tag univ k := by
   ext i
   simp only [fiber, mem_union, mem_filter, mem_sdiff, mem_univ, true_and]
   tauto
 
+omit [Fintype B] in
 private theorem balance_two_sides (tag : I → B) (S : Finset I) (δ : I → ℝ)
     (hδ : Balanced tag δ) (k : B) :
     (∑ i ∈ fiber tag S k, δ i) + ∑ i ∈ fiber tag (univ \ S) k, δ i = 0 := by
@@ -66,8 +70,10 @@ private theorem balance_two_sides (tag : I → B) (S : Finset I) (δ : I → ℝ
   exact hδ k
 
 /-- Component balance implies global budget balance. -/
-theorem sum_zero (tag : I → B) (δ : I → ℝ) (hδ : Balanced tag δ) :
+omit [DecidableEq I] [Fintype B] in
+theorem sum_zero [Finite B] (tag : I → B) (δ : I → ℝ) (hδ : Balanced tag δ) :
     ∑ i, δ i = 0 := by
+  let := Fintype.ofFinite B
   rw [← fiber_sum tag univ δ]
   exact sum_eq_zero fun k _ => hδ k
 
@@ -168,6 +174,40 @@ theorem attain_increase (tag : I → B) (S : Finset I) {ε : ℝ} (hε : 0 ≤ �
     rw [← mul_sum, ← Nat.cast_sum]
     rfl
 
+/-- The tariff is identically zero exactly when every component is a singleton
+(or empty): a shared label on two distinct districts is witnessed by the first
+district's singleton coalition. -/
+theorem tariff_zero_iff_injective (tag : I → B) :
+    (∀ S : Finset I, tariff tag S = 0) ↔ Function.Injective tag := by
+  constructor
+  · intro H i j htag
+    by_contra hij
+    have ha : (fiber tag {i} (tag i)).Nonempty := ⟨i, by simp [fiber]⟩
+    have hd : (fiber tag (univ \ {i}) (tag i)).Nonempty :=
+      ⟨j, by simp [fiber, Ne.symm hij, htag.symm]⟩
+    have hp : 0 < min (fiber tag {i} (tag i)).card
+        (fiber tag (univ \ {i}) (tag i)).card :=
+      lt_min (card_pos.mpr ha) (card_pos.mpr hd)
+    have hle : min (fiber tag {i} (tag i)).card (fiber tag (univ \ {i}) (tag i)).card ≤
+        tariff tag {i} := by
+      unfold tariff
+      exact single_le_sum (fun _ _ => Nat.zero_le _) (mem_univ (tag i))
+    exact (hp.trans_le hle).ne' (H {i})
+  · intro H S
+    unfold tariff
+    apply sum_eq_zero
+    intro k _
+    by_cases ha : (fiber tag S k).Nonempty
+    · have hd : ¬ (fiber tag (univ \ S) k).Nonempty := by
+        rintro ⟨j, hj⟩
+        obtain ⟨i, hi⟩ := ha
+        have hi' := mem_filter.mp hi
+        have hj' := mem_filter.mp hj
+        have heq := H (hi'.2.trans hj'.2.symm)
+        exact (mem_sdiff.mp hj'.1).2 (heq ▸ hi'.1)
+      simp [not_nonempty_iff_eq_empty.mp hd]
+    · simp [not_nonempty_iff_eq_empty.mp ha]
+
 variable [Fintype E] (users : E → Finset I) (c : E → ℝ)
 
 /-- Coalition stability requires exact cost recovery and no coalition overcharge. -/
@@ -205,22 +245,25 @@ private theorem cost_closed_split (hc : ∀ e, 0 ≤ c e) (S : Finset I)
         (hclosed e hp i (mem_inter.mp hi).2 j (mem_inter.mp hj).2 (mem_inter.mp hi).1)
     have hu : (univ ∩ users e).Nonempty :=
       ⟨i, mem_inter.mpr ⟨mem_univ _, (mem_inter.mp hi).2⟩⟩
-    simp [ht, hu, show (S ∩ users e).Nonempty from ⟨i, hi⟩]
+    rw [ite_eq_left (show (S ∩ users e).Nonempty from ⟨i, hi⟩), ite_eq_right ht,
+      ite_eq_left hu, add_zero]
   · by_cases ht : ((univ \ S) ∩ users e).Nonempty
     · obtain ⟨j, hj⟩ := ht
       have hu : (univ ∩ users e).Nonempty :=
         ⟨j, mem_inter.mpr ⟨mem_univ _, (mem_inter.mp hj).2⟩⟩
-      simp [hs, hu, show ((univ \ S) ∩ users e).Nonempty from ⟨j, hj⟩]
+      rw [ite_eq_right hs, ite_eq_left (show ((univ \ S) ∩ users e).Nonempty from ⟨j, hj⟩),
+        ite_eq_left hu, zero_add]
     · have hu : ¬ (univ ∩ users e).Nonempty := by
         rintro ⟨i, hi⟩
         by_cases hsi : i ∈ S
         · exact hs ⟨i, mem_inter.mpr ⟨hsi, (mem_inter.mp hi).2⟩⟩
         · exact ht ⟨i, mem_inter.mpr
             ⟨mem_sdiff.mpr ⟨mem_univ _, hsi⟩, (mem_inter.mp hi).2⟩⟩
-      simp [hs, ht, hu]
+      rw [ite_eq_right hs, ite_eq_right ht, ite_eq_right hu, add_zero]
 
 /-- Every coalition-stable budget-balanced allocation fixes each positive-cost
 component's total, since its standalone cost and that of its complement add. -/
+omit [Fintype B] in
 theorem stable_component_total (hc : ∀ e, 0 ≤ c e) (tag : I → B)
     (hconst : EdgeConstant users c tag) (x : I → ℝ) (hx : Stable users c x) (k : B) :
     ∑ i ∈ fiber tag univ k, x i = cost users c (fiber tag univ k) := by
@@ -238,6 +281,7 @@ theorem stable_component_total (hc : ∀ e, 0 ≤ c e) (tag : I → B)
 
 /-- A stable allocation can differ from equal sharing only by component-balanced
 transfers, not merely by a globally balanced transfer. -/
+omit [Fintype B] in
 theorem necessary_balance (hc : ∀ e, 0 ≤ c e) (tag : I → B)
     (hconst : EdgeConstant users c tag) (x : I → ℝ) (hx : Stable users c x) :
     Balanced tag (fun i => x i - charge users c univ i) := by
@@ -281,6 +325,7 @@ noncomputable def component (i : I) : Finset I := by
   exact univ.filter (Relation.EqvGen (Adjacent users c) i)
 
 /-- Component labels are equal exactly for vertices connected by hyperedges. -/
+omit [DecidableEq I] [Fintype E] in
 theorem component_eq_iff (i j : I) :
     component users c i = component users c j ↔ Relation.EqvGen (Adjacent users c) i j := by
   classical
@@ -298,6 +343,7 @@ theorem component_eq_iff (i j : I) :
     exact ⟨fun hi => Relation.EqvGen.trans _ _ _ (Relation.EqvGen.symm _ _ h) hi,
       fun hj => Relation.EqvGen.trans _ _ _ h hj⟩
 
+omit [DecidableEq I] [Fintype E] in
 theorem component_edge_constant : EdgeConstant users c (component users c) := by
   intro e he i hi j hj
   exact (component_eq_iff users c i j).2 (Relation.EqvGen.rel i j ⟨e, he, hi, hj⟩)
@@ -308,6 +354,7 @@ theorem stable_difference_balanced (hc : ∀ e, 0 ≤ c e) (x : I → ℝ)
     Balanced (component users c) (fun i => x i - charge users c univ i) :=
   necessary_balance users c hc _ (component_edge_constant users c) x hx
 
+omit [Fintype I] [DecidableEq I] [Fintype E] in
 private theorem connected_membership {S : Finset I}
     (hclosed : ∀ i j, Adjacent users c i j → (i ∈ S ↔ j ∈ S))
     {i j : I} (h : Relation.EqvGen (Adjacent users c) i j) : i ∈ S ↔ j ∈ S := by
@@ -400,9 +447,28 @@ theorem sharp_radius (hc : ∀ e, 0 ≤ c e)
     exact (le_div_iff₀ (Nat.cast_pos.mpr hs)).2 (H S)
   · intro H U
     by_cases hz : tariff tag U = 0
-    · simp only [hz, Nat.cast_zero, mul_zero, slack]
+    · change ε * (tariff tag U : ℝ) ≤ slack users c U
+      rw [hz, Nat.cast_zero, mul_zero]
       exact sub_nonneg.mpr (bill_le_cost hc (subset_univ U))
     · have hu : 0 < tariff tag U := Nat.pos_of_ne_zero hz
       exact (le_div_iff₀ (Nat.cast_pos.mpr hu)).1 (H.trans (hmin U hu))
+
+/-- There is no finite cap on the tolerance exactly when all positive-cost user
+components are singleton. This includes an empty district type. -/
+theorem safe_all_iff_singletons (hc : ∀ e, 0 ≤ c e) :
+    (∀ ε : ℝ, 0 ≤ ε → Safe users c (component users c) ε) ↔
+      Function.Injective (component users c) := by
+  constructor
+  · intro H
+    by_contra hn
+    have hex : ∃ S : Finset I, 0 < tariff (component users c) S := by
+      by_contra! h
+      exact hn ((tariff_zero_iff_injective _).mp fun S => Nat.eq_zero_of_le_zero (h S))
+    obtain ⟨r, hr, hsafe, _⟩ := sharp_radius users c hc hex
+    have hpos : 0 ≤ r + 1 := by linarith
+    have hle := (hsafe (r + 1) hpos).mp (H (r + 1) hpos)
+    linarith
+  · intro H ε hε
+    exact unbounded_safe users c hc ((tariff_zero_iff_injective _).mpr H) hε
 
 end MathEconLib.Welfare.SharedInfrastructure.BillingRadius
