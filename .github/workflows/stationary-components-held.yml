@@ -1,0 +1,70 @@
+name: Held stationary energy components
+on:
+  push:
+    branches: [research/stationary-components-held]
+    paths:
+      - 'MathEconLib/Probability/FinDist/StationaryComponents.lean'
+      - 'MathEconLibTest/Probability/StationaryComponents.lean'
+      - '.github/workflows/stationary-components-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          test "$(git hash-object MathEconLib/Probability/FinDist/StationaryEnergy.lean)" = 8adb65860c248cc25623d9d8e6d321ad311876ff
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/Probability/FinDist/StationaryComponents.lean MathEconLibTest/Probability/StationaryComponents.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Logic.Relation Mathlib.Data.Fintype.Fin Mathlib.Topology.UnitInterval Mathlib.Tactic.FinCases Mathlib.Tactic.Ring Mathlib.Tactic.NormNum
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.Probability.FinDist.StationaryComponents MathEconLibTest.Probability.StationaryComponents
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLib/Probability/FinDist/StationaryComponents.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibTest/Probability/StationaryComponents.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLibTest.Probability.StationaryComponents
+          #print axioms MathEconLib.Probability.FinDist.stationary_flow_support_closed
+          #print axioms MathEconLib.Probability.FinDist.mean_squared_increment_zero_iff_edges
+          #print axioms MathEconLib.Probability.FinDist.mean_squared_increment_zero_iff_components
+          #print axioms MathEconLib.Probability.FinDist.stationary_harmonic_iff_components
+          #print axioms MathEconLib.Probability.FinDist.stationary_harmonic_iff_zero_increment
+          #print axioms MathEconLibTest.StationaryComponents.prior_stationary
+          #print axioms MathEconLibTest.StationaryComponents.harmonic_support
+          #print axioms MathEconLibTest.StationaryComponents.zero_increment
+          #print axioms MathEconLibTest.StationaryComponents.distinct_positive_components
+          #print axioms MathEconLibTest.StationaryComponents.null_state_falsifier
+          #print axioms MathEconLibTest.StationaryComponents.exchange_connected
+          #print axioms MathEconLibTest.StationaryComponents.stationarity_needed
+          LEAN
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Probability.FinDist.stationary_flow_support_closed","MathEconLib.Probability.FinDist.mean_squared_increment_zero_iff_edges","MathEconLib.Probability.FinDist.mean_squared_increment_zero_iff_components","MathEconLib.Probability.FinDist.stationary_harmonic_iff_components","MathEconLib.Probability.FinDist.stationary_harmonic_iff_zero_increment","MathEconLibTest.StationaryComponents.prior_stationary","MathEconLibTest.StationaryComponents.harmonic_support","MathEconLibTest.StationaryComponents.zero_increment","MathEconLibTest.StationaryComponents.distinct_positive_components","MathEconLibTest.StationaryComponents.null_state_falsifier","MathEconLibTest.StationaryComponents.exchange_connected","MathEconLibTest.StationaryComponents.stationarity_needed"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.Probability.StationaryComponents
