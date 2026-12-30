@@ -1,0 +1,58 @@
+name: Held positive log-sum residual certificate
+on:
+  push:
+    branches: [research/projective-residual-held]
+    paths:
+      - 'MathEconLib/DynamicProgramming/ProjectiveResidual.lean'
+      - 'MathEconLibTest/DynamicProgramming/ProjectiveResidual.lean'
+      - 'research/projective-residual-controls.py'
+      - '.github/workflows/verify-projective-residual-held.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact source and toolchain pins
+        run: |
+          set -euo pipefail
+          test "$(git hash-object MathEconLib/DynamicProgramming/ProjectiveResidual.lean)" = bfebf5dca8aea3116d2f1f01aa0865e6a92119cb
+          test "$(git hash-object MathEconLibTest/DynamicProgramming/ProjectiveResidual.lean)" = 079f631ea8a6540d51674e02b53081e3d8e0c03c
+          test "$(git hash-object research/projective-residual-controls.py)" = 681678667c7b2f313eb2e50b0eadfeb7a0a4684a
+          test "$(git hash-object MathEconLib/ForMathlib/BirkhoffHopf.lean)" = e5ba19f91c6ba86d5cf1380acdd82213f7c16edb
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/DynamicProgramming/ProjectiveResidual.lean MathEconLibTest/DynamicProgramming/ProjectiveResidual.lean; then exit 1; fi
+          python3 research/projective-residual-controls.py
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.Data.Matrix.Mul Mathlib.MeasureTheory.Integral.Bochner.Basic Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.SpecialFunctions.Log.Deriv Mathlib.MeasureTheory.Integral.Bochner.SumMeasure Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring Mathlib.Topology.Instances.ENNReal.Lemmas
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused target
+        run: lake build MathEconLib.DynamicProgramming.ProjectiveResidual
+      - name: Warning-fatal source and exact named audits
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLib/DynamicProgramming/ProjectiveResidual.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true MathEconLibTest/DynamicProgramming/ProjectiveResidual.lean | tee "$RUNNER_TEMP/audit.log"
+          python3 - "$RUNNER_TEMP/audit.log" <<'PY'
+          import re,sys
+          from pathlib import Path
+          names=set(["MathEconLib.DynamicProgramming.ProjectiveResidual.logUpdate","MathEconLib.DynamicProgramming.ProjectiveResidual.logUpdate_contract","MathEconLib.DynamicProgramming.ProjectiveResidual.logUpdate_add_const","MathEconLib.DynamicProgramming.ProjectiveResidual.residual_bounds","MathEconLib.DynamicProgramming.ProjectiveResidual.error_le_residual_div","MathEconLib.DynamicProgramming.ProjectiveResidual.eigenvectors_eq_mod_const","MathEconLib.DynamicProgramming.ProjectiveResidual.identity_logUpdate","MathEconLib.DynamicProgramming.ProjectiveResidual.identity_no_crossRatio","MathEconLib.DynamicProgramming.ProjectiveResidual.identity_not_strict_contraction"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path(sys.argv[1]).read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLib.DynamicProgramming.ProjectiveResidual
