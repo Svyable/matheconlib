@@ -1,0 +1,90 @@
+name: Held Pigou Groves port
+on:
+  push:
+    branches: [research/pigou-groves-port-held]
+    paths:
+      - 'MathEconLib/Competition/PigouGroves.lean'
+      - 'MathEconLibExamples/Competition/PigouGroves.lean'
+      - 'MathEconLibTest/Competition/PigouGrovesExamples.lean'
+      - '.github/workflows/pigou-groves-port-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          test "$(git hash-object MathEconLib/Competition/PigouGroves.lean)" = 23c1f76ffc89f1e36b2cf762f1d18efd7ee61d40
+          test "$(git hash-object MathEconLibExamples/Competition/PigouGroves.lean)" = 77e23ddd9951a1b5bb2ee4632346eca419a0e183
+          test "$(git hash-object MathEconLibTest/Competition/PigouGrovesExamples.lean)" = 7011c65a3892f9ca2a709bc71f0850bd6c279ec8
+          test "$(git hash-object MathEconLib/Competition/Pigou.lean)" = 54d38d956408c781674cfcc84496629d7630110b
+          test "$(git hash-object MathEconLib/Mechanism/Groves.lean)" = 609561d481a5275ac5b9f1fc4e9cf41d33839833
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/Competition/PigouGroves.lean MathEconLibExamples/Competition/PigouGroves.lean MathEconLibTest/Competition/PigouGrovesExamples.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Tactic.Ring Mathlib.Tactic.NormNum Mathlib.Algebra.BigOperators.Group.Finset.Basic Mathlib.Analysis.Convex.Deriv Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.Module.LinearMap.Defs Mathlib.Order.Filter.Extr Mathlib.Order.Monotone.Basic Mathlib.Data.Set.Card Mathlib.Order.Preorder.Finite Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.Order.Prod.Lex.Basic Mathlib.Order.Antisymmetrization Mathlib.Order.WellFounded Mathlib.Logic.Function.Basic
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.Competition.PigouGroves MathEconLibExamples.Competition.PigouGroves MathEconLibTest.Competition.PigouGrovesExamples
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLib/Competition/PigouGroves.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibExamples/Competition/PigouGroves.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibTest/Competition/PigouGrovesExamples.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLibExamples.Competition.PigouGroves
+          #print axioms MathEconLib.Competition.PigouGroves.totalValue_eq_welfare
+          #print axioms MathEconLib.Competition.PigouGroves.welfareExcl_eq
+          #print axioms MathEconLib.Competition.PigouGroves.payment_eq_external_cost
+          #print axioms MathEconLib.Competition.PigouGroves.payment_eq_damage_of_fixed_opponents
+          #print axioms MathEconLib.Competition.PigouGroves.isTotalValueMaximizingOn_of_taxResponse
+          #print axioms MathEconLib.Competition.PigouGroves.isDSIC_pivot_of_taxResponse
+          #print axioms MathEconLib.Competition.PigouGroves.payment_gap
+          #print axioms MathEconLib.Competition.PigouGroves.payment_gap_update
+          #print axioms MathEconLib.Competition.PigouGroves.payment_rebate
+          #print axioms MathEconLib.Competition.PigouGroves.isDSIC_rebate
+          #print axioms MathEconLib.Competition.PigouGroves.revenue_rebate
+          #print axioms MathEconLib.Competition.PigouGroves.rebate_noDeficit_iff
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.shares_sum
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.rule_mem
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.feasible_nonneg
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.taxResponse
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.charge_support
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.removal_mem
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.removal_max
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.pivot_isDSIC
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.payment_damage
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.pivot_charges
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.rebated_payment
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.rebate_profitable
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.rebate_not_isDSIC
+          #print axioms MathEconLib.Examples.Competition.PigouGroves.rebate_deficit
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Competition.PigouGroves.totalValue_eq_welfare","MathEconLib.Competition.PigouGroves.welfareExcl_eq","MathEconLib.Competition.PigouGroves.payment_eq_external_cost","MathEconLib.Competition.PigouGroves.payment_eq_damage_of_fixed_opponents","MathEconLib.Competition.PigouGroves.isTotalValueMaximizingOn_of_taxResponse","MathEconLib.Competition.PigouGroves.isDSIC_pivot_of_taxResponse","MathEconLib.Competition.PigouGroves.payment_gap","MathEconLib.Competition.PigouGroves.payment_gap_update","MathEconLib.Competition.PigouGroves.payment_rebate","MathEconLib.Competition.PigouGroves.isDSIC_rebate","MathEconLib.Competition.PigouGroves.revenue_rebate","MathEconLib.Competition.PigouGroves.rebate_noDeficit_iff","MathEconLib.Examples.Competition.PigouGroves.shares_sum","MathEconLib.Examples.Competition.PigouGroves.rule_mem","MathEconLib.Examples.Competition.PigouGroves.feasible_nonneg","MathEconLib.Examples.Competition.PigouGroves.taxResponse","MathEconLib.Examples.Competition.PigouGroves.charge_support","MathEconLib.Examples.Competition.PigouGroves.removal_mem","MathEconLib.Examples.Competition.PigouGroves.removal_max","MathEconLib.Examples.Competition.PigouGroves.pivot_isDSIC","MathEconLib.Examples.Competition.PigouGroves.payment_damage","MathEconLib.Examples.Competition.PigouGroves.pivot_charges","MathEconLib.Examples.Competition.PigouGroves.rebated_payment","MathEconLib.Examples.Competition.PigouGroves.rebate_profitable","MathEconLib.Examples.Competition.PigouGroves.rebate_not_isDSIC","MathEconLib.Examples.Competition.PigouGroves.rebate_deficit"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.Competition.PigouGrovesExamples
