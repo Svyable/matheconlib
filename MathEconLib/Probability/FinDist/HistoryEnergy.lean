@@ -55,6 +55,7 @@ theorem audit2011_expect_norm_cumulative_sq_eq (k : Kernel A)
       (fun h ↦ (k n h).expect (fun a ↦ ‖f n h a‖ ^ 2))
 
 /-- The pathwise predictable variance integrates to the sum of expected variances. -/
+omit [InnerProductSpace ℝ E] in
 theorem audit2011_expect_predictableVariance_eq (k : Kernel A)
     (f : ∀ n, History A n → A → E) (T : ℕ) :
     (law k T).expect (predictableVariance k f T) =
