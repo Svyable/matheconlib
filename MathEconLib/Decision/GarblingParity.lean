@@ -54,9 +54,9 @@ theorem affine_abs_sum_le (c : K → ℝ) (hc : ∀ j, |c j| ≤ 1)
         apply Finset.sum_le_sum
         intro j _
         by_cases hj : 0 ≤ c j
-        · rw [if_pos hj, abs_of_nonneg hj]
+        · rw [ite_eq_left hj, abs_of_nonneg hj]
           linarith [hc j, abs_of_nonneg hj]
-        · rw [if_neg hj, abs_of_neg (lt_of_not_ge hj)]
+        · rw [ite_eq_right hj, abs_of_neg (lt_of_not_ge hj)]
           linarith
       _ = 2 * (p.card : ℝ) := by
         rw [← Finset.sum_filter]
@@ -69,7 +69,7 @@ theorem affine_abs_sum_le (c : K → ℝ) (hc : ∀ j, |c j| ≤ 1)
         intro j _
         by_cases hj : 0 ≤ c j
         · simp [hj, abs_of_nonneg hj]
-        · rw [if_pos hj, abs_of_neg (lt_of_not_ge hj)]
+        · rw [ite_eq_left hj, abs_of_neg (lt_of_not_ge hj)]
           linarith [hc j, abs_of_neg (lt_of_not_ge hj)]
       _ = 2 * (n.card : ℝ) := by
         rw [← Finset.sum_filter]
@@ -94,7 +94,7 @@ theorem stochastic_coeff_sum (p : FinDist Y) (P : K → FinDist Y) (c : K → �
     (h : ∀ y, p.pmf y = ∑ j, c j * (P j).pmf y) :
     ∑ j, c j = 1 := by
   calc
-    ∑ j, c j = ∑ j, c j * ∑ y, (P j).pmf y := by simp [FinDist.sum_one]
+    ∑ j, c j = ∑ j, c j * ∑ y, (P j).pmf y := by simp
     _ = ∑ y, ∑ j, c j * (P j).pmf y := by
       simp_rw [Finset.mul_sum]
       exact Finset.sum_comm
@@ -134,7 +134,7 @@ theorem tv_basis_bound (p : FinDist Y) (P : K → FinDist Y)
           ∑ j, |c j| * |(Q j).pmf z - (FinDist.finMixture (P j) M).pmf z| := by
     rw [he]
     apply (abs_add_le _ _).trans
-    apply add_le_add_left
+    apply add_le_add_right
     simpa only [abs_mul] using (Finset.abs_sum_le_sum_abs (s := Finset.univ)
       (fun j ↦ c j * ((Q j).pmf z - (FinDist.finMixture (P j) M).pmf z)))
   unfold FinDist.tv
@@ -168,7 +168,7 @@ theorem tv_basis_parity (p : FinDist Y) (P : K → FinDist Y)
       (parityFactor (Fintype.card K) : ℝ) * ε := by
   have ha := affine_abs_sum_le c hc (stochastic_coeff_sum p P c h)
   apply (tv_basis_bound p P q Q M c h).trans
-  apply add_le_add_left
+  apply add_le_add_right
   calc
     ∑ j, |c j| * (Q j).tv (FinDist.finMixture (P j) M) ≤ ∑ j, |c j| * ε :=
       Finset.sum_le_sum fun j _ ↦ mul_le_mul_of_nonneg_left (hb j) (abs_nonneg _)
