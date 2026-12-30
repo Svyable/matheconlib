@@ -1,0 +1,76 @@
+name: Held coordinate completion verification
+on:
+  push:
+    branches: [verify/coordinate-completion-v1]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: f5ab4cb306716e5cff3c31efd43c173c9ef7e415
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compile exact coordinate completion and sensor tests, audit and replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f5ab4cb306716e5cff3c31efd43c173c9ef7e415
+          test "$(git rev-parse HEAD^)" = 46825d5f44a43a44d7dbadefa2e0e3c16de0ab38
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Econometrics/Identification/LinearCompletion.lean)" = 39069946509474c416b0685bb1a3056cf14029db
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Econometrics/Identification/CoordinateCompletion.lean)" = 9d6611a79518d2136c344886d12627a7b339b704
+          test "$(git hash-object MathEconLibTest/Econometrics/Identification/CoordinateCompletion.lean)" = 64da2196645ea5716e435deb11db85a697920392
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.LinearAlgebra.Dimension.Constructions Mathlib.LinearAlgebra.Dimension.Free Mathlib.LinearAlgebra.FiniteDimensional.Lemmas Mathlib.LinearAlgebra.Projection Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Tactic.NormNum Mathlib.Data.Finset.BooleanAlgebra Mathlib.Data.Finset.Lattice.Fold Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary
+          lake build MathEconLib.Econometrics.Identification.CoordinateCompletion MathEconLibTest.Econometrics.Identification.CoordinateCompletion
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Econometrics/Identification/CoordinateCompletion.lean
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibTest/Econometrics/Identification/CoordinateCompletion.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Econometrics.Identification.CoordinateCompletion
+          open MathEconLib.Identification
+          #print axioms coordinate_point_mass_obstruction
+          #print axioms expect_eq_of_coordinateReport_eq
+          #print axioms coordinate_identifies_iff
+          #print axioms coordinate_count_lower
+          #print axioms exists_minimum_coordinate_report
+          #print axioms maxFibreCard_of_injective
+          #print axioms weightedProbe_eq_expect
+          #print axioms exists_weighted_probes_iff
+          #print axioms mass_completion_rank
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          # Audit the six anonymous examples by naming byte-identical proof statements/bodies in a temporary file.
+          python3 - "$RUNNER_TEMP/RegressionAudit.lean" <<'PY'
+          import pathlib,re,sys
+          s=pathlib.Path('MathEconLibTest/Econometrics/Identification/CoordinateCompletion.lean').read_text()
+          n=0
+          def rename(m):
+              global n
+              n+=1
+              return f'private theorem sensorRegression{n}'
+          s=re.sub(r'^example(?=[ :(])',rename,s,flags=re.M)
+          assert n==6,n
+          s+='\n'+''.join(f'#print axioms sensorRegression{i}\n' for i in range(1,n+1))
+          pathlib.Path(sys.argv[1]).write_text(s)
+          PY
+          lake env lean "$RUNNER_TEMP/RegressionAudit.lean" | tee -a "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==15,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Econometrics.Identification.CoordinateCompletion
+          lake env leanchecker --fresh MathEconLib.Econometrics.Identification.CoordinateCompletion
+          lake env leanchecker --fresh MathEconLibTest.Econometrics.Identification.CoordinateCompletion
+          echo 'Fresh native coordinate completion and sensor client replay passed'
