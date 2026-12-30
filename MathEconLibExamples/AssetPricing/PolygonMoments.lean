@@ -206,7 +206,7 @@ theorem weighted_sd_attained (w σ μ : I → ℝ) (hn : ∀ i, 0 ≤ σ i) (t :
         rw [hv i (mem_univ _)]
         simp [ℓ,h])
       simp [h,hv0]
-    · simp only [z, if_neg h, Complex.real_smul]
+    · simp only [z, h, ite_false, Complex.real_smul]
       rw [mul_comm, div_mul_cancel₀ _ (Complex.ofReal_ne_zero.mpr h)]
   let x := fun i s ↦ μ i + realize (z i) s
   refine ⟨x,fun i ↦ ⟨mean_shift_realize _ _,(sd_shift_realize _ _).trans (hz i)⟩,?_⟩
