@@ -31,7 +31,8 @@ def pathCost : Bool → ℝ
 
 /-- The common component label for the connected three-district path. -/
 def pathTag : Fin 3 → Unit := fun _ => ()
-private def pathSide : Bool → Finset (Fin 3)
+/-- The smaller deletion side of each edge. -/
+def pathSide : Bool → Finset (Fin 3)
   | false => {0}
   | true => {2}
 
@@ -61,7 +62,8 @@ def pathCertificate : CentroidCertificate pathUsers pathCost pathTag where
   cut_single := by
     intro e _
     ext f
-    cases e <;> cases f <;> norm_num [cutEdges, pathUsers, pathCost, pathSide]
+    simp only [cutEdges, mem_filter, mem_univ, true_and, mem_singleton]
+    cases e <;> cases f <;> norm_num [pathUsers, pathCost, pathSide]
   small_side := by
     intro e _
     refine ⟨(), fun _ _ => rfl, ?_⟩
@@ -117,7 +119,9 @@ theorem path_radius {ε : ℝ} (hε : 0 ≤ ε) :
     path_pairwise pathCertificate hε]
   constructor
   · intro H
-    have h := H false (by norm_num [pairEdges, pathCost, pathUsers])
+    have h := H false (by
+      simp only [pairEdges, mem_filter, mem_univ, true_and]
+      norm_num [pathCost, pathUsers])
     norm_num [pathCertificate, pathSide, pathCost] at h
     exact h
   · intro H e _
@@ -144,7 +148,8 @@ the standalone constraint of D, although it preserves total revenue and
 respects the per-district change bound. -/
 theorem isolated_global_balance_fails {ε : ℝ} (hε : 0 < ε) :
     ∃ δ : Fin 4 → ℝ, (∑ i, δ i) = 0 ∧ (∀ i, |δ i| ≤ ε) ∧
-      ¬ Stable isolatedUsers isolatedCost (fun i => charge isolatedUsers isolatedCost univ i + δ i) := by
+      ¬ Stable isolatedUsers isolatedCost
+        (fun i => charge isolatedUsers isolatedCost univ i + δ i) := by
   let δ : Fin 4 → ℝ := fun i => if i = 0 then -ε else if i = 3 then ε else 0
   refine ⟨δ, ?_, ?_, ?_⟩
   · rw [Fin.sum_univ_four]
