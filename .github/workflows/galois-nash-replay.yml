@@ -1,0 +1,101 @@
+name: Held molecule 99 symmetry proof
+on:
+  push:
+    branches:
+      - research/galois-nash-symmetry-certificate
+    paths:
+      - .github/workflows/galois-nash-replay.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          lib=MathEconLib/GameTheory/Strategic/Mixed/SymmetryCertificate.lean
+          client=MathEconLibTest/GameTheory/MixedSymmetryCertificate.lean
+          test "$(git hash-object "$lib")" = ff2c01eb9b4b6e0a2ff15a7facdefafa42ae7867
+          test "$(git hash-object "$client")" = 9827eae616e4dc690d9c4bc6682cb95e8aeb5f62
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.GameTheory.MixedSymmetryCertificate
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/Molecule99Audit.lean <<'EOF'
+          import MathEconLibTest.GameTheory.MixedSymmetryCertificate
+          #print axioms MathEconLib.GameTheory.StrategicGame.relabelProfile
+          #print axioms MathEconLib.GameTheory.StrategicGame.relabelProfile_apply
+          #print axioms MathEconLib.GameTheory.StrategicGame.PreservesPayoff
+          #print axioms MathEconLib.GameTheory.StrategicGame.RelabeledWeights
+          #print axioms MathEconLib.GameTheory.StrategicGame.relabeledWeights_fixed_player
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteExpectedPayoff_relabel
+          #print axioms MathEconLib.GameTheory.StrategicGame.relabeledWeights_update_pure
+          #print axioms MathEconLib.GameTheory.StrategicGame.finitePureGain
+          #print axioms MathEconLib.GameTheory.StrategicGame.finitePureGain_relabel
+          #print axioms MathEconLib.GameTheory.StrategicGame.finiteExpectedPayoff_update_eq_sum_pure
+          #print axioms MathEconLib.GameTheory.StrategicGame.isFiniteMixedNash_iff_pureGain_nonpos
+          #print axioms MathEconLib.GameTheory.StrategicGame.isFiniteMixedNash_iff_representativeGains
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.antiCoord
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.playerSwap
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.antiCoord_preservesSwap
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.antiCoord_value
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.coin
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.coin_zero
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.coin_one
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p01
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p10
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.symmetricNash
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.averaged
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.pure_asymmetric_nash_pair
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p01_nash
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p10_nash
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.symmetricNash_invariant
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.symmetricNash_nash
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p01_asymmetric
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.p10_asymmetric
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.averaged_is_marginal_mean
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.averaged_gain
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.averaged_not_nash
+          #print axioms MathEconLibTest.MixedSymmetryCertificate.symmetricNash_representative_check
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule99Audit.lean | tee audit99.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/Molecule99Audit.lean').read(), re.M)
+          text = open('audit99.log').read()
+          assert len(names) == 34
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.GameTheory.Strategic.Mixed.SymmetryCertificate
+          lake env leanchecker --fresh --verbose MathEconLibTest.GameTheory.MixedSymmetryCertificate
