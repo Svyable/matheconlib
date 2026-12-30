@@ -24,8 +24,9 @@ Three characterizations of one number meet here.
   the attaining mass level is explicit: at the attaining knot `i` of the first
   lottery, `p = e.probEvent {b | y b ≤ x i}` works.
 
-The private cutoff-existence lemma below parallels the one used in #1929 and the shared cutoff API proposed in #774; it is proved
-here from the partial-weights definition of `bottomMass` so that this file is
+The private cutoff-existence lemma below parallels #1929 and the shared cutoff
+API proposed in #774. It is proved from the partial-weights definition of
+`bottomMass` so that this file is
 self-contained and does not import #1929's branch. The braid theorem composes
 #1704 and #2029; it reproves neither.
 -/
