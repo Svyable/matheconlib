@@ -1,0 +1,51 @@
+name: Held Feng spread residual companion verification
+on:
+  push:
+    branches: [verify/feng1971-residual-certificate]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 6431beb8650a83dc5428b8f48fc4aa8dfdfbc2fc
+          persist-credentials: false
+      - name: Compile native companion and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6431beb8650a83dc5428b8f48fc4aa8dfdfbc2fc
+          test "$(git hash-object MathEconLib/ForMathlib/SpreadContraction.lean)" = 4aa09eaa3c63b333355ee7844006665059be77ac
+          test "$(git hash-object MathEconLib/ForMathlib/Spread.lean)" = e88a09e6f61ca7cac34c97305a5a43b5a97d0771
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/ForMathlib/SpreadResidualCertificate.lean)" = 0be7d97f006c43259db53ac47c1d7261e91dcaf5
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/ForMathlib/{Spread,SpreadContraction,SpreadResidualCertificate}.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.ForMathlib.SpreadResidualCertificate
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/ForMathlib/SpreadResidualCertificate.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.ForMathlib.SpreadResidualCertificate
+          open MathEconLib.SpreadContraction
+          #print axioms le_of_residual_certificate
+          #print axioms spread_sub_le_residual_certificate
+          #print axioms twoBlock_certificate_exact
+          #print axioms twoBlock_certificate_bounds
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==4,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.ForMathlib.SpreadResidualCertificate
+          lake env leanchecker --fresh MathEconLib.ForMathlib.SpreadResidualCertificate
+          echo 'Fresh native Feng companion replay passed'
