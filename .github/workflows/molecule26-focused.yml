@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-          test "$(git hash-object MathEconLibExamples/DynamicProgramming/RetirementOption.lean)" = 19a8eba7ada2f5f40ae55c7bbf070c33d87b8dd8
+          test "$(git hash-object MathEconLibExamples/DynamicProgramming/RetirementOption.lean)" = c4be3afd1231e8cf4c4ce2a1f843de53e7f2d780
           test "$(git hash-object MathEconLib/DynamicProgramming/StochasticBellman.lean)" = fc8b0f2bc82bb44a90ca52d788db2d4ae963a62b
           test "$(git hash-object MathEconLib/DynamicProgramming/Bellman.lean)" = 1cdce112f041ed82128f010de107f6ee07f84c69
           test "$(git hash-object MathEconLib/Probability/FinDist/Map.lean)" = d10c0ba167d129d7e2cf99824e4fe0cfade99687
