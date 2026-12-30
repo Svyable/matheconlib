@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: 0BSD
+name: ID31 Leontief cap-target certificates
+on:
+  push:
+    branches: ["research/id31-cap-targets-held"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          lake build MathEconLibTest.Macroeconomics.LeontiefCapTargets
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefCapTargets.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Macroeconomics/LeontiefCapTargets.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID31Audit.lean <<'EOF'
+          import MathEconLibExamples.Macroeconomics.LeontiefCapTargets
+          import MathEconLibTest.Macroeconomics.LeontiefCapTargets
+          #print axioms MathEconLibExamples.Leontief.CapTargets.need
+          #print axioms MathEconLibExamples.Leontief.CapTargets.cap
+          #print axioms MathEconLibExamples.Leontief.CapTargets.feasible
+          #print axioms MathEconLibExamples.Leontief.CapTargets.feasible_iff_rows
+          #print axioms MathEconLibExamples.Leontief.CapTargets.infeasible_iff_row
+          #print axioms MathEconLibExamples.Leontief.CapTargets.row_price
+          #print axioms MathEconLibExamples.Leontief.CapTargets.infeasible_iff_price
+          #print axioms MathEconLibExamples.Leontief.CapTargets.need_smul
+          #print axioms MathEconLibExamples.Leontief.CapTargets.scale_feasible_iff
+          #print axioms MathEconLibExamples.Leontief.CapTargets.need_nonneg
+          #print axioms MathEconLibExamples.Leontief.CapTargets.greatest_scale
+          #print axioms MathEconLibExamples.Leontief.CapTargets.zero_requirements_unbounded
+          #print axioms MathEconLibTest.LeontiefCapTargets.scale_iff
+          #print axioms MathEconLibTest.LeontiefCapTargets.two_attained
+          #print axioms MathEconLibTest.LeontiefCapTargets.three_infeasible
+          #print axioms MathEconLibTest.LeontiefCapTargets.three_failing_row
+          #print axioms MathEconLibTest.LeontiefCapTargets.zero_demand_unbounded
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID31Audit.lean | tee /tmp/id31-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id31-audits.txt').read()
+          names = ["MathEconLibExamples.Leontief.CapTargets.need","MathEconLibExamples.Leontief.CapTargets.cap","MathEconLibExamples.Leontief.CapTargets.feasible","MathEconLibExamples.Leontief.CapTargets.feasible_iff_rows","MathEconLibExamples.Leontief.CapTargets.infeasible_iff_row","MathEconLibExamples.Leontief.CapTargets.row_price","MathEconLibExamples.Leontief.CapTargets.infeasible_iff_price","MathEconLibExamples.Leontief.CapTargets.need_smul","MathEconLibExamples.Leontief.CapTargets.scale_feasible_iff","MathEconLibExamples.Leontief.CapTargets.need_nonneg","MathEconLibExamples.Leontief.CapTargets.greatest_scale","MathEconLibExamples.Leontief.CapTargets.zero_requirements_unbounded","MathEconLibTest.LeontiefCapTargets.scale_iff","MathEconLibTest.LeontiefCapTargets.two_attained","MathEconLibTest.LeontiefCapTargets.three_infeasible","MathEconLibTest.LeontiefCapTargets.three_failing_row","MathEconLibTest.LeontiefCapTargets.zero_demand_unbounded"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.LeontiefCapTargets
+          lake env leanchecker --fresh MathEconLibTest.Macroeconomics.LeontiefCapTargets
