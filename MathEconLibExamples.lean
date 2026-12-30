@@ -22,6 +22,7 @@ public import MathEconLibExamples.Competition.SupportingPrice
 public import MathEconLibExamples.Competition.Weitzman
 public import MathEconLibExamples.Decision.BundleRiskAversion
 public import MathEconLibExamples.Decision.CertaintyEquivalent
+public import MathEconLibExamples.Decision.DemandSignals
 public import MathEconLibExamples.Decision.RiskAversion
 public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
 public import MathEconLibExamples.DynamicProgramming.ShapleyMatchingPennies
