@@ -14,11 +14,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Exact author commit and unchanged proof sources
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = e57da7cd45b46deb17678f501f78ee768e01bb69
+          test "$(git rev-parse HEAD^)" = 14a41dd350ba30aa489f517a6fb950899d962219
+          test "$(git rev-parse HEAD^^)" = e57da7cd45b46deb17678f501f78ee768e01bb69
           test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
           test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
           test "$(git hash-object MathEconLib/Probability/FinDist/ConfidenceCover.lean)" = fe13e74295efa1de1066efef5bcad8b67cdbd188
@@ -46,11 +47,11 @@ jobs:
           import re
           original=Path('MathEconLibTest/Probability/FinDistSeparateConfidenceCover.lean').read_text()
           assert original.count('import MathEconLib\n') == 1
-          named=original.replace('import MathEconLib\n','import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n')
+          named=original.replace('import MathEconLib\n','public import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n')
           i=iter(range(1,5))
           named,count=re.subn(r'^example(?=\s)',lambda m: 'public theorem separateConfidenceHeldRegression'+str(next(i)),named,flags=re.M)
           assert count==4
-          recovered=re.sub(r'^public theorem separateConfidenceHeldRegression[1-4](?=\s)','example',named,flags=re.M).replace('import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n','import MathEconLib\n')
+          recovered=re.sub(r'^public theorem separateConfidenceHeldRegression[1-4](?=\s)','example',named,flags=re.M).replace('public import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n','import MathEconLib\n')
           assert recovered==original
           Path('MathEconLibTest/Probability/FinDistSeparateConfidenceCoverHeldAudit.lean').write_text(named)
           print('Only import and anonymous example names changed; full umbrella deferred.')
