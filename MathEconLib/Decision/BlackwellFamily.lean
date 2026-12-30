@@ -134,7 +134,6 @@ theorem commonGarblingProperty_iff_hasCoveringPrior [Nonempty ι] :
     have P_last : P last = FinDist.uniform := by simp [P]
     have Q_lower (θ : Θ) (h : θ ≠ last) : Q θ = FinDist.pure 0 := by simp [Q, h]
     have Q_last : Q last = (FinDist.uniform (α := Y)).finMixture (markReport y0) := by simp [Q]
-
     have hdom (i : ι) :
         ∀ u : Fin 2 → Θ → ℝ, decisionValue (π i) Q u ≤ decisionValue (π i) P u := by
       apply (decisionValue_le_iff_exists_garbling_on_support (π i) P Q).mpr
@@ -173,7 +172,8 @@ theorem commonGarblingProperty_iff_hasCoveringPrior [Nonempty ι] :
     rw [P_last, Q_last] at h
     have hz : ((FinDist.uniform (α := Y)).finMixture M).pmf 1 = 0 := by
       rw [FinDist.finMixture_pmf]
-      simp only [hAll, FinDist.pure_pmf_of_ne (by decide : (0:Fin 2) ≠ 1), mul_zero, Finset.sum_const_zero]
+      simp only [hAll, FinDist.pure_pmf_of_ne (by decide : (0 : Fin 2) ≠ 1),
+        mul_zero, Finset.sum_const_zero]
     have hh := congrArg (fun d : FinDist (Fin 2) => d.pmf 1) h
     rw [hz, markReport_uniform_one] at hh
     have hp : 0 < (Fintype.card Y : ℝ)⁻¹ := inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos)
@@ -196,7 +196,8 @@ theorem finMixture_familySupport_iff [Fintype ι] (w : FinDist ι)
   · rintro ⟨i, hi⟩
     rw [FinDist.finMixture_pmf]
     exact (mul_pos (hw i) hi).trans_le
-      (Finset.single_le_sum (fun j _ => mul_nonneg (w.nonneg j) ((π j).nonneg θ)) (Finset.mem_univ i))
+      (Finset.single_le_sum (fun j _ => mul_nonneg (w.nonneg j) ((π j).nonneg θ))
+        (Finset.mem_univ i))
 
 /-- A finite family including its uniform mixture admits universal common garbling. -/
 theorem commonGarblingProperty_of_uniform_mixture [Fintype ι] [Nonempty ι]
