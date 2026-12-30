@@ -1,0 +1,80 @@
+name: Held finite distortion and CVaR audit
+on:
+  push:
+    branches: [verify/distortion-cvar-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: distortion-cvar
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Exact source and dependency pin
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          git merge-base --is-ancestor 77de6cd211ad40d60adfffa886e07e5b1826e5b1 HEAD
+          test "$(git hash-object MathEconLibExamples/Energy/TailELCC.lean)" = "89948b08c6710aaa74462888e27b3276ace87160"
+          ! grep -nE '\b(sorry|admit|native_decide|unsafe)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/Distortion.lean MathEconLibExamples/Energy/TailELCCDistortion.lean
+      - name: Pinned Lean and targeted Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Field Mathlib.Data.Finset.Sort Mathlib.Topology.Algebra.Order.Field Mathlib.Topology.Instances.RealVectorSpace Mathlib.Topology.Order.Compact Mathlib.Tactic.FunProp Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring Mathlib.Algebra.BigOperators.Fin
+      - name: Native build and warning-fatal sources
+        run: |
+          set -euo pipefail
+          lake build +MathEconLibExamples.Energy.TailELCCDistortion
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Probability/FinDist/Distortion.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLibExamples/Energy/TailELCCDistortion.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/PriceConditioningAudit.lean <<'LEAN'
+          import MathEconLibExamples.Energy.TailELCCDistortion
+          #print axioms MathEconLib.Probability.FinDist.unitLoss
+          #print axioms MathEconLib.Probability.FinDist.distortionLevels
+          #print axioms MathEconLib.Probability.FinDist.distortionLayer
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk
+          #print axioms MathEconLib.Probability.FinDist.distortionEventGap
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk_gap_le
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk_unitLoss
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk_gap_attained
+          #print axioms MathEconLib.Probability.FinDist.pointLayer
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk_id
+          #print axioms MathEconLib.Probability.FinDist.distortionRisk_congr_levels
+          #print axioms MathEconLibExamples.FirmCapacity.maximizing_tail_event
+          #print axioms MathEconLibExamples.FirmCapacity.cvar_eq_distortionRisk
+          #print axioms MathEconLibExamples.FirmCapacity.exists_sharp_cvar_gap
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.same_half_l1
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.quarter_tail_indistinguishable
+          #print axioms MathEconLibExamples.FirmCapacity.DistortionExamples.quarter_tail_unit_gap
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/PriceConditioningAudit.lean | tee /tmp/price-conditioning-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/price-conditioning-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==17,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 17/17 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh independent kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Energy.TailELCCDistortion
