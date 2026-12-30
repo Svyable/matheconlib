@@ -1,0 +1,83 @@
+name: Held binary report and martingale audit
+on:
+  push:
+    branches: [verify/binary-report-martingale-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: binary-report-martingale
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Exact source and dependency pin
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          git merge-base --is-ancestor f9933148d1a26801e2d2a3a80800eeda542423be HEAD
+          test "$(git hash-object MathEconLib/Probability/FinDist/History.lean)" = "486940d54b2f13d664fb6b867565c00d06ed8deb"
+          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryVariance.lean)" = "94eed80fcd5dcad0d591003103587b741c1f4929"
+          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryMaximal.lean)" = "1b5c611e82539b91c9d2de15da48e0c4355d0726"
+          ! grep -nE '\b(sorry|admit|native_decide|unsafe)\b|^[[:space:]]*axiom ' MathEconLib/Probability/FinDist/HistoryReportDrift.lean
+      - name: Pinned Lean and targeted Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Analysis.InnerProductSpace.Basic Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.Order.Monovary Mathlib.Data.Finset.Max Mathlib.Data.Fintype.BigOperators Mathlib.Tactic.NormNum Mathlib.Tactic.Choose Mathlib.Tactic.Linarith Mathlib.Tactic.Ring
+      - name: Native build and warning-fatal source
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Probability.FinDist.HistoryReportDrift
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Probability/FinDist/HistoryReportDrift.lean
+      - name: Named declaration audit
+        run: |
+          set -euo pipefail
+          cat > /tmp/HistoryReportDriftAudit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.HistoryReportDrift
+          #print axioms MathEconLib.Probability.FinDist.reportBit
+          #print axioms MathEconLib.Probability.FinDist.binaryProb
+          #print axioms MathEconLib.Probability.FinDist.expect_reportBit
+          #print axioms MathEconLib.Probability.FinDist.tv_bool_eq_abs_pmf
+          #print axioms MathEconLib.Probability.FinDist.report_variance
+          #print axioms MathEconLib.Probability.FinDist.exists_class_midpoint
+          #print axioms MathEconLib.Probability.FinDist.exists_binary_forecast
+          #print axioms MathEconLib.Probability.FinDist.History.currentState
+          #print axioms MathEconLib.Probability.FinDist.History.markovKernel
+          #print axioms MathEconLib.Probability.FinDist.History.nextOne
+          #print axioms MathEconLib.Probability.FinDist.History.reportInnovation
+          #print axioms MathEconLib.Probability.FinDist.History.reportResidual
+          #print axioms MathEconLib.Probability.FinDist.History.reportBiasAllowance
+          #print axioms MathEconLib.Probability.FinDist.History.reportInnovation_centered
+          #print axioms MathEconLib.Probability.FinDist.History.reportInnovation_variance
+          #print axioms MathEconLib.Probability.FinDist.History.report_drift_le
+          #print axioms MathEconLib.Probability.FinDist.History.probEvent_reportCrossing_le
+          #print axioms MathEconLib.Probability.FinDist.report_variance_pure
+          #print axioms MathEconLib.Probability.FinDist.deterministic_opposite_reports
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/HistoryReportDriftAudit.lean | tee /tmp/history-report-drift-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/history-report-drift-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==19,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 19/19 standard-only or axiom-free declarations')
+          PY
+      - name: Independent transitive kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.HistoryReportDrift
