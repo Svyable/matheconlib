@@ -40,6 +40,7 @@ noncomputable def cutEdges (S : Finset I) : Finset E := by
   exact univ.filter fun e => 0 < c e ∧ (S ∩ users e).Nonempty ∧
     ((univ \ S) ∩ users e).Nonempty
 
+omit [Fintype I] [DecidableEq I] in
 private theorem mem_pairEdges_iff (e : E) :
     e ∈ pairEdges users c ↔ 0 < c e ∧ (users e).card = 2 := by
   classical
@@ -193,6 +194,7 @@ structure CentroidCertificate (tag : I → B) where
       (side e).card ≤ (fiber tag (univ \ side e) k).card
   side_nonempty : ∀ e ∈ pairEdges users c, (side e).Nonempty
 
+omit [Fintype B] in
 /-- The rooted boundary sides cover every district opposite its component
 root. The proof follows parent edges by strong induction on depth. -/
 theorem CentroidCertificate.opposite_covered {tag : I → B}
@@ -203,7 +205,7 @@ theorem CentroidCertificate.opposite_covered {tag : I → B}
       v ∈ opposite tag C.root S → v ∈ (cutEdges users c S).biUnion C.side := by
     intro n
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       intro v hvn hv
       have hv' := (mem_opposite_iff tag C.root S v).1 hv
       have hn : v ≠ C.root (tag v) := by
@@ -238,14 +240,16 @@ theorem CentroidCertificate.tariff_le_cut {tag : I → B}
     (C : CentroidCertificate users c tag) (S : Finset I) :
     tariff tag S ≤ ∑ e ∈ cutEdges users c S, (C.side e).card :=
   (tariff_le_opposite_card tag C.root S).trans
-    ((card_le_card (C.opposite_covered S)).trans card_biUnion_le)
+    ((card_le_card (CentroidCertificate.opposite_covered users c C S)).trans card_biUnion_le)
 
+omit [Fintype B] in
 /-- Exact edge test for the common radius, given a centroid-rooted user-forest
 certificate. The necessity uses each individual edge's smaller deletion side. -/
-theorem CentroidCertificate.safe_iff_edges (hc : ∀ e, 0 ≤ c e)
+theorem CentroidCertificate.safe_iff_edges [Finite B] (hc : ∀ e, 0 ≤ c e)
     (hpair : ∀ e, 0 < c e → (users e).card ≤ 2) {tag : I → B}
     (C : CentroidCertificate users c tag) {ε : ℝ} (hε : 0 ≤ ε) :
     Safe users c tag ε ↔ ∀ e ∈ pairEdges users c, ε * ((C.side e).card : ℝ) ≤ c e / 2 := by
+  let := Fintype.ofFinite B
   rw [safe_iff users c tag hε]
   constructor
   · intro H e he
@@ -256,17 +260,18 @@ theorem CentroidCertificate.safe_iff_edges (hc : ∀ e, 0 ≤ c e)
   · intro H S
     calc
       _ ≤ ε * ((∑ e ∈ cutEdges users c S, (C.side e).card : ℕ) : ℝ) :=
-        mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (C.tariff_le_cut S)) hε
+        mul_le_mul_of_nonneg_left (Nat.cast_le.mpr (CentroidCertificate.tariff_le_cut users c C S)) hε
       _ = ∑ e ∈ cutEdges users c S, ε * ((C.side e).card : ℝ) := by
         rw [Nat.cast_sum, mul_sum]
       _ ≤ ∑ e ∈ cutEdges users c S, c e / 2 :=
         sum_le_sum fun e he => H e (cut_subset_pairEdges users c hpair S he)
       _ = _ := (pairwise_slack users c hc hpair S).symm
 
+omit [Fintype B] in
 /-- The sharp positive radius is the attained minimum edge weight divided by
 twice the smaller deletion-side size. For an acyclic user graph represented by
 the certificate, this is an edge-local exact answer, not a coalition search. -/
-theorem CentroidCertificate.sharp_edge_radius (hc : ∀ e, 0 ≤ c e)
+theorem CentroidCertificate.sharp_edge_radius [Finite B] (hc : ∀ e, 0 ≤ c e)
     (hpair : ∀ e, 0 < c e → (users e).card ≤ 2) {tag : I → B}
     (C : CentroidCertificate users c tag) (hne : (pairEdges users c).Nonempty) :
     ∃ r : ℝ, 0 < r ∧
@@ -291,7 +296,7 @@ theorem CentroidCertificate.sharp_edge_radius (hc : ∀ e, 0 ≤ c e)
     rw [div_div]
   refine ⟨r, hp, ?_, e, he, hr.symm⟩
   intro ε hε
-  rw [C.safe_iff_edges hc hpair hε]
+  rw [CentroidCertificate.safe_iff_edges users c hc hpair C hε]
   constructor
   · intro H
     rw [← hr, hid e]
