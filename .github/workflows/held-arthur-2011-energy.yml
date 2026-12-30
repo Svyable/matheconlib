@@ -1,0 +1,60 @@
+name: Held Arthur martingale energy audit
+on:
+  push:
+    branches: [verify/arthur-2011-energy-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: arthur-2011-energy
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Exact author donor, held source and lock
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6b7e17989d4bfb084c11feaf83ab28ad40ee616b
+          test "$(git rev-parse HEAD^^)" = 132f7676f1737abbb56e137ce2b26e089dbce647
+          git diff --exit-code HEAD^ HEAD -- MathEconLib lean-toolchain lake-manifest.json lakefile.toml
+          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryEnergy.lean)" = eea1a922e3cc090de0af57ee244239e422791307
+          test "$(git hash-object MathEconLib/Probability/FinDist/HistoryVariance.lean)" = 95f2d64cf805be4147fbab4b2c8507e015f3f442
+          test "$(git hash-object MathEconLib/Probability/FinDist/History.lean)" = f879a0608bfa3375c4bf23535567d5c65e3097f3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          ! grep -nE '\b(sorry|admit|unsafe|native_decide)\b|^\s*axiom ' MathEconLib/Probability/FinDist/HistoryEnergy.lean
+      - name: Pinned Lean and targeted official Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic.Linarith Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.InnerProductSpace.Basic
+          git diff --exit-code -- lean-toolchain lake-manifest.json
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+      - name: Native targeted module and fatal warnings
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Probability.FinDist.HistoryEnergy
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Probability/FinDist/HistoryEnergy.lean | tee /tmp/energy-2011-audits.txt
+          python3 - <<'PY'
+          import re
+          t=open('/tmp/energy-2011-audits.txt').read()
+          for n in ['audit2011_energy_step','audit2011_expect_norm_cumulative_sq_eq','audit2011_expect_predictableVariance_eq','audit2011_energy_eq_predictableVariance','audit2011_energy_le_predictableBudget']:
+              key="'MathEconLib.Probability.FinDist.History."+n+"'"
+              if key+' does not depend on any axioms' in t: continue
+              m=re.search(re.escape(key+' depends on axioms: [')+r'([^\]]*)\]',t,re.S)
+              assert m and {a.strip() for a in m[1].split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'},n
+          print('PASS 5/5 standard-only named declaration audits')
+          PY
+      - name: Fresh independent transitive replay
+        run: lake env leanchecker --fresh MathEconLib.Probability.FinDist.HistoryEnergy
