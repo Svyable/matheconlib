@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Probability.FinDist.StationaryComponents
 public import Mathlib.Data.Fintype.Fin
+public import Mathlib.Topology.UnitInterval
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 
@@ -80,5 +81,28 @@ connectivity inside the first component. -/
 theorem exchange_connected :
     Relation.EqvGen (fun k l ↦ 0 < prior.pmf k ∧ 0 < (transition k).pmf l) 0 1 :=
   .rel 0 1 ⟨by norm_num [prior], by norm_num [transition, next, FinDist.pure_pmf]⟩
+
+
+/-- Without stationarity, a positive-mass state can have two oppositely
+signed increments whose conditional mean is zero while energy is positive. -/
+noncomputable def nonstationaryKernel (_ : Fin 3) : FinDist (Fin 3) :=
+  FinDist.mixture ⟨1/2, by constructor <;> norm_num⟩ (FinDist.pure 0) (FinDist.pure 1)
+
+def nonstationaryPotential (i : Fin 3) : ℝ :=
+  if i = 0 then 0 else if i = 1 then 2 else 1
+
+theorem stationarity_needed :
+    (∀ i, 0 < (FinDist.pure (2 : Fin 3)).pmf i →
+      (nonstationaryKernel i).expect nonstationaryPotential = nonstationaryPotential i) ∧
+    (FinDist.pure (2 : Fin 3)).expect (fun i ↦ (nonstationaryKernel i).expect fun j ↦
+      (nonstationaryPotential j - nonstationaryPotential i)^2) = 1 := by
+  constructor
+  · intro i hi
+    fin_cases i <;> norm_num [FinDist.pure_pmf] at hi
+    rw [nonstationaryKernel, FinDist.expect_mixture, FinDist.expect_pure, FinDist.expect_pure]
+    norm_num [nonstationaryPotential, smul_eq_mul]
+  · rw [FinDist.expect_pure, nonstationaryKernel, FinDist.expect_mixture,
+      FinDist.expect_pure, FinDist.expect_pure]
+    norm_num [nonstationaryPotential, smul_eq_mul]
 
 end MathEconLibTest.StationaryComponents
