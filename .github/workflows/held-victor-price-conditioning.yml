@@ -1,0 +1,69 @@
+name: Held Victor supporting-price conditioning audit
+on:
+  push:
+    branches: [verify/victor-price-conditioning-20261230]
+permissions:
+  contents: read
+concurrency:
+  group: victor-price-conditioning
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Exact source and dependency pin
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          git merge-base --is-ancestor b03cd53ac9df3feaefe15ba6621286781b9ff4fb HEAD
+          test "$(git hash-object MathEconLib/ForMathlib/NormalizedConeSeparation.lean)" = "b5a12eaeb8956264e99c9a784fd8bb710303e8c4"
+          test "$(git hash-object MathEconLib/Firm/PriceSupport.lean)" = "e697128134c84346da0b3df824116e436e6730db"
+          test "$(git hash-object MathEconLib/GameTheory/Approachability/Cone.lean)" = "6934b396ed213767d2c35c3613d34ead71c9763c"
+          ! grep -nE '\b(sorry|admit|native_decide|unsafe)\b|^[[:space:]]*axiom ' MathEconLib/Firm/PriceConditioning.lean
+      - name: Pinned Lean and targeted Mathlib cache
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean --version
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+          python3 -c 'import json; ps=json.load(open("lake-manifest.json"))["packages"]; assert next(p["rev"] for p in ps if p["name"]=="mathlib")=="fc4f59e577feb1a4956671bc04ac18aaaf8cd842"'
+          lake exe cache get Mathlib.Analysis.Convex.Cone.Closure Mathlib.Analysis.Convex.Cone.Dual Mathlib.Topology.Algebra.Module.ContinuousLinearMap.PiProd Mathlib.Analysis.InnerProductSpace.Projection.Minimal Mathlib.Analysis.InnerProductSpace.LinearMap Mathlib.Topology.MetricSpace.HausdorffDistance Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.Ring Mathlib.Algebra.Module.LinearMap.Basic
+      - name: Native build and warning-fatal sources
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Firm.PriceConditioning
+          lake env lean -DwarningAsError=true -DautoImplicit=false MathEconLib/Firm/PriceConditioning.lean
+      - name: Named theorem audits
+        run: |
+          set -euo pipefail
+          cat > /tmp/PriceConditioningAudit.lean <<'LEAN'
+          import MathEconLib.Firm.PriceConditioning
+          #print axioms MathEconLib.exists_minimum_norm_normalized_polar
+          #print axioms MathEconLib.exists_minimum_norm_normalized_support
+          #print axioms MathEconLib.Firm.exists_minimum_norm_common_price
+          #print axioms MathEconLib.PriceConditioningExample.positive_cone_distance
+          #print axioms MathEconLib.PriceConditioningExample.positive_cone_price
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/PriceConditioningAudit.lean | tee /tmp/price-conditioning-audits.txt
+          python3 - <<'PY'
+          import re
+          receipt=open('/tmp/price-conditioning-audits.txt').read()
+          names=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",receipt,re.S)
+          assert len(names)==5,names
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name, axioms in names:
+              assert set(a.strip() for a in axioms.split(',') if a.strip())<=allowed,(name,axioms)
+          print('PASS 5/5 standard-only or axiom-free declarations')
+          PY
+      - name: Fresh independent kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Firm.PriceConditioning
