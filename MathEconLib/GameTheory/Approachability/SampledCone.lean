@@ -10,17 +10,39 @@ public import MathEconLib.Probability.FinDist.Map
 import Mathlib.Tactic.Linarith
 
 /-!
-# Approachability with sampled learner actions
+# Approachability of cones with sampled learner actions
 
-The learner controls a mixed action but receives the payoff of a draw.
-A polar response in expectation suffices if the radius bounds each realized payoff.
-The distance of the cumulative payoff has second moment at most `T * R²`.
-The tail estimate is for a fixed horizon. It does not assert a deterministic
-bound on every trajectory or simultaneous coverage of all horizons.
+The learner controls a mixed action but receives the payoff of a draw. This file extends
+`MathEconLib.GameTheory.Approachability.Cone`, which bounds the expected stage payoffs, to the
+realized ones. A polar response in expectation suffices if the radius `R` bounds each realized
+payoff. The distance of the cumulative payoff from the cone then has second moment at most
+`T * R ^ 2`, the same constant as for the expected payoffs.
 
-The finite transition identity is stated on test functions. The opponent may
-depend on the past. Its move is held fixed in the inner expectation over the
-learner's fresh draw. No independence of successive states is required.
+The tail estimate is for a fixed horizon. It does not assert a deterministic bound on every
+trajectory or simultaneous coverage of all horizons.
+
+The finite transition identity is stated on test functions. The opponent may depend on the past.
+Its move is held fixed in the inner expectation over the learner's fresh draw. No independence of
+successive states is required. `exists_sampled_path` constructs such a law when the opponent's
+move is a function of the date and the current cumulative payoff.
+
+## Main statements
+
+* `sampled_step`: One draw raises the expected squared distance by at most its second moment
+  plus twice the signed response error.
+* `exists_sampled_strategy`: One feedback rule gives the second-moment bound for every finite
+  path law that satisfies the sampling identity.
+* `sampled_tail`: The fixed-horizon tail bound, by Markov's inequality.
+* `exists_sampled_path`: Existence of a finite path law with the sampling identity.
+
+## References
+
+* [David Blackwell, *An analog of the minimax theorem for vector payoffs*, Pacific Journal of
+  Mathematics 6(1), 1956, 1-8](https://doi.org/10.2140/pjm.1956.6.1)
+
+## Tags
+
+approachability, repeated games, vector payoffs, mixed actions
 -/
 
 @[expose] public noncomputable section
