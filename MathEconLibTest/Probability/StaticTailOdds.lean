@@ -40,12 +40,15 @@ theorem binary_tail_minimum (a τ : ℝ) (ha : 0 ≤ a) (ha1 : a ≤ 1)
   constructor
   · by_cases h : a ≤ τ
     · refine ⟨0, ?_⟩
+      change 0 + (bernoulli a ha ha1).expect (fun b ↦ max 0 (binaryLoss b - 0)) / τ = min a τ / τ
       rw [bernoulli_expect, min_eq_left h]
       norm_num [binaryLoss]
     · refine ⟨1, ?_⟩
+      change 1 + (bernoulli a ha ha1).expect (fun b ↦ max 0 (binaryLoss b - 1)) / τ = min a τ / τ
       rw [bernoulli_expect, min_eq_right (le_of_not_ge h), div_self hτ.ne']
       norm_num [binaryLoss]
   · rintro _ ⟨t,rfl⟩
+    change min a τ / τ ≤ t + (bernoulli a ha ha1).expect (fun b ↦ max 0 (binaryLoss b - t)) / τ
     rw [bernoulli_expect]
     change min a τ / τ ≤ t + (a * max 0 (1 - t) + (1 - a) * max 0 (0 - t)) / τ
     apply (div_le_iff₀ hτ).2
