@@ -36,7 +36,7 @@ jobs:
           src=MathEconLibExamples/Decision/MarkovTernary.lean
           if grep -En '\b(sorry|admit|axiom|native_decide|sorryAx)\b' "$src"; then exit 1; fi
           echo "import $mod" > /tmp/TernaryAudit.lean
-          for name in Ternary.report_equiv Ternary.byTerminal Ternary.waysRec Ternary.terminal0 Ternary.terminal1 Ternary.terminal2 Ternary.exact_ternary Ternary.parity Ternary.ternary_volume Ternary.ternary_leading; do
+          for name in Ternary.report_equiv Ternary.byTerminal Ternary.waysRec Ternary.terminal0 Ternary.terminal1 Ternary.terminal2 Ternary.exact_ternary Ternary.parity Ternary.ternary_volume Ternary.ternary_leading Ternary.Four.support_counts Ternary.Four.cancel Ternary.Four.denominator Ternary.Four.pole_data; do
             echo "#print axioms MathEconLib.Examples.MarkovFlow.$name" >> /tmp/TernaryAudit.lean
           done
           lake env lean /tmp/TernaryAudit.lean | tee /tmp/audit
