@@ -1,0 +1,87 @@
+name: Molecule 66 ordinal signal focused verification
+on:
+  push:
+    branches: [audit/molecule66-ordinal-signal-held]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Pinned Lean and focused official Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch only target imports and check exact pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object MathEconLibExamples/Welfare/OrdinalSignalChoice.lean)" = cdfb19ed5c4f2e678e02847aa6677f3f3bbe2145
+          test "$(git hash-object MathEconLib/Preferences/Profile.lean)" = f2ae82c40605f7e32b91362e75997dd4c17741b0
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          lake exe cache get Mathlib.Algebra.BigOperators.Fin Mathlib.Tactic.FinCases \
+            Mathlib.Tactic.NormNum Mathlib.Tactic.Ring Mathlib.Order.Filter.Extr \
+            Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary \
+            Mathlib.Analysis.Convex.StdSimplex Mathlib.Order.Antisymmetrization \
+            Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic \
+            Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic.Linarith
+      - name: Warning-fatal native module and every named theorem audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake --wfail build MathEconLibExamples.Welfare.OrdinalSignalChoice
+          lake env lean -DwarningAsError=true MathEconLibExamples/Welfare/OrdinalSignalChoice.lean
+          cat > "$RUNNER_TEMP/Audit66.lean" <<'LEAN'
+          import MathEconLibExamples.Welfare.OrdinalSignalChoice
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.refinement_lift
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.refined_optimum_dominates
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.full_information_bound
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.full_information_eq_iff
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.scores_false
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.scores_true
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.revealed_optimal
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.no_signal_value
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.coarse_optimum
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.revealed_value
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.reported_scores
+          #print axioms MathEconLibExamples.OrdinalSignalChoice.Example.manipulation
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit66.lean" | tee "$RUNNER_TEMP/audit66.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          names=re.findall(r'#print axioms (\S+)',(root/"Audit66.lean").read_text())
+          log=(root/"audit66.log").read_text()
+          assert len(names)==12
+          for n in names:
+              m=re.search("'"+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",log)
+              if m: assert set(map(str.strip,m[1].split(','))) <= {"propext","Classical.choice","Quot.sound"},n
+              else: assert f"'{n}' does not depend on any axioms" in log,n
+          assert not re.search(r'\b(sorry|admit|native_decide|unsafe|implemented_by)\b|^\s*(axiom|constant)\b',pathlib.Path("MathEconLibExamples/Welfare/OrdinalSignalChoice.lean").read_text(),re.M)
+          print("12 named theorem audits: standard only")
+          PY
+      - name: Independent fresh source and example replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Welfare.OrdinalSignalChoice
