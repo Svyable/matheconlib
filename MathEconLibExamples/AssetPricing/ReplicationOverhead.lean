@@ -116,7 +116,7 @@ theorem exponential_overhead_witness (hy : 0 < y) (hκ : 0 < κ) :
   refine ⟨lt_mul_of_one_lt_left hy (Real.one_lt_exp_iff.mpr hκ), fun n ↦ ?_⟩
   rw [mul_pow, mul_comm κ, Real.exp_nat_mul, mul_comm]
 
-variable {Ω : Type*} [Fintype Ω] [DecidableEq Ω] (π : FinDist Ω) (R : Ω → ℝ)
+variable {Ω : Type*} [Fintype Ω] (π : FinDist Ω) (R : Ω → ℝ)
 
 /-- Full reinvestment under the independent product law compounds mean gross returns.
 The empty product gives one unit of initial wealth. -/
