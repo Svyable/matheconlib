@@ -1,0 +1,85 @@
+name: Held two-cut Leontief matrix and interaction verification
+on:
+  push:
+    branches: [verify/leontief-two-cuts-v1]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 5e2eb8ae5339a0665c07149ae027211c08a2ba7c
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compile exact two-cut matrix source and controls, audit and fresh replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5e2eb8ae5339a0665c07149ae027211c08a2ba7c
+          test "$(git rev-parse HEAD^)" = 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefTwoCuts.lean)" = bd8d60d4a4d91f7a46de4d0e8f6074f96195b9e9
+          test "$(git hash-object MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean)" = 8226255c36b373b3bf0caf7bb209073c080a61e7
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.LinearAlgebra.Matrix.NonsingularInverse Mathlib.Data.Matrix.Basis Mathlib.LinearAlgebra.Matrix.Notation Mathlib.Tactic.FinCases Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/mathlib hash-object Mathlib/LinearAlgebra/Matrix/NonsingularInverse.lean)" = 5185256c736d1145d6b20f2fcab00a2a70fd8177
+          test "$(git -C .lake/packages/mathlib hash-object Mathlib/Data/Matrix/Basis.lean)" = 585c7e5c20718b86afa6775c311352bc8e5ceb36
+          lake build MathEconLibExamples.Macroeconomics.LeontiefTwoCuts MathEconLibTest.Macroeconomics.LeontiefTwoCuts
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/Macroeconomics/LeontiefTwoCuts.lean
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLibExamples.Macroeconomics.LeontiefTwoCuts
+          open MathEconLibExamples.Leontief.TwoCuts
+          #print axioms sequential_denominator
+          #print axioms sequential_gain
+          #print axioms denominator_swap
+          #print axioms jointGain_swap
+          #print axioms cross_premium
+          #print axioms cross_premium_nonneg
+          #print axioms denominator_pos_of_updated_feedback
+          #print axioms cutFactors
+          #print axioms feedback_eq
+          #print axioms feedback_det
+          #print axioms inverse_two_cuts
+          #print axioms inverseFromFeedback_swap
+          #print axioms feedback_inv
+          #print axioms inverse_entry_saving
+          #print axioms inverse_two_sequential
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean')
+          s=pathlib.Path('MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean').read_text()
+          n=0
+          def rename(m):
+              global n
+              n+=1
+              return f'private theorem cutRegression{n}'
+          s=re.sub(r'^example(?=[ :(])',rename,s,flags=re.M)
+          assert n==5,n
+          s+='\n#print axioms X_inv\n#print axioms X_unit\n#print axioms X_cut\n'
+          s+=''.join(f'#print axioms cutRegression{i}\n' for i in range(1,n+1))
+          p.write_text(s)
+          PY
+          lake env lean MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean | tee -a "$RUNNER_TEMP/audit"
+          lake build MathEconLibTest.Macroeconomics.LeontiefTwoCutsAudit
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==23,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLibExamples.Macroeconomics.LeontiefTwoCuts
+          lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.LeontiefTwoCuts
+          lake env leanchecker --fresh MathEconLibTest.Macroeconomics.LeontiefTwoCuts
+          lake env leanchecker --fresh MathEconLibTest.Macroeconomics.LeontiefTwoCutsAudit
+          echo 'Fresh native two-cut matrix and interaction replay passed'
