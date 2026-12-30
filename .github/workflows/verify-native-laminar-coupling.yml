@@ -1,0 +1,49 @@
+name: Held native FinDist laminar coupling verification
+on:
+  push:
+    branches: [verify/native-laminar-coupling]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 0d3d941eefb2f824ed0678a766fb3c70caed6402
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 0d3d941eefb2f824ed0678a766fb3c70caed6402
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/Coupling.lean)" = e1fb27e93da0d8876b826675ab8db568fb594349
+          test "$(git hash-object MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean)" = 20c2e0e4d9643697fcde34a9ade28246ba09541b
+          test "$(git hash-object MathEconLib/Probability/FinDist/LaminarCoupling.lean)" = ba31f79b9c76cb7f9df11ad1b6ce70b96d374ec7
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          mapfile -t mods < <(sed -nE 's/^(public )?import (Mathlib[.][[:alnum:]_.]+)$/\2/p' MathEconLib/Probability/FinDist/*.lean | sort -u)
+          lake exe cache get "${mods[@]}"
+          lake build MathEconLib.Probability.FinDist.LaminarCoupling
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Probability/FinDist/LaminarCoupling.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Probability.FinDist.LaminarCoupling
+          open MathEconLib.Probability.FinDist
+          #print axioms exists_laminar_coupling
+          #print axioms exists_laminar_maximal_reports
+          #print axioms exists_nested_maximal_reports
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==3,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Probability.FinDist.LaminarCoupling
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.LaminarCoupling
+          echo 'Fresh native laminar coupling replay passed'
