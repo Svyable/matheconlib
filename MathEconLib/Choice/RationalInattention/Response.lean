@@ -46,7 +46,7 @@ private theorem numerator_deriv (m : FinDist J) (v g f : J → ℝ) (t : ℝ) :
   apply HasDerivAt.fun_sum
   intro j _
   have h : HasDerivAt (fun s : ℝ ↦ v j + s * g j) (g j) t := by
-    simpa only [one_mul] using ((hasDerivAt_id t).mul_const (g j)).const_add (v j)
+    simpa only [one_mul,id_eq] using ((hasDerivAt_id t).mul_const (g j)).const_add (v j)
   convert (h.exp.const_mul (m.pmf j)).mul_const (f j) using 1
   ring
 
@@ -86,7 +86,6 @@ theorem hasDerivAt_expect_tilt (m : FinDist J) (v g f : J → ℝ) (t : ℝ) :
   convert (numerator_deriv m v g f t).div (partition_deriv_sum m v g t)
       (partition_pos m _).ne' using 1
   field_simp [(partition_pos m (fun j ↦ v j + t * g j)).ne']
-  ring
 
 private theorem expect_centered_square (d : FinDist J) (g : J → ℝ) :
     d.expect (fun j ↦ (g j - d.expect g)^2) =
@@ -98,7 +97,10 @@ private theorem expect_centered_square (d : FinDist J) (g : J → ℝ) :
   rw [he]
   change d.expect ((fun j ↦ g j * g j) - (fun j ↦ (2 * d.expect g) * g j) +
     (fun _ ↦ (d.expect g)^2)) = _
-  rw [d.expect_add, d.expect_sub, d.expect_const]
+  rw [d.expect_add]
+  change d.expect (fun j ↦ g j * g j - (2 * d.expect g) * g j) +
+    d.expect (fun _ ↦ (d.expect g)^2) = _
+  rw [d.expect_sub, d.expect_const]
   have hs : d.expect (fun j ↦ (2 * d.expect g) * g j) =
       (2 * d.expect g) * d.expect g :=
     d.expect_smul _ _
@@ -154,12 +156,14 @@ private theorem expect_indicator (d : FinDist J) (i : J) (c : ℝ) :
   rw [FinDist.expect_eq_sum]
   simp only [smul_eq_mul, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
+omit [DecidableEq J] in
 /-- The derivative of an action share is its current share times the perturbation
 of that action relative to the current mean perturbation. -/
 theorem hasDerivAt_tilt_pmf (m : FinDist J) (v g : J → ℝ) (i : J) (t : ℝ) :
     HasDerivAt (fun s ↦ (tilt m (fun j ↦ v j + s * g j)).pmf i)
       ((tilt m (fun j ↦ v j + t * g j)).pmf i *
         (g i - (tilt m (fun j ↦ v j + t * g j)).expect g)) t := by
+  classical
   have h := hasDerivAt_expect_tilt m v g (fun j ↦ if j = i then 1 else 0) t
   have he (d : FinDist J) :
       d.expect (fun j ↦ (if j = i then 1 else 0) * g j) = d.pmf i * g i := by
@@ -179,8 +183,15 @@ theorem hasDerivAt_own_price (m : FinDist J) (v : J → ℝ) (i : J) (t : ℝ) :
       (fun s ↦ (tilt m (fun j ↦ v j + s * (if j = i then -1 else 0))).pmf i)
       (-(tilt m (fun j ↦ v j + t * (if j = i then -1 else 0))).pmf i *
         (1 - (tilt m (fun j ↦ v j + t * (if j = i then -1 else 0))).pmf i)) t := by
-  have h := hasDerivAt_tilt_pmf m v (fun j ↦ if j = i then -1 else 0) i t
-  simp only [ite_eq_left rfl, expect_indicator, mul_neg, mul_one] at h
+  let g : J → ℝ := fun j ↦ if j = i then -1 else 0
+  have h := hasDerivAt_tilt_pmf m v g i t
+  have hgi : g i = -1 := by simp [g]
+  have hg (d : FinDist J) : d.expect g = -d.pmf i := by
+    simpa only [g, mul_neg, mul_one] using expect_indicator d i (-1)
+  rw [hgi, hg] at h
+  change HasDerivAt (fun s ↦ (tilt m (fun j ↦ v j + s * g j)).pmf i)
+    (-(tilt m (fun j ↦ v j + t * g j)).pmf i *
+      (1 - (tilt m (fun j ↦ v j + t * g j)).pmf i)) t
   convert h using 1
   ring
 
