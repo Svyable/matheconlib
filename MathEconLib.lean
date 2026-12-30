@@ -70,6 +70,7 @@ public import MathEconLib.FairDivision.EFX
 public import MathEconLib.FairDivision.ExactRanking
 public import MathEconLib.Finance.FTAPConditionalSelection
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
+public import MathEconLib.ForMathlib.Analysis.SparseReserve
 public import MathEconLib.ForMathlib.ApproximateSelection
 public import MathEconLib.ForMathlib.Berge
 public import MathEconLib.ForMathlib.Brouwer

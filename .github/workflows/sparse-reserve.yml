@@ -1,0 +1,109 @@
+name: Sparse reserve certificate
+on:
+  pull_request:
+    paths:
+      - MathEconLib/ForMathlib/Analysis/SparseReserve.lean
+      - MathEconLibExamples/Choice/SparseReserve.lean
+      - .github/workflows/sparse-reserve.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVISION }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and audit both modules at the submitted revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          echo "Checking $REVISION"
+          lib=MathEconLib.ForMathlib.Analysis.SparseReserve
+          client=MathEconLibExamples.Choice.SparseReserve
+          lake build "$client"
+          for mod in "$lib" "$client"; do
+            src="${mod//.//}.lean"
+            if grep -En '\b(sorry|admit|sorryAx|native_decide|axiom)\b' "$src"; then exit 1; fi
+            lake env lean -DwarningAsError=true "$src"
+          done
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          names = ["MathEconLib.SparseReserve." + n for n in
+                   "redundant_iff_mem redundant_iff_sparse spike_uniform spike_forces_uniform".split()]
+          names += ["MathEconLib.Examples.SparseReserve." + n for n in (
+              "pooledNeed_le_iff pooledNeed_one dedicated_one pooling_gap peak_eq_of_pooledNeed_eq "
+              "dedicated_eq_of_pooledNeed_eq pooledNeed_eq_iff_sparse recentering_fails").split()]
+          path = pathlib.Path("/tmp/ReserveAudit.lean")
+          path.write_text("import MathEconLibExamples.Choice.SparseReserve\n" +
+                          "".join("#print axioms " + n + "\n" for n in names))
+          log = subprocess.check_output(["lake", "env", "lean", str(path)], text=True)
+          print(log)
+          for n in names:
+              entry = re.search("'" + re.escape(n) + r"' depends on axioms: \[([^\]]*)\]", log)
+              if f"'{n}' does not depend on any axioms" in log:
+                  continue
+              if not entry or set(map(str.strip, entry[1].split(","))) - {
+                      "propext", "Classical.choice", "Quot.sound"}:
+                  raise RuntimeError("Missing or unexpected axioms for " + n)
+          print(f"Verified {len(names)} named declarations")
+          PY
+      - name: Replay the client and its full import closure in a fresh kernel environment
+        run: lake env leanchecker --fresh -v MathEconLibExamples.Choice.SparseReserve
+      - name: Check both review heads in separate temporary trees
+        run: |
+          set -euo pipefail
+          for pin in f0a26b8b52c1502eb693258248698d1c4816095a 22b52d472e8a62f279e482fbfb642d85b95656d7; do
+            dir="$(mktemp -d)"
+            git fetch --depth=1 --no-tags https://github.com/Svyable/matheconlib.git "$pin"
+            git archive "$pin" | tar -x -C "$dir"
+            cmp lean-toolchain "$dir/lean-toolchain"
+            cmp lake-manifest.json "$dir/lake-manifest.json"
+            mkdir -p "$dir/.lake"
+            ln -s "$PWD/.lake/packages" "$dir/.lake/packages"
+            cp --parents MathEconLib/ForMathlib/Analysis/SparseReserve.lean \
+              MathEconLibExamples/Choice/SparseReserve.lean "$dir"
+            (
+              cd "$dir"
+              echo "Checking compatibility with $pin"
+              if [[ "$pin" == f0a26* ]]; then
+                target=MathEconLibExamples.Competition.AdaptiveMerger
+                cat > Compatibility.lean <<'LEAN'
+          import MathEconLibExamples.Choice.SparseReserve
+          import MathEconLibExamples.Competition.AdaptiveMerger
+          open MathEconLib.Examples.SparseReserve
+          namespace MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive
+          variable {S J : Type} [Fintype S] [Nonempty S] [Fintype J] (x : S → J → ℝ)
+          example : MathEconLib.Examples.SparseReserve.pooledNeed x 1 = pooledNeed x :=
+            pooledNeed_one x
+          example : MathEconLib.Examples.SparseReserve.dedicated x 1 = dedicated x :=
+            dedicated_one x
+          end MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive
+          LEAN
+              else
+                target=MathEconLibExamples.Choice.HarvestReserve
+                cat > Compatibility.lean <<'LEAN'
+          import MathEconLibExamples.Choice.SparseReserve
+          import MathEconLibExamples.Choice.HarvestReserve
+          open MathEconLib.Examples.SparseReserve
+          open MathEconLib.Examples.PortfolioCover.HarvestGuarantee
+          variable {S J : Type} [Fintype S] [Nonempty S] [Fintype J] (m z : J → ℝ) (Y : S → J → ℝ)
+          example (R : ℝ) :
+              pooledNeed (fun s j ↦ loss (m j) (Y s j) (z j)) 1 ≤ R ↔ ∀ s, calls m z Y s ≤ R := by
+            simp only [pooledNeed_le_iff, one_dotProduct, calls]
+          LEAN
+              fi
+              lake build MathEconLibExamples.Choice.SparseReserve "$target"
+              lake env lean -DwarningAsError=true Compatibility.lean
+            )
+          done
