@@ -239,7 +239,8 @@ theorem a_width_lower (D : Fin 3 → FinDist (Fin 3))
   have heq : wideCost pA qA (wideFraction D) =
       4 * coverGain pA qA (wideFraction D) := by
     norm_num [wideCost, coverGain, obsMass, errorMass, pA, qA, threeLaw_apply,
-      Fin.sum_univ_succ] <;> ring
+      Fin.sum_univ_succ]
+    ring
   rw [heq]
   linarith
 

@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 0ac1861567452cdba9b2ca41cb725cd9eb161af0
+          ref: 8f598e897489a44600215cbf4a1b9e6794f9b0f3
           persist-credentials: false
       - name: Compile native companion and independently replay
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 0ac1861567452cdba9b2ca41cb725cd9eb161af0
+          test "$(git rev-parse HEAD)" = 8f598e897489a44600215cbf4a1b9e6794f9b0f3
           test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
           test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
           test "$(git hash-object MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean)" = 20c2e0e4d9643697fcde34a9ade28246ba09541b
@@ -27,7 +27,7 @@ jobs:
           test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
           test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
           test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
-          test "$(git hash-object MathEconLib/Probability/FinDist/ConfidenceCover.lean)" = 8b22e2b51eee15d09da66b94e6ba845f6dbccddd
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConfidenceCover.lean)" = dea24e049594e37ee22e382589f77f243096c298
           curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
