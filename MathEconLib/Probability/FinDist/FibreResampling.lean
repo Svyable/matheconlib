@@ -100,15 +100,15 @@ theorem kernel_apply (x y : S) :
       if r y = r x then ((Finset.univ.filter fun z ↦ r z = r x).card : ℝ)⁻¹ else 0 := by
   have hc : (Fintype.card S : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
   rw [kernel, conditionalOn_apply, condProb_eq_ite]
-  simp only [fibre_pos, and_true, Set.mem_setOf_eq, uniform_apply]
-  simp only [probEvent_uniform, Set.mem_setOf_eq]
+  simp only [fibre_pos, and_true, Set.mem_ofPred_eq, uniform_apply]
+  simp only [probEvent_uniform, Set.mem_ofPred_eq]
   rw [div_eq_mul_inv, div_eq_mul_inv, mul_inv, inv_inv, mul_left_comm, inv_mul_cancel₀ hc,
     mul_one]
 
 /-- Positive probability is equivalent to agreement of public reports. -/
 theorem kernel_pos_iff (x y : S) : 0 < kernel r x y ↔ r y = r x := by
   rw [kernel, conditionalOn_apply, condProb_eq_ite]
-  simp only [fibre_pos, and_true, Set.mem_setOf_eq, uniform_apply]
+  simp only [fibre_pos, and_true, Set.mem_ofPred_eq, uniform_apply]
   split
   next h =>
     exact iff_of_true (div_pos (inv_pos.mpr (Nat.cast_pos.mpr Fintype.card_pos))
