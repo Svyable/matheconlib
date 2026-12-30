@@ -171,9 +171,9 @@ private theorem true_buyer_zero (x b : ℝ≥0) :
   rw [native_buyer_zero]
   by_cases h : b ≤ x
   · have hr : (b : ℝ) ≤ x := h
-    rw [if_pos h, max_eq_right (sub_nonneg.mpr hr)]
+    rw [ite_eq_left h, max_eq_right (sub_nonneg.mpr hr)]
   · have hr : (x : ℝ) ≤ b := le_of_not_ge h
-    rw [if_neg h, max_eq_left (sub_nonpos.mpr hr)]
+    rw [ite_eq_right h, max_eq_left (sub_nonpos.mpr hr)]
 
 private theorem min_eq_value_sub_gain (x b : ℝ) : min x b = x - max 0 (x - b) := by
   rcases le_total x b with h | h

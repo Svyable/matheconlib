@@ -1,0 +1,72 @@
+name: Held bidder disclosure accounting
+on:
+  push:
+    branches: [research/molecule54-bidder-disclosure-held]
+    paths:
+      - 'MathEconLibExamples/Mechanism/BidderInformation.lean'
+      - 'MathEconLibTest/Mechanism/BidderInformation.lean'
+      - '.github/workflows/bidder-disclosure-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          test "$(git hash-object MathEconLibExamples/Mechanism/SecondPricePivot.lean)" = becec665e39b0500d5cc24231ce94db8c2ffffb2
+          test "$(git hash-object MathEconLibTest/Mechanism/BidderInformation.lean)" = adb4b16c03ae79fbbb0914bafacbd0a87ede5fca
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLibExamples/Mechanism/BidderInformation.lean MathEconLibTest/Mechanism/BidderInformation.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic.Linarith Mathlib.Tactic.Ring Mathlib.Tactic.FinCases Mathlib.Tactic.NormNum Mathlib.Basic.NNReal.Defs Mathlib.Algebra.BigOperators.Fin Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Order.Filter.Extr Mathlib.Order.Monotone.Basic Mathlib.Data.Set.Card Mathlib.Order.Preorder.Finite Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.Algebra.BigOperators.Group.Finset.Basic Mathlib.Order.Prod.Lex.Basic Mathlib.Order.Antisymmetrization Mathlib.Order.WellFounded Mathlib.Logic.Function.Basic
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLibExamples.Mechanism.BidderInformation MathEconLibTest.Mechanism.BidderInformation
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibExamples/Mechanism/BidderInformation.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibTest/Mechanism/BidderInformation.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLibTest.Mechanism.BidderInformation
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.native_revenue
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.native_buyer_zero
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.native_buyer_one
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.constant_bid_utility
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.mean_bid_optimal
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.revealed_bid_optimal
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.welfare_eq_accounts
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.disclosure_accounting
+          #print axioms MathEconLib.Examples.Mechanism.BidderInformation.disclosureGain_pos_iff
+          #print axioms MathEconLibTest.BidderInformation.example_mean
+          #print axioms MathEconLibTest.BidderInformation.example_gain
+          #print axioms MathEconLibTest.BidderInformation.example_accounts
+          #print axioms MathEconLibTest.BidderInformation.null_and_tie
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Examples.Mechanism.BidderInformation.native_revenue","MathEconLib.Examples.Mechanism.BidderInformation.native_buyer_zero","MathEconLib.Examples.Mechanism.BidderInformation.native_buyer_one","MathEconLib.Examples.Mechanism.BidderInformation.constant_bid_utility","MathEconLib.Examples.Mechanism.BidderInformation.mean_bid_optimal","MathEconLib.Examples.Mechanism.BidderInformation.revealed_bid_optimal","MathEconLib.Examples.Mechanism.BidderInformation.welfare_eq_accounts","MathEconLib.Examples.Mechanism.BidderInformation.disclosure_accounting","MathEconLib.Examples.Mechanism.BidderInformation.disclosureGain_pos_iff","MathEconLibTest.BidderInformation.example_mean","MathEconLibTest.BidderInformation.example_gain","MathEconLibTest.BidderInformation.example_accounts","MathEconLibTest.BidderInformation.null_and_tie"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLibTest.Mechanism.BidderInformation
