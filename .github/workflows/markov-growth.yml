@@ -28,4 +28,17 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
           lake build MathEconLibExamples.Decision.MarkovFlow
-          lake env lean MathEconLibExamples/Decision/MarkovGrowth.lean
+          lake build MathEconLibExamples.Decision.MarkovGrowth
+      - name: Audit the named results and replay in a fresh kernel
+        run: |
+          set -euo pipefail
+          mod=MathEconLibExamples.Decision.MarkovGrowth
+          src=MathEconLibExamples/Decision/MarkovGrowth.lean
+          if grep -En '\b(sorry|admit|axiom|native_decide|sorryAx)\b' "$src"; then exit 1; fi
+          echo "import $mod" > /tmp/GrowthAudit.lean
+          for name in grid_ext gridUpper closeUpper openLower pack_injective packing volume_pos shifted_limit grid_limit leading growth; do
+            echo "#print axioms MathEconLib.Examples.MarkovFlow.$name" >> /tmp/GrowthAudit.lean
+          done
+          lake env lean /tmp/GrowthAudit.lean | tee /tmp/audit
+          test "$(grep -Ec 'depends on axioms: \[propext, Classical.choice, Quot.sound\]$' /tmp/audit)" -eq 11
+          lake env leanchecker --fresh -v "$mod"
