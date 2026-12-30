@@ -6,8 +6,8 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Probability.FinDist.ConditionalExpect
+public import Mathlib.Data.Fintype.Perm
 import Mathlib.Data.Fintype.Powerset
-import Mathlib.Data.Fintype.Perm
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
@@ -162,7 +162,7 @@ private theorem factor_bound (d : FinDist Ω) (S T : Finset O) (a : Ω)
 
 omit [DecidableEq Ω] [DecidableEq O] in
 /-- The successor-order invariant needs only k additional exposures for a
-moment of order k+1: the last factor is bounded by a first moment. -/
+moment of order k + 1: the last factor is bounded by a first moment. -/
 private theorem weighted_moment_succ (d : FinDist Ω) (term : I → Ω → ℝ)
     (loc : I → Finset O) (h m : ℕ) (ν : ℝ) (hν : 0 ≤ ν)
     (hn : ∀ i x, 0 ≤ term i x) (hsize : ∀ i, (loc i).card ≤ h)
@@ -171,8 +171,8 @@ private theorem weighted_moment_succ (d : FinDist Ω) (term : I → Ω → ℝ)
       restricted d (observationCell obs S a) (fun x => ∑ i, term i x) ≤
         ν * ∑ x ∈ observationCell obs S a, d.pmf x) :
     ∀ k S a, S.card + h * k ≤ m →
-      restricted d (observationCell obs S a) (fun x => (∑ i, term i x) ^ (k+1)) ≤
-        ν ^ (k+1) * ∑ x ∈ observationCell obs S a, d.pmf x := by
+      restricted d (observationCell obs S a) (fun x => (∑ i, term i x) ^ (k + 1)) ≤
+        ν ^ (k + 1) * ∑ x ∈ observationCell obs S a, d.pmf x := by
   classical
   intro k
   induction k with
@@ -183,39 +183,39 @@ private theorem weighted_moment_succ (d : FinDist Ω) (term : I → Ω → ℝ)
     intro S a hs
     let X : Ω → ℝ := fun x => ∑ i, term i x
     let C := observationCell obs S a
-    have hbudget (i : I) : (S ∪ loc i).card + h*k ≤ m := by
+    have hbudget (i : I) : (S ∪ loc i).card + h * k ≤ m := by
       calc
-        _ ≤ S.card + (loc i).card + h*k := Nat.add_le_add_right (card_union_le S (loc i)) _
-        _ ≤ S.card + h + h*k := Nat.add_le_add_right (Nat.add_le_add_left (hsize i) _) _
-        _ = S.card + h*(k+1) := by rw [Nat.mul_succ]; omega
+        _ ≤ S.card + (loc i).card + h * k := Nat.add_le_add_right (card_union_le S (loc i)) _
+        _ ≤ S.card + h + h * k := Nat.add_le_add_right (Nat.add_le_add_left (hsize i) _) _
+        _ = S.card + h * (k + 1) := by rw [Nat.mul_succ]; omega
         _ ≤ m := hs
-    have hi (i : I) : restricted d C (fun x => term i x * X x ^ (k+1)) ≤
-        ν ^ (k+1) * restricted d C (term i) :=
+    have hi (i : I) : restricted d C (fun x => term i x * X x ^ (k + 1)) ≤
+        ν ^ (k + 1) * restricted d C (term i) :=
       factor_bound obs d S (S ∪ loc i) a subset_union_left _ _ _
         (hn i) (fun x y H => hlocal i x y fun j hj => H j (mem_union_right _ hj))
         (fun b => ih (S ∪ loc i) b (hbudget i))
-    have hsum : restricted d C (fun x => X x ^ (k+2)) =
-        ∑ i, restricted d C (fun x => term i x * X x ^ (k+1)) := by
+    have hsum : restricted d C (fun x => X x ^ (k + 2)) =
+        ∑ i, restricted d C (fun x => term i x * X x ^ (k + 1)) := by
       unfold restricted
       calc
-        _ = ∑ x ∈ C, d.pmf x * (∑ i, term i x * X x ^ (k+1)) := by
+        _ = ∑ x ∈ C, d.pmf x * (∑ i, term i x * X x ^ (k + 1)) := by
           apply sum_congr rfl
           intro x _
           rw [← sum_mul]
-          change d.pmf x * X x^(k+2) = d.pmf x * (X x * X x^(k+1))
-          exact congrArg (fun y => d.pmf x * y) (pow_succ' (X x) (k+1))
+          change d.pmf x * X x ^ (k + 2) = d.pmf x * (X x * X x ^ (k + 1))
+          exact congrArg (fun y => d.pmf x * y) (pow_succ' (X x) (k + 1))
         _ = _ := by simp only [mul_sum]; rw [sum_comm]
     have hlin : ∑ i, restricted d C (term i) = restricted d C X := by
       unfold restricted X
       rw [sum_comm]
       exact sum_congr rfl fun x _ => (mul_sum _ _ _).symm
     have hs' : S.card ≤ m := (Nat.le_add_right _ _).trans hs
-    change restricted d C (fun x => X x ^ (k+2)) ≤ ν ^ (k+2) * ∑ x ∈ C, d.pmf x
+    change restricted d C (fun x => X x ^ (k + 2)) ≤ ν ^ (k + 2) * ∑ x ∈ C, d.pmf x
     calc
-      _ = ∑ i, restricted d C (fun x => term i x * X x ^ (k+1)) := hsum
-      _ ≤ ∑ i, ν ^ (k+1) * restricted d C (term i) := sum_le_sum fun i _ => hi i
-      _ = ν ^ (k+1) * restricted d C X := by rw [← mul_sum, hlin]
-      _ ≤ ν ^ (k+1) * (ν * ∑ x ∈ C, d.pmf x) :=
+      _ = ∑ i, restricted d C (fun x => term i x * X x ^ (k + 1)) := hsum
+      _ ≤ ∑ i, ν ^ (k + 1) * restricted d C (term i) := sum_le_sum fun i _ => hi i
+      _ = ν ^ (k + 1) * restricted d C X := by rw [← mul_sum, hlin]
+      _ ≤ ν ^ (k + 1) * (ν * ∑ x ∈ C, d.pmf x) :=
         mul_le_mul_of_nonneg_left (hmean S a hs') (pow_nonneg hν _)
       _ = _ := by rw [pow_succ]; ring
 
@@ -231,7 +231,7 @@ theorem conditional_local_moment_le (d : FinDist Ω) (term : I → Ω → ℝ)
       (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).expect
         (fun x => ∑ i, term i x) ≤ ν)
     (S : Finset O) (a : Ω) (hp : 0 < d.probEvent {x | x ∈ observationCell obs S a})
-    (k : ℕ) (hbudget : S.card + h*(k-1) ≤ m) :
+    (k : ℕ) (hbudget : S.card + h * (k - 1) ≤ m) :
     (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).expect
       (fun x => (∑ i, term i x) ^ k) ≤ ν ^ k := by
   classical
@@ -249,7 +249,7 @@ theorem conditional_local_moment_le (d : FinDist Ω) (term : I → Ω → ℝ)
   | succ k =>
     have h' := weighted_moment_succ obs d term loc h m ν hν hn hsize hlocal hm k S a
       (by simpa using hbudget)
-    rw [← conditional_weighted, ← probEvent_cell_sum, mul_comm (ν ^ (k+1))] at h'
+    rw [← conditional_weighted, ← probEvent_cell_sum, mul_comm (ν ^ (k + 1))] at h'
     exact le_of_mul_le_mul_left h' hp
 
 omit [DecidableEq O] in
@@ -263,26 +263,26 @@ theorem conditional_local_tail_le (d : FinDist Ω) (term : I → Ω → ℝ)
       (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).expect
         (fun x => ∑ i, term i x) ≤ ν)
     (S : Finset O) (a : Ω) (hp : 0 < d.probEvent {x | x ∈ observationCell obs S a})
-    (k : ℕ) (hbudget : S.card + h*(k-1) ≤ m) (t : ℝ) (ht : 0 < t) :
+    (k : ℕ) (hbudget : S.card + h * (k - 1) ≤ m) (t : ℝ) (ht : 0 < t) :
     (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).probEvent
-      {x | t ≤ ∑ i, term i x} ≤ (ν/t)^k := by
+      {x | t ≤ ∑ i, term i x} ≤ (ν / t)^k := by
   classical
   let D := d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}
   let X : Ω → ℝ := fun x => ∑ i, term i x
   have hX (x) : 0 ≤ X x := sum_nonneg fun i _ => hn i x
-  have hm : D.expect (fun x => X x^k) ≤ ν^k :=
+  have hm : D.expect (fun x => X x ^ k) ≤ ν ^ k :=
     conditional_local_moment_le obs d term loc h m ν hν hn hsize hlocal hmean S a hp k hbudget
-  have hmark : t^k * D.probEvent {x | t ≤ X x} ≤ D.expect (fun x => X x^k) := by
+  have hmark : t ^ k * D.probEvent {x | t ≤ X x} ≤ D.expect (fun x => X x ^ k) := by
     rw [probEvent_eq_sum_ite, mul_sum, expect_eq_sum]
     apply sum_le_sum
     intro x _
     simp only [Set.mem_ofPred_eq, smul_eq_mul, pmf_eq_coe]
     by_cases hx : t ≤ X x
-    · rw [ite_eq_left hx, mul_comm (t^k)]
+    · rw [ite_eq_left hx, mul_comm (t ^ k)]
       exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ ht.le hx k) (D.nonneg x)
     · rw [ite_eq_right hx, mul_zero]
       exact mul_nonneg (D.nonneg x) (pow_nonneg (hX x) _)
-  change D.probEvent {x | t ≤ X x} ≤ (ν/t)^k
+  change D.probEvent {x | t ≤ X x} ≤ (ν / t)^k
   rw [div_pow]
   apply (le_div_iff₀ (pow_pos ht k)).2
   rw [mul_comm]
@@ -298,7 +298,7 @@ theorem conditional_local_moment_sharp (d : FinDist Ω) (ν : ℝ) (hν : 0 ≤ 
       (∀ S a, (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).expect
         (fun x => ∑ i, f i x) = ν) ∧
       ∀ S a, (d.conditionalOnOrSelf {x | x ∈ observationCell obs S a}).expect
-        (fun x => (∑ i, f i x)^k) = ν^k := by
+        (fun x => (∑ i, f i x)^k) = ν ^ k := by
   refine ⟨fun _ _ => ν, fun _ _ => hν, fun _ _ _ => rfl, ?_, ?_⟩
   · intro S a
     simp [expect_const]
@@ -328,10 +328,10 @@ theorem uniform_permutation_local_tail_le (term : J → Equiv.Perm P → ℝ)
     (S : Finset P) (a : Equiv.Perm P)
     (hp : 0 < (FinDist.uniform (α := Equiv.Perm P)).probEvent
       {x | x ∈ observationCell (fun j (σ : Equiv.Perm P) => σ j) S a})
-    (k : ℕ) (hbudget : S.card + 2*(k-1) ≤ m) (t : ℝ) (ht : 0 < t) :
+    (k : ℕ) (hbudget : S.card + 2 * (k - 1) ≤ m) (t : ℝ) (ht : 0 < t) :
     ((FinDist.uniform (α := Equiv.Perm P)).conditionalOnOrSelf
       {x | x ∈ observationCell (fun j (σ : Equiv.Perm P) => σ j) S a}).probEvent
-      {x | t ≤ ∑ i, term i x} ≤ (ν/t)^k :=
+      {x | t ≤ ∑ i, term i x} ≤ (ν / t)^k :=
   conditional_local_tail_le (fun j (σ : Equiv.Perm P) => σ j) FinDist.uniform term loc 2 m ν
     hν hn hsize hlocal hmean S a hp k hbudget t ht
 
