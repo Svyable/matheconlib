@@ -57,7 +57,7 @@ public theorem null_report :
   · rw [← (reconstruct (histogram (salesPath true))).sum_one]
     refine Finset.sum_subset (Finset.subset_univ _) fun w _ hw ↦ ?_
     simp only [fiber, Finset.mem_filter, Finset.mem_univ, true_and] at hw
-    rw [reconstruct_pmf, if_neg hw]
+    rw [reconstruct_pmf, ite_eq_right hw]
 
 example : ¬ IsGarbling
     (FiniteExperiment.ofFinDist (fun θ ↦ compress (FinDist.pure (salesPath θ))))

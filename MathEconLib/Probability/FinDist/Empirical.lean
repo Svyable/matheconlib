@@ -141,7 +141,7 @@ theorem reconstruct_pmf (t : Sym α n) (w : Fin n → α) :
 theorem reconstructed_pmf (d : FinDist (Fin n → α)) (w : Fin n → α) :
     (finMixture (compress d) reconstruct).pmf w =
       (compress d).pmf (histogram w) * ((fiber (histogram w)).card : ℝ)⁻¹ := by
-  simp only [finMixture_pmf, reconstruct_pmf, mul_ite, mul_zero, sum_ite_eq, mem_univ, if_true]
+  simp only [finMixture_pmf, reconstruct_pmf, mul_ite, mul_zero, sum_ite_eq, mem_univ, ite_true]
 
 /-- Uniform reconstruction fixes exactly the exchangeable finite laws. -/
 theorem reconstruct_iff (d : FinDist (Fin n → α)) :
