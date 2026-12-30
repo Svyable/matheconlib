@@ -52,15 +52,19 @@ instance gridFinite (S : Type) [Fintype S] (n : ℕ) : Fintype (Grid S n) := by
 
 def gridCount (S : Type) [Fintype S] (n : ℕ) := Fintype.card (Grid S n)
 
+omit [DecidableEq S] in
 theorem sameTerm {f g : S → ℕ} (a : S) (h : ∑ i, f i = ∑ i, g i)
     (e : ∀ i, i ≠ a → f i = g i) : f a = g a := by
+  classical
   have q : ∑ i ∈ univ.erase a, f i = ∑ i ∈ univ.erase a, g i :=
     sum_congr rfl fun i hi => e i (mem_erase.mp hi).1
   rw [← add_sum_erase _ f (mem_univ a), ← add_sum_erase _ g (mem_univ a), q] at h
   omega
 
+omit [DecidableEq S] in
 theorem grid_ext (s : S) (M N : Grid S n)
     (h : ∀ i, i ≠ s → ∀ j, M.val i j = N.val i j) : M = N := by
+  classical
   have rows : ∀ i, out M.val i = out N.val i := by
     have aux (i : S) (hi : i ≠ s) : out M.val i = out N.val i :=
       sum_congr rfl fun j _ => h i hi j
@@ -84,7 +88,9 @@ theorem digits_card (s : S) (m : ℕ) : Fintype.card (Digits s m) = m ^ dim S :=
     simp [Row, Fintype.card_subtype_compl (fun i => i = s)]
   simp only [Digits,Fintype.card_fun,Fintype.card_fin,h,← pow_mul,dim]
 
+omit [DecidableEq S] in
 theorem gridUpper (s : S) (n : ℕ) : gridCount S n ≤ (n + 1) ^ dim S := by
+  classical
   rw [← digits_card s]
   let f : Grid S n → Digits s (n+1) := fun M i j => ⟨M.val i.val j,cellBound M i.val j⟩
   apply Fintype.card_le_of_injective f
@@ -206,7 +212,10 @@ theorem digit_bound (D : Digits s m) : mass (cycles D) ≤ cost S * m := by
   unfold cost
   calc
     _ ≤ 3 * (Fintype.card S * (Fintype.card S * m)) := by omega
-    _ ≤ _ := by rw [add_mul,one_mul,← mul_assoc,← mul_assoc]; omega
+    _ ≤ _ := by
+      rw [add_mul]
+      apply le_trans _ (Nat.le_add_right _ _)
+      exact le_of_eq (by ring)
 
 def pack (N : ℕ) (M : Grid S n) (D : Digits s m) : Table S := fun i j =>
   m * M.val i j + cycles D i j +
@@ -269,8 +278,12 @@ theorem pack_injective (s : S) (N : ℕ) :
   exact Prod.ext (grid_ext s M L fun i hi j => (both ⟨i,hi⟩ j).1)
     (funext fun i => funext fun j => Fin.ext (both i j).2)
 
+omit [DecidableEq S] in
+/-- A scaled circulation and an independent digit for every free coordinate
+fit in a dilation with a fixed additive overhead before scaling. -/
 theorem packing (s : S) (n m N : ℕ) (h : m * (n + cost S) ≤ N) :
     gridCount S n * m ^ dim S ≤ gridCount S N := by
+  classical
   rw [← digits_card s,gridCount,← Fintype.card_prod]
   let f : Grid S n × Digits s m → Grid S N := fun p =>
     ⟨pack N p.1 p.2,pack_grid N h p.1 p.2⟩
@@ -278,13 +291,18 @@ theorem packing (s : S) (n m N : ℕ) (h : m * (n + cost S) ≤ N) :
   intro p q e
   exact pack_injective s N (congrArg Subtype.val e)
 
-/-- The volume in the lattice chart, expressed as a supremum of packed
-grid densities. The constant shift absorbs the boundary cost. -/
+/-- A packed grid density with a constant shift to absorb the boundary cost. -/
 def density (S : Type) [Fintype S] (n : ℕ) : ℝ :=
   (gridCount S n : ℝ) / ((n + cost S : ℕ) : ℝ) ^ dim S
 
+/-- Lattice volume as a supremum. The theorem `grid_limit` identifies it with
+the limiting normalized count of all integral circulations. In the chart
+omitting row s, each omitted off-diagonal cell (s,j) is the sum of row j
+minus the known part of column j. The mass fixes the remaining diagonal.
+Thus the chart and inverse preserve the integer lattice. -/
 def volume (S : Type) [Fintype S] : ℝ := sSup (Set.range (density S))
 
+omit [DecidableEq S] in
 theorem density_le (s : S) (n : ℕ) : density S n ≤ volume S := by
   apply le_csSup _ (Set.mem_range_self n)
   refine ⟨1,?_⟩
@@ -296,6 +314,7 @@ theorem density_le (s : S) (n : ℕ) : density S n ≤ volume S := by
   rw [div_le_iff₀ (by positivity),one_mul]
   exact_mod_cast h
 
+omit [DecidableEq S] in
 theorem volume_pos (s : S) : 0 < volume S := by
   apply lt_of_lt_of_le _ (density_le s 0)
   have z : Nonempty (Grid S 0) := ⟨⟨0,by simp [mass,out],by simp [out,incoming]⟩⟩
@@ -304,11 +323,12 @@ theorem volume_pos (s : S) : 0 < volume S := by
   unfold density
   positivity
 
+omit [DecidableEq S] in
 /-- Squeeze an observable between a constant multiple of two translates
 of the circulation count. This covers both the grid and the report alphabet. -/
 theorem shifted_limit (s : S) (f : ℕ → ℕ) (k a b : ℕ) (hk : 0 < k)
     (lo : ∀ n N, n + a ≤ N → k * gridCount S n ≤ f N)
-    (hi : ∀ N, f N ≤ k * gridCount S (N+b)) :
+    (hi : ∀ N, f N ≤ k * gridCount S (N + b)) :
     Tendsto (fun N : ℕ => (f N : ℝ) / (N : ℝ) ^ dim S) atTop
       (𝓝 ((k : ℝ) * volume S)) := by
   have small (c : ℝ) : Tendsto (fun N : ℕ => c / (N : ℝ)) atTop (𝓝 0) :=
@@ -384,8 +404,10 @@ theorem shifted_limit (s : S) (f : ℕ → ℕ) (k a b : ℕ) (hk : 0 < k)
         have e' : ((N:ℝ)+b+cost S)/N = 1 + ((b:ℝ)+cost S)/N := by field_simp; ring
         rw [e']
 
+omit [DecidableEq S] in
 theorem grid_limit (s : S) :
     Tendsto (fun n : ℕ => (gridCount S n : ℝ) / (n : ℝ) ^ dim S) atTop (𝓝 (volume S)) := by
+  classical
   have h := shifted_limit s (gridCount S) 1 0 0 (by decide) (by
     intro n N e
     have hn : n ≤ N := by omega
@@ -412,6 +434,7 @@ theorem grid_limit (s : S) :
     simpa [add,hi] using this) (by simp)
   simpa using h
 
+/-- Each terminal contributes the full circulation volume to first order. -/
 theorem leading (s : S) :
     Tendsto (fun n : ℕ => (alphabet s n : ℝ) / (n : ℝ) ^ dim S) atTop
       (𝓝 ((Fintype.card S : ℝ) * volume S)) := by
@@ -420,6 +443,7 @@ theorem leading (s : S) :
     (Fintype.card S * Fintype.card S + 1) 1 Fintype.card_pos
     (fun n N h => openLower s n N (by omega)) (closeUpper s)
 
+/-- Sharp growth of the least lossless alphabet at fixed state space. -/
 theorem growth (s : S) :
     (fun n : ℕ => (alphabet s n : ℝ)) =Θ[atTop]
       (fun n : ℕ => (n : ℝ) ^ (Fintype.card S * (Fintype.card S - 1))) := by
