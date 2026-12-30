@@ -8,6 +8,7 @@ module
 public import MathEconLib.ForMathlib.SpreadContraction
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -47,14 +48,14 @@ theorem le_of_residual_certificate {B : H → H → ℝ} {w e r u : H → ℝ} {
     (hu : ∀ i, r i + ∑ j, B i j * u j ≤ u i) (k : H) : e k ≤ u k := by
   classical
   by_contra hk
-  have : Nonempty H := ⟨k⟩
-  obtain ⟨m, hm⟩ := Finite.exists_max fun j ↦ (e j - u j) / w j
+  obtain ⟨m, _, hm⟩ := Finset.exists_max_image Finset.univ
+    (fun j ↦ (e j - u j) / w j) ⟨k, Finset.mem_univ k⟩
   set M := (e m - u m) / w m with hM
   have hMpos : 0 < M :=
-    (div_pos (sub_pos.mpr (lt_of_not_ge hk)) (hw k)).trans_le (hm k)
+    (div_pos (sub_pos.mpr (lt_of_not_ge hk)) (hw k)).trans_le (hm k (Finset.mem_univ k))
   have all (j : H) : e j - u j ≤ w j * M := by
     rw [mul_comm, ← div_le_iff₀ (hw j)]
-    exact hm j
+    exact hm j (Finset.mem_univ j)
   have hEq : w m * M = e m - u m := by
     rw [hM, mul_div_cancel₀ _ (hw m).ne']
   have hdiff : e m - u m ≤ ∑ j, B m j * (e j - u j) := by
