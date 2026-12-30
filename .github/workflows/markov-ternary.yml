@@ -1,0 +1,57 @@
+name: Markov ternary replay
+on:
+  pull_request:
+    branches: [proof/markov-polytope-growth]
+permissions:
+  contents: read
+concurrency:
+  group: markov-ternary-replay
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Check the growth proof at the submitted revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          echo "Verifying $(git rev-parse HEAD)"
+          lake build MathEconLibExamples.Decision.MarkovTernary
+      - name: Audit the named results and replay in a fresh kernel
+        run: |
+          set -euo pipefail
+          mod=MathEconLibExamples.Decision.MarkovTernary
+          src=MathEconLibExamples/Decision/MarkovTernary.lean
+          if grep -En '\b(sorry|admit|axiom|native_decide|sorryAx)\b' "$src"; then exit 1; fi
+          echo "import $mod" > /tmp/GrowthAudit.lean
+          for name in Ternary.report_equiv; do
+            echo "#print axioms MathEconLib.Examples.MarkovFlow.$name" >> /tmp/GrowthAudit.lean
+          done
+          lake env lean /tmp/GrowthAudit.lean | tee /tmp/audit
+          python3 - <<'PY'
+          import re
+          log = open("/tmp/audit").read().replace("\n", " ")
+          for line in open("/tmp/GrowthAudit.lean"):
+              if not line.startswith("#print"):
+                  continue
+              name = line.split()[-1]
+              if f"'{name}' does not depend on any axioms" in log:
+                  continue
+              match = re.search("'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", log)
+              if not match or set(map(str.strip, match[1].split(","))) - {
+                      "propext", "Classical.choice", "Quot.sound"}:
+                  raise RuntimeError(name)
+          PY
+          lake env leanchecker --fresh -v "$mod"

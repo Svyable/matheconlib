@@ -25,6 +25,7 @@ public import MathEconLibExamples.Decision.BundleRiskAversion
 public import MathEconLibExamples.Decision.CertaintyEquivalent
 public import MathEconLibExamples.Decision.MarkovFlow
 public import MathEconLibExamples.Decision.MarkovGrowth
+public import MathEconLibExamples.Decision.MarkovTernary
 public import MathEconLibExamples.Decision.RiskAversion
 public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
 public import MathEconLibExamples.DynamicProgramming.ShapleyMatchingPennies
