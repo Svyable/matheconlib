@@ -21,7 +21,7 @@ jobs:
         include:
           - name: anytime-approachability
             ref: claude/anytime-approachability
-            modules: MathEconLib.GameTheory.Approachability.AnytimeCone
+            modules: MathEconLib.GameTheory.Approachability.AnytimeCone MathEconLibTest.GameTheory.AnytimeCone
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
