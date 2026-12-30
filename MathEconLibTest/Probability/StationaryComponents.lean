@@ -15,7 +15,7 @@ import Mathlib.Tactic.NormNum
 Four-state control: 0 and 1 exchange, 2 absorbs, and the null state 3
 goes to 0. Uniform weights on 0, 1, 2 are stationary. Values 4, 4, 7, 99
 have zero energy and are harmonic on the support, but not globally
-constant even on the support, nor harmonic at the null state.
+equal even on the support, nor harmonic at the null state.
 -/
 
 @[expose] public section

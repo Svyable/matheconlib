@@ -93,7 +93,7 @@ theorem mean_squared_increment_zero_iff_components (v : α → ℝ) :
   exact ⟨constant_of_flow_edges, fun h i j hi hj ↦ h i j (.rel i j ⟨hi,hj⟩)⟩
 
 /-- Under stationarity, harmonicity on the support is equivalent to being
-constant on each positive-flow component. In particular global constancy
+a constant on each positive-flow component. In particular global constancy
 requires a connectivity hypothesis; stationarity alone does not imply it. -/
 theorem stationary_harmonic_iff_components (hμ : finMixture μ P = μ) (v : α → ℝ) :
     (∀ i, 0 < μ.pmf i → (P i).expect v = v i) ↔
