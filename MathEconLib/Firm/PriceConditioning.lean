@@ -159,7 +159,8 @@ theorem positive_cone_price :
     exists_minimum_norm_normalized_polar (ProperCone.positive ℝ ℝ)
       (u := (-3 : ℝ)) (by norm_num)
   refine ⟨q, hq, fun x hx ↦ hpolar x (ProperCone.mem_positive.mpr hx), ?_, ?_⟩
-  · simpa [positive_cone_distance, one_div] using hnorm
+  · rw [positive_cone_distance] at hnorm
+    exact hnorm.trans (one_div (3 : ℝ)).symm
   · intro p hpu hp
     exact hmin p hpu (fun x hx ↦ hp x (ProperCone.mem_positive.mp hx))
 
