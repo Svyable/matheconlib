@@ -1,0 +1,89 @@
+name: Held Tetsuya separate confidence cover
+on:
+  push:
+    branches: [research/tetsuya-separate-confidence-cover-held]
+    paths:
+      - '.github/workflows/tetsuya-separate-confidence-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact author commit and unchanged proof sources
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e57da7cd45b46deb17678f501f78ee768e01bb69
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConfidenceCover.lean)" = fe13e74295efa1de1066efef5bcad8b67cdbd188
+          test "$(git hash-object MathEconLibTest/Probability/FinDistConfidenceCover.lean)" = 3cf8367b958b396f3f4724825d14b7b798727d19
+          test "$(git hash-object MathEconLib/Probability/FinDist/SeparateConfidenceCover.lean)" = c258d6b6a902f72ba68990014aaec6ff56e5988a
+          test "$(git hash-object MathEconLibTest/Probability/FinDistSeparateConfidenceCover.lean)" = 10e6c824b883239a78289536bf33cdb81c2393c6
+          grep -Fx 'public import MathEconLib.Probability.FinDist.SeparateConfidenceCover' MathEconLib.lean
+          grep -E '^import MathEconLibTest\.Probability\.FinDistSeparateConfidenceCover$' MathEconLibTest.lean
+      - name: Install pinned Lean and selective pinned dependencies
+        run: |
+          set -euo pipefail
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Analysis.LocallyConvex.Separation Mathlib.Algebra.BigOperators.Field Mathlib.Tactic.FieldSimp Mathlib.Tactic.LinearCombination Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Tactic.FinCases Mathlib.Data.Finset.Max Mathlib.Algebra.BigOperators.Expect Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.NNReal.Defs
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Prepare direct-import regression audit preserving all four original bodies
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          original=Path('MathEconLibTest/Probability/FinDistSeparateConfidenceCover.lean').read_text()
+          assert original.count('import MathEconLib\n') == 1
+          named=original.replace('import MathEconLib\n','import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n')
+          i=iter(range(1,5))
+          named,count=re.subn(r'^example(?=\s)',lambda m: 'public theorem separateConfidenceHeldRegression'+str(next(i)),named,flags=re.M)
+          assert count==4
+          recovered=re.sub(r'^public theorem separateConfidenceHeldRegression[1-4](?=\s)','example',named,flags=re.M).replace('import MathEconLib.Probability.FinDist.SeparateConfidenceCover\n','import MathEconLib\n')
+          assert recovered==original
+          Path('MathEconLibTest/Probability/FinDistSeparateConfidenceCoverHeldAudit.lean').write_text(named)
+          print('Only import and anonymous example names changed; full umbrella deferred.')
+          PY
+      - name: Native selective build
+        run: lake build MathEconLib.Probability.FinDist.SeparateConfidenceCover MathEconLibTest.Probability.FinDistSeparateConfidenceCoverHeldAudit
+      - name: Warning-fatal unchanged source and all direct regression bodies
+        run: |
+          set -euo pipefail
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLib/Probability/FinDist/SeparateConfidenceCover.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true MathEconLibTest/Probability/FinDistSeparateConfidenceCoverHeldAudit.lean
+      - name: Eleven exact named standard-only audits
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          names=['MathEconLib.Probability.FinDist.ConfidenceCover.'+n for n in ['weightedError_half','weightedError_le','separate_coverage_iff','separate_coverage_iff_breakpoints','separate_coverage_width_iff_breakpoints','separate_budget_example','separate_width_example']]+['separateConfidenceHeldRegression'+str(i) for i in range(1,5)]
+          Path('audit-names.txt').write_text('\n'.join(names))
+          Path(os.environ['RUNNER_TEMP'],'Audit.lean').write_text('module\nimport MathEconLibTest.Probability.FinDistSeparateConfidenceCoverHeldAudit\n'+'\n'.join('#print axioms '+n for n in names)+'\n')
+          PY
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected=set(Path('audit-names.txt').read_text().splitlines())
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==11 and {n for n,_ in rows}==expected,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('11 exact standard-only named audits')
+          PY
+      - name: Fresh source and regression replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.SeparateConfidenceCover
+          lake env leanchecker --fresh MathEconLibTest.Probability.FinDistSeparateConfidenceCoverHeldAudit
