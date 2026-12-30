@@ -135,7 +135,7 @@ theorem exists_best_menu [Finite A] (π : FinDist Θ) (P : Θ → FinDist Y)
       ∀ (T : Finset A) (hT : T.Nonempty), T.card ≤ k →
         menuValue π P u T hT ≤ menuValue π P u S hS := by
   classical
-  letI : Fintype A := Fintype.ofFinite A
+  let : Fintype A := Fintype.ofFinite A
   let C : Finset (Finset A) := Finset.univ.powerset.filter
     (fun S ↦ S.Nonempty ∧ S.card ≤ k)
   have memC (S : Finset A) : S ∈ C ↔ S.Nonempty ∧ S.card ≤ k := by
@@ -296,7 +296,7 @@ theorem normalizedValue_shift (π : FinDist Θ) (P : Θ → FinDist Y)
   apply le_antisymm
   · exact Finset.sup'_le hS _ fun c hc ↦ sub_le_sub_right (Finset.le_sup' _ hc) _
   · rw [hmax]
-    exact Finset.le_sup' _ ha
+    exact Finset.le_sup' (fun c : A ↦ signalPayoff π P u y c - b y) ha
 
 /-- The finite row minimum is always an admissible shift, including signed payoffs. -/
 theorem normalizedValue_min_shift (π : FinDist Θ) (P : Θ → FinDist Y)
