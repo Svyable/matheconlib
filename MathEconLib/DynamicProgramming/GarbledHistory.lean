@@ -75,6 +75,28 @@ theorem simulatePolicy_feasible [Fintype A] (P : Model X A Y) (κ : A → Y → 
   intro h a ha
   exact hσ (coarseHistory h) a ha
 
+private theorem augment_reward (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x : X) : (P.augment κ).reward x a = P.reward x a := rfl
+
+private theorem compress_reward (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x : X) : (P.compress κ).reward x a = P.reward x a := rfl
+
+private theorem augment_row_pmf (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x x' : X) : ((P.augment κ).row x a).pmf x' = (P.row x a).pmf x' := rfl
+
+private theorem compress_row_pmf (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x x' : X) : ((P.compress κ).row x a).pmf x' = (P.row x a).pmf x' := rfl
+
+private theorem augment_signal_pmf (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x : X) (yz : Y × Z) :
+    ((P.augment κ).signal a x).pmf yz =
+      (P.signal a x).pmf yz.1 * (κ a yz.1).pmf yz.2 := rfl
+
+private theorem compress_signal_pmf (P : Model X A Y) (κ : A → Y → FinDist Z)
+    (a : A) (x : X) (z : Z) :
+    ((P.compress κ).signal a x).pmf z =
+      ∑ y, (P.signal a x).pmf y * (κ a y).pmf z := rfl
+
 /-- The simulator implements the entire coarse expected-value recursion, from every stored
 history and hidden state. The private garbling samples are retained and used by later actions. -/
 theorem policyValue_simulatePolicy [Fintype A] (P : Model X A Y) (β : ℝ≥0)
@@ -85,21 +107,16 @@ theorem policyValue_simulatePolicy [Fintype A] (P : Model X A Y) (β : ℝ≥0)
   induction n generalizing h x with
   | zero => rfl
   | succ n ih =>
-    simp only [policyValue, simulatePolicy]
+    simp only [policyValue, augment_reward, compress_reward, augment_row_pmf,
+      compress_row_pmf, augment_signal_pmf, compress_signal_pmf]
     refine Finset.sum_congr rfl fun a _ ↦ ?_
-    congr 1
-    change P.reward x a + (β : ℝ) * (∑ x', (P.row x a).pmf x' *
-      ∑ yz, (P.signal a x').pmf yz.1 * (κ a yz.1).pmf yz.2 *
-        (P.augment κ).policyValue β (simulatePolicy σ) n (h ++ [(a, yz)]) x') =
-      P.reward x a + (β : ℝ) * (∑ x', (P.row x a).pmf x' *
-      ∑ z, (FinDist.finMixture (P.signal a x') (κ a)).pmf z *
-        (P.compress κ).policyValue β σ n (coarseHistory h ++ [(a, z)]) x')
-    congr 2
+    rw [show (simulatePolicy σ h).pmf a = (σ (coarseHistory h)).pmf a from rfl]
+    refine congrArg (fun v : ℝ ↦ (σ (coarseHistory h)).pmf a *
+      (P.reward x a + (β : ℝ) * v)) ?_
     refine Finset.sum_congr rfl fun x' _ ↦ ?_
-    congr 1
+    refine congrArg (fun v : ℝ ↦ (P.row x a).pmf x' * v) ?_
     rw [Fintype.sum_prod_type]
-    simp only [ih, coarseHistory, List.map_append, List.map_singleton,
-      FinDist.finMixture_pmf]
+    simp only [ih, coarseHistory, List.map_append, List.map_singleton]
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun z _ ↦ ?_
     rw [Finset.sum_mul]
