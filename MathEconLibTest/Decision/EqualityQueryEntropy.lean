@@ -6,7 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Probability.FinDist.Basic
-import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
+public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -89,24 +89,26 @@ theorem finDist_entropy_bound {n : ℕ} (μ : FinDist (Fin n)) :
     intro x hx
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hx
     exact μ.nonneg i)
-  simp only [List.map_ofFn, List.sum_ofFn, μ.sum_one, Real.negMulLog_one,
-    sub_zero] at h
+  simp only [List.map_ofFn, List.sum_ofFn] at h
+  change (∑ i, Real.negMulLog (μ.pmf i)) - Real.negMulLog (∑ i, μ.pmf i) ≤
+    Real.log 2 * queryCost (List.ofFn μ.pmf) at h
+  rw [μ.sum_one, Real.negMulLog_one, sub_zero] at h
   exact h
 
 /-- Adjacent exchange law in any prefix. Only the last pair ties automatically
 because the last candidate is inferred rather than queried. -/
-theorem queryCost_adjacent_exchange (prefix tail : List ℝ) (a b : ℝ) :
-    queryCost (prefix ++ a :: b :: tail) - queryCost (prefix ++ b :: a :: tail) =
+theorem queryCost_adjacent_exchange (pre tail : List ℝ) (a b : ℝ) :
+    queryCost (pre ++ a :: b :: tail) - queryCost (pre ++ b :: a :: tail) =
       if tail = [] then 0 else b - a := by
-  induction prefix with
+  induction pre with
   | nil =>
       cases tail with
       | nil => simp [queryCost] <;> ring
       | cons c ys => simp [queryCost] <;> ring
-  | cons x prefix ih =>
-      have h₁ : prefix ++ a :: b :: tail ≠ [] := by cases prefix <;> simp
-      have h₂ : prefix ++ b :: a :: tail ≠ [] := by cases prefix <;> simp
-      have hm : (prefix ++ a :: b :: tail).sum = (prefix ++ b :: a :: tail).sum := by
+  | cons x pre ih =>
+      have h₁ : pre ++ a :: b :: tail ≠ [] := by cases pre <;> simp
+      have h₂ : pre ++ b :: a :: tail ≠ [] := by cases pre <;> simp
+      have hm : (pre ++ a :: b :: tail).sum = (pre ++ b :: a :: tail).sum := by
         simp only [List.sum_append, List.sum_cons]
         ring
       simp only [List.cons_append]
@@ -114,9 +116,9 @@ theorem queryCost_adjacent_exchange (prefix tail : List ℝ) (a b : ℝ) :
       linarith only [ih]
 
 /-- Moving a more likely candidate earlier never increases ordered query cost. -/
-theorem queryCost_swap_le (prefix tail : List ℝ) (a b : ℝ) (hab : a ≤ b) :
-    queryCost (prefix ++ b :: a :: tail) ≤ queryCost (prefix ++ a :: b :: tail) := by
-  have h := queryCost_adjacent_exchange prefix tail a b
+theorem queryCost_swap_le (pre tail : List ℝ) (a b : ℝ) (hab : a ≤ b) :
+    queryCost (pre ++ b :: a :: tail) ≤ queryCost (pre ++ a :: b :: tail) := by
+  have h := queryCost_adjacent_exchange pre tail a b
   by_cases ht : tail = [] <;> simp [ht] at h <;> linarith
 
 /-- Four equally weighted candidates cost 9/4 expected singleton queries. -/
@@ -124,9 +126,9 @@ theorem uniform_four_cost : queryCost [1/4, 1/4, 1/4, 1/4] = 9/4 := by
   norm_num [queryCost]
 
 /-- The last two candidates have identical cost in either order. -/
-theorem last_pair_ties (prefix : List ℝ) (a b : ℝ) :
-    queryCost (prefix ++ [a,b]) = queryCost (prefix ++ [b,a]) := by
-  have h := queryCost_adjacent_exchange prefix [] a b
+theorem last_pair_ties (pre : List ℝ) (a b : ℝ) :
+    queryCost (pre ++ [a,b]) = queryCost (pre ++ [b,a]) := by
+  have h := queryCost_adjacent_exchange pre [] a b
   simp only [if_pos rfl] at h
   linarith
 

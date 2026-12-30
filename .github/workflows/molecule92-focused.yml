@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-          test "$(git hash-object --no-filters 'MathEconLibTest/Decision/EqualityQueryEntropy.lean')" = "bcbbbbee9e8781114aa826eb5a3882f5738fce8a"
+          test "$(git hash-object --no-filters 'MathEconLibTest/Decision/EqualityQueryEntropy.lean')" = "9dd94be7dde4a9623fd1b414ce0670b0841c47bf"
           test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
           test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
           test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
