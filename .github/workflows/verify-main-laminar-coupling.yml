@@ -1,0 +1,58 @@
+name: Held main-native FinDist laminar coupling verification
+on:
+  push:
+    branches: [verify/main-laminar-coupling]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: b923188ae9edce5a382aa454002cd8f67946d7fa
+          persist-credentials: false
+      - name: Compile exact native leaf and API signatures, independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = b923188ae9edce5a382aa454002cd8f67946d7fa
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/Coupling.lean)" = cd74bbb5c61410102cb4c581ef71ba2c39a6fef6
+          test "$(git hash-object MathEconLib/Probability/FinDist/Map.lean)" = d10c0ba167d129d7e2cf99824e4fe0cfade99687
+          test "$(git hash-object MathEconLib/Probability/FinDist/LaminarCoupling.lean)" = 36a584401d6abdc38569aacd206b8286d6a0ed88
+          test "$(git hash-object MathEconLibTest/Probability/FinDistLaminarCoupling.lean)" = ffeb5f4c8d5e1d7274d7c7f4d8adfc1bab93bdaa
+          test "$(git hash-object MathEconLib.lean)" = c4a482bff17016195b8dfe865c78e6725a7c7624
+          test "$(git hash-object MathEconLibTest.lean)" = 33ceba801d449df0661d44dc90de8cd97b947d5d
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset Mathlib.Topology.Algebra.Ring.Real Mathlib.Topology.Order.Compact Mathlib.Topology.Instances.Real.Lemmas Mathlib.Tactic.FunProp Mathlib.Tactic.Linarith Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic.Ring Mathlib.Data.Fintype.BigOperators Mathlib.Algebra.BigOperators.Field Mathlib.Data.Finset.Max Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Basic.Real.Basic
+          lake build MathEconLib.Probability.FinDist.LaminarCoupling
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Probability/FinDist/LaminarCoupling.lean
+          # Compile all actual signature test bodies through the exact public leaf only.
+          # The committed umbrella import is retained for upstream full integration CI.
+          sed 's/^import MathEconLib$/import MathEconLib.Probability.FinDist.LaminarCoupling/' MathEconLibTest/Probability/FinDistLaminarCoupling.lean > "$RUNNER_TEMP/FinDistLaminarCoupling.lean"
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true "$RUNNER_TEMP/FinDistLaminarCoupling.lean"
+          bash scripts/update-imports.sh --check
+          git diff --exit-code
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Probability.FinDist.LaminarCoupling
+          open MathEconLib.Probability.FinDist
+          #print axioms exists_laminar_coupling
+          #print axioms exists_laminar_maximal_reports
+          #print axioms exists_nested_maximal_reports
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==3,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Probability.FinDist.LaminarCoupling
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.LaminarCoupling
+          echo 'Fresh main-native laminar coupling replay and leaf API signatures passed'
