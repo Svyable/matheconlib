@@ -145,7 +145,9 @@ theorem complex_polygon_exists {ι : Type*} (s : Finset ι) (ℓ : ι → ℝ)
         rw [Function.update_of_ne hne,hf _ hi]
     · rw [Finset.sum_insert ha, Function.update_self]
       have he : (∑ i ∈ s, Function.update f a u i) = ∑ i ∈ s, f i :=
-        Finset.sum_congr rfl fun i hi ↦ Function.update_of_ne (fun h ↦ ha (h ▸ hi)) _ _
+        Finset.sum_congr rfl fun i hi ↦ by
+          have hne : i ≠ a := fun h ↦ ha (h ▸ hi)
+          exact Function.update_of_ne hne _ _
       rw [he,hfs,hs]
 
 /-- The reverse triangle inequality against any individual constituent. -/
