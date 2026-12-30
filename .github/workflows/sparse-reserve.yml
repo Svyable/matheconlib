@@ -81,13 +81,12 @@ jobs:
                 cat > Compatibility.lean <<'LEAN'
           import MathEconLibExamples.Choice.SparseReserve
           import MathEconLibExamples.Competition.AdaptiveMerger
-          open MathEconLib.Examples.SparseReserve
           namespace MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive
           variable {S J : Type} [Fintype S] [Nonempty S] [Fintype J] (x : S → J → ℝ)
           example : MathEconLib.Examples.SparseReserve.pooledNeed x 1 = pooledNeed x :=
-            pooledNeed_one x
+            MathEconLib.Examples.SparseReserve.pooledNeed_one x
           example : MathEconLib.Examples.SparseReserve.dedicated x 1 = dedicated x :=
-            dedicated_one x
+            MathEconLib.Examples.SparseReserve.dedicated_one x
           end MathEconLibExamples.SupplierOwnership.SecondBest.Adaptive
           LEAN
               else

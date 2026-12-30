@@ -33,10 +33,9 @@ namespace MathEconLib.SparseReserve
 open Set
 open scoped Pointwise
 
-variable {I J : Type*} [Fintype I] [Nonempty I] [Fintype J] [Nonempty J]
+variable {I J : Type*} [Finite I] [Nonempty I]
 
-omit [Nonempty J] in
-private lemma box_interior (x b : J → ℝ) :
+private lemma box_interior [Finite J] (x b : J → ℝ) :
     x ∈ interior (Iic b) ↔ ∀ j, x j < b j := by
   have h : Iic b = Set.univ.pi (fun j ↦ Iic (b j)) := by
     ext z
@@ -46,10 +45,11 @@ private lemma box_interior (x b : J → ℝ) :
 
 /-- Push the candidate down along the diagonal until its lower box touches the hull.
 The shift may be negative before imposing the linear tests. -/
-private theorem contact (a : I → J → ℝ) (d : J → ℝ) :
+private theorem contact [Finite J] [Nonempty J] (a : I → J → ℝ) (d : J → ℝ) :
     ∃ (y : J → ℝ) (t : ℝ) (f : StrongDual ℝ (J → ℝ)),
       y ∈ convexHull ℝ (range a) ∧ y ≤ d - t • (1 : J → ℝ) ∧
       f ≠ 0 ∧ (∀ z ≤ d - t • (1 : J → ℝ), f z ≤ f y) ∧ ∀ i, f y ≤ f (a i) := by
+  let := Fintype.ofFinite J
   let K := convexHull ℝ (range a)
   have hne : K.Nonempty := (range_nonempty a).mono (subset_convexHull ℝ _)
   let gap (x : J → ℝ) := Finset.univ.inf' Finset.univ_nonempty (fun j ↦ d j - x j)
@@ -75,6 +75,8 @@ private theorem contact (a : I → J → ℝ) (d : J → ℝ) :
   exact ⟨y, gap y, f, hy, hyb, hf, fun z hz ↦ (hlo z hz).trans (hhi y hy),
     fun i ↦ (hlo y hyb).trans (hhi _ (subset_convexHull ℝ _ (mem_range_self i)))⟩
 
+variable [Fintype J] [Nonempty J]
+
 omit [Nonempty J] in
 /-- A supporting functional of the lower box has nonnegative coordinates.
 Its value on the all-ones vector is therefore strictly positive. -/
@@ -87,7 +89,7 @@ private lemma positive_normal {b y : J → ℝ} {f : StrongDual ℝ (J → ℝ)}
     intro j
     have hj : 0 ≤ (Pi.single j 1 : J → ℝ) := by
       intro k
-      simp [Pi.single_apply]
+      by_cases hk : k = j <;> simp [hk]
     have hsub := h (y - Pi.single j 1) ((sub_le_self _ hj).trans hy)
     rw [map_sub] at hsub
     exact (sub_le_self_iff _).mp hsub
@@ -177,7 +179,7 @@ private theorem sparse_of_tests (a : I → J → ℝ) (d : J → ℝ)
   · rw [Finset.sum_image hinj.injOn]
     simpa only [hinj.extend_apply, hr, hmix] using hyd
 
-omit [Nonempty I] [Nonempty J] in
+omit [Finite I] [Nonempty I] [Nonempty J] in
 private lemma upper_of_sparse (a : I → J → ℝ) (d : J → ℝ)
     (h : ∃ s : Finset I, s.card ≤ Fintype.card J ∧ ∃ p : I → ℝ,
       (∀ i ∈ s, 0 < p i) ∧ ∑ i ∈ s, p i = 1 ∧ ∑ i ∈ s, p i • a i ≤ d) :
@@ -186,9 +188,9 @@ private lemma upper_of_sparse (a : I → J → ℝ) (d : J → ℝ)
   have hm : ∑ i ∈ s, p i • a i ∈ convexHull ℝ (range a) :=
     (convex_convexHull ℝ _).sum_mem (fun i hi ↦ (hp i hi).le) hsum
       (fun i _ ↦ subset_convexHull ℝ _ (mem_range_self i))
-  exact ⟨_, hm, d - ∑ i ∈ s, p i • a i, sub_nonneg.mpr hle, by rw [add_comm, sub_add_cancel]⟩
+  exact ⟨_, hm, d - ∑ i ∈ s, p i • a i, sub_nonneg.mpr hle, add_sub_cancel _ _⟩
 
-omit [Fintype I] [Nonempty I] [Nonempty J] in
+omit [Finite I] [Nonempty I] [Nonempty J] in
 private lemma tests_of_upper (a : I → J → ℝ) (d : J → ℝ)
     (h : d ∈ convexHull ℝ (range a) + Ici (0 : J → ℝ)) :
     ∀ w : J → ℝ, 0 ≤ w → ∃ i, w ⬝ᵥ a i ≤ w ⬝ᵥ d := by
@@ -227,7 +229,9 @@ section Sharpness
 variable {J : Type*} [Fintype J] [DecidableEq J]
 
 /-- The retained deficits in the sharp example are the coordinate vectors scaled by the
-number of projects. -/
+number of projects. For at least two projects every column contains a zero, so these
+are also actual deficits for calls obtained by subtracting each row from the constant
+vector of column peaks. In one dimension even the singleton zero row needs one atom. -/
 noncomputable def spike (i j : J) : ℝ := if i = j then (Fintype.card J : ℝ) else 0
 
 variable [Nonempty J]
