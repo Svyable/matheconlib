@@ -1,0 +1,58 @@
+name: Fibre resampling verification
+on:
+  push:
+    branches: [research/finite-fibre-resampling]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Build the native client and check both files with warnings fatal
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          lake build MathEconLibExamples.Decision.SharedDisclosure
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/FibreResampling.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Decision/SharedDisclosure.lean
+      - name: Audit the named declarations
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          core = "MathEconLib.Probability.FinDist.FibreResampling."
+          example = "MathEconLib.Decision.SharedDisclosure."
+          names = [core + n for n in """
+            Table lookUp report_lookUp recover_lookUp bijective_lookUp lookUpEquiv
+            kernel kernel_apply kernel_pos_iff kernel_eq_of_report_eq kernel_symmetric
+            kernel_idempotent resampled_eq_of_report_eq invariant_iff uniform_invariant
+            disclosure_iff report_preserved kernel_singleton uniform_lookUp_eq_kernel
+          """.split()] + [example + n for n in """
+            shared_disclosure_iff pooled_release eligibility_alone_insufficient nonuniform_two_states
+          """.split()]
+          src = "import MathEconLibExamples.Decision.SharedDisclosure\n"
+          src += "".join(f"#print axioms {n}\n" for n in names)
+          log = subprocess.check_output(["lake", "env", "lean", "--stdin"], input=src, text=True)
+          print(log)
+          for name in names:
+              prefix = re.escape(f"'{name}'")
+              m = re.search(prefix + r" depends on axioms:\s*\[([^\]]*)\]", log)
+              if m:
+                  deps = {a.strip() for a in m[1].split(",")}
+                  assert deps <= {"propext", "Classical.choice", "Quot.sound"}, (name, deps)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in log, name
+          print(len(names), "named audits passed")
+          PY
+      - name: Replay the client and all dependencies from an empty kernel environment
+        run: lake env leanchecker --fresh --verbose MathEconLibExamples.Decision.SharedDisclosure
