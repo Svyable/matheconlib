@@ -1,0 +1,92 @@
+name: Empirical experiment replay
+on:
+  pull_request:
+    paths:
+      - MathEconLib/Probability/FinDist/Empirical*.lean
+      - MathEconLib/Decision/EmpiricalExperiment.lean
+      - MathEconLibExamples/Decision/DemandSignals.lean
+      - MathEconLibTest/Decision/EmpiricalExperiment.lean
+      - .github/workflows/empirical-experiment.yml
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Check exact commit and compile the new modules with warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          git rev-parse HEAD
+          modules=(
+            MathEconLib.Probability.FinDist.Empirical
+            MathEconLib.Probability.FinDist.EmpiricalSharp
+            MathEconLib.Decision.EmpiricalExperiment
+            MathEconLibExamples.Decision.DemandSignals
+            MathEconLibTest.Decision.EmpiricalExperiment
+          )
+          lake build "${modules[-1]}"
+          for mod in "${modules[@]}"; do
+            file="${mod//.//}.lean"
+            if grep -En '\b(sorry|admit|native_decide|sorryAx|axiom)\b' "$file"; then exit 1; fi
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false \
+              -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$file"
+            lake env leanchecker -v "$mod"
+          done
+      - name: Audit public declarations and replay the entire closure from an empty environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          core=MathEconLib.Probability.FinDist.Empirical
+          dec=MathEconLib.Decision
+          retail=MathEconLibExamples.Decision.DemandSignals
+          tests=MathEconLibTest.Decision.EmpiricalExperiment
+          names=(
+            "$core".{histogram,histogram_surjective,letterCount,letterCount_comp_perm}
+            "$core".{exists_perm_of_letterCount_eq,count_histogram,histogram_eq_iff,card_histogram}
+            "$core".{iid,iid_pmf,iid_comp_perm,fiber,fiber_nonempty,compress,compress_pmf}
+            "$core".{reconstruct,reconstruct_pmf,reconstructed_pmf,reconstruct_iff,reconstruct_iid}
+            "$core".{singleton_reconstruction,exists_histogram_reader}
+            "$core".{card_le_of_fullSupport_reconstruction,card_le_of_reconstruction}
+            "$dec".{FiniteExperiment.ofFinDist,orderedExperiment,empiricalExperiment}
+            "$dec".{empirical_isGarbling,ordered_isGarbling,empirical_value_eq}
+            "$retail".{profit,sales_count_value,sales_count_card,sales_count_minimal}
+            "$retail".{salesPath,salesPath_same_counts,timing_not_recoverable}
+            "$tests".{impossible_sale,null_report}
+          )
+          {
+            echo "import $tests"
+            printf '#print axioms %s\n' "${names[@]}"
+          } > "$RUNNER_TEMP/EmpiricalAudit.lean"
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/EmpiricalAudit.lean" | tee audit.log
+          python3 - "${names[@]}" <<'PY'
+          import re, sys
+          log = open("audit.log").read()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for name in sys.argv[1:]:
+              pattern = "'" + re.escape(name) + "' "
+              if re.search(pattern + "does not depend on any axioms", log):
+                  continue
+              match = re.search(pattern + r"depends on axioms:\s*\[([^\]]*)\]", log)
+              if not match or not set(map(str.strip, match[1].split(","))) <= allowed:
+                  raise SystemExit("Missing or unexpected axiom dependency for " + name)
+          print("Standard-only declarations checked", len(sys.argv) - 1)
+          PY
+          lake env leanchecker --fresh -v "$tests"
