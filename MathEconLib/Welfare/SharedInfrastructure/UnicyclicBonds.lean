@@ -30,12 +30,13 @@ def internalEdges (S : Finset I) : Finset G.edgeSet := by
   classical
   exact univ.filter fun e => graphUsers G e ⊆ S
 
+omit [Fintype I] in
 private theorem mem_internal (S : Finset I) (e : G.edgeSet) :
     e ∈ internalEdges G S ↔ graphUsers G e ⊆ S := by
   classical
   simp [internalEdges]
 
-omit [Fintype G.edgeSet] in
+omit [Fintype I] [DecidableEq I] [Fintype G.edgeSet] in
 private theorem side_reachable_mem (S : Finset I) {x y : I}
     (hx : x ∈ S) (h : (sideGraph G S).Reachable x y) : y ∈ S := by
   have h' := ((sideGraph G S).reachable_iff_reflTransGen x y).mp h
@@ -44,10 +45,11 @@ private theorem side_reachable_mem (S : Finset I) {x y : I}
   | refl => exact hx
   | @tail a b _ hadj _ => exact hadj.2.2
 
+omit [Fintype I] in
 /-- A nonempty connected side has at least its number of vertices minus one
 original internal edges. This is the connected graph edge-count inequality
 transported through the actual vertex and unordered-edge subtypes. -/
-theorem side_card_le_internal_add_one (S : Finset I) (hne : S.Nonempty)
+theorem side_card_le_internal_add_one [Finite I] (S : Finset I) (hne : S.Nonempty)
     (hconn : SideConnected G S) : S.card ≤ (internalEdges G S).card + 1 := by
   classical
   obtain ⟨x, hx⟩ := hne
@@ -140,6 +142,18 @@ theorem internal_cut_partition (hc : ∀ e, 0 < c e) (S : Finset I) :
   rw [hUnion, card_univ, card_union_of_disjoint hAD] at hU
   exact hU.symm
 
+omit [Fintype I] [DecidableEq I] [Fintype G.edgeSet] in
+private theorem exists_crossing {u v : I} (p : G.Walk u v) (S : Finset I)
+    (hu : u ∈ S) (hv : v ∉ S) :
+    ∃ a b, G.Adj a b ∧ a ∈ S ∧ b ∉ S := by
+  classical
+  induction p with
+  | nil => exact False.elim (hv hu)
+  | @cons u b v h p ih =>
+    by_cases hb : b ∈ S
+    · exact ih hb hv
+    · exact ⟨u, b, h, hu, hb⟩
+
 /-- In a positive connected graph with at most as many edges as vertices,
 a connected nontrivial bipartition cuts one or two edges. This applies in
 particular to every bond of a finite connected unicyclic graph. -/
@@ -153,21 +167,13 @@ theorem bond_cross_count_le_two (hc : ∀ e, 0 < c e) (hG : G.Connected)
   have h2 := side_card_le_internal_add_one G (univ \ S) ht hT
   have hsum := internal_cut_partition G c hc S
   have hcard : S.card + (univ \ S).card = Fintype.card I := by
-    rw [card_sdiff (subset_univ S), card_univ]
+    rw [card_sdiff_of_subset (subset_univ S), card_univ]
     exact Nat.add_sub_of_le (card_le_univ S)
   obtain ⟨x, hx⟩ := hs
   obtain ⟨y, hy⟩ := ht
   have hxy := hG.preconnected x y
   obtain ⟨p⟩ := hxy
-  have hcross : ∃ a b, G.Adj a b ∧ a ∈ S ∧ b ∉ S := by
-    have hny := (mem_sdiff.mp hy).2
-    induction p with
-    | nil => exact False.elim (hny hx)
-    | @cons u b v hadj p ih =>
-      by_cases hb : b ∈ S
-      · exact ih hb hny
-      · exact ⟨u, b, hadj, hx, hb⟩
-  obtain ⟨a,b,hab,ha,hb⟩ := hcross
+  obtain ⟨a,b,hab,ha,hb⟩ := exists_crossing G p S hx (mem_sdiff.mp hy).2
   let e : G.edgeSet := ⟨s(a, b), G.mem_edgeSet.mpr hab⟩
   have hm : e ∈ cutEdges (graphUsers G) c S := by
     rw [cutEdges, mem_filter]
@@ -206,6 +212,16 @@ private theorem crossing_edge_orientation (S : Finset I) (e : G.edgeSet)
   rw [← heq]
   exact e.property
 
+omit [Fintype I] [DecidableEq I] [Fintype G.edgeSet] in
+private theorem reachable_mem_of_adj_closed (H : SimpleGraph I) (S : Finset I)
+    (hp : ∀ x y, H.Adj x y → x ∈ S → y ∈ S) {a b : I}
+    (ha : a ∈ S) (hr : H.Reachable a b) : b ∈ S := by
+  have hh := (H.reachable_iff_reflTransGen a b).1 hr
+  clear hr
+  induction hh with
+  | refl => exact ha
+  | @tail x y _ hxy ih => exact hp x y hxy ih
+
 /-- A crossing edge is the only crossing edge of a connected bipartition
 exactly when it is a bridge. No cycle-count hypothesis is needed. -/
 theorem bond_single_iff_bridge (hc : ∀ e, 0 < c e) (S : Finset I)
@@ -225,14 +241,8 @@ theorem bond_single_iff_bridge (hc : ∀ e, 0 < c e) (S : Finset I)
       have hm := crossing_edge_mem G c hc S hadj hx hy
       rw [hs, mem_singleton] at hm
       have heq : s(x,y) = s(a,b) := congrArg Subtype.val hm
-      exact hdel (by simpa [heq])
-    have hh := (H.reachable_iff_reflTransGen a b).1 hr
-    clear hr
-    have hmem : b ∈ S := by
-      induction hh with
-      | refl => exact ha
-      | @tail x y _ hxy ih => exact hp x y hxy ih
-    exact hb hmem
+      exact hdel (by simp [heq])
+    exact hb (reachable_mem_of_adj_closed H S hp ha hr)
   · intro hbridge
     have hSle : sideGraph G S ≤ H := by
       intro x y h
@@ -296,6 +306,7 @@ theorem graph_sharp_one_two_cut_radius (hc : ∀ e, 0 < c e) (hG : G.Connected)
   rw [hf] at hT
   unfold componentCutSize at hr'
   rw [hf] at hr'
-  exact ⟨r, hr, hsafe, S, hs, ht, hS, hT, bond_cross_count_le_two G c hc hG he S hs ht hS hT, hr'⟩
+  exact ⟨r, hr, hsafe, S, ⟨x, hx⟩, ht, hS, hT,
+    bond_cross_count_le_two G c hc hG he S ⟨x, hx⟩ ht hS hT, hr'⟩
 
 end MathEconLib.Welfare.SharedInfrastructure.BillingRadius
