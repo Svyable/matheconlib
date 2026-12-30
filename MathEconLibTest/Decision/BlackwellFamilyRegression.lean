@@ -22,26 +22,26 @@ theorem individualDominance (i : Fin 2) :
       decisionValue (priors i) reveal u ≤ decisionValue (priors i) powerless u := by
   classical
   apply (decisionValue_le_iff_exists_garbling_on_support (priors i) powerless reveal).mpr
-  refine ⟨fun _=>FinDist.pure i,?_⟩
+  refine ⟨fun _ => FinDist.pure i, ?_⟩
   intro θ hθ
-  have he : θ=i := by
+  have he : θ = i := by
     by_contra hn
-    simpa [priors,FinDist.pure_pmf,Ne.symm hn] using hθ
+    simpa [priors, FinDist.pure_pmf, Ne.symm hn] using hθ
   subst θ
-  simp [powerless,reveal,FinDist.finMixture_pure_left]
+  simp [powerless, reveal, FinDist.finMixture_pure_left]
 
 /-- The two positive-support states nevertheless cannot share one garbling. -/
 theorem noCommonGarbling :
     ¬∃ M : Fin 1 → FinDist (Fin 2),
       ∀ θ, familySupport priors θ → (powerless θ).finMixture M = reveal θ := by
   classical
-  rintro ⟨M,hM⟩
+  rintro ⟨M, hM⟩
   have hs (θ : Fin 2) : familySupport priors θ :=
-    ⟨θ,by simp [priors,FinDist.pure_pmf_self]⟩
+    ⟨θ, by simp [priors, FinDist.pure_pmf_self]⟩
   have h0 := hM 0 (hs 0)
   have h1 := hM 1 (hs 1)
-  rw [powerless,FinDist.finMixture_pure_left,reveal] at h0 h1
-  have h := congrArg (fun d : FinDist (Fin 2)=>d.pmf 1) (h0.symm.trans h1)
+  rw [powerless, FinDist.finMixture_pure_left, reveal] at h0 h1
+  have h := congrArg (fun d : FinDist (Fin 2) => d.pmf 1) (h0.symm.trans h1)
   simp [FinDist.pure_pmf] at h
 
 end MathEconLib.Decision.BlackwellFamilyRegression
