@@ -36,7 +36,8 @@ noncomputable def lift (M : Y → FinDist Z) (w : Z → FinDist I) (y : Y) : Fin
 noncomputable def wealth {R : Type*} (r : I → Θ → ℝ) (w : R → FinDist I)
     (θ : Θ) (a : R) : ℝ := (w a).expect (fun i ↦ r i θ)
 
-private noncomputable def jointLaw {R : Type*} [Fintype R] (π : FinDist Θ)
+/-- Joint law of the prior state and conditional report. -/
+noncomputable def jointLaw {R : Type*} [Fintype R] (π : FinDist Θ)
     (P : Θ → FinDist R) : FinDist (Θ × R) := by
   classical
   exact π.finMixture fun θ ↦ (P θ).map (Prod.mk θ)
@@ -55,7 +56,8 @@ noncomputable def reportScore {R : Type*} [Fintype R] (π : FinDist Θ)
     (P : Θ → FinDist R) (r : I → Θ → ℝ) (w : R → FinDist I) (γ : ℝ) : ℝ  :=
   score (jointLaw π P) γ (fun a ↦ wealth r w a.1 a.2)
 
-private noncomputable def moment {R : Type*} [Fintype R] (π : FinDist Θ)
+/-- Ex-ante expectation over the state and its conditional report. -/
+noncomputable def moment {R : Type*} [Fintype R] (π : FinDist Θ)
     (P : Θ → FinDist R) (f : Θ → R → ℝ) : ℝ :=
   π.expect (fun θ ↦ (P θ).expect (f θ))
 
@@ -83,6 +85,7 @@ private theorem reportScore_eq {R : Type*} [Fintype R] (π : FinDist Θ)
   rfl
 
 /-- Every row's wealth equals the conditional mean of the garbled policy. -/
+omit [Fintype Θ] [Fintype Y] in
 theorem wealth_lift (M : Y → FinDist Z) (r : I → Θ → ℝ)
     (w : Z → FinDist I) (θ : Θ) (y : Y) :
     wealth r (lift M w) θ y = (M y).expect (wealth r w θ) := by
@@ -144,16 +147,19 @@ theorem score_lift_gap (π : FinDist Θ) (P : Θ → FinDist Y) (Q : Θ → FinD
   have hm : moment π (fun θ ↦ FinDist.finMixture (P θ) M) (wealth r w) =
       moment π P (wealth r (lift M w)) := by
     unfold moment
-    simp_rw [FinDist.expect_finMixture, wealth_lift]
+    simp only [FinDist.expect_finMixture, wealth_lift]
   have hv : moment π (fun θ ↦ FinDist.finMixture (P θ) M)
           (fun θ z ↦ (wealth r w θ z)^2) -
         moment π P (fun θ y ↦ (wealth r (lift M w) θ y)^2) =
         conditionalRisk π P M r w := by
     unfold conditionalRisk moment
-    simp_rw [FinDist.expect_finMixture]
     rw [← FinDist.expect_sub]
-    simp_rw [← FinDist.expect_sub, wealth_lift, square_gap]
-    rfl
+    congr 1
+    funext θ
+    rw [FinDist.expect_finMixture, ← FinDist.expect_sub]
+    congr 1
+    funext y
+    rw [wealth_lift, square_gap]
   rw [hm]
   rw [sub_eq_iff_eq_add.mp hv]
   ring
