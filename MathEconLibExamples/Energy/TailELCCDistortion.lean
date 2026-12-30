@@ -182,14 +182,15 @@ def p25 : FinDist Bool := bernoulli ⟨1/4,by norm_num,by norm_num⟩
 def p50 : FinDist Bool := bernoulli ⟨1/2,by norm_num,by norm_num⟩
 def p75 : FinDist Bool := bernoulli ⟨3/4,by norm_num,by norm_num⟩
 
-private theorem binary_event (p : unitInterval) (A : Finset Bool) :
+private theorem binary_event (p : unitInterval) (A : Finset Bool)
+    [DecidablePred (· ∈ (A : Set Bool))] :
     (bernoulli p).probEvent (A : Set Bool) =
-      (if true ∈ A then p.val else 0) + (if false ∈ A then 1-p.val else 0) := by
+      (if true ∈ (A : Set Bool) then p.val else 0) + (if false ∈ (A : Set Bool) then 1-p.val else 0) := by
   have hu : (Finset.univ : Finset Bool) = {true,false} := by decide
   rw [FinDist.probEvent_eq_sum_ite,hu,Finset.sum_insert (by decide : true ∉ ({false} : Finset Bool)),
     Finset.sum_singleton]
-  change (if true ∈ A then (bernoulli p).pmf true else 0) +
-    (if false ∈ A then (bernoulli p).pmf false else 0) = _
+  change (if true ∈ (A : Set Bool) then (bernoulli p).pmf true else 0) +
+    (if false ∈ (A : Set Bool) then (bernoulli p).pmf false else 0) = _
   rw [bernoulli_true,bernoulli_false]
 
 /-- Both pairs have the same half-L1 probability discrepancy, exactly one half.
@@ -210,7 +211,7 @@ theorem quarter_tail_indistinguishable (X : Bool → ℝ) (hX : ∀ x, X x ∈ S
   have hgap (A : Finset Bool) :
       FinDist.distortionEventGap p75 p25 (fun s ↦ min 1 (s/quarterTail.val)) A ≤ 0 := by
     classical
-    by_cases ht : true ∈ A <;> by_cases hf : false ∈ A <;>
+    by_cases ht : true ∈ (A : Set Bool) <;> by_cases hf : false ∈ (A : Set Bool) <;>
       norm_num [FinDist.distortionEventGap,p75,p25,binary_event,quarterTail,ht,hf]
   rw [cvar_eq_distortionRisk _ _ X hX,cvar_eq_distortionRisk _ _ X hX]
   have h := FinDist.distortionRisk_gap_le p75 p25 _ X hgap
@@ -225,7 +226,9 @@ theorem quarter_tail_unit_gap :
     cases x <;> simp [FinDist.unitLoss]
   rw [cvar_eq_distortionRisk _ _ _ hX,cvar_eq_distortionRisk _ _ _ hX,
     FinDist.distortionRisk_unitLoss,FinDist.distortionRisk_unitLoss]
-  norm_num [p0,p50,binary_event,quarterTail]
+  change |min 1 ((bernoulli _).probEvent (({true} : Finset Bool) : Set Bool) / quarterTail.val) -
+    min 1 ((bernoulli _).probEvent (({true} : Finset Bool) : Set Bool) / quarterTail.val)| = 1
+  norm_num [binary_event,quarterTail]
 
 end DistortionExamples
 end MathEconLibExamples.FirmCapacity
