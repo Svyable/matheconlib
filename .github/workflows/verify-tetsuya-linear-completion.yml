@@ -1,0 +1,90 @@
+name: Held Tetsuya finite-image identification verification
+on:
+  push:
+    branches: [verify/tetsuya-linear-completion-v2]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: c3f67a4ee85d65d7bb31b4c59c4d68fee87148d3
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Compile exact Tetsuya exact extension and EC4 tests, audit and replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = c3f67a4ee85d65d7bb31b4c59c4d68fee87148d3
+          test "$(git rev-parse HEAD^)" = 405f12be5071eaf330e26373e0b5f4645ad46b6b
+          test "$(git rev-parse HEAD^^)" = 46825d5f44a43a44d7dbadefa2e0e3c16de0ab38
+          test "$(git diff --name-only HEAD^ HEAD)" = MathEconLibTest/Econometrics/Identification/LinearCompletion.lean
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Econometrics/Identification/Linear.lean)" = 6c524d16a3f85c9df81ea97ea8077f649fd0ef7d
+          test "$(git hash-object MathEconLib.lean)" = 5b6a8503a80da4b511367b481280292b3af7c424
+          test "$(git hash-object MathEconLibTest.lean)" = 9d5dfb7856a8fe20c300b81c619e2b7d60bba08c
+          test "$(git hash-object MathEconLib/Econometrics/Identification/LinearCompletion.lean)" = c5f42dfb6657b2ae94fb32400de30b5d593b327d
+          test "$(git hash-object MathEconLibTest/Econometrics/Identification/LinearCompletion.lean)" = 2a7793de68cf653dd827c05df9b14d463c4b8009
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex Mathlib.LinearAlgebra.Dimension.Constructions Mathlib.LinearAlgebra.Dimension.Free Mathlib.LinearAlgebra.FiniteDimensional.Lemmas Mathlib.LinearAlgebra.Basis.VectorSpace Mathlib.LinearAlgebra.Isomorphisms Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.NormNum Mathlib.Tactic.FinCases
+          # Cold focused gate: preserve every original test byte except the single umbrella import.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('MathEconLibTest/Econometrics/Identification/LinearCompletion.lean')
+          s=p.read_text()
+          assert s.count('import MathEconLib\n')==1
+          p.write_text(s.replace('import MathEconLib\n','import MathEconLib.Econometrics.Identification.LinearCompletion\n'))
+          PY
+          git diff --exit-code -- MathEconLib/Econometrics/Identification/LinearCompletion.lean
+          git diff -- MathEconLibTest/Econometrics/Identification/LinearCompletion.lean
+          lake build MathEconLib.Econometrics.Identification.LinearCompletion MathEconLibTest.Econometrics.Identification.LinearCompletion
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/Econometrics/Identification/LinearCompletion.lean
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibTest/Econometrics/Identification/LinearCompletion.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.Econometrics.Identification.LinearCompletion
+          open MathEconLib.Identification
+          #print axioms exists_target_probes
+          #print axioms exists_linear_probes_iff
+          #print axioms exists_identifying_probes_iff
+          #print axioms exists_opposite_finDist_of_kernel_direction
+          #print axioms exists_finDist_add_smul
+          #print axioms isPointIdentified_finDist_iff
+          #print axioms isPointIdentified_finDist_iff_of_pos
+          #print axioms exists_identifying_probes_finDist_iff
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          # Audit the fifteen anonymous examples by naming byte-identical proof statements/bodies in a temporary file.
+          python3 - "MathEconLibTest/Econometrics/Identification/LinearCompletionAudit.lean" <<'PY'
+          import pathlib,re,sys
+          s=pathlib.Path('MathEconLibTest/Econometrics/Identification/LinearCompletion.lean').read_text()
+          n=0
+          def rename(m):
+              global n
+              n+=1
+              return f'private theorem boundaryRegression{n}'
+          s=re.sub(r'^example(?=[ :(])',rename,s,flags=re.M)
+          assert n==15,n
+          s+='\n#print axioms armLaw_mass\n'+''.join(f'#print axioms boundaryRegression{i}\n' for i in range(1,n+1))
+          pathlib.Path(sys.argv[1]).write_text(s)
+          PY
+          lake env lean "MathEconLibTest/Econometrics/Identification/LinearCompletionAudit.lean" | tee -a "$RUNNER_TEMP/audit"
+          lake build MathEconLibTest.Econometrics.Identification.LinearCompletionAudit
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==24,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.Econometrics.Identification.LinearCompletion
+          lake env leanchecker --fresh MathEconLib.Econometrics.Identification.LinearCompletion
+          lake env leanchecker --fresh MathEconLibTest.Econometrics.Identification.LinearCompletion
+          lake env leanchecker --fresh MathEconLibTest.Econometrics.Identification.LinearCompletionAudit
+          echo 'Fresh native finite-image and boundary identification replay passed'
