@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: 0BSD
+name: ID30 Bayesian acquisition certificate
+on:
+  push:
+    branches: ["research/id30-bayesian-address-held"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Decision/BayesianAddress.lean)" = "e31650d8abc6a7d56d3359aa83edbe8c861084f2"
+          lake build MathEconLibExamples.Decision.BayesianAddress
+          lake env lean -DwarningAsError=true MathEconLibExamples/Decision/BayesianAddress.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID30Audit.lean <<'EOF'
+          import MathEconLibExamples.Decision.BayesianAddress
+          #print axioms MathEconLibExamples.BayesianAddress.Cell
+          #print axioms MathEconLibExamples.BayesianAddress.root
+          #print axioms MathEconLibExamples.BayesianAddress.read
+          #print axioms MathEconLibExamples.BayesianAddress.next
+          #print axioms MathEconLibExamples.BayesianAddress.stop
+          #print axioms MathEconLibExamples.BayesianAddress.weight
+          #print axioms MathEconLibExamples.BayesianAddress.law
+          #print axioms MathEconLibExamples.BayesianAddress.law_expect
+          #print axioms MathEconLibExamples.BayesianAddress.law_true
+          #print axioms MathEconLibExamples.BayesianAddress.law_false
+          #print axioms MathEconLibExamples.BayesianAddress.menu
+          #print axioms MathEconLibExamples.BayesianAddress.fee
+          #print axioms MathEconLibExamples.BayesianAddress.stop_le_one
+          #print axioms MathEconLibExamples.BayesianAddress.guessSuccess
+          #print axioms MathEconLibExamples.BayesianAddress.guess_success_le
+          #print axioms MathEconLibExamples.BayesianAddress.guess_success_attained
+          #print axioms MathEconLibExamples.BayesianAddress.payoff_le_one
+          #print axioms MathEconLibExamples.BayesianAddress.adaptive_optimum
+          #print axioms MathEconLibExamples.BayesianAddress.fixedPair
+          #print axioms MathEconLibExamples.BayesianAddress.fixedSingle
+          #print axioms MathEconLibExamples.BayesianAddress.fixed_pair_le
+          #print axioms MathEconLibExamples.BayesianAddress.fixed_pair_attained
+          #print axioms MathEconLibExamples.BayesianAddress.fixed_single_le
+          #print axioms MathEconLibExamples.BayesianAddress.fixed_zero
+          #print axioms MathEconLibExamples.BayesianAddress.fixedOptional
+          #print axioms MathEconLibExamples.BayesianAddress.fixed_optional_eq
+          #print axioms MathEconLibExamples.BayesianAddress.strict_adaptivity
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.attain
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID30Audit.lean | tee /tmp/id30-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id30-audits.txt').read()
+          names = ["MathEconLibExamples.BayesianAddress.Cell","MathEconLibExamples.BayesianAddress.root","MathEconLibExamples.BayesianAddress.read","MathEconLibExamples.BayesianAddress.next","MathEconLibExamples.BayesianAddress.stop","MathEconLibExamples.BayesianAddress.weight","MathEconLibExamples.BayesianAddress.law","MathEconLibExamples.BayesianAddress.law_expect","MathEconLibExamples.BayesianAddress.law_true","MathEconLibExamples.BayesianAddress.law_false","MathEconLibExamples.BayesianAddress.menu","MathEconLibExamples.BayesianAddress.fee","MathEconLibExamples.BayesianAddress.stop_le_one","MathEconLibExamples.BayesianAddress.guessSuccess","MathEconLibExamples.BayesianAddress.guess_success_le","MathEconLibExamples.BayesianAddress.guess_success_attained","MathEconLibExamples.BayesianAddress.payoff_le_one","MathEconLibExamples.BayesianAddress.adaptive_optimum","MathEconLibExamples.BayesianAddress.fixedPair","MathEconLibExamples.BayesianAddress.fixedSingle","MathEconLibExamples.BayesianAddress.fixed_pair_le","MathEconLibExamples.BayesianAddress.fixed_pair_attained","MathEconLibExamples.BayesianAddress.fixed_single_le","MathEconLibExamples.BayesianAddress.fixed_zero","MathEconLibExamples.BayesianAddress.fixedOptional","MathEconLibExamples.BayesianAddress.fixed_optional_eq","MathEconLibExamples.BayesianAddress.strict_adaptivity","MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff","MathEconLib.DynamicProgramming.AdaptiveObservation.attain"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Decision.BayesianAddress
