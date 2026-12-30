@@ -1,0 +1,86 @@
+name: Held native sharp noisy rank local theorem
+on:
+  push:
+    branches: [research/blackwell-noisy-rank-local-held]
+    paths:
+      - 'MathEconLib/Probability/FinDist/GarblingNoisyLocal.lean'
+      - 'MathEconLib/Probability/FinDist/GarblingNoisySharp.lean'
+      - '.github/workflows/blackwell-noisy-rank-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact donor and candidate integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          test "$(git hash-object MathEconLib/Probability/FinDist/GarblingRankLocal.lean)" = e544d0d3c1b8b7f2bfd956ec5dfa92b854c71f2f
+          test "$(git hash-object MathEconLib/Probability/FinDist/GarblingNoisyLocal.lean)" = c4d0abbe7284c45019cf4b350d45fa9d271f432a
+          test "$(git hash-object MathEconLib/Probability/FinDist/GarblingNoisySharp.lean)" = f55460b6e22450c2aa3ad930d745667dceb488db
+          test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = af527c499c2d5de0aa0013b6b644493583fd2f5a
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/Probability/FinDist/GarblingNoisyLocal.lean MathEconLib/Probability/FinDist/GarblingNoisySharp.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Analysis.Convex.Radon Mathlib.Analysis.Convex.StdSimplex Mathlib.LinearAlgebra.Dimension.Constructions Mathlib.LinearAlgebra.Finsupp.LinearCombination Mathlib.LinearAlgebra.StdBasis Mathlib.Data.Fintype.Option Mathlib.Data.Fintype.Prod Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Tactic.Ring Mathlib.Tactic.FieldSimp Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.BigOperators.Expect
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.Probability.FinDist.GarblingNoisyLocal MathEconLib.Probability.FinDist.GarblingNoisySharp
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/GarblingNoisyLocal.lean
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/GarblingNoisySharp.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLib.Probability.FinDist.GarblingNoisyLocal
+          import MathEconLib.Probability.FinDist.GarblingNoisySharp
+          #print axioms MathEconLib.Probability.FinDist.tv_pure_eq_one_sub
+          #print axioms MathEconLib.Probability.FinDist.specialist_tv_some
+          #print axioms MathEconLib.Probability.FinDist.specialist_tv_none
+          #print axioms MathEconLib.Probability.FinDist.specialist_full_lower
+          #print axioms MathEconLib.Probability.FinDist.specialist_full_attains
+          #print axioms MathEconLib.Probability.FinDist.deletedMass_sum_some
+          #print axioms MathEconLib.Probability.FinDist.specialist_delete_feasible
+          #print axioms MathEconLib.Probability.FinDist.specialist_source_rank
+          #print axioms MathEconLib.Probability.FinDist.specialist_proper_local
+          #print axioms MathEconLib.Probability.FinDist.specialist_strict_gap
+          #print axioms MathEconLib.Probability.FinDist.specialist_sharp
+          #print axioms MathEconLib.Probability.FinDist.noisy_rank_two_three_outputs
+          #print axioms MathEconLib.Probability.FinDist.finMixture_kernel_mixture
+          #print axioms MathEconLib.Probability.FinDist.tv_mixture_le
+          #print axioms MathEconLib.Probability.FinDist.eq_of_pmf_eq_off
+          #print axioms MathEconLib.Probability.FinDist.garbling_eq_of_coordinates
+          #print axioms MathEconLib.Probability.FinDist.garbling_coordinate_dimension
+          #print axioms MathEconLib.Probability.FinDist.garblingCapSet_convex
+          #print axioms MathEconLib.Probability.FinDist.common_noisy_garbling_of_basis_local
+          #print axioms MathEconLib.Probability.FinDist.common_noisy_garbling_of_rank_local
+          #print axioms MathEconLib.Probability.FinDist.common_noisy_garbling_rank_local_iff
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Probability.FinDist.tv_pure_eq_one_sub","MathEconLib.Probability.FinDist.specialist_tv_some","MathEconLib.Probability.FinDist.specialist_tv_none","MathEconLib.Probability.FinDist.specialist_full_lower","MathEconLib.Probability.FinDist.specialist_full_attains","MathEconLib.Probability.FinDist.deletedMass_sum_some","MathEconLib.Probability.FinDist.specialist_delete_feasible","MathEconLib.Probability.FinDist.specialist_source_rank","MathEconLib.Probability.FinDist.specialist_proper_local","MathEconLib.Probability.FinDist.specialist_strict_gap","MathEconLib.Probability.FinDist.specialist_sharp","MathEconLib.Probability.FinDist.noisy_rank_two_three_outputs","MathEconLib.Probability.FinDist.finMixture_kernel_mixture","MathEconLib.Probability.FinDist.tv_mixture_le","MathEconLib.Probability.FinDist.eq_of_pmf_eq_off","MathEconLib.Probability.FinDist.garbling_eq_of_coordinates","MathEconLib.Probability.FinDist.garbling_coordinate_dimension","MathEconLib.Probability.FinDist.garblingCapSet_convex","MathEconLib.Probability.FinDist.common_noisy_garbling_of_basis_local","MathEconLib.Probability.FinDist.common_noisy_garbling_of_rank_local","MathEconLib.Probability.FinDist.common_noisy_garbling_rank_local_iff"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.GarblingNoisySharp
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.GarblingNoisyLocal
