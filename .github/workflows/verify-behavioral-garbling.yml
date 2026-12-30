@@ -1,0 +1,55 @@
+name: Held native behavioral garbling verification
+on:
+  push:
+    branches: [verify/behavioral-garbling-v2]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 69629f4cdf346b9e097fc80fdc65c3c81112b253
+          persist-credentials: false
+      - name: Compile native source and independently replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 69629f4cdf346b9e097fc80fdc65c3c81112b253
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object MathEconLib/DynamicProgramming/BeliefState.lean)" = fde35638af41f79ec8ebeab3c214a7f762082fc0
+          test "$(git hash-object MathEconLib/DynamicProgramming/GarbledHistory.lean)" = b0f0f0a0d1d69312f704a729354838a16cde8315
+          test "$(git hash-object MathEconLib/DynamicProgramming/BehavioralGarbling.lean)" = 340cf08662372ed30ee5c0230aa7266739448d89
+          curl -fsSL --retry 4 https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/lean-4.36.0-linux/bin:$PATH"
+          lake exe cache get Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.Tactic.NormNum Mathlib.Tactic.LinearCombination Mathlib.Algebra.Order.Archimedean.Basic Mathlib.Analysis.Normed.Group.Constructions Mathlib.Analysis.Normed.Group.Real Mathlib.Topology.MetricSpace.Contracting Mathlib.Order.Preorder.Finite Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.Order.Monovary Mathlib.Analysis.SpecialFunctions.Log.Basic Mathlib.InformationTheory.KullbackLeibler.Basic Mathlib.MeasureTheory.Measure.Decomposition.Lebesgue Mathlib.MeasureTheory.Integral.Lebesgue.Countable Mathlib.Tactic.FieldSimp Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Card Mathlib.Data.Fintype.EquivFin Mathlib.Analysis.Convex.StdSimplex Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Probability.ProbabilityMassFunction.Integrals Mathlib.Order.Filter.Extr Mathlib.Order.Prod.Lex.Basic Mathlib.Order.Antisymmetrization Mathlib.Order.WellFounded Mathlib.MeasureTheory.Measure.FiniteMeasurePi Mathlib.Probability.Notation Mathlib.MeasureTheory.Measure.Prokhorov Mathlib.Algebra.BigOperators.Field Mathlib.Data.Fintype.Pi Mathlib.MeasureTheory.Constructions.Pi Mathlib.Probability.Distributions.Uniform Mathlib.MeasureTheory.Function.LocallyIntegrable
+          lake build MathEconLib.DynamicProgramming.BehavioralGarbling
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLib/DynamicProgramming/BehavioralGarbling.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'EOF'
+          import MathEconLib.DynamicProgramming.BehavioralGarbling
+          open MathEconLib.DynamicProgramming.BeliefState.BehavioralGarbling
+          #print axioms actionMass_nonneg
+          #print axioms latentSum_append
+          #print axioms sum_actionMass
+          #print axioms weight_append
+          #print axioms weight_mul_lift
+          #print axioms lift_feasible
+          #print axioms actionProduct_lift
+          #print axioms trajectoryMass_lift
+          #print axioms exists_behavioral_lift
+          EOF
+          lake env lean "$RUNNER_TEMP/Audit.lean" | tee "$RUNNER_TEMP/audit"
+          python3 - "$RUNNER_TEMP/audit" <<'PY'
+          import re,sys
+          log=open(sys.argv[1]).read()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',log)
+          assert len(groups)+log.count("does not depend on any axioms")==9,log
+          for group in groups:
+              assert set(map(str.strip,group.split(','))) <= {'propext','Classical.choice','Quot.sound'},group
+          PY
+          lake env leanchecker -v MathEconLib.DynamicProgramming.BehavioralGarbling
+          lake env leanchecker --fresh MathEconLib.DynamicProgramming.BehavioralGarbling
+          echo 'Fresh native behavioral garbling replay passed'
