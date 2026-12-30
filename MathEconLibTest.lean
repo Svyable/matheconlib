@@ -191,6 +191,7 @@ import MathEconLibTest.Probability.FinDistStochasticDominance
 import MathEconLibTest.Probability.FinDistTotalVariation
 import MathEconLibTest.Probability.FinDistWeightedConditional
 import MathEconLibTest.Probability.FiniteMixturePublicImport
+import MathEconLibTest.Probability.ShortfallBraid
 import MathEconLibTest.Probability.ShortfallSlack
 import MathEconLibTest.Probability.ShortfallUtility
 import MathEconLibTest.Probability.Uniform
