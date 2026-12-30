@@ -24,7 +24,7 @@ Three characterizations of one number meet here.
   the attaining mass level is explicit: at the attaining knot `i` of the first
   lottery, `p = e.probEvent {b | y b ≤ x i}` works.
 
-The cutoff-existence lemma below parallels the one used in #1929; it is proved
+The private cutoff-existence lemma below parallels the one used in #1929 and the shared cutoff API proposed in #774; it is proved
 here from the partial-weights definition of `bottomMass` so that this file is
 self-contained and does not import #1929's branch. The braid theorem composes
 #1704 and #2029; it reproves neither.
@@ -41,7 +41,7 @@ variable {α β : Type*} [Fintype α] [Fintype β]
 /-- Every hinge price is a lower bound for the bottom mass: for a partial
 weight of mass `p`, charging each payoff at least `t - max (t - f a) 0` and
 charging the hinge at the full mass `d.pmf` gives the bound. -/
-theorem hinge_le_bottomMass (d : FinDist α) (f : α → ℝ) {p : ℝ}
+private theorem braid_hinge_le_bottomMass (d : FinDist α) (f : α → ℝ) {p : ℝ}
     (hp : p ∈ Set.Icc (0 : ℝ) 1) (t : ℝ) :
     p * t - d.expect (fun a ↦ max (t - f a) 0) ≤ d.bottomMass f p := by
   classical
@@ -72,7 +72,7 @@ theorem hinge_le_bottomMass (d : FinDist α) (f : α → ℝ) {p : ℝ}
 strict lower event has mass at most `p` and whose weak lower event has mass
 at least `p`. Take the least payoff value whose weak lower event reaches `p`;
 its strict lower event is the weak lower event of the previous payoff value. -/
-theorem exists_bottomMass_cutoff (d : FinDist α) (f : α → ℝ) {p : ℝ}
+private theorem braid_exists_bottomMass_cutoff (d : FinDist α) (f : α → ℝ) {p : ℝ}
     (hp : p ∈ Set.Icc (0 : ℝ) 1) :
     ∃ t, d.probEvent {a | f a < t} ≤ p ∧ p ≤ d.probEvent {a | f a ≤ t} := by
   classical
@@ -146,9 +146,9 @@ transport direction of the braid: at `d`'s own cutoff for `p`, the bottom-mass
 difference is a hinge difference at one threshold, which the slack bounds. -/
 theorem bottomMass_sub_le_shortfallSlack {p : ℝ} (hp : p ∈ Set.Icc (0 : ℝ) 1) :
     d.bottomMass x p - e.bottomMass y p ≤ shortfallSlack d x e y := by
-  obtain ⟨t, hlt, hle⟩ := exists_bottomMass_cutoff d x hp
+  obtain ⟨t, hlt, hle⟩ := braid_exists_bottomMass_cutoff d x hp
   have h1 := d.bottomMass_cutoff_eq x hlt hle
-  have h2 := hinge_le_bottomMass e y hp t
+  have h2 := braid_hinge_le_bottomMass e y hp t
   have h3 := (shortfallSlack_le_iff d x e y (shortfallSlack d x e y)).mp le_rfl t
   linarith
 
@@ -167,7 +167,7 @@ theorem shortfallSlack_bottomMass_attained :
     ⟨e.probEvent_nonneg _, e.probEvent_le_one _⟩
   refine ⟨e.probEvent {b | y b ≤ x i}, hp, i, rfl, hi, ?_⟩
   refine le_antisymm ?_ (bottomMass_sub_le_shortfallSlack d x e y hp)
-  have h1 := hinge_le_bottomMass d x hp (x i)
+  have h1 := braid_hinge_le_bottomMass d x hp (x i)
   have hmono : e.probEvent {b | y b < x i} ≤ e.probEvent {b | y b ≤ x i} :=
     e.probEvent_mono (fun b hb ↦ (show y b < x i from hb).le)
   have h2 := e.bottomMass_cutoff_eq y (p := e.probEvent {b | y b ≤ x i}) (t := x i)
