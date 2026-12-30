@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean)" = "d853f798e6b28fca2625202bd25326f3e17f903a"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean)" = "73d92a5054f11c3e612ee3afcbd33fdc0fb191d1"
           lake build MathEconLibExamples.Macroeconomics.DiscreteConsumption
           lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean
       - name: Named standard-only axiom audit
