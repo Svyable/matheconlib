@@ -146,7 +146,7 @@ private theorem walk_crosses {u v : I} (p : G.Walk u v) (S : Finset I)
   | nil => exact False.elim (hv hu)
   | @cons u b v h p ih =>
     by_cases hb : b ∈ S
-    · obtain ⟨x, y, hxy, hx, hy, he⟩ := ih hb
+    · obtain ⟨x, y, hxy, hx, hy, he⟩ := ih hb hv
       exact ⟨x, y, hxy, hx, hy, by simp [Walk.edges_cons, he]⟩
     · exact ⟨u, b, h, hu, hb, by simp [Walk.edges_cons]⟩
 
@@ -163,7 +163,7 @@ theorem forest_crossing_separates (hG : G.IsAcyclic) {u v : I} (hre : G.Reachabl
   refine ⟨a, b, hab, ha, hb, ?_⟩
   intro hn
   obtain ⟨q, hq⟩ := reachable_deleteEdges_iff_exists_walk.mp hn
-  have heq : (⟨p, hp⟩ : G.Path u v) = q.toPath := hG.path_unique _ _
+  have heq : (⟨p, hp⟩ : G.Path u v) = q.toPath := (hG.subsingleton_path u v).elim _ _
   have he' : s(a, b) ∈ (q.toPath : G.Walk u v).edges := by
     rw [← heq]
     exact he
@@ -178,6 +178,7 @@ theorem reachable_delete_either {u v w : I} (h : G.Reachable u w) :
   classical
   let H := G.deleteEdges {s(u, v)}
   have h' := (G.reachable_iff_reflTransGen u w).1 h
+  clear h
   induction h' with
   | refl => exact Or.inl (SimpleGraph.Reachable.refl u)
   | @tail a b _ hab ih =>
