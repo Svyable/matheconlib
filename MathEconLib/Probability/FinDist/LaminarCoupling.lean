@@ -40,7 +40,6 @@ with credit to Tetsuya Kaji and Sven Benson. No priority claim is made.
 
 namespace MathEconLib.Probability.FinDist
 open Finset
-open scoped Classical
 
 section RealMass
 
@@ -55,6 +54,7 @@ private theorem opt_transport (p q : X → ℝ) (hp : ∀ x, 0 ≤ p x) (hq : �
     (hP : ∑ x, p x = 1) (hQ : ∑ x, q x = 1) (H : Finset (Finset X)) :
     ∃ w, Transport p q w ∧ ∀ z, Transport p q z →
       (∑ D ∈ H, inside D z) ≤ ∑ D ∈ H, inside D w := by
+  classical
   let K := {w | Transport p q w}
   have cl : IsClosed K := by
     unfold K Transport
@@ -78,9 +78,11 @@ private theorem opt_transport (p q : X → ℝ) (hp : ∀ x, 0 ≤ p x) (hq : �
   obtain ⟨w, hw, hm⟩ := cp.exists_isMaxOn ne co.continuousOn
   exact ⟨w, hw, fun _ hz => hm hz⟩
 
+open Classical in
 private def atom (x y : X) (r : ℝ) (i j : X) :=
   if i = x then if j = y then r else 0 else 0
 
+open Classical in
 omit [Fintype X] in
 private theorem atom_sum (x y : X) (r : ℝ) (D : Finset X) :
     inside D (atom x y r) = if x ∈ D ∧ y ∈ D then r else 0 := by
@@ -101,6 +103,7 @@ private theorem no_exchange (p q : X → ℝ) (H : Finset (Finset X))
     (C : Finset X) (hC : C ∈ H) (x y u v : X)
     (hx : x ∈ C) (hy : y ∉ C) (hu : u ∉ C) (hv : v ∈ C)
     (hxy : 0 < w x y) (huv : 0 < w u v) : False := by
+  classical
   let r := min (w x y) (w u v)
   have hr : 0 < r := lt_min hxy huv
   have hxu : x ≠ u := fun e => hu (e ▸ hx)
@@ -165,6 +168,7 @@ private theorem laminar_transport (p q : X → ℝ) (hp : ∀ x, 0 ≤ p x) (hq 
     (lam : ∀ C ∈ H, ∀ D ∈ H, C ⊆ D ∨ D ⊆ C ∨ _root_.Disjoint C D) :
     ∃ w, Transport p q w ∧ ∀ C ∈ H, (∑ x ∈ C, ∑ y ∈ C, w x y) =
       min (∑ x ∈ C, p x) (∑ y ∈ C, q y) := by
+  classical
   obtain ⟨w, hw, opt⟩ := opt_transport p q hp hq hP hQ H
   refine ⟨w, hw, fun C hC => ?_⟩
   have leP : inside C w ≤ ∑ x ∈ C, p x := by
@@ -225,6 +229,7 @@ theorem exists_laminar_coupling (p q : FinDist α) (H : Finset (Finset α))
     ∃ J : FinDist (α × α), J.map Prod.fst = p ∧ J.map Prod.snd = q ∧
       ∀ C ∈ H, J.probEvent {z | z.1 ∈ C ∧ z.2 ∈ C} =
         min (p.probEvent {x | x ∈ C}) (q.probEvent {x | x ∈ C}) := by
+  classical
   obtain ⟨w, hw, hs⟩ := laminar_transport p.pmf q.pmf p.nonneg q.nonneg p.sum_one q.sum_one H hlam
   let J : FinDist (α × α) :=
     ⟨fun z => w z.1 z.2, fun z => hw.1 z.1 z.2, by
@@ -242,17 +247,16 @@ theorem exists_laminar_coupling (p q : FinDist α) (H : Finset (Finset α))
   rw [probEvent_finset, probEvent_finset, ← hs C hC, probEvent_eq_sum_ite,
     Fintype.sum_prod_type]
   change (∑ x, ∑ y, if x ∈ C ∧ y ∈ C then w x y else 0) = _
+  have hf : univ.filter (fun x : α => x ∈ C) = C := by ext x; simp
   have hrow (x : α) :
       (∑ y, if x ∈ C ∧ y ∈ C then w x y else 0) =
         if x ∈ C then ∑ y ∈ C, w x y else 0 := by
     by_cases hx : x ∈ C
-    · rw [if_pos hx, Finset.sum_filter]
-      simp [hx]
+    · simp only [hx, true_and, ite_true]
+      rw [← Finset.sum_filter, hf]
     · simp [hx]
   simp_rw [hrow]
-  rw [← Finset.sum_filter]
-  have hf : univ.filter (fun x : α => x ∈ C) = C := by ext x; simp
-  rw [hf]
+  rw [← Finset.sum_filter, hf]
 
 private theorem event_inter_add_diff {Z : Type*} [Fintype Z] (d : FinDist Z)
     (A B : Set Z) [DecidablePred (· ∈ A)] [DecidablePred (· ∈ B)] :
@@ -270,6 +274,7 @@ private theorem maximal_report_of_saturation {Z β : Type*} [Fintype Z]
     (h : ∀ b, d.probEvent {z | X z = b ∧ Y z = b} =
       min (d.probEvent {z | X z = b}) (d.probEvent {z | Y z = b})) :
     d.probEvent {z | X z ≠ Y z} = (d.map X).tv (d.map Y) := by
+  classical
   apply (probEvent_ne_eq_tv_map_iff d X Y).2
   intro b
   let A : Set Z := {z | X z = b}
@@ -326,17 +331,18 @@ theorem exists_laminar_maximal_reports {ι : Type*} {β : ι → Type*}
 /-- For a finite ordered hierarchy, simultaneous maximality follows directly
 from refinement: higher-index reports determine every lower-index report.
 The output alphabet may vary across levels. -/
-theorem exists_nested_maximal_reports {ι : Type*} [Fintype ι] [LinearOrder ι]
+theorem exists_nested_maximal_reports {ι : Type*} [Finite ι] [LinearOrder ι]
     {β : ι → Type*} [∀ i, Fintype (β i)] [∀ i, DecidableEq (β i)]
     (p q : FinDist α) (f : ∀ i, α → β i)
     (hrefine : ∀ i j, i ≤ j → ∀ x y, f j x = f j y → f i x = f i y) :
     ∃ J : FinDist (α × α), J.map Prod.fst = p ∧ J.map Prod.snd = q ∧
       ∀ i, J.probEvent {z | f i z.1 ≠ f i z.2} = (p.map (f i)).tv (q.map (f i)) := by
   classical
+  let := Fintype.ofFinite ι
   let cells (i : ι) : Finset (Finset α) :=
     (univ : Finset (β i)).image (fun b => univ.filter (fun x => f i x = b))
   let H := (univ : Finset ι).biUnion cells
-  apply exists_laminar_maximal_reports p q H _ f
+  refine exists_laminar_maximal_reports p q H ?_ f ?_
   · intro C hC D hD
     obtain ⟨i, _, hi⟩ := mem_biUnion.mp hC
     obtain ⟨j, _, hj⟩ := mem_biUnion.mp hD
