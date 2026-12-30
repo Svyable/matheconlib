@@ -46,6 +46,7 @@ def menuScore (π : FinDist Θ) (P : Θ → FinDist Y) (u : A → Θ → ℝ)
     (S : Finset A) : ℝ :=
   if hS : S.Nonempty then menuValue π P u S hS else 0
 
+omit [Fintype A] [Nonempty A] in
 theorem menuScore_of_nonempty (π : FinDist Θ) (P : Θ → FinDist Y)
     (u : A → Θ → ℝ) (S : Finset A) (hS : S.Nonempty) :
     menuScore π P u S = menuValue π P u S hS := by
@@ -95,17 +96,18 @@ theorem menu_le_deterministic (π : FinDist Θ) (P : Θ → FinDist Y)
   classical
   have h (y : Y) := Finset.exists_mem_eq_sup' hS (signalPayoff π P u y)
   choose sel hmem hopt using h
-  obtain ⟨a₀, _⟩ := hS
+  have hS' := hS
+  obtain ⟨a₀, _⟩ := hS'
   let e (y : Y) : Fin k := Fin.castLE hcard (S.equivFin ⟨sel y, hmem y⟩)
   have same (y y' : Y) (he : e y = e y') : sel y = sel y' := by
     have hf : S.equivFin ⟨sel y, hmem y⟩ = S.equivFin ⟨sel y', hmem y'⟩ :=
-      Fin.ext (congrArg Fin.val he)
+      Fin.ext (congrArg (fun z : Fin k ↦ z.val) he)
     exact congrArg Subtype.val (S.equivFin.injective hf)
   let decode (z : Fin k) : A :=
     if hz : ∃ y, e y = z then sel (Classical.choose hz) else a₀
   have hd (y : Y) : decode (e y) = sel y := by
     have hz : ∃ y', e y' = e y := ⟨y, rfl⟩
-    simp only [decode, dif_pos hz]
+    simp only [decode, dite_eq_left hz]
     exact same (Classical.choose hz) y (Classical.choose_spec hz)
   let M := fun y ↦ FinDist.pure (e y)
   let Q := fun θ ↦ FinDist.finMixture (P θ) M
@@ -118,17 +120,22 @@ theorem menu_le_deterministic (π : FinDist Θ) (P : Θ → FinDist Y)
   apply Finset.sum_congr rfl
   intro y _
   rw [Finset.sum_eq_single_of_mem (e y) (Finset.mem_univ _)]
-  · rw [M, FinDist.pure_pmf_self, one_mul, hd, hopt]
+  · change S.sup' hS (signalPayoff π P u y) =
+      (FinDist.pure (e y)).pmf (e y) * signalPayoff π P u y (decode (e y))
+    rw [FinDist.pure_pmf_self, one_mul, hd, hopt]
   · intro z _ hz
-    rw [M, FinDist.pure_pmf_of_ne (Ne.symm hz), zero_mul]
+    change (FinDist.pure (e y)).pmf z * signalPayoff π P u y (decode z) = 0
+    rw [FinDist.pure_pmf_of_ne (Ne.symm hz), zero_mul]
 
+omit [Fintype A] in
 /-- Every finite positive label budget admits a maximizing nonempty action menu. -/
-theorem exists_best_menu (π : FinDist Θ) (P : Θ → FinDist Y)
+theorem exists_best_menu [Finite A] (π : FinDist Θ) (P : Θ → FinDist Y)
     (u : A → Θ → ℝ) {k : ℕ} (hk : 0 < k) :
     ∃ (S : Finset A) (hS : S.Nonempty), S.card ≤ k ∧
       ∀ (T : Finset A) (hT : T.Nonempty), T.card ≤ k →
         menuValue π P u T hT ≤ menuValue π P u S hS := by
   classical
+  letI : Fintype A := Fintype.ofFinite A
   let C : Finset (Finset A) := Finset.univ.powerset.filter
     (fun S ↦ S.Nonempty ∧ S.card ≤ k)
   have memC (S : Finset A) : S ∈ C ↔ S.Nonempty ∧ S.card ≤ k := by
@@ -157,7 +164,7 @@ theorem budgeted_alphabet_optimal (π : FinDist Θ) (P : Θ → FinDist Y)
       (∀ M : Y → FinDist (Fin k),
         decisionValue π (fun θ ↦ FinDist.finMixture (P θ) M) u ≤
           menuValue π P u S hS) := by
-  letI : Nonempty (Fin k) := ⟨⟨0, hk⟩⟩
+  let : Nonempty (Fin k) := ⟨⟨0, hk⟩⟩
   obtain ⟨S, hS, hc, hbest⟩ := exists_best_menu π P u hk
   obtain ⟨e, he⟩ := menu_le_deterministic π P u S hS hc
   have upper (M : Y → FinDist (Fin k)) :
@@ -191,9 +198,13 @@ def rowNormalized (w : A → ℝ) (S : Finset A) : ℝ :=
 /-- The exact update when another action is added, including an empty old menu. -/
 theorem rowNormalized_insert (w : A → ℝ) (S : Finset A) (a : A) :
     rowNormalized w (insert a S) = max (w a) (rowNormalized w S) := by
-  unfold rowNormalized
-  rw [Finset.image_insert, Finset.insert_comm, Finset.sup'_insert]
-  rfl
+  calc
+    _ = (insert (some a) (insert none (S.image some))).sup'
+        (Finset.insert_nonempty _ _) (fun x : Option A ↦ x.elim 0 w) := by
+      simp only [rowNormalized, Finset.image_insert, Finset.insert_comm none (some a)]
+    _ = _ := by
+      rw [Finset.sup'_insert (Finset.insert_nonempty _ _)]
+      rfl
 
 theorem rowNormalized_empty (w : A → ℝ) :
     rowNormalized w ∅ = 0 := by
@@ -230,7 +241,7 @@ theorem normalizedValue_diminishing (w : Y → A → ℝ) {S T : Finset A}
   rw [rowNormalized_insert, rowNormalized_insert]
   have hST := rowNormalized_mono (w y) h
   by_cases hS : w y a ≤ rowNormalized (w y) S
-  · rw [max_eq_right hS, max_eq_right (hS.trans hST)]
+  · simp only [max_eq_right hS, max_eq_right (hS.trans hST), sub_self, le_refl]
   · rw [max_eq_left (le_of_not_ge hS)]
     by_cases hT : w y a ≤ rowNormalized (w y) T
     · rw [max_eq_right hT]
@@ -257,14 +268,18 @@ theorem rowNormalized_eq_sup' (w : A → ℝ) (hw : ∀ a, 0 ≤ w a)
       exact Finset.le_sup' w ha
   · apply Finset.sup'_le
     intro a ha
-    exact Finset.le_sup' (fun x : Option A ↦ x.elim 0 w)
-      (Finset.mem_insert_of_mem (Finset.mem_image.mpr ⟨a, ha, rfl⟩))
+    have hm : some a ∈ insert none (S.image some) :=
+      Finset.mem_insert_of_mem (Finset.mem_image.mpr ⟨a, ha, rfl⟩)
+    exact Finset.le_sup' (fun x : Option A ↦ x.elim 0 w) hm
 
 end DiminishingReturns
+
+open MathEconLib.Probability
 
 variable {Θ Y A : Type*} [Fintype Θ] [Fintype Y] [Fintype A] [Nonempty A]
     [DecidableEq A]
 
+omit [Fintype A] [Nonempty A] in
 /-- Shifting the signed joint payoffs by any row-wise lower bound produces
 the normalized set objective and changes the menu value by a fixed constant. -/
 theorem normalizedValue_shift (π : FinDist Θ) (P : Θ → FinDist Y)
