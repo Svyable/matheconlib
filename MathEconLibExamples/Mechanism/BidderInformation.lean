@@ -43,7 +43,7 @@ def pair (x b : ℝ≥0) : Fin 2 → ℝ≥0 := fun i ↦ if i = 0 then x else b
 /-- The native seller receipt is the smaller report, including a tie. -/
 theorem native_revenue (t b : ℝ≥0) :
     auction.revenue (pair t b) = min (t : ℝ) (b : ℝ) := by
-  rw [revenue_eq_sum_payment, Fin.sum_univ_two, payment, payment]
+  rw [revenue_eq_sum_payment, Fin.sum_univ_two, SecondPricePivot.payment, SecondPricePivot.payment]
   by_cases h : b ≤ t
   · have hr : (b : ℝ) ≤ t := h
     simp [winner, other, pair, h, min_eq_right hr]
@@ -57,7 +57,7 @@ theorem native_buyer_zero (x t b : ℝ≥0) :
   rw [QuasilinearEnvironment.utility_eq_value_sub_payment]
   change environment.value 0 (pair x b) (winner (pair t b)) -
     auction.payment 0 (pair t b) = _
-  rw [payment]
+  rw [SecondPricePivot.payment]
   by_cases h : b ≤ t <;> simp [environment, winner, other, pair, h]
 
 /-- The rival's utility depends on the first bidder's report and the
@@ -68,7 +68,7 @@ theorem native_buyer_one (x t b : ℝ≥0) :
   rw [QuasilinearEnvironment.utility_eq_value_sub_payment]
   change environment.value 1 (pair x b) (winner (pair t b)) -
     auction.payment 1 (pair t b) = _
-  rw [payment]
+  rw [SecondPricePivot.payment]
   by_cases h : b ≤ t
   · have hr : (b : ℝ) ≤ t := h
     simp [environment, winner, other, pair, h, max_eq_left (sub_nonpos.mpr hr)]
@@ -141,6 +141,10 @@ theorem welfare_eq_accounts (d : FinDist Ω) (X : Ω → ℝ≥0) (b : ℝ≥0)
   rw [← FinDist.expect_add, ← FinDist.expect_add]
   apply congrArg (d.expect : (Ω → ℝ) → ℝ)
   funext ω
+  change environment.totalValue (pair (X ω) b) (auction.outcome (pair (r ω) b)) =
+    environment.utility auction 0 (pair (X ω) b) (pair (r ω) b) +
+      environment.utility auction 1 (pair (X ω) b) (pair (r ω) b) +
+      auction.revenue (pair (r ω) b)
   rw [QuasilinearEnvironment.utility_eq_value_sub_payment,
     QuasilinearEnvironment.utility_eq_value_sub_payment, revenue_eq_sum_payment,
     QuasilinearEnvironment.totalValue, Fin.sum_univ_two, Fin.sum_univ_two]
@@ -262,6 +266,6 @@ theorem disclosureGain_pos_iff (d : FinDist Ω) (X : Ω → ℝ≥0) (b : ℝ≥
   unfold disclosureGain
   rw [lt_min_iff, expect_pos_iff_live d _ (fun _ ↦ le_max_left _ _),
     expect_pos_iff_live d _ (fun _ ↦ le_max_left _ _)]
-  simp only [lt_max_iff, lt_irrefl, false_or, sub_pos]
+  simp only [lt_max_iff, lt_irrefl, false_or, sub_pos, NNReal.coe_lt_coe]
 
 end MathEconLib.Examples.Mechanism.BidderInformation
