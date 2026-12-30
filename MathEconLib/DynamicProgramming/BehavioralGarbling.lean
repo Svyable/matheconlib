@@ -34,7 +34,7 @@ open MathEconLib.Probability
 
 namespace MathEconLib.DynamicProgramming.BeliefState.BehavioralGarbling
 
-variable {X A Y Z : Type*} [Fintype X] [Fintype A] [Fintype Y] [Fintype Z]
+variable {X A Y Z : Type*} [Fintype A] [Fintype Z]
 
 /-- Sum a function over the simulated coarse histories compatible with a fixed fine history.
 The weights include action selection and private garbling probabilities only. -/
@@ -108,10 +108,12 @@ private theorem weight_nonneg (σ : List (A × Z) → FinDist A) (κ : A → Y �
     (h : List (A × Y)) : 0 ≤ weight σ κ h :=
   latentSum_nonneg σ κ h [] _ (fun _ ↦ zero_le_one)
 
-private theorem actionMass_nonneg (σ : List (A × Z) → FinDist A)
+/-- Compatible-history action mass is nonnegative. -/
+theorem actionMass_nonneg (σ : List (A × Z) → FinDist A)
     (κ : A → Y → FinDist Z) (h : List (A × Y)) (a : A) : 0 ≤ actionMass σ κ h a :=
   latentSum_nonneg σ κ h [] _ (fun g ↦ (σ g).nonneg a)
 
+/-- The total next-action mass equals the compatible history weight. -/
 theorem sum_actionMass (σ : List (A × Z) → FinDist A) (κ : A → Y → FinDist Z)
     (h : List (A × Y)) : ∑ a, actionMass σ κ h a = weight σ κ h := by
   unfold actionMass weight
@@ -140,6 +142,8 @@ theorem weight_append (σ : List (A × Z) → FinDist A) (κ : A → Y → FinDi
     funext g
     simp only [latentSum, mul_one, ← Finset.mul_sum, FinDist.sum_one]
   rw [hf]
+
+variable [Fintype X] [Fintype Y]
 
 /-- Ordinary fine-history behavior obtained by normalizing compatible simulated histories.
 On null histories, play any fixed feasible action. -/
@@ -192,6 +196,7 @@ def actionProduct (τ : List (A × Y) → FinDist A) :
   | [], _ => 1
   | e :: h, g => (τ g).pmf e.1 * actionProduct τ h (g ++ [e])
 
+omit [Fintype Y] in
 private theorem actionProduct_append (τ : List (A × Y) → FinDist A)
     (h k g : List (A × Y)) :
     actionProduct τ (h ++ k) g =
