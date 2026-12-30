@@ -1,0 +1,93 @@
+name: Focused Bellman Topkis horizon client verification
+on:
+  push:
+    branches: ['audit/molecule21-monotone-horizon']
+permissions:
+  contents: read
+concurrency:
+  group: molecule21-horizon-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up exact native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch only transitive Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get \
+            Mathlib.Analysis.Normed.Group.Constructions \
+            Mathlib.Analysis.Normed.Group.Real \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Finset.Card \
+            Mathlib.Data.Finset.Max \
+            Mathlib.Data.Fintype.EquivFin \
+            Mathlib.Data.Set.Card \
+            Mathlib.Order.Antisymmetrization \
+            Mathlib.Order.Filter.Extr \
+            Mathlib.Order.Interval.Set.Basic \
+            Mathlib.Order.Monotone.Basic \
+            Mathlib.Order.Preorder.Chain \
+            Mathlib.Order.Preorder.Finite \
+            Mathlib.Order.Prod.Lex.Basic \
+            Mathlib.Order.SupClosed \
+            Mathlib.Order.WellFounded \
+            Mathlib.Tactic.Choose \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Topology.MetricSpace.Contracting
+      - name: Check donor pins and build native client, warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/MonotoneGreedy.lean')" = "0f4220647a68b88ba9877756ac460108a51d773a"
+          test "$(git hash-object --no-filters 'MathEconLib/ComparativeStatics/Topkis.lean')" = "d3cc95c861757e2adc597ceed9e6fa8823deb4c4"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/Bellman.lean')" = "1cdce112f041ed82128f010de107f6ee07f84c69"
+          test "$(git hash-object --no-filters 'MathEconLib/ComparativeStatics/MilgromShannon.lean')" = "8f70ae72da8b9fae3d3e7b6614f5aebcf0f88230"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Maximizers.lean')" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Value.lean')" = "fcb00e41a752951fb67c16feec43130b9b64b291"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/StrongSetOrder.lean')" = "ef110b39e73520b40855946bbd60c7288c1dcd3b"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Finite.lean')" = "5e7eddd5ce2ac824dbadc1ba9578e40614a25632"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Refinement.lean')" = "821cbec44cff863f85998c6963177a45ad95a319"
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Basic.lean')" = "da35a001fdf29c4918ba8959953d00eab32a8f60"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Basic.lean')" = "64303a6bf0ffa48c9005639ec634110cb1d931bf"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Complete.lean')" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/Refinement.lean')" = "5889f987124897345bf5cd5894fc238cc9858830"
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Basic.lean')" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          lake build MathEconLibTest.DynamicProgramming.MonotoneGreedyHorizon
+          lake env lean -DwarningAsError=true MathEconLib/DynamicProgramming/MonotoneGreedy.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/MonotoneGreedyHorizon.lean | tee "$RUNNER_TEMP/axioms.log"
+          python3 - <<'PY'
+          import os,re,pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'axioms.log').read_text()
+          expected=4
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==expected,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print(f'Standard-only named audits: {expected}')
+          PY
+      - name: Independent target-module kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.DynamicProgramming.MonotoneGreedy
+          lake env leanchecker --verbose MathEconLibTest.DynamicProgramming.MonotoneGreedyHorizon
