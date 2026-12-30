@@ -103,7 +103,9 @@ theorem meanFailure_ge_cover (p q : FinDist Z) (D : Z → FinDist (Fin 3)) :
   rw [← remaining_error p q (wideFraction D), meanFailure]
   refine Finset.sum_le_sum fun z _ ↦ ?_
   have hsum : (D z).pmf 0 + (D z).pmf 1 + (D z).pmf 2 = 1 := by
-    simpa [Fin.sum_univ_succ, add_assoc] using (D z).sum_one
+    have hz := (D z).sum_one
+    rw [Fin.sum_univ_three] at hz
+    exact hz
   have hrest : 1 - (D z).pmf 2 = (D z).pmf 0 + (D z).pmf 1 := by linarith
   change min (p.pmf z) (q.pmf z) / 2 * (1 - (D z).pmf 2) ≤
     (p.pmf z * (D z).pmf 1 + q.pmf z * (D z).pmf 0) / 2
@@ -126,13 +128,21 @@ private theorem bayesRule_left (p q : FinDist Z) (x : Z → unitInterval) (z : Z
     (bayesRule p q x z).pmf 0 =
       if q.pmf z ≤ p.pmf z then 1 - (x z : ℝ) else 0 := by
   rw [bayesRule, FinDist.mixture_pmf]
-  by_cases h : q.pmf z ≤ p.pmf z <;> norm_num [FinDist.pure_pmf, h]
+  by_cases h : q.pmf z ≤ p.pmf z
+  · simp only [ite_eq_left h]
+    norm_num [FinDist.pure_pmf]
+  · simp only [ite_eq_right h]
+    norm_num [FinDist.pure_pmf]
 
 private theorem bayesRule_right (p q : FinDist Z) (x : Z → unitInterval) (z : Z) :
     (bayesRule p q x z).pmf 1 =
       if q.pmf z ≤ p.pmf z then 0 else 1 - (x z : ℝ) := by
   rw [bayesRule, FinDist.mixture_pmf]
-  by_cases h : q.pmf z ≤ p.pmf z <;> norm_num [FinDist.pure_pmf, h]
+  by_cases h : q.pmf z ≤ p.pmf z
+  · simp only [ite_eq_left h]
+    norm_num [FinDist.pure_pmf]
+  · simp only [ite_eq_right h]
+    norm_num [FinDist.pure_pmf]
 
 /-- Bayes completion realizes exactly the supplied wide-region fractions. -/
 theorem bayesRule_wideFraction (p q : FinDist Z) (x : Z → unitInterval) :
@@ -141,7 +151,11 @@ theorem bayesRule_wideFraction (p q : FinDist Z) (x : Z → unitInterval) :
   apply Subtype.ext
   change (bayesRule p q x z).pmf 2 = (x z : ℝ)
   rw [bayesRule, FinDist.mixture_pmf]
-  by_cases h : q.pmf z ≤ p.pmf z <;> norm_num [FinDist.pure_pmf, h]
+  by_cases h : q.pmf z ≤ p.pmf z
+  · simp only [ite_eq_left h]
+    norm_num [FinDist.pure_pmf]
+  · simp only [ite_eq_right h]
+    norm_num [FinDist.pure_pmf]
 
 /-- For each allowed width profile the least mean failure is attained. -/
 theorem meanFailure_bayesRule_eq (p q : FinDist Z) (x : Z → unitInterval) :
@@ -151,9 +165,9 @@ theorem meanFailure_bayesRule_eq (p q : FinDist Z) (x : Z → unitInterval) :
   refine Finset.sum_congr rfl fun z _ ↦ ?_
   rw [bayesRule_left, bayesRule_right]
   by_cases h : q.pmf z ≤ p.pmf z
-  · simp only [if_pos h, errorMass, min_eq_right h]
+  · simp only [ite_eq_left h, errorMass, min_eq_right h]
     ring
-  · simp only [if_neg h, errorMass, min_eq_left (le_of_not_ge h)]
+  · simp only [ite_eq_right h, errorMass, min_eq_left (le_of_not_ge h)]
     ring
 
 /-- The exact fractional-cover feasibility reduction: an average failure
@@ -212,8 +226,9 @@ def qB : FinDist (Fin 3) := threeLaw (1 / 2) 0 (1 / 2)
 
 /-- Identical TV, despite different confidence-width frontiers. -/
 theorem same_tv : pA.tv qA = 1 / 2 ∧ pB.tv qB = 1 / 2 := by
-  constructor <;> norm_num [FinDist.tv, pA, qA, pB, qB, threeLaw_apply,
-    Fin.sum_univ_succ]
+  constructor
+  · norm_num [FinDist.tv, pA, qA, threeLaw_apply, Fin.sum_univ_succ]
+  · norm_num [FinDist.tv, pB, qB, threeLaw_apply, Fin.sum_univ_succ]
 
 /-- Exact lower bound in A for 90% mean coverage. -/
 theorem a_width_lower (D : Fin 3 → FinDist (Fin 3))
