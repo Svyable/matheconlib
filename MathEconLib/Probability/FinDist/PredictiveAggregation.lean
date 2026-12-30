@@ -247,7 +247,9 @@ theorem predictive_tv_affine (q : S → C) (P : S → FinDist S)
     by_cases hp : p.1 = p.2 <;> simp [ind, hp, smul_eq_mul]
   have hr : J.expect (fun p ↦ δ + (D-δ) • ind p) =
       δ + (D-δ) * (μ.map q).tv (ν.map q) := by
-    rw [expect_const_add, expect_smul, hi, hne, smul_eq_mul]
+    rw [expect_const_add]
+    change δ + J.expect ((D-δ) • ind) = _
+    rw [expect_smul, hi, hne, smul_eq_mul]
   rw [← hr]
   apply J.expect_mono_of_support
   intro p hp
@@ -259,14 +261,15 @@ theorem predictive_tv_affine (q : S → C) (P : S → FinDist S)
     rw [← hj₂, map_pmf_eq_probEvent]
     exact hp'.trans_le (J.pmf_le_probEvent _ (x := p) rfl)
   by_cases he : p.1 = p.2
-  · simp only [ind, he, not_true_eq_false, if_false, smul_zero, add_zero]
-    apply two_fibre_mixtures_tv
-    intro s t hs ht
-    exact hδ s t ((fibre_live q μ p.1 s h₁ hs).trans
-      (he.trans (fibre_live q ν p.2 t h₂ ht).symm))
+  · have hh : (A p.1).tv (B p.2) ≤ δ := by
+      apply two_fibre_mixtures_tv
+      intro s t hs ht
+      exact hδ s t ((fibre_live q μ p.1 s h₁ hs).trans
+        (he.trans (fibre_live q ν p.2 t h₂ ht).symm))
+    simpa [ind, he] using hh
   · have hh : (A p.1).tv (B p.2) ≤ D :=
       two_fibre_mixtures_tv _ _ R D (fun s t _ _ ↦ hD s t)
-    simp only [ind, he, ne_eq, not_false_eq_true, if_true, smul_eq_mul, mul_one]
+    simp [ind, he, smul_eq_mul]
     linarith
 
 /-- The exact recursion yields a finite geometric terminal-law bound for
@@ -288,7 +291,7 @@ theorem predictive_tv_geometric (q : S → C) (P : S → FinDist S)
     apply (predictive_tv_affine q P δ D hδ hD _ _).trans
     calc
       _ ≤ δ + (D-δ) * (δ * ∑ j ∈ Finset.range n, (D-δ)^j) :=
-        add_le_add_left (mul_le_mul_of_nonneg_left ih (sub_nonneg.mpr hgap)) _
+        add_le_add_right (mul_le_mul_of_nonneg_left ih (sub_nonneg.mpr hgap)) _
       _ = _ := by
         rw [Finset.sum_range_succ']
         simp only [pow_zero, pow_succ, ← Finset.sum_mul]
