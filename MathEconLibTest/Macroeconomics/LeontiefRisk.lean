@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLibExamples.Macroeconomics.LeontiefRisk
+public import MathEconLibExamples.Macroeconomics.LeontiefRisk
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring

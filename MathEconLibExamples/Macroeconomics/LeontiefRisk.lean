@@ -85,8 +85,6 @@ theorem covariance_transform (L : Matrix J I ℝ) (x : I → Ω → ℝ) :
     (fun j k ↦ cov π (rowExposure L x j) (rowExposure L x k) : Matrix J J ℝ) =
       L * covTable π x * Lᵀ := by
   ext j k
-  change cov π (rowExposure L x j) (rowExposure L x k) =
-    (L * covTable π x * Lᵀ) j k
   rw [cov_row_left]
   simp only [rowExposure, map_sum, map_smul, smul_eq_mul, covTable,
     Matrix.mul_apply, Matrix.transpose_apply]
