@@ -111,7 +111,8 @@ theorem affordable_eq_iff_no_cliff (l h : S → ℝ) (hlh : l ≤ h) :
       obtain ⟨hm, hb⟩ := (B.mem_affordable l s a).mp ha
       exact (B.mem_affordable h s a).mpr
         ⟨hm, le_of_not_gt (fun hf ↦ hn s a hm ⟨hb, hf⟩)⟩
-    · exact B.affordable_subset hlh s
+    · intro ha
+      exact B.affordable_subset hlh s ha
 
 variable [Fintype S]
 
