@@ -28,3 +28,13 @@ import Mathlib.Tactic
 #check Nat.lt_div_mul_add
 #check Nat.div_add_mod
 #check Fintype.ofInjective
+#check Fintype.card_subtype
+#check Fintype.card_subtype_eq
+#check Asymptotics.IsBigO.of_bound
+#check Asymptotics.IsTheta
+#check Filter.Tendsto.isBigO
+#check Asymptotics.isTheta_of_tendsto_nhds_ne_zero
+#check Asymptotics.isTheta_of_tendsto_nhds_ne_zero'
+#check tendsto_const_nhds
+#check Filter.Tendsto.const_div_atTop
+#check tendsto_natCast_div_add_atTop
