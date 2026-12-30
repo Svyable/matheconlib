@@ -61,19 +61,17 @@ theorem stock_conservation (w a : Fin 3) (ha : a ∈ menu w) :
 
 variable (u₁ u₂ : ℝ)
 
-local notation "D" => model u₁ u₂
-
 theorem bellman_zero (β : ℝ≥0) (v : Fin 3 → ℝ) :
-    D.bellman β v 0 = (β : ℝ) * v 0 := by
-  obtain ⟨a, ha, he⟩ := D.exists_bellman_eq β v 0
+    (model u₁ u₂).bellman β v 0 = (β : ℝ) * v 0 := by
+  obtain ⟨a, ha, he⟩ := (model u₁ u₂).exists_bellman_eq β v 0
   have ha' : a = 0 := by simpa [model, menu] using ha
   subst a
   simpa [model, FiniteDecisionProblem.objective, utility, next] using he
 
 theorem bellman_one (β : ℝ≥0) (v : Fin 3 → ℝ) :
-    D.bellman β v 1 = max ((β : ℝ) * v 1) (u₁ + (β : ℝ) * v 0) := by
+    (model u₁ u₂).bellman β v 1 = max ((β : ℝ) * v 1) (u₁ + (β : ℝ) * v 0) := by
   apply le_antisymm
-  · obtain ⟨a, ha, h⟩ := D.exists_bellman_eq β v 1
+  · obtain ⟨a, ha, h⟩ := (model u₁ u₂).exists_bellman_eq β v 1
     have ha' : a = 0 ∨ a = 1 := by simpa [model, menu] using ha
     rw [h]
     rcases ha' with rfl | rfl
@@ -82,17 +80,17 @@ theorem bellman_one (β : ℝ≥0) (v : Fin 3 → ℝ) :
     · simpa [model, FiniteDecisionProblem.objective, utility, next] using
         (le_max_right ((β : ℝ) * v 1) (u₁ + (β : ℝ) * v 0))
   · apply max_le
-    · have h := D.objective_le_bellman β v 1 (a := 0) (by decide)
+    · have h := (model u₁ u₂).objective_le_bellman β v 1 (a := 0) (by decide)
       simpa [model, FiniteDecisionProblem.objective, utility, next] using h
-    · have h := D.objective_le_bellman β v 1 (a := 1) (by decide)
+    · have h := (model u₁ u₂).objective_le_bellman β v 1 (a := 1) (by decide)
       simpa [model, FiniteDecisionProblem.objective, utility, next] using h
 
 theorem bellman_two (β : ℝ≥0) (v : Fin 3 → ℝ) :
-    D.bellman β v 2 =
+    (model u₁ u₂).bellman β v 2 =
       max ((β : ℝ) * v 2)
         (max (u₁ + (β : ℝ) * v 1) (u₂ + (β : ℝ) * v 0)) := by
   apply le_antisymm
-  · obtain ⟨a, _, h⟩ := D.exists_bellman_eq β v 2
+  · obtain ⟨a, _, h⟩ := (model u₁ u₂).exists_bellman_eq β v 2
     rw [h]
     fin_cases a
     · simpa [model, FiniteDecisionProblem.objective, utility, next] using
@@ -104,12 +102,12 @@ theorem bellman_two (β : ℝ≥0) (v : Fin 3 → ℝ) :
       simpa [model, FiniteDecisionProblem.objective, utility, next] using
         h₂.trans (le_max_right ((β : ℝ) * v 2) _)
   · apply max_le
-    · have h := D.objective_le_bellman β v 2 (a := 0) (by decide)
+    · have h := (model u₁ u₂).objective_le_bellman β v 2 (a := 0) (by decide)
       simpa [model, FiniteDecisionProblem.objective, utility, next] using h
     · apply max_le
-      · have h := D.objective_le_bellman β v 2 (a := 1) (by decide)
+      · have h := (model u₁ u₂).objective_le_bellman β v 2 (a := 1) (by decide)
         simpa [model, FiniteDecisionProblem.objective, utility, next] using h
-      · have h := D.objective_le_bellman β v 2 (a := 2) (by decide)
+      · have h := (model u₁ u₂).objective_le_bellman β v 2 (a := 2) (by decide)
         simpa [model, FiniteDecisionProblem.objective, utility, next] using h
 
 /-- Candidate continuation values at the three possible stocks. -/
@@ -119,9 +117,9 @@ def candidate (β : ℝ≥0) (w : Fin 3) : ℝ :=
 /-- The native Bellman fixed point has a closed form. Waiting creates no
 value above the candidate, including when rewards or the discount are zero. -/
 theorem value_eq_candidate (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) :
-    D.valueFunction β hβ = candidate u₁ u₂ β := by
+    (model u₁ u₂).valueFunction β hβ = candidate u₁ u₂ β := by
   apply Eq.symm
-  apply D.eq_valueFunction β hβ
+  apply (model u₁ u₂).eq_valueFunction β hβ
   have hb : (β : ℝ) ≤ 1 := hβ.le
   have hmono (z : ℝ) (hz : 0 ≤ z) : (β : ℝ) * z ≤ z := by
     nlinarith only [mul_nonneg (sub_nonneg.mpr hb) hz]
@@ -138,7 +136,7 @@ theorem value_eq_candidate (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h�
 
 /-- Closed form at stock two in the usual discount notation. -/
 theorem value_two (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) :
-    D.valueFunction β hβ 2 = max u₂ ((1 + (β : ℝ)) * u₁) := by
+    (model u₁ u₂).valueFunction β hβ 2 = max u₂ ((1 + (β : ℝ)) * u₁) := by
   rw [value_eq_candidate u₁ u₂ β hβ h₁ h₂]
   norm_num [candidate]
   rw [max_comm]
@@ -148,7 +146,7 @@ theorem value_two (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 �
 /-- Exact opportunity loss from consuming the entire stock immediately,
 evaluated against optimal continuation. -/
 theorem consume_all_gap (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) :
-    D.valueFunction β hβ 2 - D.objective β (D.valueFunction β hβ) 2 2 =
+    (model u₁ u₂).valueFunction β hβ 2 - (model u₁ u₂).objective β ((model u₁ u₂).valueFunction β hβ) 2 2 =
       max 0 ((1 + (β : ℝ)) * u₁ - u₂) := by
   rw [value_eq_candidate u₁ u₂ β hβ h₁ h₂]
   norm_num [candidate, FiniteDecisionProblem.objective, model, utility, next]
@@ -161,7 +159,7 @@ theorem consume_all_gap (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ 
 /-- Exact opportunity loss from splitting consumption into one unit now
 and the optimal continuation at stock one. -/
 theorem split_gap (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) :
-    D.valueFunction β hβ 2 - D.objective β (D.valueFunction β hβ) 2 1 =
+    (model u₁ u₂).valueFunction β hβ 2 - (model u₁ u₂).objective β ((model u₁ u₂).valueFunction β hβ) 2 1 =
       max 0 (u₂ - (1 + (β : ℝ)) * u₁) := by
   rw [value_eq_candidate u₁ u₂ β hβ h₁ h₂]
   norm_num [candidate, FiniteDecisionProblem.objective, model, utility, next]
@@ -174,7 +172,7 @@ theorem split_gap (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 �
 /-- Immediate full consumption is optimal exactly above the indicated
 utility cutoff, with both actions optimal at equality. -/
 theorem consume_all_optimal_iff (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) :
-    D.valueFunction β hβ 2 = D.objective β (D.valueFunction β hβ) 2 2 ↔
+    (model u₁ u₂).valueFunction β hβ 2 = (model u₁ u₂).objective β ((model u₁ u₂).valueFunction β hβ) 2 2 ↔
       (1 + (β : ℝ)) * u₁ ≤ u₂ := by
   rw [← sub_eq_zero, consume_all_gap u₁ u₂ β hβ h₁ h₂]
   constructor
@@ -191,7 +189,7 @@ def trial (w : Fin 3) : ℝ := utility u₁ u₂ w
 /-- Exact signed residual of the consume-all trial: only stock two can carry
 a nonzero residual, and that residual is the negative forgone savings value. -/
 theorem trial_residual (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂) (w : Fin 3) :
-    trial u₁ u₂ w - D.bellman β (trial u₁ u₂) w =
+    trial u₁ u₂ w - (model u₁ u₂).bellman β (trial u₁ u₂) w =
       if w = 2 then -max 0 ((1 + (β : ℝ)) * u₁ - u₂) else 0 := by
   have hb : (β : ℝ) ≤ 1 := hβ.le
   have hmono (z : ℝ) (hz : 0 ≤ z) : (β : ℝ) * z ≤ z := by
@@ -218,10 +216,10 @@ theorem trial_residual (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ :
 discounted relative-error certificate. -/
 theorem trial_relative_error (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (h₂ : 0 ≤ u₂)
     (w z : Fin 3) :
-    (trial u₁ u₂ w - D.valueFunction β hβ w) -
-      (trial u₁ u₂ z - D.valueFunction β hβ z) ≤
+    (trial u₁ u₂ w - (model u₁ u₂).valueFunction β hβ w) -
+      (trial u₁ u₂ z - (model u₁ u₂).valueFunction β hβ z) ≤
         max 0 ((1 + (β : ℝ)) * u₁ - u₂) / (1 - (β : ℝ)) := by
-  apply D.relative_error_le_of_residual β hβ (trial u₁ u₂)
+  apply (model u₁ u₂).relative_error_le_of_residual β hβ (trial u₁ u₂)
   intro x y
   rw [trial_residual u₁ u₂ β hβ h₁ h₂ x, trial_residual u₁ u₂ β hβ h₁ h₂ y]
   have hg := le_max_left 0 ((1 + (β : ℝ)) * u₁ - u₂)
@@ -231,13 +229,13 @@ theorem trial_relative_error (β : ℝ≥0) (hβ : β < 1) (h₁ : 0 ≤ u₁) (
 At the same successor, no residual allowance is needed; otherwise both
 alternative actions use the native action-gap certificate. -/
 theorem certify_consume_all (β : ℝ≥0) (hβ : β < 1) (v : Fin 3 → ℝ) (δ : ℝ)
-    (hr : ∀ x y, (v x - D.bellman β v x) - (v y - D.bellman β v y) ≤ δ)
+    (hr : ∀ x y, (v x - (model u₁ u₂).bellman β v x) - (v y - (model u₁ u₂).bellman β v y) ≤ δ)
     (hw : (β : ℝ) * (δ / (1 - (β : ℝ))) ≤
       u₂ + (β : ℝ) * v 0 - (β : ℝ) * v 2)
     (hs : (β : ℝ) * (δ / (1 - (β : ℝ))) ≤
       u₂ + (β : ℝ) * v 0 - (u₁ + (β : ℝ) * v 1)) :
-    D.valueFunction β hβ 2 = D.objective β (D.valueFunction β hβ) 2 2 := by
-  apply D.valueFunction_eq_objective_of_gap β hβ v hr 2 (a := 2) (by decide)
+    (model u₁ u₂).valueFunction β hβ 2 = (model u₁ u₂).objective β ((model u₁ u₂).valueFunction β hβ) 2 2 := by
+  apply (model u₁ u₂).valueFunction_eq_objective_of_gap β hβ v hr 2 (a := 2) (by decide)
   intro b _
   fin_cases b
   · right
