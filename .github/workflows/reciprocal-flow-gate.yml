@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: 0BSD
+name: Native reciprocal-flow certificate
+on:
+  push:
+    branches: ["research/coherence-reciprocal-flow-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/ReciprocalFlow.lean)" = "4157a13359079ed2664f31e6d73fcfe3f93d27ed"
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/ReciprocalFlow.lean)" = "fff844772af54396c8b405c2560f8507bf74242f"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          lake build MathEconLibTest.Probability.ReciprocalFlow
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/ReciprocalFlow.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/ReciprocalFlow.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ReciprocalFlowAudit.lean <<'EOF'
+          import MathEconLib.Probability.FinDist.ReciprocalFlow
+          import MathEconLibTest.Probability.ReciprocalFlow
+          #print axioms MathEconLib.Probability.FinDist.flowPair_nonneg
+          #print axioms MathEconLib.Probability.FinDist.flowEntropyProduction_nonneg
+          #print axioms MathEconLib.Probability.FinDist.flowEntropyProduction_eq_zero_iff
+          #print axioms MathEconLib.Probability.FinDist.flowEntropyProduction_eq_oriented
+          #print axioms MathEconLib.Probability.FinDist.stationary_of_edgeFlow_balance
+          #print axioms MathEconLibTest.ReciprocalFlow.stock_pmf
+          #print axioms MathEconLibTest.ReciprocalFlow.transition_pmf
+          #print axioms MathEconLibTest.ReciprocalFlow.stationary_stock
+          #print axioms MathEconLibTest.ReciprocalFlow.reciprocal_positive
+          #print axioms MathEconLibTest.ReciprocalFlow.not_edge_balanced
+          #print axioms MathEconLibTest.ReciprocalFlow.positive_cycle_production
+          #print axioms MathEconLibTest.ReciprocalFlow.unilateral_flow_falsifier
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ReciprocalFlowAudit.lean | tee /tmp/flow-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/flow-audits.txt').read()
+          names = ["MathEconLib.Probability.FinDist.flowPair_nonneg","MathEconLib.Probability.FinDist.flowEntropyProduction_nonneg","MathEconLib.Probability.FinDist.flowEntropyProduction_eq_zero_iff","MathEconLib.Probability.FinDist.flowEntropyProduction_eq_oriented","MathEconLib.Probability.FinDist.stationary_of_edgeFlow_balance","MathEconLibTest.ReciprocalFlow.stock_pmf","MathEconLibTest.ReciprocalFlow.transition_pmf","MathEconLibTest.ReciprocalFlow.stationary_stock","MathEconLibTest.ReciprocalFlow.reciprocal_positive","MathEconLibTest.ReciprocalFlow.not_edge_balanced","MathEconLibTest.ReciprocalFlow.positive_cycle_production","MathEconLibTest.ReciprocalFlow.unilateral_flow_falsifier"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.ReciprocalFlow
+          lake env leanchecker --fresh MathEconLibTest.Probability.ReciprocalFlow
