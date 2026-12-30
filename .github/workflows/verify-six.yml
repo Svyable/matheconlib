@@ -88,7 +88,7 @@ jobs:
                 "run_cmd do" \
                 "  let env ← getEnv" \
                 "  let some i := env.getModuleIdx? \`$m | throwError \"missing module\"" \
-                "  let names := env.constants.map₁.fold (init := #[]) fun acc n _ =>" \
+                "  let names := env.constants.map₁.fold (init := (#[] : Array Name)) fun acc n _ =>" \
                 "    if env.getModuleIdxFor? n == some i then acc.push n else acc" \
                 "  let allowed : List Name := [\`propext, \`Classical.choice, \`Quot.sound]" \
                 "  let mut used : List Name := []" \
