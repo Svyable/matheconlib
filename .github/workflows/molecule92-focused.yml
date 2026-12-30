@@ -1,0 +1,62 @@
+name: Focused singleton equality-query entropy verification
+on:
+  push:
+    branches: ['audit/molecule92-equality-query-held']
+permissions:
+  contents: read
+concurrency:
+  group: molecule92-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up pinned Lean without full cache
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Fetch focused Mathlib imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Analysis.Convex.StdSimplex \
+            Mathlib.Analysis.SpecialFunctions.Log.NegMulLog \
+            Mathlib.Algebra.BigOperators.Fin Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+      - name: Exact source, native warning-fatal check and named audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git hash-object --no-filters 'MathEconLibTest/Decision/EqualityQueryEntropy.lean')" = "bcbbbbee9e8781114aa826eb5a3882f5738fce8a"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          lake build MathEconLibTest.Decision.EqualityQueryEntropy
+          lake env lean -DwarningAsError=true MathEconLibTest/Decision/EqualityQueryEntropy.lean | tee "$RUNNER_TEMP/axioms.log"
+          python3 - <<'PY'
+          import os, re, pathlib
+          text=pathlib.Path(os.environ['RUNNER_TEMP'],'axioms.log').read_text()
+          groups=re.findall(r'depends on axioms: \[([^\]]*)\]',text)
+          assert len(groups)+text.count('does not depend on any axioms')==7,text
+          for g in groups:
+              assert set(x.strip() for x in g.split(',')) <= {'propext','Classical.choice','Quot.sound'},g
+          print('Standard-only named audits: 7')
+          PY
+      - name: Independent fresh target-module kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLibTest.Decision.EqualityQueryEntropy
