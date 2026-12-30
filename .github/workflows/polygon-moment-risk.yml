@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PolygonMomentsGeometry.lean)" = "9f07b92e477f3dd803dcebba2e56a03dc4c2ed96"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PolygonMomentsGeometry.lean)" = "96bf3c514281821426fc61376e80bfffd9a335cc"
           test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PolygonMoments.lean)" = "f93b1fd658011270facb83cd1b4c55705bd26be6"
           test "$(git rev-parse HEAD:MathEconLibTest/AssetPricing/PolygonMoments.lean)" = "c29a503ca62c29b99d8618b5655d274bac7c8b0c"
           test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
