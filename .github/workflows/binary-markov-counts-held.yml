@@ -1,0 +1,72 @@
+name: Held binary Markov count census
+on:
+  push:
+    branches: [research/binary-markov-counts-held]
+    paths:
+      - 'MathEconLib/Decision/BinaryMarkovCounts.lean'
+      - '.github/workflows/binary-markov-counts-held.yml'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exact input and integrity
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          grep -Fq fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lake-manifest.json
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|opaque)[[:space:]]' MathEconLib/Decision/BinaryMarkovCounts.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl --retry 5 --retry-delay 2 --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Selective pinned Mathlib cache
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Data.Fintype.BigOperators Mathlib.Data.Fintype.Option Mathlib.Data.Finset.Card Mathlib.Algebra.BigOperators.Intervals
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native focused build
+        run: lake build MathEconLib.Decision.BinaryMarkovCounts
+      - name: Warning-fatal source and named standard-only axiom audits
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true MathEconLib/Decision/BinaryMarkovCounts.lean
+          cat > "$RUNNER_TEMP/Audit.lean" <<'LEAN'
+          module
+          import MathEconLib.Decision.BinaryMarkovCounts
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.transitionCount_nil
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.transitionCount_cons
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.transition_total
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.transition_balance
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.no_upward_no_one_loops
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.count_replicate_append
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.alternating_length
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.alternating_counts
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.realize_length
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.realize_counts
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.attainable_iff
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.decode_injective
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.mem_attainableVectors_iff
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.card_attainableVectors
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.impossible_one_step_down
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.impossible_one_step_11
+          #print axioms MathEconLib.Decision.BinaryMarkovCounts.actual_four_transition_control
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Audit.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          names=set(["MathEconLib.Decision.BinaryMarkovCounts.transitionCount_nil","MathEconLib.Decision.BinaryMarkovCounts.transitionCount_cons","MathEconLib.Decision.BinaryMarkovCounts.transition_total","MathEconLib.Decision.BinaryMarkovCounts.transition_balance","MathEconLib.Decision.BinaryMarkovCounts.no_upward_no_one_loops","MathEconLib.Decision.BinaryMarkovCounts.count_replicate_append","MathEconLib.Decision.BinaryMarkovCounts.alternating_length","MathEconLib.Decision.BinaryMarkovCounts.alternating_counts","MathEconLib.Decision.BinaryMarkovCounts.realize_length","MathEconLib.Decision.BinaryMarkovCounts.realize_counts","MathEconLib.Decision.BinaryMarkovCounts.attainable_iff","MathEconLib.Decision.BinaryMarkovCounts.decode_injective","MathEconLib.Decision.BinaryMarkovCounts.mem_attainableVectors_iff","MathEconLib.Decision.BinaryMarkovCounts.card_attainableVectors","MathEconLib.Decision.BinaryMarkovCounts.impossible_one_step_down","MathEconLib.Decision.BinaryMarkovCounts.impossible_one_step_11","MathEconLib.Decision.BinaryMarkovCounts.actual_four_transition_control"])
+          rows=re.findall(r"'([\w.]+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",Path('audit.log').read_text())
+          assert len(rows)==len(names) and {n for n,_ in rows}==names,rows
+          assert all({x.strip() for x in a.split(',') if x.strip()}<={'propext','Classical.choice','Quot.sound'} for _,a in rows),rows
+          print('Exact standard-only named audits:',len(rows))
+          PY
+      - name: Fresh independent native kernel replay
+        run: lake env leanchecker --fresh MathEconLib.Decision.BinaryMarkovCounts
