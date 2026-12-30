@@ -1,0 +1,112 @@
+name: Verify contributions on upstream main
+
+on:
+  push:
+    branches: [claude/verify-six]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: sampled-approachability
+            ref: claude/sampled-approachability
+            modules: MathEconLib.GameTheory.Approachability.SampledCone MathEconLibTest.GameTheory.SampledCone
+          - name: fibre-resampling
+            ref: claude/fibre-resampling
+            modules: MathEconLib.Probability.FinDist.FibreResampling MathEconLibExamples.Decision.SharedDisclosure
+          - name: empirical-experiments
+            ref: claude/empirical-experiments
+            modules: MathEconLib.Probability.FinDist.Empirical MathEconLib.Probability.FinDist.EmpiricalSharp MathEconLibExamples.Decision.DemandSignals MathEconLibTest.Probability.FinDistEmpirical
+          - name: sparse-reserves
+            ref: claude/sparse-reserves
+            modules: MathEconLib.ForMathlib.Analysis.SparseReserve MathEconLibExamples.Choice.SparseReserve
+          - name: binary-markov-reports
+            ref: claude/binary-markov-reports
+            modules: MathEconLibExamples.Decision.BinaryMarkov
+          - name: homothetic-1998-on-main
+            ref: 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e
+            merge: "1998"
+            modules: MathEconLib.RevealedPreference.WGARP.HomotheticPrediction MathEconLibTest.RevealedPreference.HomotheticPrediction
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge the open upstream pull request
+        if: matrix.merge != ''
+        run: |
+          git config user.name verify
+          git config user.email verify@localhost
+          git fetch --no-tags https://github.com/matheconlib/matheconlib.git "refs/pull/${{ matrix.merge }}/head"
+          git rev-parse FETCH_HEAD
+          git merge --no-edit FETCH_HEAD
+      - name: Record revision and base
+        run: |
+          git log -1 --format='%H %s'
+          git merge-base --is-ancestor 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e HEAD
+          git diff --stat 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e HEAD
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Build
+        run: lake build ${{ matrix.modules }}
+      - name: Reject proof placeholders and added axioms
+        run: |
+          for m in ${{ matrix.modules }}; do
+            f="$(tr . / <<< "$m").lean"
+            if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\b|debug\.skipKernelTC' "$f"; then exit 1; fi
+          done
+      - name: Elaborate with warnings as errors
+        run: |
+          for m in ${{ matrix.modules }}; do
+            echo "== $m"
+            lake env lean -DwarningAsError=true -Dlinter.style.longLine=true -DmaxSynthPendingDepth=3 -DautoImplicit=false -DrelaxedAutoImplicit=false "$(tr . / <<< "$m").lean"
+          done
+      - name: Audit axioms of every declaration
+        run: |
+          {
+            echo "import Lean"
+            for m in ${{ matrix.modules }}; do echo "import $m"; done
+            echo "open Lean Elab Command"
+            for m in ${{ matrix.modules }}; do
+              printf '%s\n' \
+                "run_cmd do" \
+                "  let env ← getEnv" \
+                "  let some i := env.getModuleIdx? \`$m | throwError \"missing module\"" \
+                "  let names := env.constants.map₁.fold (init := #[]) fun acc n _ =>" \
+                "    if env.getModuleIdxFor? n == some i then acc.push n else acc" \
+                "  let allowed : List Name := [\`propext, \`Classical.choice, \`Quot.sound]" \
+                "  let mut used : List Name := []" \
+                "  let mut thms := 0" \
+                "  for n in names do" \
+                "    if let some (.thmInfo _) := env.find? n then thms := thms + 1" \
+                "    for a in (← liftCoreM (collectAxioms n)) do" \
+                "      unless allowed.contains a do throwError \"{n} uses {a}\"" \
+                "      unless used.contains a do used := a :: used" \
+                "  logInfo m!\"$m: {names.size} constants, {thms} theorems, axioms {used}\""
+            done
+          } > "$RUNNER_TEMP/audit.lean"
+          cat "$RUNNER_TEMP/audit.lean"
+          lake env lean "$RUNNER_TEMP/audit.lean"
+      - name: Replay in a fresh kernel environment
+        run: |
+          for m in ${{ matrix.modules }}; do
+            echo "== $m"
+            /usr/bin/time -f '%E elapsed, %M KB' lake env leanchecker --fresh -v "$m" | tail -3
+          done
+        shell: bash
