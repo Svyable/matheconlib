@@ -82,8 +82,9 @@ private theorem edge_component_eq (hc : ∀ e, 0 < c e) (e : G.edgeSet) :
     component (graphUsers G) c e.val.out.1 = component (graphUsers G) c e.val.out.2 := by
   apply (graph_component_eq_iff G c hc _ _).2
   apply SimpleGraph.Adj.reachable
-  exact G.mem_edgeSet.mp (by rw [show s(e.val.out.1, e.val.out.2) = e.val from e.val.out_eq];
-    exact e.property)
+  apply G.mem_edgeSet.mp
+  rw [show s(e.val.out.1, e.val.out.2) = e.val from e.val.out_eq]
+  exact e.property
 
 /-- Each crossing edge belongs to exactly one component's crossing cut. -/
 theorem graph_cut_component_fiber (hc : ∀ e, 0 < c e) (S k : Finset I) :
@@ -181,8 +182,10 @@ theorem graph_sharp_component_radius (hc : ∀ e, 0 < c e) [Nonempty G.edgeSet] 
     let a := e.val.out.1
     let b := e.val.out.2
     have hab : G.Adj a b :=
-      G.mem_edgeSet.mp (by change s(e.val.out.1, e.val.out.2) ∈ G.edgeSet;
-        rw [show s(e.val.out.1, e.val.out.2) = e.val from e.val.out_eq]; exact e.property)
+      G.mem_edgeSet.mp (by
+        change s(e.val.out.1, e.val.out.2) ∈ G.edgeSet
+        rw [show s(e.val.out.1, e.val.out.2) = e.val from e.val.out_eq]
+        exact e.property)
     have heq : tag a = tag b := edge_component_eq G c hc e
     have hb : b ∈ fiber tag (univ \ {a}) (tag a) := by
       exact mem_filter.mpr ⟨mem_sdiff.mpr ⟨mem_univ _, by simpa using hab.ne.symm⟩, heq.symm⟩
@@ -223,7 +226,7 @@ theorem graph_sharp_component_radius (hc : ∀ e, 0 < c e) [Nonempty G.edgeSet] 
 def sideGraph (S : Finset I) : SimpleGraph I where
   Adj x y := G.Adj x y ∧ x ∈ S ∧ y ∈ S
   symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.2, h.2.1⟩⟩
-  loopless := ⟨fun x h => h.1.ne rfl⟩
+  loopless := ⟨fun _ h => h.1.ne rfl⟩
 
 /-- Any two districts in a side have a path staying in that side. -/
 def SideConnected (S : Finset I) : Prop :=
@@ -313,7 +316,7 @@ private theorem cut_split_step (hc : ∀ e, 0 < c e) {ε : ℝ} (hε : 0 ≤ ε)
     ε * (componentCutSize (component (graphUsers G) c) k S : ℝ) ≤ graphCutCost G c S := by
   classical
   let H := sideGraph G S
-  letI := Fintype.ofFinite H.ConnectedComponent
+  let := Fintype.ofFinite H.ConnectedComponent
   let tag := H.connectedComponentMk
   let P : H.ConnectedComponent → Finset I := fun j => fiber tag S j
   let C := component (graphUsers G) c
@@ -337,7 +340,8 @@ private theorem cut_split_step (hc : ∀ e, 0 < c e) {ε : ℝ} (hε : 0 ≤ ε)
   have hcost : ∑ j, graphCutCost G c (P j) = graphCutCost G c S := by
     exact graph_cut_partition G c hc S tag ht (fun e => c e / 2)
   have hcards : ∑ j, (P j).card = S.card := by
-    simpa [P, fiber] using sum_card_fiberwise_eq_card_filter S (univ : Finset H.ConnectedComponent) tag
+    simpa [P, fiber] using
+      sum_card_fiberwise_eq_card_filter S (univ : Finset H.ConnectedComponent) tag
   have hden : componentCutSize C k S ≤ ∑ j, componentCutSize C k (P j) := calc
     _ = min (∑ j, (P j).card) U.card := by rw [hcards]; rfl
     _ ≤ ∑ j, min (P j).card U.card := min_sum_le_sum_min univ _ _
@@ -430,7 +434,8 @@ theorem graph_sharp_bond_radius (hc : ∀ e, 0 < c e) [Nonempty G.edgeSet] :
   classical
   obtain ⟨r, hr, hsafe, _⟩ := graph_sharp_component_radius G c hc
   let C := component (graphUsers G) c
-  let f : Finset I × Finset I → ℝ := fun p => graphCutCost G c p.2 / (componentCutSize C p.1 p.2 : ℝ)
+  let f : Finset I × Finset I → ℝ := fun p =>
+    graphCutCost G c p.2 / (componentCutSize C p.1 p.2 : ℝ)
   let cs : Finset (Finset I × Finset I) := univ.filter fun p =>
     (∀ i ∈ p.2, C i = p.1) ∧ SideConnected G p.2 ∧
     SideConnected G (fiber C (univ \ p.2) p.1) ∧ 0 < componentCutSize C p.1 p.2
