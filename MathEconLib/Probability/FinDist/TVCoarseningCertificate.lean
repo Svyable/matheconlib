@@ -43,13 +43,15 @@ def positiveMass (p q : FinDist α) (f : α → β) (b : β) : ℝ :=
 def negativeMass (p q : FinDist α) (f : α → β) (b : β) : ℝ :=
   ∑ a with f a = b, max (q.pmf a - p.pmf a) 0
 
+omit [Fintype β] in
 private theorem positiveMass_nonneg (p q : FinDist α) (f : α → β) (b : β) :
     0 ≤ positiveMass p q f b :=
-  Finset.sum_nonneg fun a _ ↦ le_max_right _ _
+  Finset.sum_nonneg fun _ _ ↦ le_max_right _ _
 
+omit [Fintype β] in
 private theorem negativeMass_nonneg (p q : FinDist α) (f : α → β) (b : β) :
     0 ≤ negativeMass p q f b :=
-  Finset.sum_nonneg fun a _ ↦ le_max_right _ _
+  Finset.sum_nonneg fun _ _ ↦ le_max_right _ _
 
 private theorem parts (a b : ℝ) :
     a - b = max (a - b) 0 - max (b - a) 0 ∧
@@ -122,12 +124,14 @@ theorem tv_eq_map_tv_iff_no_opposite (p q : FinDist α) (f : α → β) :
     have hy' : p.pmf y < q.pmf y := lt_of_not_ge hy
     have hP : max (p.pmf x - q.pmf x) 0 ≤ positiveMass p q f (f x) := by
       unfold positiveMass
-      exact Finset.single_le_sum (fun a _ ↦ le_max_right _ _)
-        (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩)
+      have hxmem : x ∈ Finset.univ.filter (fun a : α ↦ f a = f x) :=
+        Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩
+      exact Finset.single_le_sum (fun a _ ↦ le_max_right (p.pmf a - q.pmf a) 0) hxmem
     have hN : max (q.pmf y - p.pmf y) 0 ≤ negativeMass p q f (f x) := by
       unfold negativeMass
-      exact Finset.single_le_sum (fun a _ ↦ le_max_right _ _)
-        (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hxy.symm⟩)
+      have hymem : y ∈ Finset.univ.filter (fun a : α ↦ f a = f x) :=
+        Finset.mem_filter.mpr ⟨Finset.mem_univ _, hxy.symm⟩
+      exact Finset.single_le_sum (fun a _ ↦ le_max_right (q.pmf a - p.pmf a) 0) hymem
     have hP' := ((sub_pos.mpr hx).trans_le (le_max_left _ _)).trans_le hP
     have hN' := ((sub_pos.mpr hy').trans_le (le_max_left _ _)).trans_le hN
     exact (ne_of_gt (lt_min hP' hN')) (h (f x))
@@ -164,6 +168,12 @@ def oddLaw : FinDist (Fin 4) :=
     fun x ↦ by fin_cases x <;> norm_num,
     by norm_num [Fin.sum_univ_succ]⟩
 
+private theorem evenLaw_apply (x : Fin 4) :
+    evenLaw x = if x = 0 ∨ x = 2 then (1 / 2 : ℝ) else 0 := rfl
+
+private theorem oddLaw_apply (x : Fin 4) :
+    oddLaw x = if x = 1 ∨ x = 3 then (1 / 2 : ℝ) else 0 := rfl
+
 /-- Merge the two even labels and merge the two odd labels. -/
 def signMap (x : Fin 4) : Bool := if x = 0 ∨ x = 2 then false else true
 
@@ -179,17 +189,22 @@ theorem noninjective_preserves :
   · intro h
     exact (by decide : (0 : Fin 4) ≠ 2)
       (h (by norm_num [signMap] : signMap 0 = signMap 2))
-  · norm_num [FinDist.tv, evenLaw, oddLaw, Fin.sum_univ_succ]
+  · norm_num [FinDist.tv, evenLaw_apply, oddLaw_apply, Fin.sum_univ_succ]
   · symm
     apply (tv_eq_map_tv_iff_no_opposite evenLaw oddLaw signMap).mpr
     intro x y hxy hx
-    fin_cases x <;> fin_cases y <;> norm_num [signMap, evenLaw, oddLaw] at *
+    fin_cases x <;> fin_cases y <;> norm_num [signMap, evenLaw_apply, oddLaw_apply] at *
 
 /-- An off-diagonal coupling pairing zero with three and two with one. -/
 def crossJoint : FinDist (Fin 4 × Fin 4) :=
   ⟨fun x ↦ if x = (0, 3) ∨ x = (2, 1) then 1 / 2 else 0,
-    fun x ↦ by split_ifs <;> norm_num,
+    fun x ↦ by
+      change 0 ≤ (if x = (0, 3) ∨ x = (2, 1) then (1 / 2 : ℝ) else 0)
+      split_ifs <;> norm_num,
     by rw [Fintype.sum_prod_type]; norm_num [Fin.sum_univ_succ]⟩
+
+private theorem crossJoint_apply (x : Fin 4 × Fin 4) :
+    crossJoint x = if x = (0, 3) ∨ x = (2, 1) then (1 / 2 : ℝ) else 0 := rfl
 
 /-- A maximal fine coupling need not stay maximal after applying the map:
 this one has coarse disagreement one, although the coarsened laws agree. -/
@@ -202,23 +217,29 @@ theorem maximal_coupling_loses_maximality :
   have hEq : evenLaw.map blockMap = oddLaw.map blockMap := by
     apply FinDist.ext
     intro b
-    cases b <;> norm_num [map_pmf_eq_probEvent, probEvent_eq_sum_ite,
-      Set.mem_ofPred_eq, Fin.sum_univ_succ, evenLaw, oddLaw, blockMap]
+    rw [map_pmf_eq_probEvent, map_pmf_eq_probEvent, probEvent_eq_sum_ite,
+      probEvent_eq_sum_ite]
+    cases b <;> norm_num [Set.mem_ofPred_eq, Fin.sum_univ_succ, evenLaw_apply,
+      oddLaw_apply, blockMap]
   refine ⟨?_, ?_, ?_, ?_⟩
   · apply FinDist.ext
     intro a
-    fin_cases a <;> norm_num [map_pmf_eq_probEvent, probEvent_eq_sum_ite,
-      Set.mem_ofPred_eq, Fintype.sum_prod_type, Fin.sum_univ_succ, crossJoint, evenLaw]
+    rw [map_pmf_eq_probEvent, probEvent_eq_sum_ite]
+    fin_cases a <;> norm_num [Set.mem_ofPred_eq, Fintype.sum_prod_type,
+      Fin.sum_univ_succ, crossJoint_apply, evenLaw_apply]
   · apply FinDist.ext
     intro a
-    fin_cases a <;> norm_num [map_pmf_eq_probEvent, probEvent_eq_sum_ite,
-      Set.mem_ofPred_eq, Fintype.sum_prod_type, Fin.sum_univ_succ, crossJoint, oddLaw]
+    rw [map_pmf_eq_probEvent, probEvent_eq_sum_ite]
+    fin_cases a <;> norm_num [Set.mem_ofPred_eq, Fintype.sum_prod_type,
+      Fin.sum_univ_succ, crossJoint_apply, oddLaw_apply]
   · rw [hFine]
-    norm_num [probEvent_eq_sum_ite, Set.mem_ofPred_eq, Fintype.sum_prod_type,
-      Fin.sum_univ_succ, crossJoint]
+    rw [probEvent_eq_sum_ite]
+    norm_num [Set.mem_ofPred_eq, Fintype.sum_prod_type,
+      Fin.sum_univ_succ, crossJoint_apply]
   · rw [hEq]
-    norm_num [FinDist.tv, probEvent_eq_sum_ite, Set.mem_ofPred_eq, Fintype.sum_prod_type,
-      Fin.sum_univ_succ, crossJoint, blockMap]
+    rw [probEvent_eq_sum_ite]
+    norm_num [FinDist.tv, Set.mem_ofPred_eq, Fintype.sum_prod_type,
+      Fin.sum_univ_succ, crossJoint_apply, blockMap]
 
 end Examples
 

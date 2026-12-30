@@ -11,15 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: e60cc2ca21c9e6b53b65c8fc16a5bee78531b63d
+          ref: a8d5e17ec493529c01051f18c283a10ec6f99158
           persist-credentials: false
       - name: Compile native companion and independently replay
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = e60cc2ca21c9e6b53b65c8fc16a5bee78531b63d
+          test "$(git rev-parse HEAD)" = a8d5e17ec493529c01051f18c283a10ec6f99158
           test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
           test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
-          test "$(git hash-object MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean)" = d45ee8a392fa919dc8c6e49fc687d961716e80ed
+          test "$(git hash-object MathEconLib/Probability/FinDist/TVCoarseningCertificate.lean)" = 20c2e0e4d9643697fcde34a9ade28246ba09541b
           test "$(git hash-object MathEconLib/Probability/FinDist/Coupling.lean)" = e1fb27e93da0d8876b826675ab8db568fb594349
           test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = 704064cd389b0247b556a60b681610798ae7fcbe
           test "$(git hash-object MathEconLib/Probability/FinDist/Map.lean)" = cc8ece40a4fba91212b397dcdda162293e54aab3
