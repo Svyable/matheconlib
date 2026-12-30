@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: 0BSD
+name: ID29 discrete consumption certificate
+on:
+  push:
+    branches: ["research/id29-consumption-held"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean)" = "d853f798e6b28fca2625202bd25326f3e17f903a"
+          lake build MathEconLibExamples.Macroeconomics.DiscreteConsumption
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID29Audit.lean <<'EOF'
+          import MathEconLibExamples.Macroeconomics.DiscreteConsumption
+          #print axioms MathEconLibExamples.DiscreteConsumption.feasible_iff
+          #print axioms MathEconLibExamples.DiscreteConsumption.stock_conservation
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_zero
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_one
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_two
+          #print axioms MathEconLibExamples.DiscreteConsumption.value_eq_candidate
+          #print axioms MathEconLibExamples.DiscreteConsumption.value_two
+          #print axioms MathEconLibExamples.DiscreteConsumption.consume_all_gap
+          #print axioms MathEconLibExamples.DiscreteConsumption.split_gap
+          #print axioms MathEconLibExamples.DiscreteConsumption.consume_all_optimal_iff
+          #print axioms MathEconLibExamples.DiscreteConsumption.trial_residual
+          #print axioms MathEconLibExamples.DiscreteConsumption.trial_relative_error
+          #print axioms MathEconLibExamples.DiscreteConsumption.certify_consume_all
+          #print axioms MathEconLibExamples.DiscreteConsumption.split_strict_example
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID29Audit.lean | tee /tmp/id29-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id29-audits.txt').read()
+          names = ["MathEconLibExamples.DiscreteConsumption.feasible_iff","MathEconLibExamples.DiscreteConsumption.stock_conservation","MathEconLibExamples.DiscreteConsumption.bellman_zero","MathEconLibExamples.DiscreteConsumption.bellman_one","MathEconLibExamples.DiscreteConsumption.bellman_two","MathEconLibExamples.DiscreteConsumption.value_eq_candidate","MathEconLibExamples.DiscreteConsumption.value_two","MathEconLibExamples.DiscreteConsumption.consume_all_gap","MathEconLibExamples.DiscreteConsumption.split_gap","MathEconLibExamples.DiscreteConsumption.consume_all_optimal_iff","MathEconLibExamples.DiscreteConsumption.trial_residual","MathEconLibExamples.DiscreteConsumption.trial_relative_error","MathEconLibExamples.DiscreteConsumption.certify_consume_all","MathEconLibExamples.DiscreteConsumption.split_strict_example"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.DiscreteConsumption
