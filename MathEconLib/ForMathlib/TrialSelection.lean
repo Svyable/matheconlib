@@ -8,7 +8,6 @@ module
 public import Mathlib.Combinatorics.Matroid.Rank.ENat
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
-public import Mathlib.Data.Matrix.Notation
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
