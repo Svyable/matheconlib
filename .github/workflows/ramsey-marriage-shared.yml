@@ -1,0 +1,238 @@
+name: Held two-molecule independent verification
+on:
+  push:
+    branches: ['ci/ramsey-marriage-shared']
+    paths: ['.github/workflows/ramsey-marriage-shared.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1b674c3d249cb9262ee6b485ffb0deff31be5820
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact independent source and dependency pins
+        id: pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "1b674c3d249cb9262ee6b485ffb0deff31be5820"
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/RamseySavings.lean)" = 8db9706519db75d7ccf091951a12689c71108f62
+          test "$(git hash-object MathEconLibTest/Macroeconomics/RamseySavings.lean)" = 5d28f80aa8bfc744b74acdc9f185ef217dabf7bf
+          test "$(git hash-object MathEconLibExamples/Matching/MarriageGainLoss.lean)" = a2dccf6d7d22ac96009f0bdb25d0f569ba8e94b6
+          test "$(git hash-object MathEconLibTest/Matching/MarriageGainLoss.lean)" = 155224a5de68d8f7b5bda1677252ace4e561f2f4
+          test "$(git hash-object MathEconLib/DynamicProgramming/Bellman.lean)" = 1cdce112f041ed82128f010de107f6ee07f84c69
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git hash-object MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git hash-object MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Basic.lean)" = 9eb8c531364e8756fd0bdc6a2fd7b2f5b7755ae1
+          test "$(git hash-object MathEconLibExamples/Matching/UnbalancedMarriage.lean)" = b940caf5c4ffbc39cfcd65d2b786af02d1add019
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Preferences.lean)" = 24ef03a4db8c27ac6c39db6df334d1c8624229a7
+          test "$(git hash-object MathEconLib/ForMathlib/Data/PartialMatching.lean)" = 15185b1db6c642796a27976d8d1fe57091bdb5de
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Distributive.lean)" = 530459d49c7e90967f588660fe76c9b2255a1d17
+          test "$(git hash-object MathEconLib/Choice/Induced.lean)" = 0c63af865f88e43af68758006afca08ffa90f4dd
+          test "$(git hash-object MathEconLib/Matching/PartnerComparisons.lean)" = 0ce2a2ac63f4e2808397ed48748db6aef5d7d129
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/StableOrder.lean)" = 2713e74c324caad461eebf29cbdc27191d5bb94e
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/LoneWolf.lean)" = 3d9e923a6085bdbb54d86339bdc94f9db31983ef
+          test "$(git hash-object MathEconLib/Choice/Map.lean)" = a98f82dec35482cfbaf71eac438571ff7cd1f8af
+          test "$(git hash-object MathEconLib/Choice/FiniteOption.lean)" = 62699c9d69d92d59f3099e9cc15a48ad481d3b41
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Optimality.lean)" = 5bc30e04808a75fe913770b386ad10fa5c94c451
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/ToContracts.lean)" = 46f0812a7d252efc37179814c0d10d4ec5a21029
+          test "$(git hash-object MathEconLib/Matching/Contracts/RuralHospitals.lean)" = 46edde533d4e6d2275fdf0763ab1085c0bfab03f
+          test "$(git hash-object MathEconLib/Choice/Conditions.lean)" = 0d2d309c4e7a543af447c9433a50a2b081c5297e
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Existence.lean)" = 8d17977431c66c5605f17c76e27a7a9f0379f710
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableOrder.lean)" = 0d3e377e7da2cde300295dd71cc49aba0cbb8c45
+          test "$(git hash-object MathEconLib/Matching/Contracts/Basic.lean)" = 3df7495963f05d19e9c4cd8e066a4b3aef213f27
+          test "$(git hash-object MathEconLib/ForMathlib/Data/SetFiber.lean)" = 2325e43c4e2107c96d7e1832aaf06438c16f782e
+          test "$(git hash-object MathEconLib/Choice/Basic.lean)" = da35a001fdf29c4918ba8959953d00eab32a8f60
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableFixedPoints.lean)" = e43dd2dea6dfe50831cafa30b4bc0f8df44b90a1
+          test "$(git hash-object MathEconLib/ForMathlib/Order/FixedPointLattice.lean)" = 32e4a5aba718c39a5af0d5a48adb4245a4448ed5
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' MathEconLibExamples/Macroeconomics/RamseySavings.lean MathEconLibTest/Macroeconomics/RamseySavings.lean MathEconLibExamples/Matching/MarriageGainLoss.lean MathEconLibTest/Matching/MarriageGainLoss.lean; then exit 1; fi
+      - name: "#29 Ramsey native build"
+        id: ramsey_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibTest.Macroeconomics.RamseySavings
+      - name: "#63 Marriage native build"
+        id: marriage_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibTest.Matching.MarriageGainLoss
+      - name: "#29 Ramsey warning-fatal leaves"
+        id: ramsey_strict
+        if: ${{ steps.ramsey_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/RamseySavings.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Macroeconomics/RamseySavings.lean
+      - name: "#63 Marriage warning-fatal leaves"
+        id: marriage_strict
+        if: ${{ steps.marriage_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Matching/MarriageGainLoss.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Matching/MarriageGainLoss.lean
+      - name: "#29 Ramsey named standard-only axioms"
+        id: ramsey_audit
+        if: ${{ steps.ramsey_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/RamseySavingsAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.RamseySavings
+          #print axioms MathEconLibExamples.RamseySavings.consumption
+          #print axioms MathEconLibExamples.RamseySavings.model
+          #print axioms MathEconLibExamples.RamseySavings.mem_menu_iff
+          #print axioms MathEconLibExamples.RamseySavings.objective_gap
+          #print axioms MathEconLibExamples.RamseySavings.deviation_loss_nonneg
+          #print axioms MathEconLibExamples.RamseySavings.optimal_iff_tradeoff
+          #print axioms MathEconLibExamples.RamseySavings.tradeoff_error_bound
+          #print axioms MathEconLibExamples.RamseySavings.reducedScore
+          #print axioms MathEconLibExamples.RamseySavings.full_affordability_value
+          #print axioms MathEconLibExamples.RamseySavings.full_affordability_loss
+          #print axioms MathEconLibTest.RamseySavings.resources
+          #print axioms MathEconLibTest.RamseySavings.cost
+          #print axioms MathEconLibTest.RamseySavings.full
+          #print axioms MathEconLibTest.RamseySavings.economy
+          #print axioms MathEconLibTest.RamseySavings.exact_threshold
+          #print axioms MathEconLibTest.RamseySavings.high_beats_low_iff
+          #print axioms MathEconLibTest.RamseySavings.value_at_half
+          #print axioms MathEconLibTest.RamseySavings.constant_residual
+          #print axioms MathEconLibTest.RamseySavings.trial_tradeoff_exact
+          #print axioms MathEconLibTest.RamseySavings.scarceResources
+          #print axioms MathEconLibTest.RamseySavings.low_available
+          #print axioms MathEconLibTest.RamseySavings.scarceEconomy
+          #print axioms MathEconLibTest.RamseySavings.investment_unaffordable
+          #print axioms MathEconLibTest.RamseySavings.scarceValue
+          #print axioms MathEconLibTest.RamseySavings.scarce_fixed
+          #print axioms MathEconLibTest.RamseySavings.no_common_resource_shift
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/RamseySavingsAudit.lean | tee ramsey-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/RamseySavingsAudit.lean').read(), re.M)
+          text = open('ramsey-audit.log').read()
+          assert len(names) == 26
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: "#63 Marriage named standard-only axioms"
+        id: marriage_audit
+        if: ${{ steps.marriage_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/MarriageGainLossAudit.lean <<'LEAN'
+          import MathEconLibTest.Matching.MarriageGainLoss
+          #print axioms MathEconLibExamples.MarriageGainLoss.gainer_has_losing_partner
+          #print axioms MathEconLibExamples.MarriageGainLoss.loser_has_gaining_old_partner
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_injects_into_loss
+          #print axioms MathEconLibExamples.MarriageGainLoss.loss_injects_into_gain
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_count_le_loss_count
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_count_eq_loss_count
+          #print axioms MathEconLibTest.MarriageGainLoss.Unequal.native_count_balance
+          #print axioms MathEconLibTest.MarriageGainLoss.Unequal.native_gain_controls
+          #print axioms MathEconLibTest.MarriageGainLoss.manRank
+          #print axioms MathEconLibTest.MarriageGainLoss.womanRank
+          #print axioms MathEconLibTest.MarriageGainLoss.manRank_injective
+          #print axioms MathEconLibTest.MarriageGainLoss.womanRank_injective
+          #print axioms MathEconLibTest.MarriageGainLoss.market
+          #print axioms MathEconLibTest.MarriageGainLoss.old
+          #print axioms MathEconLibTest.MarriageGainLoss.new
+          #print axioms MathEconLibTest.MarriageGainLoss.old_stable
+          #print axioms MathEconLibTest.MarriageGainLoss.gain_all
+          #print axioms MathEconLibTest.MarriageGainLoss.loss_all
+          #print axioms MathEconLibTest.MarriageGainLoss.not_ir
+          #print axioms MathEconLibTest.MarriageGainLoss.one_gain_two_losses
+          #print axioms MathEconLibTest.MarriageGainLoss.weak_count_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/MarriageGainLossAudit.lean | tee marriage-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/MarriageGainLossAudit.lean').read(), re.M)
+          text = open('marriage-audit.log').read()
+          assert len(names) == 21
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: "#29 Ramsey independent fresh source and test replays"
+        id: ramsey_fresh
+        if: ${{ steps.ramsey_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.RamseySavings
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.RamseySavings
+      - name: "#63 Marriage independent fresh source and test replays"
+        id: marriage_fresh
+        if: ${{ steps.marriage_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibExamples.Matching.MarriageGainLoss
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibTest.Matching.MarriageGainLoss
+      - name: "Independent molecule outcomes and final gate"
+        if: always()
+        shell: bash
+        env:
+          PINS: ${{ steps.pins.outcome }}
+          RAMSEY_BUILD: ${{ steps.ramsey_build.outcome }}
+          RAMSEY_STRICT: ${{ steps.ramsey_strict.outcome }}
+          RAMSEY_AUDIT: ${{ steps.ramsey_audit.outcome }}
+          RAMSEY_FRESH: ${{ steps.ramsey_fresh.outcome }}
+          MARRIAGE_BUILD: ${{ steps.marriage_build.outcome }}
+          MARRIAGE_STRICT: ${{ steps.marriage_strict.outcome }}
+          MARRIAGE_AUDIT: ${{ steps.marriage_audit.outcome }}
+          MARRIAGE_FRESH: ${{ steps.marriage_fresh.outcome }}
+        run: |
+          set -eu
+          printf 'Pins: %s\n' "$PINS"
+          printf '#29: build=%s strict=%s audit=%s fresh=%s\n' "$RAMSEY_BUILD" "$RAMSEY_STRICT" "$RAMSEY_AUDIT" "$RAMSEY_FRESH"
+          printf '#63: build=%s strict=%s audit=%s fresh=%s\n' "$MARRIAGE_BUILD" "$MARRIAGE_STRICT" "$MARRIAGE_AUDIT" "$MARRIAGE_FRESH"
+          test "$PINS" = success
+          test "$RAMSEY_BUILD/$RAMSEY_STRICT/$RAMSEY_AUDIT/$RAMSEY_FRESH" = success/success/success/success
+          test "$MARRIAGE_BUILD/$MARRIAGE_STRICT/$MARRIAGE_AUDIT/$MARRIAGE_FRESH" = success/success/success/success
