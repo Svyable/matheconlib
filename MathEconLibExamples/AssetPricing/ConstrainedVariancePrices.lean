@@ -193,7 +193,7 @@ theorem variance_gap {w v : I → ℝ} {p : K → ℝ} {q : Unit ⊕ Unit → �
   let x := payoff asset w
   let y := payoff asset v
   let g := gradient π asset x
-  have hdual := gap_mixed (funext hv.2) g p q
+  have hdual := gap_mixed (A := A) (b := b) (funext hv.2) g p q
   change dotProduct b p + dotProduct (balanceTarget r) q - dotProduct g v = _ at hdual
   rw [← he] at hdual
   have hlinear : dotProduct g w - dotProduct g v = 2 * cov π x (y - x) := by
