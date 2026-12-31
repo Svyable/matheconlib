@@ -1,0 +1,101 @@
+name: Held ordinal information verification
+on:
+  push:
+    branches:
+      - verify/ordinal-information-v2
+    paths:
+      - .github/workflows/ordinal-information-v2.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2fd87dee8c8a57a1c1ad31cd13a77ab6bd8f5e36
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 2fd87dee8c8a57a1c1ad31cd13a77ab6bd8f5e36
+          test "$(git hash-object MathEconLib/Welfare/OrdinalInformation.lean)" = 1390d6f3fe9380b4f5a8e9e2344d5092b39999dd
+          test "$(git hash-object MathEconLibTest/Welfare/OrdinalInformation.lean)" = 6c9b400f767d8a7ef1f946997bbb2920dc1ee32f
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          lib=MathEconLib/Welfare/OrdinalInformation.lean
+          client=MathEconLibTest/Welfare/OrdinalInformation.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          python3 - "$lib" "$client" <<'PY'
+          import sys
+          for path in sys.argv[1:]:
+              for i,line in enumerate(open(path),1):
+                  assert len(line.rstrip('\n'))<=100,(path,i)
+          PY
+          lake build MathEconLibTest.Welfare.OrdinalInformation
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/OrdinalInformationAudit.lean <<'EOF'
+          import MathEconLibTest.Welfare.OrdinalInformation
+          #print axioms MathEconLib.Welfare.OrdinalInformation.fixed_score_refinement
+          #print axioms MathEconLib.Welfare.OrdinalInformation.rescaling_robust_iff
+          #print axioms MathEconLib.Welfare.OrdinalInformation.ordinal_robust_iff
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.prior
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.score₁
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.score₂
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.same_state_orders
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.pooled_score₁
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.pooled_score₂
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.pooled_reversal
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.revealed_optimal
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.revealed_value
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.feasible_revelation_gain
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.null_state_ordinal_robust
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.reported₁
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.reported₂
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.choice
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.choice_maximizes
+          #print axioms MathEconLibTest.Welfare.OrdinalInformation.profitable_ordinal_preserving_overstatement
+          EOF
+          lake env lean -DwarningAsError=true /tmp/OrdinalInformationAudit.lean | tee /tmp/ordinal-information-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/OrdinalInformationAudit.lean').read(), re.M)
+          text = open('/tmp/ordinal-information-audit.log').read()
+          assert len(names) == 19
+          for n in names:
+              full = "'" + re.escape(n) + "'"
+              if re.search(full + " does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLib.Welfare.OrdinalInformation
+          lake env leanchecker --fresh -v MathEconLibTest.Welfare.OrdinalInformation
