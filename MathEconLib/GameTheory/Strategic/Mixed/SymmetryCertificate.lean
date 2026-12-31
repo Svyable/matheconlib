@@ -87,6 +87,7 @@ theorem finiteExpectedPayoff_relabel
 
 variable [DecidableEq A]
 
+omit [Fintype I] in
 /-- Relabeling the incumbent and a pure deviation commutes with unilateral update. -/
 theorem relabeledWeights_update_pure
     (p : Equiv.Perm I) (e : I → Equiv.Perm A)
