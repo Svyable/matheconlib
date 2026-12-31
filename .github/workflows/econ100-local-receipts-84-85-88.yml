@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: 0BSD
+name: Econ100 exact local receipt promotions 84 85 88
+on:
+  push:
+    branches: ["research/econ100-local-receipts-84-85-88-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/econ100-local-receipts-84-85-88.yml"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Molecule 84 independent exact source gate
+        id: proof84
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach 'ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0'
+          test "$(git rev-parse HEAD)" = 'ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/BinaryBenefitCoupling.lean')" = 'bca2a57f2fc9d08e5f73209d6f25ff2db8c4c71f'
+          test "$(git hash-object --no-filters 'MathEconLibTest/CausalInference/BinaryBenefitCoupling.lean')" = '092c3cc5c8f214538b1f4a390c20174b6626a7ed'
+          test "$(git hash-object --no-filters 'docs/research/Molecule84Audit.lean')" = '732d2fc768982ca86c73c67825e0873b3531872d'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/PotentialResponse.lean')" = '9e89b1fec181c532caee3a9b63953d5e0982723e'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Map.lean')" = 'd10c0ba167d129d7e2cf99824e4fe0cfade99687'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          echo "MOLECULE 84 exact source and 8 native/audit files verified: ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.CausalInference.BinaryBenefitCoupling 2>&1 | tee /tmp/molecule-84-native.log
+          if grep -E 'warning: .*(MathEconLib/CausalInference/BinaryBenefitCoupling\.lean|MathEconLibTest/CausalInference/BinaryBenefitCoupling\.lean):' /tmp/molecule-84-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/CausalInference/BinaryBenefitCoupling.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/CausalInference/BinaryBenefitCoupling.lean'
+          cat >/tmp/Molecule84HostedAudit.lean <<'EOF'
+          import MathEconLibTest.CausalInference.BinaryBenefitCoupling
+          #print axioms MathEconLib.CausalInference.PotentialResponse.binaryPair
+          #print axioms MathEconLib.CausalInference.PotentialResponse.control_success
+          #print axioms MathEconLib.CausalInference.PotentialResponse.treatment_success
+          #print axioms MathEconLib.CausalInference.PotentialResponse.benefit_bounds
+          #print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling
+          #print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_benefit
+          #print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_control
+          #print axioms MathEconLib.CausalInference.PotentialResponse.binaryCoupling_treatment
+          #print axioms MathEconLib.CausalInference.PotentialResponse.exists_benefit_iff
+          #print axioms MathEconLib.CausalInference.PotentialResponse.net_benefit
+          #print axioms MathEconLib.CausalInference.PotentialResponse.effect_second_moment
+          #print axioms MathEconLib.CausalInference.PotentialResponse.effect_second_moment_eq
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.fairLow
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.fairHigh
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.same_control
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.same_treatment
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.lower_benefit
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.upper_benefit
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.lower_variability
+          #print axioms MathEconLibTest.CausalInference.BinaryBenefitCoupling.upper_variability
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule84HostedAudit.lean | tee /tmp/molecule-84-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-84-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule84HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 20 and len(set(names)) == 20, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 84 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.CausalInference.BinaryBenefitCoupling
+          lake env leanchecker --fresh --verbose MathEconLibTest.CausalInference.BinaryBenefitCoupling
+          test "$(git rev-parse HEAD)" = 'ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 84 EXACT PASS ec3df13b9a0368f9ddf6abe271f65cc531a5a0c0 bca2a57f2fc9d08e5f73209d6f25ff2db8c4c71f"
+      - name: Molecule 85 independent exact source gate
+        id: proof85
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach '0d30a9fddba4fd5369e90b144d27e00350e61905'
+          test "$(git rev-parse HEAD)" = '0d30a9fddba4fd5369e90b144d27e00350e61905'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/PropensityPooling.lean')" = '2a78b840590374a42fce4d6c4fa41e28c0feb149'
+          test "$(git hash-object --no-filters 'MathEconLibTest/CausalInference/PropensityPooling.lean')" = 'b6a7674d84a9f4cf4631d72e0b99642b305dbf1a'
+          test "$(git hash-object --no-filters 'docs/research/Molecule85Audit.lean')" = 'f5dcbd2b432f3e0c7e993d7964a0ca72283c72e2'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/PotentialResponse.lean')" = '9e89b1fec181c532caee3a9b63953d5e0982723e'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Map.lean')" = 'd10c0ba167d129d7e2cf99824e4fe0cfade99687'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalExpect.lean')" = '9d65bbb37a95d05962cf8ef886cd5ef2d73d44a6'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalOn.lean')" = '704064cd389b0247b556a60b681610798ae7fcbe'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Simplex.lean')" = 'b75f090267d47a20cc15c05a3ffc42dfa660c774'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          echo "MOLECULE 85 exact source and 11 native/audit files verified: 0d30a9fddba4fd5369e90b144d27e00350e61905"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.CausalInference.PropensityPooling 2>&1 | tee /tmp/molecule-85-native.log
+          if grep -E 'warning: .*(MathEconLib/CausalInference/PropensityPooling\.lean|MathEconLibTest/CausalInference/PropensityPooling\.lean):' /tmp/molecule-85-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/CausalInference/PropensityPooling.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/CausalInference/PropensityPooling.lean'
+          cat >/tmp/Molecule85HostedAudit.lean <<'EOF'
+          import MathEconLibTest.CausalInference.PropensityPooling
+          #print axioms MathEconLib.CausalInference.PotentialResponse.propensityAssignment
+          #print axioms MathEconLib.CausalInference.PotentialResponse.expect_propensityAssignment
+          #print axioms MathEconLib.CausalInference.PotentialResponse.observedOutcome
+          #print axioms MathEconLib.CausalInference.PotentialResponse.observedArmMean
+          #print axioms MathEconLib.CausalInference.PotentialResponse.treated_mass
+          #print axioms MathEconLib.CausalInference.PotentialResponse.control_mass
+          #print axioms MathEconLib.CausalInference.PotentialResponse.treated_weighted_mean
+          #print axioms MathEconLib.CausalInference.PotentialResponse.control_weighted_mean
+          #print axioms MathEconLib.CausalInference.PotentialResponse.armContrast
+          #print axioms MathEconLib.CausalInference.PotentialResponse.contrast_bias
+          #print axioms MathEconLib.CausalInference.PotentialResponse.contrast_eq_of_constant_propensity
+          #print axioms MathEconLib.CausalInference.PotentialResponse.weighted_cell_means
+          #print axioms MathEconLib.CausalInference.PotentialResponse.standardized_contrast
+          #print axioms MathEconLib.CausalInference.PotentialResponse.pooling_preserves_iff
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.law
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.propensity
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.response
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.true_effect
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.mean_propensity
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.treated_mean
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.control_mean
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.pooled_reversal
+          #print axioms MathEconLibTest.CausalInference.PropensityPooling.standardization_restores
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule85HostedAudit.lean | tee /tmp/molecule-85-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-85-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule85HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 23 and len(set(names)) == 23, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 85 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.CausalInference.PropensityPooling
+          lake env leanchecker --fresh --verbose MathEconLibTest.CausalInference.PropensityPooling
+          test "$(git rev-parse HEAD)" = '0d30a9fddba4fd5369e90b144d27e00350e61905'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 85 EXACT PASS 0d30a9fddba4fd5369e90b144d27e00350e61905 2a78b840590374a42fce4d6c4fa41e28c0feb149"
+      - name: Molecule 88 independent exact source gate
+        id: proof88
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach '05e6f5c1fb936a3411f57511d76849ffe870f188'
+          test "$(git rev-parse HEAD)" = '05e6f5c1fb936a3411f57511d76849ffe870f188'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/RandomizedAdjustment.lean')" = 'd315923d32ceff00ebca104f2b98b6012a7f1268'
+          test "$(git hash-object --no-filters 'MathEconLibTest/CausalInference/RandomizedAdjustment.lean')" = '06e9fb5d40e3b93793ef048dff35ef05ed14fa7f'
+          test "$(git hash-object --no-filters 'docs/research/Molecule88Audit.lean')" = '0bc26765bb61a2339b332be4b37554876b0b75c6'
+          test "$(git hash-object --no-filters 'MathEconLib/CausalInference/PotentialResponse.lean')" = '9e89b1fec181c532caee3a9b63953d5e0982723e'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Map.lean')" = 'd10c0ba167d129d7e2cf99824e4fe0cfade99687'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalExpect.lean')" = '9d65bbb37a95d05962cf8ef886cd5ef2d73d44a6'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalOn.lean')" = '704064cd389b0247b556a60b681610798ae7fcbe'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Simplex.lean')" = 'b75f090267d47a20cc15c05a3ffc42dfa660c774'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          echo "MOLECULE 88 exact source and 11 native/audit files verified: 05e6f5c1fb936a3411f57511d76849ffe870f188"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.CausalInference.RandomizedAdjustment 2>&1 | tee /tmp/molecule-88-native.log
+          if grep -E 'warning: .*(MathEconLib/CausalInference/RandomizedAdjustment\.lean|MathEconLibTest/CausalInference/RandomizedAdjustment\.lean):' /tmp/molecule-88-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/CausalInference/RandomizedAdjustment.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/CausalInference/RandomizedAdjustment.lean'
+          cat >/tmp/Molecule88HostedAudit.lean <<'EOF'
+          import MathEconLibTest.CausalInference.RandomizedAdjustment
+          #print axioms MathEconLib.CausalInference.PotentialResponse.trialLaw
+          #print axioms MathEconLib.CausalInference.PotentialResponse.expect_trialLaw
+          #print axioms MathEconLib.CausalInference.PotentialResponse.adjustedContrast
+          #print axioms MathEconLib.CausalInference.PotentialResponse.contrast_unbiased
+          #print axioms MathEconLib.CausalInference.PotentialResponse.contrast_mse
+          #print axioms MathEconLib.CausalInference.PotentialResponse.cellMean
+          #print axioms MathEconLib.CausalInference.PotentialResponse.center_orthogonal
+          #print axioms MathEconLib.CausalInference.PotentialResponse.adjustment_gap
+          #print axioms MathEconLib.CausalInference.PotentialResponse.refinement_mse_gap
+          #print axioms MathEconLib.CausalInference.PotentialResponse.refined_mse_le
+          #print axioms MathEconLib.CausalInference.PotentialResponse.refinement_no_gain_iff
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.law
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.response
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.fine_mean
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.coarse_mean
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.fine_mse
+          #print axioms MathEconLibTest.CausalInference.RandomizedAdjustment.coarse_mse
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule88HostedAudit.lean | tee /tmp/molecule-88-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-88-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule88HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 17 and len(set(names)) == 17, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 88 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.CausalInference.RandomizedAdjustment
+          lake env leanchecker --fresh --verbose MathEconLibTest.CausalInference.RandomizedAdjustment
+          test "$(git rev-parse HEAD)" = '05e6f5c1fb936a3411f57511d76849ffe870f188'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 88 EXACT PASS 05e6f5c1fb936a3411f57511d76849ffe870f188 d315923d32ceff00ebca104f2b98b6012a7f1268"
+      - name: Aggregate raw proof outcomes
+        if: always()
+        env:
+          M84: ${{ steps.proof84.outcome }}
+          M85: ${{ steps.proof85.outcome }}
+          M88: ${{ steps.proof88.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'MOLECULE 84 raw outcome: %s\n' "$M84"
+          printf 'MOLECULE 85 raw outcome: %s\n' "$M85"
+          printf 'MOLECULE 88 raw outcome: %s\n' "$M88"
+          test "$M84" = success && test "$M85" = success && test "$M88" = success
