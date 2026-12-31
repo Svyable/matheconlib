@@ -46,6 +46,7 @@ noncomputable def demandGain (A : Matrix I I ℝ) (g t : I × I → ℝ)
   ∑ e : I × I, (pairCost g t p e - pairCost g t q e) * A e.1 e.2 *
     (1 - A)⁻¹ e.2 k
 
+omit [DecidableEq I] in
 /-- The actual paid volumes are nonnegative for nonnegative output and fee rates. -/
 theorem pricedCost_nonneg (A : Matrix I I ℝ) (g t : I × I → ℝ)
     (p : Setoid I) (x : I → ℝ) (ha : ∀ i j, 0 ≤ A i j) (hx : 0 ≤ x)
@@ -53,6 +54,7 @@ theorem pricedCost_nonneg (A : Matrix I I ℝ) (g t : I × I → ℝ)
   cost_nonneg (fun e ↦ mul_nonneg (hg e) (mul_nonneg (ha e.1 e.2) (hx e.2)))
     (fun e ↦ mul_nonneg (ht e) (mul_nonneg (ha e.1 e.2) (hx e.2))) p
 
+omit [DecidableEq I] in
 /-- Exact net saving on any fixed physical plan, charging each directed interface once. -/
 theorem pricedCost_sub (A : Matrix I I ℝ) (g t : I × I → ℝ)
     (p q : Setoid I) (x : I → ℝ) :
