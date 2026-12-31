@@ -11,6 +11,8 @@ import Mathlib.Tactic.Linarith
 
 /-! # Uniform address-survey regression controls -/
 
+public section
+
 open MathEconLib.DynamicProgramming.AdaptiveObservation
 open MathEconLibExamples.AddressSurvey
 

@@ -247,7 +247,7 @@ theorem inverse_entry_saving (X : Matrix I I ℝ) (i j k l : I) (h g : ℝ)
   rw [Matrix.mul_apply, Fin.sum_univ_two, hmul 0, hmul 1,
     feedback_inv X⁻¹ i j k l h g hd]
   simp only [column_zero, column_one, row_zero, row_one]
-  norm_num [jointGain] <;> field_simp [hd] <;> ring
+  norm_num [jointGain]; field_simp [hd]; ring
 
 /-- Scalar Sherman–Morrison update in entry notation, without a new matrix carrier. -/
 def entryCut (L : Matrix I I ℝ) (i j : I) (h : ℝ) : Matrix I I ℝ :=

@@ -204,9 +204,8 @@ theorem fixed_gain_le (c : ℝ) (hc : 0 ≤ c) (B : Bundle) (h : size B ≤ 2) :
   rw [fixed_gross_eq B h]
   rcases B with ⟨i,l,r⟩
   cases i <;> cases l <;> cases r <;> norm_num [size] at h
-  all_goals
-    norm_num [size] <;>
-      linarith [le_max_left (0 : ℝ) (1/4-c), le_max_right (0 : ℝ) (1/4-c)]
+  all_goals norm_num [size]
+  all_goals linarith [le_max_left (0 : ℝ) (1/4-c), le_max_right (0 : ℝ) (1/4-c)]
 
 def fixedResults (c : ℝ) : Set ℝ := {g | ∃ B : Bundle, size B ≤ 2 ∧ fixedGain c B = g}
 
@@ -224,7 +223,7 @@ theorem fixed_best (c : ℝ) (hc : 0 ≤ c) :
     refine ⟨(false,true,false), by decide, ?_⟩
     unfold fixedGain
     rw [fixed_gross_eq (false,true,false) (by decide)]
-    norm_num [size] <;> ring
+    norm_num [size]; ring
   refine ⟨?_, ?_⟩
   · by_cases h : 0 ≤ 1/4-c
     · rw [max_eq_right h]
@@ -236,7 +235,7 @@ theorem fixed_best (c : ℝ) (hc : 0 ≤ c) :
 
 /-- At any positive price below one quarter the contingent plan strictly
 beats every fixed portfolio under the same two-query pathwise budget. -/
-theorem strict_adaptive (c : ℝ) (hc : 0 < c) (h : c < 1/4) :
+theorem strict_adaptive (c : ℝ) (hc : 0 < c) (h : c < 1 / 4) :
     ∃ v ∈ surveyPayoffs c 2 empty, ∀ g ∈ fixedResults c, 1/2+g < v := by
   refine ⟨1-2*c, adaptive_attains c, ?_⟩
   intro g hg
