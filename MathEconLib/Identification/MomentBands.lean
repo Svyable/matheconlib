@@ -68,10 +68,10 @@ private theorem dot_expect (d : FinDist I) (c : I → ℝ) :
 omit [Fintype J] [Fintype R] in
 private theorem expect_neg_row (d : FinDist I) (f : I → ℝ) :
     d.expect (fun i => -f i) = -d.expect f := by
-  simp [FinDist.expect, smul_neg, Finset.sum_neg_distrib]
+  simp [FinDist.expect, Finset.sum_neg_distrib]
 
-/-- Exact equivalence to the existing mixed LP model, including mass one. -/
 omit [Fintype J] [Fintype R] in
+/-- Exact equivalence to the existing mixed LP model, including mass one. -/
 theorem compatible_iff_balanced (d : FinDist I) (m : J → I → ℝ) (b : J → ℝ)
     (f : R → I → ℝ) (l u : R → ℝ) :
     Compatible d m b f l u ↔
@@ -90,7 +90,7 @@ theorem compatible_iff_balanced (d : FinDist I) (m : J → I → ℝ) (b : J →
         exact neg_le_neg (hb r).1
     · intro j
       rcases j with _ | j
-      · simp [momentRows, momentTargets, Matrix.mulVec, dotProduct, d.sum_one]
+      · simp [momentRows, momentTargets, Matrix.mulVec, dotProduct]
       · change dotProduct (m j) d.pmf = b j
         rw [dot_expect]
         exact he j
@@ -109,8 +109,8 @@ theorem compatible_iff_balanced (d : FinDist I) (m : J → I → ℝ) (b : J →
       rw [dot_expect] at hhi
       exact ⟨by linarith,hhi⟩
 
-/-- Nonnegative variables in the normalized LP reconstruct a FinDist. -/
 omit [Fintype J] [Fintype R] in
+/-- Nonnegative variables in the normalized LP reconstruct a FinDist. -/
 theorem exists_compatible_iff_balanced (m : J → I → ℝ) (b : J → ℝ)
     (f : R → I → ℝ) (l u : R → ℝ) :
     (∃ d : FinDist I, Compatible d m b f l u) ↔
@@ -183,8 +183,12 @@ private theorem balanced_iff_nonneg_bill (A : Matrix R I ℝ) (u : R → ℝ)
       Finset.univ a g hvalid
     have hrow : C.mulVec x = t := by
       funext j
+      have ev (v : J ⊕ R → ℝ) : dotFunctional v (Pi.single j 1) = v j := by
+        change dotProduct v (Pi.single j 1) = v j
+        exact dotProduct_single_one v j
       have hj := LinearMap.congr_fun he (Pi.single j 1)
-      simp [g,a,dotFunctional,LinearMap.sum_apply,dotProduct,Pi.single_apply,mul_ite] at hj
+      simp only [g,a,LinearMap.sum_apply,LinearMap.smul_apply,smul_eq_mul,ev,
+        Matrix.transpose_apply] at hj
       simpa [Matrix.mulVec,dotProduct,mul_comm] using hj.symm
     let w : I → ℝ := fun i => x (.inl i)
     refine ⟨w,⟨⟨fun i => hx (.inl i), ?_⟩, ?_⟩⟩
