@@ -21,8 +21,10 @@ update is exact. If its transpose is strictly positive and has a Birkhoff
 cross-ratio bound, the distance between the candidate and target price rays
 is controlled by the distance between their implied primary-charge rays.
 
-This is a static one-step inverse-price update, not an iterative eigenprice
-theorem, nor homogeneous iteration of an affine map with a fixed charge.
+The inverse-price update is static. A separate purely intermediate-input
+feedback normalizes each multiplication by the technology matrix and contracts
+toward a supplied positive fixed ray. An affine map with a fixed primary charge
+is not homogeneous; this iterative claim does not concern that map.
 The Leontief balance is classical; the contraction uses Feng Lin's native
 Birkhoff-Hopf theorem. A prospective economic consumer is the sector-charge
 equation in MEL #1455, which is not imported here.
@@ -265,5 +267,125 @@ theorem chargeResidual_smul (A : Matrix I I ℝ) (p c : I → ℝ)
   rw [impliedCharge_smul, logPriceGap_smul _ _ hp hc ha hb]
 
 end Residual
+
+
+section Homogeneous
+
+variable [Fintype I] [Nonempty I]
+
+/-- A purely intermediate-input price feedback, normalized to commodity k.
+Unlike `priceUpdate`, this does not include a fixed primary charge. -/
+def feedback (A : Matrix I I ℝ) (k : I) (p : I → ℝ) : I → ℝ :=
+  normalizePrice k (p ᵥ* A)
+
+/-- Positivity of all coefficients gives strictly positive feedback input. -/
+theorem rowPrice_pos (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (p : I → ℝ) (hp : ∀ i, 0 < p i) (i : I) : 0 < (p ᵥ* A) i := by
+  rw [Matrix.vecMul_apply_eq_sum]
+  exact Finset.sum_pos (fun j _ ↦ mul_pos (hp j) (hA j i)) Finset.univ_nonempty
+
+/-- Every normalized feedback iterate remains positive. -/
+theorem feedback_pos (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (k : I) (p : I → ℝ) (hp : ∀ i, 0 < p i) (i : I) :
+    0 < feedback A k p i :=
+  div_pos (rowPrice_pos A hA p hp i) (rowPrice_pos A hA p hp k)
+
+/-- The normalization is exact at the designated numeraire. -/
+theorem feedback_numeraire (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (k : I) (p : I → ℝ) (hp : ∀ i, 0 < p i) : feedback A k p k = 1 := by
+  exact div_self (rowPrice_pos A hA p hp k).ne'
+
+omit [Nonempty I] in
+/-- Currency rescaling before the purely intermediate update cancels exactly. -/
+theorem feedback_smul (A : Matrix I I ℝ) (k : I) (p : I → ℝ)
+    {a : ℝ} (ha : 0 < a) : feedback A k (a • p) = feedback A k p := by
+  unfold feedback
+  rw [Matrix.smul_vecMul, normalizePrice_smul _ _ ha]
+
+omit [Nonempty I] in
+/-- A supplied positive eigenray is a fixed point after numeraire normalization. -/
+theorem feedback_fixed_of_eigenray (A : Matrix I I ℝ) (k : I)
+    (s : I → ℝ) {a : ℝ} (ha : 0 < a) (hn : s k = 1)
+    (he : s ᵥ* A = a • s) : feedback A k s = s := by
+  rw [feedback, he, normalizePrice_smul _ _ ha]
+  funext i
+  simp [normalizePrice, hn]
+
+/-- Positive numeraire normalization preserves the full projective distance. -/
+theorem logPriceGap_normalize (k : I) (p s : I → ℝ)
+    (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i) :
+    logPriceGap (normalizePrice k p) (normalizePrice k s) = logPriceGap p s := by
+  have h (u : I → ℝ) : normalizePrice k u = (u k)⁻¹ • u := by
+    funext i
+    simp [normalizePrice, div_eq_mul_inv, mul_comm]
+  rw [h p, h s, logPriceGap_smul _ _ hp hs (inv_pos.mpr (hp k)) (inv_pos.mpr (hs k))]
+
+/-- The homogeneous positive row-price feedback contracts the relative-price
+gap with the native Birkhoff-Hopf coefficient; no eigenray existence is assumed. -/
+theorem feedback_contract (A : Matrix I I ℝ)
+    (hA : ∀ i j, 0 < A i j) (k : I) {q : ℝ} (hq : 1 ≤ q)
+    (hr : CrossRatioBound Aᵀ q) (p s : I → ℝ)
+    (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i) :
+    logPriceGap (feedback A k p) (feedback A k s) ≤
+      (q - 1) / (q + 1) * logPriceGap p s := by
+  have hep : Real.exp ∘ (fun i ↦ Real.log (p i)) = p := by
+    funext i
+    exact Real.exp_log (hp i)
+  have hes : Real.exp ∘ (fun i ↦ Real.log (s i)) = s := by
+    funext i
+    exact Real.exp_log (hs i)
+  have hh := spread_logMulVec_sub_le_linear (A := Aᵀ) (fun i j ↦ hA j i) hq hr
+    (fun i ↦ Real.log (p i)) (fun i ↦ Real.log (s i))
+  rw [hep, hes, Matrix.mulVec_transpose, Matrix.mulVec_transpose] at hh
+  unfold feedback
+  rw [logPriceGap_normalize k _ _ (rowPrice_pos A hA p hp) (rowPrice_pos A hA s hs)]
+  exact hh
+
+/-- Actual repeated normalized row-price feedback, from a supplied price vector. -/
+def priceOrbit (A : Matrix I I ℝ) (k : I) (p : I → ℝ) : ℕ → I → ℝ
+  | 0 => p
+  | n + 1 => feedback A k (priceOrbit A k p n)
+
+/-- The iterates are positive at every horizon, including the initial vector. -/
+theorem priceOrbit_pos (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (k : I) (p : I → ℝ) (hp : ∀ i, 0 < p i) (n : ℕ) :
+    ∀ i, 0 < priceOrbit A k p n i := by
+  induction n with
+  | zero => exact hp
+  | succ n ih => exact feedback_pos A hA k _ ih
+
+/-- Geometric relative-price error bound for the actual normalized iterates
+toward a supplied positive fixed ray. This is not a Perron existence theorem. -/
+theorem priceOrbit_error (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (k : I) {q : ℝ} (hq : 1 ≤ q) (hr : CrossRatioBound Aᵀ q)
+    (p s : I → ℝ) (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i)
+    (hf : feedback A k s = s) (n : ℕ) :
+    logPriceGap (priceOrbit A k p n) s ≤
+      ((q - 1) / (q + 1)) ^ n * logPriceGap p s := by
+  have hc : 0 ≤ (q - 1) / (q + 1) :=
+    div_nonneg (sub_nonneg.mpr hq) (by linarith)
+  induction n with
+  | zero => simp [priceOrbit]
+  | succ n ih =>
+    have h := feedback_contract A hA k hq hr _ s (priceOrbit_pos A hA k p hp n) hs
+    rw [hf] at h
+    change logPriceGap (feedback A k (priceOrbit A k p n)) s ≤ _
+    calc
+      _ ≤ (q - 1) / (q + 1) * logPriceGap (priceOrbit A k p n) s := h
+      _ ≤ (q - 1) / (q + 1) * (((q - 1) / (q + 1)) ^ n * logPriceGap p s) :=
+        mul_le_mul_of_nonneg_left ih hc
+      _ = ((q - 1) / (q + 1)) ^ (n + 1) * logPriceGap p s := by rw [pow_succ]; ring
+
+/-- Each normalized-coordinate logarithmic error inherits the geometric bound. -/
+theorem priceOrbit_coordinate_error (A : Matrix I I ℝ) (hA : ∀ i j, 0 < A i j)
+    (k : I) {q : ℝ} (hq : 1 ≤ q) (hr : CrossRatioBound Aᵀ q)
+    (p s : I → ℝ) (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i)
+    (hf : feedback A k s = s) (n : ℕ) (i : I) :
+    |Real.log (normalizePrice k (priceOrbit A k p n) i) -
+      Real.log (normalizePrice k s i)| ≤ ((q - 1) / (q + 1)) ^ n * logPriceGap p s :=
+  (normalized_logError_le k _ _ (priceOrbit_pos A hA k p hp n) hs i).trans
+    (priceOrbit_error A hA k hq hr p s hp hs hf n)
+
+end Homogeneous
 
 end MathEconLibExamples.Leontief.RelativePrice
