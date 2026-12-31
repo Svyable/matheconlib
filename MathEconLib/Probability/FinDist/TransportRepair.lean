@@ -16,12 +16,11 @@ import Mathlib.Tactic.Ring
 # Marginal-preserving repair of finite transport tables
 
 The abstract alternating-cycle certificate is a signed direction supported on
-the discrepancy of two native finite joint distributions. The argument decomposes into cancellation and termination given a signed
+the discrepancy of two native finite joint distributions. The argument decomposes into
+cancellation and termination given a signed
 direction, a finite balance-cut return walk, loop-free route extraction, and
 conversion to a zero-one circulation of degree at most one. Together these
 produce an unconditional repair theorem.
-
-
 
 Sharpness over the reals (written general family): for n ≥ 2 take uniform
 diagonal mass p and the cyclic shift q, with E the diagonal plus the
@@ -284,7 +283,6 @@ theorem exists_repair_of_directions (E : Set (I × J)) (p q : FinDist (I × J))
   obtain ⟨r, hqr, hr, hcost⟩ := H (disagreement p q).card q hm rfl
   exact ⟨r, hqr, hr, le_min (tv_le_one q r) hcost⟩
 
-
 section ReturnPath
 
 variable {V : Type*} [Fintype V]
@@ -389,7 +387,6 @@ theorem bad_edge_return_walk (p q : FinDist (I × J)) (hm : SameMarginals p q)
     | inr b => simpa [w] using hab
 
 end ReturnPath
-
 
 section SimpleReturn
 
@@ -573,7 +570,6 @@ theorem exists_cycleFlow {R : V → V → Prop} {x y : V}
     split <;> norm_num
 
 end SimpleReturn
-
 
 /-- Every discrepancy table with the fixed marginals and positive forbidden
 mass admits a conformal alternating-cycle direction. A positive forbidden edge

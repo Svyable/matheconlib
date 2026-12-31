@@ -109,4 +109,16 @@ theorem sharp_square (r : FinDist (Fin 2 × Fin 2))
   rw [supported_unique r hm hs, shifted_tv, shifted_badMass]
   norm_num [tariff]
 
+/-- The unconditional repair endpoint attains the sharp two-by-two example. -/
+theorem unconditional_square :
+    ∃ r : FinDist (Fin 2 × Fin 2), SameMarginals shifted r ∧
+      SupportedOn allowed r ∧ shifted.tv r = 1 ∧ r = diagonal := by
+  obtain ⟨r, hqr, hr, _⟩ :=
+    exists_supported_repair allowed diagonal shifted diagonal_supported matching_marginals
+  have hdiag : SameMarginals diagonal r :=
+    ⟨fun i => (matching_marginals.1 i).trans (hqr.1 i),
+      fun j => (matching_marginals.2 j).trans (hqr.2 j)⟩
+  have heq := supported_unique r hdiag hr
+  exact ⟨r, hqr, hr, by rw [heq, shifted_tv], heq⟩
+
 end MathEconLibTest.TransportRepair
