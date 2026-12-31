@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: 0BSD
+name: ID44 fixed-profile Pareto and rights certificate
+on:
+  push:
+    branches: ["research/id44-sen-rights-replacement-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "01be2cd189d6c92994c4bf3834707285b4db58e4"
+          test "$(git rev-parse HEAD^^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Basic.lean)" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Complete.lean)" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Basic.lean)" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Profile.lean)" = "f2ae82c40605f7e32b91362e75997dd4c17741b0"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:scripts/check-nolints.py)" = "5514363d5d4d0ac125f40898a97bb77166042e5d"
+          test "$(git rev-parse HEAD:scripts/check-headers.sh)" = "dfa797f297b8a9875e38ca087aae47282ffe16ee"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Choice/SenRights.lean)" = "526660310301dc84b50cf0ab9c2b7cc102871b30"
+          test "$(git rev-parse HEAD:MathEconLibTest/Choice/SenRights.lean)" = "4c4db5402fc2ed2ea1a10e2b75616cfa32ebed8a"
+          bash scripts/check-headers.sh
+          python3 scripts/check-nolints.py 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          git diff --check 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          lake build MathEconLibTest.Choice.SenRights
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/SenRights.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Choice/SenRights.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/SenRightsAudit.lean <<'EOF'
+          import MathEconLibTest.Choice.SenRights
+          #print axioms MathEconLibExamples.Choice.SenRights.no_strict_triangle
+          #print axioms MathEconLibExamples.Choice.SenRights.utility
+          #print axioms MathEconLibExamples.Choice.SenRights.profile
+          #print axioms MathEconLibExamples.Choice.SenRights.profile_lt_iff
+          #print axioms MathEconLibExamples.Choice.SenRights.profile_tie_free
+          #print axioms MathEconLibExamples.Choice.SenRights.StrictPareto
+          #print axioms MathEconLibExamples.Choice.SenRights.PairRight
+          #print axioms MathEconLibExamples.Choice.SenRights.unanimous_iff
+          #print axioms MathEconLibExamples.Choice.SenRights.obligations_active
+          #print axioms MathEconLibExamples.Choice.SenRights.pareto_iff
+          #print axioms MathEconLibExamples.Choice.SenRights.right_zero_iff
+          #print axioms MathEconLibExamples.Choice.SenRights.right_one_iff
+          #print axioms MathEconLibExamples.Choice.SenRights.incompatible
+          #print axioms MathEconLibExamples.Choice.SenRights.increasing
+          #print axioms MathEconLibExamples.Choice.SenRights.increasing_tie_free
+          #print axioms MathEconLibExamples.Choice.SenRights.drop_pareto
+          #print axioms MathEconLibExamples.Choice.SenRights.drop_zero_right
+          #print axioms MathEconLibExamples.Choice.SenRights.drop_one_right
+          #print axioms MathEconLibExamples.Choice.SenRights.selected_requirements_iff
+          #print axioms MathEconLibTest.SenRights.individual_rankings
+          #print axioms MathEconLibTest.SenRights.even_incomplete_impossible
+          #print axioms MathEconLibTest.SenRights.three_exact_witnesses
+          #print axioms MathEconLibTest.SenRights.all_selected_impossible
+          #print axioms MathEconLib.Preferences.Preference.lt_trans
+          #print axioms MathEconLib.Preferences.Profile.isRepresentedBy_ofUtility
+          EOF
+          lake env lean -DwarningAsError=true /tmp/SenRightsAudit.lean | tee /tmp/sen-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/sen-audits.txt').read()
+          names = ["MathEconLibExamples.Choice.SenRights.no_strict_triangle","MathEconLibExamples.Choice.SenRights.utility","MathEconLibExamples.Choice.SenRights.profile","MathEconLibExamples.Choice.SenRights.profile_lt_iff","MathEconLibExamples.Choice.SenRights.profile_tie_free","MathEconLibExamples.Choice.SenRights.StrictPareto","MathEconLibExamples.Choice.SenRights.PairRight","MathEconLibExamples.Choice.SenRights.unanimous_iff","MathEconLibExamples.Choice.SenRights.obligations_active","MathEconLibExamples.Choice.SenRights.pareto_iff","MathEconLibExamples.Choice.SenRights.right_zero_iff","MathEconLibExamples.Choice.SenRights.right_one_iff","MathEconLibExamples.Choice.SenRights.incompatible","MathEconLibExamples.Choice.SenRights.increasing","MathEconLibExamples.Choice.SenRights.increasing_tie_free","MathEconLibExamples.Choice.SenRights.drop_pareto","MathEconLibExamples.Choice.SenRights.drop_zero_right","MathEconLibExamples.Choice.SenRights.drop_one_right","MathEconLibExamples.Choice.SenRights.selected_requirements_iff","MathEconLibTest.SenRights.individual_rankings","MathEconLibTest.SenRights.even_incomplete_impossible","MathEconLibTest.SenRights.three_exact_witnesses","MathEconLibTest.SenRights.all_selected_impossible","MathEconLib.Preferences.Preference.lt_trans","MathEconLib.Preferences.Profile.isRepresentedBy_ofUtility"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Choice.SenRights
+          lake env leanchecker --fresh MathEconLibTest.Choice.SenRights
