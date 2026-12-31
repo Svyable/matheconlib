@@ -88,7 +88,7 @@ theorem example_numeraire_error :
     candidate_charge_pos (fun _ ↦ zero_lt_one) 1 0
   rw [target_price, candidate_charge] at h
   norm_num [normalizePrice, candidate] at h
-  convert h using 1 <;> norm_num
+  convert h using 1
 
 /-- Positive candidate prices need not imply positive primary charges. -/
 theorem negative_implied_charge :

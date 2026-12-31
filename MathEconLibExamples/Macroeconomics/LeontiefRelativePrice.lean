@@ -213,6 +213,15 @@ theorem normalized_logError_le (k : I) (p s : I → ℝ)
   rw [he]
   exact h
 
+/-- Positive numeraire normalization preserves the full projective distance. -/
+theorem logPriceGap_normalize (k : I) (p s : I → ℝ)
+    (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i) :
+    logPriceGap (normalizePrice k p) (normalizePrice k s) = logPriceGap p s := by
+  have h (u : I → ℝ) : normalizePrice k u = (u k)⁻¹ • u := by
+    funext i
+    simp [normalizePrice, div_eq_mul_inv, mul_comm]
+  rw [h p, h s, logPriceGap_smul _ _ hp hs (inv_pos.mpr (hp k)) (inv_pos.mpr (hs k))]
+
 end Ray
 
 /-- The choice of currency units cancels even in individual normalized prices. -/
@@ -310,15 +319,6 @@ theorem feedback_fixed_of_eigenray (A : Matrix I I ℝ) (k : I)
   rw [feedback, he, normalizePrice_smul _ _ ha]
   funext i
   simp [normalizePrice, hn]
-
-/-- Positive numeraire normalization preserves the full projective distance. -/
-theorem logPriceGap_normalize (k : I) (p s : I → ℝ)
-    (hp : ∀ i, 0 < p i) (hs : ∀ i, 0 < s i) :
-    logPriceGap (normalizePrice k p) (normalizePrice k s) = logPriceGap p s := by
-  have h (u : I → ℝ) : normalizePrice k u = (u k)⁻¹ • u := by
-    funext i
-    simp [normalizePrice, div_eq_mul_inv, mul_comm]
-  rw [h p, h s, logPriceGap_smul _ _ hp hs (inv_pos.mpr (hp k)) (inv_pos.mpr (hs k))]
 
 /-- The homogeneous positive row-price feedback contracts the relative-price
 gap with the native Birkhoff-Hopf coefficient; no eigenray existence is assumed. -/
