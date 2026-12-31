@@ -198,6 +198,7 @@ def pathCost (c : I → ℝ) (x : I) : List I → ℝ
   | [] => 0
   | a :: l => c a + if x = a then 0 else pathCost c x l
 
+omit [DecidableEq I] in
 private theorem map_sum_add (f g : I → ℝ) (l : List I) :
     (l.map fun x => f x + g x).sum = (l.map f).sum + (l.map g).sum := by
   induction l with
@@ -223,11 +224,11 @@ theorem weightedCost_eq_path_expect (p c : I → ℝ) (j : I) (l : List I)
       (fun x => p x * pathCost c x (a :: l))
       (fun x => c a * p x + p x * pathCost c x l) l (fun x hx => by
         have hxa : x ≠ a := fun h => hn (h ▸ hx)
-        simp only [pathCost, if_neg hxa]
+        simp only [pathCost, ite_eq_right hxa]
         ring)
     simp only [weightedCost, List.map_cons, List.sum_cons]
     rw [hs, map_sum_add, ih (List.nodup_cons.mp hd).2 hjl]
-    simp only [pathCost, if_pos rfl, if_neg hja]
+    simp only [pathCost, ite_true, ite_eq_right hja]
     ring
 
 /-- Unit query costs count the number of tests; every state takes at most
@@ -251,7 +252,7 @@ theorem inferred_unit_path (j : I) (l : List I) (hj : j ∉ l) :
   | cons a l ih =>
     have hja : j ≠ a := fun h => hj (by simp [h])
     have hjl : j ∉ l := fun h => hj (by simp [h])
-    simp only [pathCost, if_neg hja, List.length_cons, Nat.cast_succ, ih hjl]
+    simp only [pathCost, ite_eq_right hja, List.length_cons, Nat.cast_succ, ih hjl]
     ring
 
 /-- Number of paid queries on the deterministic path of a hidden state. -/
@@ -267,7 +268,7 @@ theorem unit_pathCost_eq_depth (x : I) (l : List I) :
   | cons a l ih =>
     by_cases h : x = a
     · simp [pathCost, pathDepth, h]
-    · simp only [pathCost, pathDepth, if_neg h, Nat.cast_add, Nat.cast_one, ih]
+    · simp only [pathCost, pathDepth, ite_eq_right h, Nat.cast_add, Nat.cast_one, ih]
       ring
 
 /-- Complete singleton-query trees are combs: each nonterminal step
@@ -286,10 +287,11 @@ theorem kraft_eq_one (j : I) (l : List I) (hd : l.Nodup) (hj : j ∉ l) :
       (fun x => (1 / 2 : ℝ) * (1 / 2 : ℝ) ^ pathDepth x l) l
       (fun x hx => by
         have hxa : x ≠ a := fun h => hn (h ▸ hx)
-        simp only [pathDepth, if_neg hxa, pow_succ]
+        simp only [pathDepth, ite_eq_right hxa, pow_succ]
         ring)
-    simp only [List.map_cons, List.sum_cons, hs, map_sum_mul, pathDepth, if_pos rfl,
-      if_neg hja, pow_one, pow_succ]
+    simp only [List.map_cons, List.sum_cons]
+    rw [hs, map_sum_mul]
+    simp only [pathDepth, ite_true, ite_eq_right hja, pow_one, pow_succ]
     linarith only [ih (List.nodup_cons.mp hd).2 hjl]
 
 /-- Single-state Gibbs tariff in natural-log units. The dyadic mass is
@@ -311,6 +313,7 @@ theorem entropy_term_le (p : ℝ) (hp : 0 < p) (d : ℕ) :
   change -p * Real.log p ≤ p * (d : ℝ) * Real.log 2 + q - p
   linarith only [h]
 
+omit [DecidableEq I] in
 private theorem map_sum_sub (f g : I → ℝ) (l : List I) :
     (l.map fun x => f x - g x).sum = (l.map f).sum - (l.map g).sum := by
   induction l with
@@ -324,6 +327,7 @@ def entropyBits (p : I → ℝ) (j : I) (l : List I) : ℝ :=
   ((l.map fun x => -p x * Real.log (p x)).sum - p j * Real.log (p j)) /
     Real.log 2
 
+omit [DecidableEq I] in
 /-- Shannon lower bound on the mean number of paid queries. Positivity and
 normalization refer to exactly the enumerated states, including inference.
 The proof sums the pointwise Gibbs inequality and cancels the Kraft sum. -/
@@ -331,6 +335,7 @@ theorem entropyBits_le_weightedCost (p : I → ℝ) (j : I) (l : List I)
     (hd : l.Nodup) (hj : j ∉ l) (hp : ∀ x, 0 < p x)
     (hnorm : (l.map p).sum + p j = 1) :
     entropyBits p j l ≤ weightedCost p (fun _ => 1) j l := by
+  classical
   have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
   let f := fun x => p x * (pathDepth x l : ℝ)
   let q := fun x => (1 / 2 : ℝ) ^ pathDepth x l
@@ -364,7 +369,7 @@ theorem finDist_entropy_le_weightedCost [Fintype I] (p : FinDist I)
   have hj : j ∉ l := by
     intro hh
     have hm := hl.mem_iff.mp hh
-    simpa using hm
+    simp at hm
   have hs (f : I → ℝ) : (l.map f).sum + f j = ∑ x, f x := by
     rw [(hl.map f).sum_eq, Finset.sum_map_toList]
     exact Finset.sum_erase_add Finset.univ f (Finset.mem_univ j)
