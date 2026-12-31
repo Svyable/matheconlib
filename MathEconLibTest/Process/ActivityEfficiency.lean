@@ -55,6 +55,8 @@ def technology : Matrix Bool Unit ℝ := fun j _ => if j then 1 else 0
 theorem feasible_iff (x : Unit → ℝ) :
     Feasible capacity allowance x ↔ 0 ≤ x () ∧ x () ≤ 1 := by
   simp [Feasible, capacity, allowance, mulVec, dotProduct]
+  intro _
+  exact ⟨fun h => h (), fun h i => by cases i; exact h⟩
 
 theorem outcomes (x : Unit → ℝ) :
     (technology *ᵥ x) false = 0 ∧ (technology *ᵥ x) true = x () := by

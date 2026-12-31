@@ -153,7 +153,7 @@ theorem weak_efficient_iff [Finite R] (A : Matrix R I ℝ) (b : R → ℝ) (B : 
       ∃ q : J → ℝ, (∀ j, 0 ≤ q j) ∧ (∃ j, 0 < q j) ∧
         ∀ y, Feasible A b y → dotProduct (B *ᵥ y) q ≤ dotProduct (B *ᵥ x) q := by
   classical
-  letI := Fintype.ofFinite R
+  let : Fintype R := Fintype.ofFinite R
   constructor
   · intro h
     have hb : ∀ z, Feasible (aux A B) (bound b B x) z →
@@ -205,7 +205,7 @@ theorem strong_efficient_iff [Finite R] (A : Matrix R I ℝ) (b : R → ℝ) (B 
       ∃ q : J → ℝ, (∀ j, 0 < q j) ∧
         ∀ y, Feasible A b y → dotProduct (B *ᵥ y) q ≤ dotProduct (B *ᵥ x) q := by
   classical
-  letI := Fintype.ofFinite R
+  let : Fintype R := Fintype.ofFinite R
   constructor
   · intro h
     have hb : ∀ z, Feasible (aux A B) (bound b B x) z →
