@@ -90,7 +90,9 @@ incorrect globally sorted policy under the actual prior. -/
 theorem normalized_comparison :
     weightedCost prior.pmf prices 2 [0, 1] = 5 / 2 ∧
     weightedCost prior.pmf prices 1 [0, 2] = 13 / 4 := by
-  norm_num [prior, weights, prices, weightedCost, FinDist.pmf]
+  change weightedCost (fun i : Fin 3 => weights i / 4) prices 2 [0, 1] = 5 / 2 ∧
+    weightedCost (fun i : Fin 3 => weights i / 4) prices 1 [0, 2] = 13 / 4
+  norm_num [weights, prices, weightedCost]
 
 /-- The alternative all-query tariff exactly recovers the attained value. -/
 theorem savings_control :

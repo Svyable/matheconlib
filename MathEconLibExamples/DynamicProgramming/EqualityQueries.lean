@@ -291,7 +291,7 @@ theorem kraft_eq_one (j : I) (l : List I) (hd : l.Nodup) (hj : j ∉ l) :
         ring)
     simp only [List.map_cons, List.sum_cons]
     rw [hs, map_sum_mul]
-    simp only [pathDepth, ite_true, ite_eq_right hja, pow_one, pow_succ]
+    simp only [pathDepth, ite_true, ite_eq_right hja, pow_succ]
     linarith only [ih (List.nodup_cons.mp hd).2 hjl]
 
 /-- Single-state Gibbs tariff in natural-log units. The dyadic mass is
