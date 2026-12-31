@@ -1,0 +1,119 @@
+name: Held transport repair cycle verification
+on:
+  push:
+    branches:
+      - verify/transport-repair-cycle-v1
+    paths:
+      - .github/workflows/transport-repair-cycle-v1.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f2a4a1e060aa3dedcb6c24dd57e40918717eab1b
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f2a4a1e060aa3dedcb6c24dd57e40918717eab1b
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = 704064cd389b0247b556a60b681610798ae7fcbe
+          test "$(git hash-object MathEconLib/Probability/FinDist/TotalVariation.lean)" = af527c499c2d5de0aa0013b6b644493583fd2f5a
+          test "$(git hash-object MathEconLib/Probability/FinDist/TransportRepair.lean)" = 4daf891d1d652afa751de8cc5da0cbfbd61210fe
+          test "$(git hash-object MathEconLibTest/Probability/FinDist/TransportRepair.lean)" = 255658c9d62a5ee940ecaefd8f8e030bd173872e
+          lib=MathEconLib/Probability/FinDist/TransportRepair.lean
+          client=MathEconLibTest/Probability/FinDist/TransportRepair.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          python3 - "$lib" "$client" <<'PY'
+          import sys
+          for path in sys.argv[1:]:
+              for i,line in enumerate(open(path),1):
+                  assert len(line.rstrip('\n'))<=100,(path,i)
+          PY
+          lake build MathEconLibTest.Probability.FinDist.TransportRepair
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/TransportRepairAudit.lean <<'EOF'
+          import MathEconLibTest.Probability.FinDist.TransportRepair
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.SameMarginals
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.SupportedOn
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.badMass
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.disagreement
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.tariff
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.cancel_direction
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.exists_repair_of_directions
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.return_reachable
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.bad_edge_return_walk
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.exists_cycleFlow
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.exists_direction
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.exists_supported_repair
+          #print axioms MathEconLibTest.TransportRepair.diagonal
+          #print axioms MathEconLibTest.TransportRepair.shifted
+          #print axioms MathEconLibTest.TransportRepair.allowed
+          #print axioms MathEconLibTest.TransportRepair.diagonal_supported
+          #print axioms MathEconLibTest.TransportRepair.matching_marginals
+          #print axioms MathEconLibTest.TransportRepair.squareDirection
+          #print axioms MathEconLibTest.TransportRepair.shifted_badMass
+          #print axioms MathEconLibTest.TransportRepair.shifted_tv
+          #print axioms MathEconLibTest.TransportRepair.supported_unique
+          #print axioms MathEconLibTest.TransportRepair.sharp_square
+          #print axioms MathEconLibTest.TransportRepair.unconditional_square
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.weight
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.signed
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.positive
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.negative
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.row_balance
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.col_balance
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.hits_bad
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.Direction.length_bound
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.edge
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.binary
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.allowed
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.contains
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.balance
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.out_le_one
+          #print axioms MathEconLib.Probability.FinDist.TransportRepair.CycleFlow.in_le_one
+          EOF
+          lake env lean -DwarningAsError=true /tmp/TransportRepairAudit.lean | tee /tmp/transport-repair-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/TransportRepairAudit.lean').read(), re.M)
+          text = open('/tmp/transport-repair-audit.log').read()
+          assert len(names) == 40
+          for n in names:
+              full = "'" + re.escape(n) + "'"
+              if re.search(full + " does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLib.Probability.FinDist.TransportRepair
+          lake env leanchecker --fresh -v MathEconLibTest.Probability.FinDist.TransportRepair
