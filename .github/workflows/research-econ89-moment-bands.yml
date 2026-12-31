@@ -1,0 +1,110 @@
+name: Focused finite moment bands
+on:
+  push:
+    branches: [research/econ89-moment-bands-final-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact source and dependency pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 2823e408a396678e6fdd2db612e9aff516169c5a
+          test "$(git rev-parse HEAD:MathEconLib/Identification/MomentBands.lean)" = 70632ccf3eaaa907c6fece0968efa11f942290b8
+          test "$(git rev-parse HEAD:MathEconLibTest/Identification/MomentBands.lean)" = ef2ba2c4165447ad90b889f920650ab8eef08282
+          test "$(git rev-parse HEAD:MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          git rev-parse HEAD
+          git diff --name-only HEAD^ HEAD
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Pinned selective dependency cache
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Module.Pi Mathlib.Algebra.Module.Prod Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.Real.Basic Mathlib.Data.Fin.VecNotation Mathlib.Data.Fintype.BigOperators Mathlib.Data.Fintype.Sum Mathlib.Data.Matrix.Mul Mathlib.LinearAlgebra.Dual.Defs Mathlib.Tactic.FieldSimp Mathlib.Tactic.FinCases Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native selective build and strict leaves
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Identification.MomentBands +MathEconLibTest.Identification.MomentBands 2>&1 | tee /tmp/moment-build.log
+          for path in MathEconLib/Identification/MomentBands.lean MathEconLibTest/Identification/MomentBands.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$path"
+          done
+          if grep -E 'warning: (MathEconLib|MathEconLibTest)/Identification/MomentBands\.lean:' /tmp/moment-build.log; then exit 1; fi
+      - name: Named standard-only production and regression audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/MomentAudit.lean <<'LEAN'
+          import MathEconLibTest.Identification.MomentBands
+          #print axioms MathEconLib.Identification.MomentBands.momentRows
+          #print axioms MathEconLib.Identification.MomentBands.momentTargets
+          #print axioms MathEconLib.Identification.MomentBands.intervalRows
+          #print axioms MathEconLib.Identification.MomentBands.intervalTargets
+          #print axioms MathEconLib.Identification.MomentBands.Compatible
+          #print axioms MathEconLib.Identification.MomentBands.compatible_iff_balanced
+          #print axioms MathEconLib.Identification.MomentBands.exists_compatible_iff_balanced
+          #print axioms MathEconLib.Identification.MomentBands.exists_compatible_iff_prices
+          #print axioms MathEconLib.Identification.MomentBands.not_compatible_iff_separation
+          #print axioms MathEconLibTest.MomentBands.m
+          #print axioms MathEconLibTest.MomentBands.high
+          #print axioms MathEconLibTest.MomentBands.middle
+          #print axioms MathEconLibTest.MomentBands.splitLaw
+          #print axioms MathEconLibTest.MomentBands.underidentified
+          #print axioms MathEconLibTest.MomentBands.negative_bill
+          #print axioms MathEconLibTest.MomentBands.incompatible
+          #print axioms Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg
+          #print axioms MathEconLib.Optimization.FiniteLP.weak_mixed
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/MomentAudit.lean | tee /tmp/moment-audit.log
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/moment-audit.log').read()
+          names=["MathEconLib.Identification.MomentBands.momentRows","MathEconLib.Identification.MomentBands.momentTargets","MathEconLib.Identification.MomentBands.intervalRows","MathEconLib.Identification.MomentBands.intervalTargets","MathEconLib.Identification.MomentBands.Compatible","MathEconLib.Identification.MomentBands.compatible_iff_balanced","MathEconLib.Identification.MomentBands.exists_compatible_iff_balanced","MathEconLib.Identification.MomentBands.exists_compatible_iff_prices","MathEconLib.Identification.MomentBands.not_compatible_iff_separation","MathEconLibTest.MomentBands.m","MathEconLibTest.MomentBands.high","MathEconLibTest.MomentBands.middle","MathEconLibTest.MomentBands.splitLaw","MathEconLibTest.MomentBands.underidentified","MathEconLibTest.MomentBands.negative_bill","MathEconLibTest.MomentBands.incompatible","Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg","MathEconLib.Optimization.FiniteLP.weak_mixed"]
+          for name in names:
+              m=re.search(r"'"+re.escape(name)+r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",s)
+              assert m, 'missing audit: '+name
+              axioms={v.strip() for v in (m.group(2) or '').split(',') if v.strip()}
+              assert axioms<={'propext','Classical.choice','Quot.sound'}, (name,axioms)
+          print(f'{len(names)} named standard-only audits')
+          PY
+      - name: Audit private helper on exact copied source
+        run: |
+          set -euo pipefail
+          cp MathEconLib/Identification/MomentBands.lean /tmp/MomentPrivateAudit.lean
+          printf '%s\n' '#print axioms MathEconLib.Identification.MomentBands.balanced_iff_nonneg_bill' >>/tmp/MomentPrivateAudit.lean
+          python3 - <<'PY'
+          from pathlib import Path
+          original=Path('MathEconLib/Identification/MomentBands.lean').read_bytes()
+          added=('#print axioms MathEconLib.Identification.MomentBands.balanced_iff_nonneg_bill\n').encode()
+          assert Path('/tmp/MomentPrivateAudit.lean').read_bytes()==original+added
+          PY
+          lake env lean -DwarningAsError=true -DautoImplicit=false /tmp/MomentPrivateAudit.lean | tee /tmp/moment-private.log
+          python3 - <<'PY'
+          import re
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",open('/tmp/moment-private.log').read())
+          rows=[r for r in rows if r[0].endswith('balanced_iff_nonneg_bill')]
+          assert len(rows)==1, rows
+          assert {v.strip() for v in rows[0][2].split(',') if v.strip()}<={'propext','Classical.choice','Quot.sound'}, rows
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Identification.MomentBands
+          lake env leanchecker --fresh MathEconLibTest.Identification.MomentBands
+          git diff --exit-code
