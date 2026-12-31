@@ -1,0 +1,92 @@
+name: Held cash state prices verification
+on:
+  push:
+    branches:
+      - verify/cash-state-prices-v2
+    paths:
+      - .github/workflows/cash-state-prices-v2.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6e68b49178a66608c09ca92ab3c2c26967afff09
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6e68b49178a66608c09ca92ab3c2c26967afff09
+          test "$(git hash-object MathEconLib/AssetPricing/CashStatePrices.lean)" = 58e45d299f4e831a1f8ad076cbf6949ed4d7c2c0
+          test "$(git hash-object MathEconLibTest/AssetPricing/CashStatePrices.lean)" = c195985a53ab37bb39b8af7d803251b5fa3f514a
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/Stiemke.lean)" = 58262f256099f1a50032b7e249c82f617393b116
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/PositiveValuation.lean)" = a94c9c9c825558436c4147c7dd40ef02dbbcbb72
+          lib=MathEconLib/AssetPricing/CashStatePrices.lean
+          client=MathEconLibTest/AssetPricing/CashStatePrices.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          python3 - "$lib" "$client" <<'PY'
+          import sys
+          for path in sys.argv[1:]:
+              for i,line in enumerate(open(path),1):
+                  assert len(line.rstrip('\n'))<=100,(path,i)
+          PY
+          lake build MathEconLibTest.AssetPricing.CashStatePrices
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/CashStatePricesAudit.lean <<'EOF'
+          import MathEconLibTest.AssetPricing.CashStatePrices
+          #print axioms MathEconLib.AssetPricing.CashStatePrices.nonneg_prices_iff_no_uniform_gain
+          #print axioms MathEconLib.AssetPricing.CashStatePrices.pos_prices_iff_no_arbitrage
+          #print axioms MathEconLib.AssetPricing.CashStatePrices.no_negative_cost_nonneg_delivery
+          #print axioms MathEconLibTest.CashStatePrices.stateCost
+          #print axioms MathEconLibTest.CashStatePrices.delivery
+          #print axioms MathEconLibTest.CashStatePrices.cash
+          #print axioms MathEconLibTest.CashStatePrices.boundaryPrice
+          #print axioms MathEconLibTest.CashStatePrices.freeClaim
+          #print axioms MathEconLibTest.CashStatePrices.cash_cost
+          #print axioms MathEconLibTest.CashStatePrices.cash_delivery
+          #print axioms MathEconLibTest.CashStatePrices.boundary_certificate
+          #print axioms MathEconLibTest.CashStatePrices.no_uniform_gain
+          #print axioms MathEconLibTest.CashStatePrices.free_claim_arbitrage
+          #print axioms MathEconLibTest.CashStatePrices.no_positive_certificate
+          EOF
+          lake env lean -DwarningAsError=true /tmp/CashStatePricesAudit.lean | tee /tmp/cash-state-prices-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/CashStatePricesAudit.lean').read(), re.M)
+          text = open('/tmp/cash-state-prices-audit.log').read()
+          assert len(names) == 14
+          for n in names:
+              full = "'" + re.escape(n) + "'"
+              if re.search(full + " does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLib.AssetPricing.CashStatePrices
+          lake env leanchecker --fresh -v MathEconLibTest.AssetPricing.CashStatePrices
