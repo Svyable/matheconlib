@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: 0BSD
+name: ID29 discrete consumption certificate
+on:
+  push:
+    branches: ["research/id29-consumption-final-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean)" = "8411a6b61891aa9d0caa1bf90bc248c96ab34bc1"
+          test "$(git rev-parse HEAD:MathEconLib/DynamicProgramming/Bellman.lean)" = "1cdce112f041ed82128f010de107f6ee07f84c69"
+          test "$(git rev-parse HEAD:MathEconLib/Choice/Maximizers.lean)" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Finite.lean)" = "5e7eddd5ce2ac824dbadc1ba9578e40614a25632"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Refinement.lean)" = "821cbec44cff863f85998c6963177a45ad95a319"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Basic.lean)" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Complete.lean)" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Order/Refinement.lean)" = "5889f987124897345bf5cd5894fc238cc9858830"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Basic.lean)" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "ac018dee9c90badc549c927e5f27df52c98c69c2"
+          lake build MathEconLibExamples.Macroeconomics.DiscreteConsumption 2>&1 | tee /tmp/id29-build.log
+          if grep -E 'warning: .*DiscreteConsumption\.lean:' /tmp/id29-build.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/DiscreteConsumption.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID29Audit.lean <<'EOF'
+          import MathEconLibExamples.Macroeconomics.DiscreteConsumption
+          #print axioms MathEconLibExamples.DiscreteConsumption.menu
+          #print axioms MathEconLibExamples.DiscreteConsumption.utility
+          #print axioms MathEconLibExamples.DiscreteConsumption.next
+          #print axioms MathEconLibExamples.DiscreteConsumption.model
+          #print axioms MathEconLibExamples.DiscreteConsumption.candidate
+          #print axioms MathEconLibExamples.DiscreteConsumption.trial
+          #print axioms MathEconLibExamples.DiscreteConsumption.feasible_iff
+          #print axioms MathEconLibExamples.DiscreteConsumption.stock_conservation
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_zero
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_one
+          #print axioms MathEconLibExamples.DiscreteConsumption.bellman_two
+          #print axioms MathEconLibExamples.DiscreteConsumption.value_eq_candidate
+          #print axioms MathEconLibExamples.DiscreteConsumption.value_two
+          #print axioms MathEconLibExamples.DiscreteConsumption.consume_all_gap
+          #print axioms MathEconLibExamples.DiscreteConsumption.split_gap
+          #print axioms MathEconLibExamples.DiscreteConsumption.consume_all_optimal_iff
+          #print axioms MathEconLibExamples.DiscreteConsumption.trial_residual
+          #print axioms MathEconLibExamples.DiscreteConsumption.trial_relative_error
+          #print axioms MathEconLibExamples.DiscreteConsumption.certify_consume_all
+          #print axioms MathEconLibExamples.DiscreteConsumption.split_strict_example
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID29Audit.lean | tee /tmp/id29-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id29-audits.txt').read()
+          names = ["MathEconLibExamples.DiscreteConsumption.menu","MathEconLibExamples.DiscreteConsumption.utility","MathEconLibExamples.DiscreteConsumption.next","MathEconLibExamples.DiscreteConsumption.model","MathEconLibExamples.DiscreteConsumption.candidate","MathEconLibExamples.DiscreteConsumption.trial","MathEconLibExamples.DiscreteConsumption.feasible_iff","MathEconLibExamples.DiscreteConsumption.stock_conservation","MathEconLibExamples.DiscreteConsumption.bellman_zero","MathEconLibExamples.DiscreteConsumption.bellman_one","MathEconLibExamples.DiscreteConsumption.bellman_two","MathEconLibExamples.DiscreteConsumption.value_eq_candidate","MathEconLibExamples.DiscreteConsumption.value_two","MathEconLibExamples.DiscreteConsumption.consume_all_gap","MathEconLibExamples.DiscreteConsumption.split_gap","MathEconLibExamples.DiscreteConsumption.consume_all_optimal_iff","MathEconLibExamples.DiscreteConsumption.trial_residual","MathEconLibExamples.DiscreteConsumption.trial_relative_error","MathEconLibExamples.DiscreteConsumption.certify_consume_all","MathEconLibExamples.DiscreteConsumption.split_strict_example"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.DiscreteConsumption
