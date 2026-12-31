@@ -1,0 +1,146 @@
+name: Held Leontief relative-price feedback verification
+on:
+  push:
+    branches: ['ci/leontief-relative-price-full']
+    paths: ['.github/workflows/leontief-relative-price-full.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 703dfd89ad6c5fba653d14c4b6b6f723637079f0
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and native dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "703dfd89ad6c5fba653d14c4b6b6f723637079f0"
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefRelativePrice.lean)" = 62555d5e7ec55be3df5fe2cf4da63469af04ce37
+          test "$(git hash-object MathEconLibTest/Competition/LeontiefRelativePrice.lean)" = 46411cc6b69a73369811416970c43f0a1d114376
+          test "$(git hash-object MathEconLib/ForMathlib/BirkhoffHopf.lean)" = e5ba19f91c6ba86d5cf1380acdd82213f7c16edb
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/Macroeconomics/LeontiefRelativePrice.lean","MathEconLibTest/Competition/LeontiefRelativePrice.lean"]:
+              for i, l in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(l) <= 100, (p, i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', l), (p,i)
+          PY
+      - name: Native selective build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibTest.Competition.LeontiefRelativePrice 2>&1 | tee /tmp/relative-price-build.log
+      - name: Strict production and regression leaves
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefRelativePrice.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/LeontiefRelativePrice.lean
+          if grep -E 'warning: (MathEconLibExamples/Macroeconomics/LeontiefRelativePrice\.lean|MathEconLibTest/Competition/LeontiefRelativePrice\.lean):' /tmp/relative-price-build.log; then exit 1; fi
+      - name: Named standard-only audit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/LeontiefRelativePriceAudit.lean <<'LEAN'
+          import MathEconLibTest.Competition.LeontiefRelativePrice
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.normalizePrice
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.impliedCharge
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.impliedCharge_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceUpdate
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceUpdate_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceUpdate_impliedCharge
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.impliedCharge_priceUpdate
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceBalance_iff
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceUpdate_pos
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap_priceUpdate_le
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap_le_chargeResidual
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap_eq_zero_iff
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.normalized_logError_le
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.normalizePrice_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.chargeResidual_eq_zero_iff
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.normalized_logError_le_chargeResidual
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.chargeResidual_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.rowPrice_pos
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback_pos
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback_numeraire
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback_smul
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback_fixed_of_eigenray
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.logPriceGap_normalize
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.feedback_contract
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceOrbit
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceOrbit_pos
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceOrbit_error
+          #print axioms MathEconLibExamples.Leontief.RelativePrice.priceOrbit_coordinate_error
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixingA
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixingL
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_right_inv
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_left_inv
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_isUnit
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_inverse
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_inverse_pos
+          #print axioms MathEconLibTest.LeontiefRelativePrice.mixing_cross_ratio
+          #print axioms MathEconLibTest.LeontiefRelativePrice.candidate
+          #print axioms MathEconLibTest.LeontiefRelativePrice.observedCharge
+          #print axioms MathEconLibTest.LeontiefRelativePrice.candidate_charge
+          #print axioms MathEconLibTest.LeontiefRelativePrice.candidate_charge_pos
+          #print axioms MathEconLibTest.LeontiefRelativePrice.target_price
+          #print axioms MathEconLibTest.LeontiefRelativePrice.example_relative_error
+          #print axioms MathEconLibTest.LeontiefRelativePrice.example_numeraire_error
+          #print axioms MathEconLibTest.LeontiefRelativePrice.negative_implied_charge
+          #print axioms MathEconLibTest.LeontiefRelativePrice.identity_update
+          #print axioms MathEconLibTest.LeontiefRelativePrice.identity_no_cross_ratio
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedbackA
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedbackA_pos
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedbackA_cross_ratio
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedbackA_fixed
+          #print axioms MathEconLibTest.LeontiefRelativePrice.initialPrice
+          #print axioms MathEconLibTest.LeontiefRelativePrice.initialPrice_pos
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedback_first
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedback_second
+          #print axioms MathEconLibTest.LeontiefRelativePrice.feedback_geometric
+          #print axioms MathEconLibTest.LeontiefRelativePrice.identity_feedback
+          #print axioms MathEconLibTest.LeontiefRelativePrice.zero_feedback
+          #print axioms MathEconLib.BirkhoffHopf.CrossRatioBound
+          #print axioms MathEconLib.BirkhoffHopf.spread_logMulVec_sub_le_linear
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/LeontiefRelativePriceAudit.lean | tee /tmp/relative-price-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/LeontiefRelativePriceAudit.lean').read(), re.M)
+          raw = open('/tmp/relative-price-audit.log').read()
+          assert len(names) == 62
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+              assert m, ('missing audit', name)
+              axioms = {a.strip() for a in (m.group(2) or '').split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh production replay
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 22m lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.LeontiefRelativePrice
+      - name: Independent fresh regression replay
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 22m lake env leanchecker --fresh --verbose MathEconLibTest.Competition.LeontiefRelativePrice
+          git diff --exit-code
