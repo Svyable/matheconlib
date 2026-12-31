@@ -7,9 +7,9 @@ module
 
 public import MathEconLib.Preferences.Profile
 import Mathlib.Data.Finset.Card
-import Mathlib.Data.Fintype.Card
-import Mathlib.Data.Fintype.Option
-import Mathlib.Logic.Relation
+public import Mathlib.Data.Fintype.Card
+public import Mathlib.Data.Fintype.Option
+public import Mathlib.Logic.Relation
 import Mathlib.Tactic.FinCases
 
 /-!
@@ -155,9 +155,11 @@ private theorem majority_of_two (P : Profile (Fin 3) (fun _ => X))
   have hsub : ({i, j} : Finset (Fin 3)) ⊆ supporters P a b := by
     intro k hk
     simp only [Finset.mem_insert, Finset.mem_singleton] at hk
-    rcases hk with rfl | rfl
-    · exact (mem_supporters P i a b).mpr hi
-    · exact (mem_supporters P j a b).mpr hj
+    rcases hk with hk | hk
+    · subst k
+      exact (mem_supporters P i a b).mpr hi
+    · subst k
+      exact (mem_supporters P j a b).mpr hj
   have hc := Finset.card_le_card hsub
   simp [hne] at hc
   unfold strictMajority
@@ -299,7 +301,7 @@ theorem strictMajority_addBallot_of_even [Fintype N]
 private theorem no_majority_cycle_of_transitive [Fintype N]
     (P : Profile N (fun _ => X)) (ht : Transitive (strictMajority P)) (a : X) :
     ¬Relation.TransGen (strictMajority P) a a := by
-  letI : IsTrans X (strictMajority P) := ⟨fun _ _ _ h₁ h₂ => ht h₁ h₂⟩
+  let _ : IsTrans X (strictMajority P) := ⟨fun _ _ _ h₁ h₂ => ht h₁ h₂⟩
   intro h
   rw [Relation.transGen_eq_self] at h
   exact strictMajority_asymm P h h
