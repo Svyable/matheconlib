@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: 0BSD
+name: Econ100 77 TailAttainment native bridge
+on:
+  push:
+    branches: ["research/econ100-77-tail-attainment-bridge-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "d94f656b22fee64e96e8eff7aeb202c6f0b509ea"
+          test "$(git rev-parse HEAD^^)" = "6ef51d4b675da9678a6860a10fd1e0068d9c4a43"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/TailAttainment.lean)" = "c9bba2bfd897eabca5b545107b37cd5fabb87f59"
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/TailAttainment.lean)" = "96654bee07619035caf440fa9c71b5778a91b306"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/TailMoments.lean)" = "0a209b3b6767304e90e828eed374ba310a80f681"
+          test "$(git rev-parse HEAD:MathEconLibTest/AssetPricing/TailMoments.lean)" = "363dcff20ba6199232edf87dbd8098bdf9846e79"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:scripts/check-nolints.py)" = "5514363d5d4d0ac125f40898a97bb77166042e5d"
+          test "$(git rev-parse HEAD:scripts/check-headers.sh)" = "dfa797f297b8a9875e38ca087aae47282ffe16ee"
+          bash scripts/check-headers.sh
+          python3 scripts/check-nolints.py 6ef51d4b675da9678a6860a10fd1e0068d9c4a43 HEAD
+          git diff --check 6ef51d4b675da9678a6860a10fd1e0068d9c4a43 HEAD
+          lake build MathEconLibTest.Probability.TailAttainment
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/TailAttainment.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/TailAttainment.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/TailAudit.lean <<'EOF'
+          import MathEconLibTest.Probability.TailAttainment
+          #print axioms MathEconLib.Probability.FinDist.tail_threshold_attained
+          #print axioms MathEconLibTest.TailAttainment.equal_moments_distinct_tail
+          #print axioms MathEconLibTest.TailAttainment.null_high_state
+          EOF
+          lake env lean -DwarningAsError=true /tmp/TailAudit.lean | tee /tmp/tail-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/tail-audits.txt').read()
+          names = ["MathEconLib.Probability.FinDist.tail_threshold_attained","MathEconLibTest.TailAttainment.equal_moments_distinct_tail","MathEconLibTest.TailAttainment.null_high_state"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.TailAttainment
+          lake env leanchecker --fresh MathEconLibTest.Probability.TailAttainment
