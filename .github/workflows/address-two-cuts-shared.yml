@@ -1,0 +1,284 @@
+name: Held address-survey and two-cut Leontief verification
+on:
+  push:
+    branches: ['ci/address-two-cuts-shared']
+    paths: ['.github/workflows/address-two-cuts-shared.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6496c650867657d41db35e819fb0fc679b013804
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact native source and dependency pins
+        id: pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "6496c650867657d41db35e819fb0fc679b013804"
+          test "$(git rev-parse HEAD^)" = "9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e"
+          test "$(git hash-object MathEconLibExamples/DynamicProgramming/AddressSurvey.lean)" = 024a4d4e81070e61fec7d6f19fcaf25f4e07f81f
+          test "$(git hash-object MathEconLibTest/DynamicProgramming/AddressSurvey.lean)" = 9c859300a06dab52144cb2ed19668c55eb6d380a
+          test "$(git hash-object MathEconLibTest/DynamicProgramming/AdaptiveObservation.lean)" = 5e67448c5f0f072d53be454e08e2dae4a2547f2b
+          test "$(git hash-object MathEconLib/DynamicProgramming/AdaptiveObservation.lean)" = 3dae120684ea513e8941b927504a156e80cd4d23
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefTwoCuts.lean)" = 0f243d60ee5a5ffb526e2c80c92341f0671928bb
+          test "$(git hash-object MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean)" = 8226255c36b373b3bf0caf7bb209073c080a61e7
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/mathlib hash-object Mathlib/LinearAlgebra/Matrix/NonsingularInverse.lean)" = 5185256c736d1145d6b20f2fcab00a2a70fd8177
+          test "$(git -C .lake/packages/mathlib hash-object Mathlib/Data/Matrix/Basis.lean)" = 585c7e5c20718b86afa6775c311352bc8e5ceb36
+          test ! -e MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/DynamicProgramming/AddressSurvey.lean","MathEconLibTest/DynamicProgramming/AddressSurvey.lean","MathEconLibExamples/Macroeconomics/LeontiefTwoCuts.lean","MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean","MathEconLibTest/DynamicProgramming/AdaptiveObservation.lean","MathEconLib/DynamicProgramming/AdaptiveObservation.lean"]:
+              for i, l in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(l) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', l), (p,i)
+          PY
+          git diff --check 9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e HEAD
+      - name: "#30 Wald native build"
+        id: wald_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.DynamicProgramming.AdaptiveObservation +MathEconLibTest.DynamicProgramming.AdaptiveObservation +MathEconLibExamples.DynamicProgramming.AddressSurvey +MathEconLibTest.DynamicProgramming.AddressSurvey 2>&1 | tee /tmp/wald-build.log
+      - name: "#32 TwoCuts native build"
+        id: cuts_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibExamples.Macroeconomics.LeontiefTwoCuts MathEconLibTest.Macroeconomics.LeontiefTwoCuts 2>&1 | tee /tmp/cuts-build.log
+      - name: "#30 Wald strict production and test"
+        id: wald_strict
+        if: ${{ steps.wald_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/DynamicProgramming/AdaptiveObservation.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/DynamicProgramming/AdaptiveObservation.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/DynamicProgramming/AddressSurvey.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/DynamicProgramming/AddressSurvey.lean
+          if grep -E 'warning: (MathEconLib/DynamicProgramming/AdaptiveObservation\.lean|MathEconLibTest/DynamicProgramming/AdaptiveObservation\.lean|MathEconLibExamples/DynamicProgramming/AddressSurvey\.lean|MathEconLibTest/DynamicProgramming/AddressSurvey\.lean):' /tmp/wald-build.log; then exit 1; fi
+      - name: "#32 TwoCuts strict production and test"
+        id: cuts_strict
+        if: ${{ steps.cuts_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibExamples/Macroeconomics/LeontiefTwoCuts.lean
+          lake env lean -DwarningAsError=true -Dlinter.mathlibStandardSet=true MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean
+          if grep -E 'warning: (MathEconLibExamples/Macroeconomics/LeontiefTwoCuts\.lean|MathEconLibTest/Macroeconomics/LeontiefTwoCuts\.lean):' /tmp/cuts-build.log; then exit 1; fi
+      - name: "#30 Wald named standard-only audits"
+        id: wald_audit
+        if: ${{ steps.wald_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/waldApiAudit.lean <<'LEAN'
+          import MathEconLibExamples.DynamicProgramming.AddressSurvey
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.payoffs
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.step
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.attain
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.horizon_subset
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.stop_le
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.fee_split
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.strict_premium_iff
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.premature_stop_iff
+          #print axioms MathEconLibExamples.AddressSurvey.World
+          #print axioms MathEconLibExamples.AddressSurvey.State
+          #print axioms MathEconLibExamples.AddressSurvey.Bundle
+          #print axioms MathEconLibExamples.AddressSurvey.empty
+          #print axioms MathEconLibExamples.AddressSurvey.target
+          #print axioms MathEconLibExamples.AddressSurvey.agrees
+          #print axioms MathEconLibExamples.AddressSurvey.compatible
+          #print axioms MathEconLibExamples.AddressSurvey.yesCount
+          #print axioms MathEconLibExamples.AddressSurvey.noCount
+          #print axioms MathEconLibExamples.AddressSurvey.posteriorAccuracy
+          #print axioms MathEconLibExamples.AddressSurvey.accuracy
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_table
+          #print axioms MathEconLibExamples.AddressSurvey.stop
+          #print axioms MathEconLibExamples.AddressSurvey.known
+          #print axioms MathEconLibExamples.AddressSurvey.menu
+          #print axioms MathEconLibExamples.AddressSurvey.next
+          #print axioms MathEconLibExamples.AddressSurvey.readBit
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_partition
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_halves
+          #print axioms MathEconLibExamples.AddressSurvey.menu_erases
+          #print axioms MathEconLibExamples.AddressSurvey.response
+          #print axioms MathEconLibExamples.AddressSurvey.fee
+          #print axioms MathEconLibExamples.AddressSurvey.first_gross
+          #print axioms MathEconLibExamples.AddressSurvey.one_query_stop_iff
+          #print axioms MathEconLibExamples.AddressSurvey.adaptive_attains
+          #print axioms MathEconLibExamples.AddressSurvey.size
+          #print axioms MathEconLibExamples.AddressSurvey.observe
+          #print axioms MathEconLibExamples.AddressSurvey.fixedGross
+          #print axioms MathEconLibExamples.AddressSurvey.fixedGain
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_gross_eq
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_gain_le
+          #print axioms MathEconLibExamples.AddressSurvey.fixedResults
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_best
+          #print axioms MathEconLibExamples.AddressSurvey.strict_adaptive
+          #print axioms MathEconLibExamples.AddressSurvey.surveyPayoffs
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/waldApiAudit.lean | tee /tmp/wald-api.log
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('MathEconLibTest/DynamicProgramming/AddressSurvey.lean').read_bytes()
+          commands=["#print axioms AddressSurveyTest.fixed_eighth","#print axioms AddressSurveyTest.adaptive_eighth","#print axioms AddressSurveyTest.eighth_strict","#print axioms AddressSurveyTest.quarter_stop","#print axioms AddressSurveyTest.expensive_fixed"]
+          added=(''.join(c+'\n' for c in commands)).encode()
+          out=Path('/tmp/AddressRegressionAudit.lean')
+          out.write_bytes(src+added)
+          assert out.read_bytes()==src+added
+          PY
+          lake env lean -DwarningAsError=true -DautoImplicit=false /tmp/AddressRegressionAudit.lean | tee /tmp/wald-reg.log
+          python3 - <<'PY'
+          import re
+          groups = [('/tmp/wald-api.log', ["MathEconLib.DynamicProgramming.AdaptiveObservation.payoffs","MathEconLib.DynamicProgramming.AdaptiveObservation.step","MathEconLib.DynamicProgramming.AdaptiveObservation.attain","MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff","MathEconLib.DynamicProgramming.AdaptiveObservation.horizon_subset","MathEconLib.DynamicProgramming.AdaptiveObservation.stop_le","MathEconLib.DynamicProgramming.AdaptiveObservation.fee_split","MathEconLib.DynamicProgramming.AdaptiveObservation.strict_premium_iff","MathEconLib.DynamicProgramming.AdaptiveObservation.premature_stop_iff","MathEconLibExamples.AddressSurvey.World","MathEconLibExamples.AddressSurvey.State","MathEconLibExamples.AddressSurvey.Bundle","MathEconLibExamples.AddressSurvey.empty","MathEconLibExamples.AddressSurvey.target","MathEconLibExamples.AddressSurvey.agrees","MathEconLibExamples.AddressSurvey.compatible","MathEconLibExamples.AddressSurvey.yesCount","MathEconLibExamples.AddressSurvey.noCount","MathEconLibExamples.AddressSurvey.posteriorAccuracy","MathEconLibExamples.AddressSurvey.accuracy","MathEconLibExamples.AddressSurvey.posterior_table","MathEconLibExamples.AddressSurvey.stop","MathEconLibExamples.AddressSurvey.known","MathEconLibExamples.AddressSurvey.menu","MathEconLibExamples.AddressSurvey.next","MathEconLibExamples.AddressSurvey.readBit","MathEconLibExamples.AddressSurvey.posterior_partition","MathEconLibExamples.AddressSurvey.posterior_halves","MathEconLibExamples.AddressSurvey.menu_erases","MathEconLibExamples.AddressSurvey.response","MathEconLibExamples.AddressSurvey.fee","MathEconLibExamples.AddressSurvey.first_gross","MathEconLibExamples.AddressSurvey.one_query_stop_iff","MathEconLibExamples.AddressSurvey.adaptive_attains","MathEconLibExamples.AddressSurvey.size","MathEconLibExamples.AddressSurvey.observe","MathEconLibExamples.AddressSurvey.fixedGross","MathEconLibExamples.AddressSurvey.fixedGain","MathEconLibExamples.AddressSurvey.fixed_gross_eq","MathEconLibExamples.AddressSurvey.fixed_gain_le","MathEconLibExamples.AddressSurvey.fixedResults","MathEconLibExamples.AddressSurvey.fixed_best","MathEconLibExamples.AddressSurvey.strict_adaptive","MathEconLibExamples.AddressSurvey.surveyPayoffs"]),('/tmp/wald-reg.log', ["AddressSurveyTest.fixed_eighth","AddressSurveyTest.adaptive_eighth","AddressSurveyTest.eighth_strict","AddressSurveyTest.quarter_stop","AddressSurveyTest.expensive_fixed"])]
+          for path, names in groups:
+              raw=open(path).read()
+              rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",raw)
+              for name in names:
+                  found=[r for r in rows if r[0]==name or r[0].endswith('.'+name)]
+                  assert len(found)==1,(name,found)
+                  axioms={a.strip() for a in found[0][2].split(',') if a.strip()}
+                  assert axioms<={'propext','Classical.choice','Quot.sound'},(name,axioms)
+              print(f'All {len(names)} named standard-only audits passed: {path}')
+          PY
+      - name: "#32 TwoCuts named standard-only audits"
+        id: cuts_audit
+        if: ${{ steps.cuts_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/cutsApiAudit.lean <<'LEAN'
+          import MathEconLibExamples.Macroeconomics.LeontiefTwoCuts
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.denominator
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.jointGain
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.sequential_denominator
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.sequential_gain
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.denominator_swap
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.jointGain_swap
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.cross_premium
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.cross_premium_nonneg
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.denominator_pos_of_updated_feedback
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.cutColumns
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.cutRows
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.cutFactors
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.feedback
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.feedback_eq
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.feedback_det
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.inverseFromFeedback
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.inverse_two_cuts
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.inverseFromFeedback_swap
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.feedback_inv
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.inverse_entry_saving
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.entryCut
+          #print axioms MathEconLibExamples.Leontief.TwoCuts.inverse_two_sequential
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/cutsApiAudit.lean | tee /tmp/cuts-api.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src=Path('MathEconLibTest/Macroeconomics/LeontiefTwoCuts.lean').read_text()
+          n=0
+          def rename(m):
+              global n
+              n += 1
+              return f'private theorem cutRegression{n}'
+          transformed=re.sub(r'^example(?=[ :(])',rename,src,flags=re.M)
+          assert n==5,n
+          assert re.sub(r'^private theorem cutRegression[1-5](?=[ :(])','example',transformed,flags=re.M)==src
+          commands=["#print axioms X","#print axioms L","#print axioms X_inv","#print axioms X_unit","#print axioms X_cut","#print axioms cutRegression1","#print axioms cutRegression2","#print axioms cutRegression3","#print axioms cutRegression4","#print axioms cutRegression5"]
+          out=Path('MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean')
+          assert not out.exists()
+          out.write_text(transformed+'\n'+''.join(c+'\n' for c in commands))
+          PY
+          lake env lean MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean | tee /tmp/cuts-reg.log
+          lake build MathEconLibTest.Macroeconomics.LeontiefTwoCutsAudit
+          python3 - <<'PY'
+          import re
+          groups = [('/tmp/cuts-api.log', ["MathEconLibExamples.Leontief.TwoCuts.denominator","MathEconLibExamples.Leontief.TwoCuts.jointGain","MathEconLibExamples.Leontief.TwoCuts.sequential_denominator","MathEconLibExamples.Leontief.TwoCuts.sequential_gain","MathEconLibExamples.Leontief.TwoCuts.denominator_swap","MathEconLibExamples.Leontief.TwoCuts.jointGain_swap","MathEconLibExamples.Leontief.TwoCuts.cross_premium","MathEconLibExamples.Leontief.TwoCuts.cross_premium_nonneg","MathEconLibExamples.Leontief.TwoCuts.denominator_pos_of_updated_feedback","MathEconLibExamples.Leontief.TwoCuts.cutColumns","MathEconLibExamples.Leontief.TwoCuts.cutRows","MathEconLibExamples.Leontief.TwoCuts.cutFactors","MathEconLibExamples.Leontief.TwoCuts.feedback","MathEconLibExamples.Leontief.TwoCuts.feedback_eq","MathEconLibExamples.Leontief.TwoCuts.feedback_det","MathEconLibExamples.Leontief.TwoCuts.inverseFromFeedback","MathEconLibExamples.Leontief.TwoCuts.inverse_two_cuts","MathEconLibExamples.Leontief.TwoCuts.inverseFromFeedback_swap","MathEconLibExamples.Leontief.TwoCuts.feedback_inv","MathEconLibExamples.Leontief.TwoCuts.inverse_entry_saving","MathEconLibExamples.Leontief.TwoCuts.entryCut","MathEconLibExamples.Leontief.TwoCuts.inverse_two_sequential"]),('/tmp/cuts-reg.log', ["X","L","X_inv","X_unit","X_cut","cutRegression1","cutRegression2","cutRegression3","cutRegression4","cutRegression5"])]
+          for path, names in groups:
+              raw=open(path).read()
+              rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",raw)
+              for name in names:
+                  found=[r for r in rows if r[0]==name or r[0].endswith('.'+name)]
+                  assert len(found)==1,(name,found)
+                  axioms={a.strip() for a in found[0][2].split(',') if a.strip()}
+                  assert axioms<={'propext','Classical.choice','Quot.sound'},(name,axioms)
+              print(f'All {len(names)} named standard-only audits passed: {path}')
+          PY
+      - name: "#30 Wald independent fresh modules"
+        id: wald_fresh
+        if: ${{ steps.wald_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLib.DynamicProgramming.AdaptiveObservation MathEconLibTest.DynamicProgramming.AdaptiveObservation MathEconLibExamples.DynamicProgramming.AddressSurvey MathEconLibTest.DynamicProgramming.AddressSurvey; do
+            timeout 18m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: "#32 TwoCuts independent fresh modules"
+        id: cuts_fresh
+        if: ${{ steps.cuts_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLibExamples.Macroeconomics.LeontiefTwoCuts MathEconLibTest.Macroeconomics.LeontiefTwoCuts MathEconLibTest.Macroeconomics.LeontiefTwoCutsAudit; do
+            timeout 18m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Final independent outcomes
+        if: always()
+        shell: bash
+        run: |
+          set -euxo pipefail
+          echo "Pins: ${{ steps.pins.outcome }}"
+          echo "#30 Wald: build=${{ steps.wald_build.outcome }} strict=${{ steps.wald_strict.outcome }} audit=${{ steps.wald_audit.outcome }} fresh=${{ steps.wald_fresh.outcome }}"
+          echo "#32 TwoCuts: build=${{ steps.cuts_build.outcome }} strict=${{ steps.cuts_strict.outcome }} audit=${{ steps.cuts_audit.outcome }} fresh=${{ steps.cuts_fresh.outcome }}"
+          test "${{ steps.pins.outcome }}" = success
+          rm -f MathEconLibTest/Macroeconomics/LeontiefTwoCutsAudit.lean
+          git diff --exit-code
+          test "${{ steps.wald_build.outcome }}" = success
+          test "${{ steps.wald_strict.outcome }}" = success
+          test "${{ steps.wald_audit.outcome }}" = success
+          test "${{ steps.wald_fresh.outcome }}" = success
+          test "${{ steps.cuts_build.outcome }}" = success
+          test "${{ steps.cuts_strict.outcome }}" = success
+          test "${{ steps.cuts_audit.outcome }}" = success
+          test "${{ steps.cuts_fresh.outcome }}" = success
