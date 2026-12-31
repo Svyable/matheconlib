@@ -13,6 +13,7 @@ public import MathEconLibExamples.AssetPricing.DynamicTrading
 public import MathEconLibExamples.AssetPricing.PortfolioAllocation
 public import MathEconLibExamples.AssetPricing.CovariancePricing
 public import MathEconLibExamples.AssetPricing.InfrastructureBudget
+public import MathEconLibExamples.AssetPricing.PortfolioGarbling
 public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
 public import MathEconLibExamples.Choice.Optimality
 public import MathEconLibExamples.Choice.ProductionLot
@@ -75,6 +76,7 @@ public import MathEconLibExamples.Pricing.ValueDistribution.StochasticDominance
 public import MathEconLibExamples.Pricing.ValueDistribution.UniformPricingGrid
 public import MathEconLibExamples.PriceIndex.TwoRegionCES
 public import MathEconLibExamples.Probability.ComplementarySignals
+public import MathEconLibExamples.Probability.GarblingBraid
 public import MathEconLibExamples.Probability.GarblingNoisySharp
 public import MathEconLibExamples.Probability.Lorenz
 public import MathEconLibExamples.Probability.StochasticDominance
