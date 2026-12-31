@@ -67,6 +67,7 @@ public import MathEconLib.DynamicProgramming.BellmanResidualControl
 public import MathEconLib.DynamicProgramming.BellmanRewardChambers
 public import MathEconLib.DynamicProgramming.MonotoneMeasurableOptimalPolicy
 public import MathEconLib.DynamicProgramming.ShapingNecessity
+public import MathEconLib.DynamicProgramming.ShapingPolicyNecessity
 public import MathEconLib.DynamicProgramming.Shapley
 public import MathEconLib.Finance.FTAPConditionalSelection
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
