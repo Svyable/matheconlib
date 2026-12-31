@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: 0BSD
+name: ID54 public auction information certificate
+on:
+  push:
+    branches: ["research/id54-public-auction-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Mechanism/PublicReportAuction.lean)" = "7b1ede58676c9750358822909766460a729f3f34"
+          test "$(git rev-parse HEAD:MathEconLibTest/Mechanism/PublicReportAuction.lean)" = "c1ea6b388203adcbdca0d3f7b1caa6e3fb42d14f"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Mechanism/SecondPricePivot.lean)" = "becec665e39b0500d5cc24231ce94db8c2ffffb2"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          lake build MathEconLibTest.Mechanism.PublicReportAuction
+          lake env lean -DwarningAsError=true MathEconLibExamples/Mechanism/PublicReportAuction.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Mechanism/PublicReportAuction.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/PublicAuctionAudit.lean <<'EOF'
+          import MathEconLibExamples.Mechanism.PublicReportAuction
+          import MathEconLibTest.Mechanism.PublicReportAuction
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_eq_expected_value
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.winner_value_eq_max
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.seller_revenue_eq_min
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_revenue_sum
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_le_refinement
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.revenue_loss_eq_welfare_gain
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.revenue_refinement_le
+          #print axioms MathEconLib.Examples.Mechanism.PublicReportAuction.nested_refinement
+          #print axioms MathEconLibTest.PublicReportAuction.coarse_bid
+          #print axioms MathEconLibTest.PublicReportAuction.fine_bid
+          #print axioms MathEconLibTest.PublicReportAuction.coarse_values
+          #print axioms MathEconLibTest.PublicReportAuction.fine_values
+          #print axioms MathEconLibTest.PublicReportAuction.strict_information_tradeoff
+          #print axioms MathEconLibTest.PublicReportAuction.three_bidder_revenue_reversal
+          EOF
+          lake env lean -DwarningAsError=true /tmp/PublicAuctionAudit.lean | tee /tmp/public-auction-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/public-auction-audits.txt').read()
+          names = ["MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_eq_expected_value","MathEconLib.Examples.Mechanism.PublicReportAuction.winner_value_eq_max","MathEconLib.Examples.Mechanism.PublicReportAuction.seller_revenue_eq_min","MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_revenue_sum","MathEconLib.Examples.Mechanism.PublicReportAuction.welfare_le_refinement","MathEconLib.Examples.Mechanism.PublicReportAuction.revenue_loss_eq_welfare_gain","MathEconLib.Examples.Mechanism.PublicReportAuction.revenue_refinement_le","MathEconLib.Examples.Mechanism.PublicReportAuction.nested_refinement","MathEconLibTest.PublicReportAuction.coarse_bid","MathEconLibTest.PublicReportAuction.fine_bid","MathEconLibTest.PublicReportAuction.coarse_values","MathEconLibTest.PublicReportAuction.fine_values","MathEconLibTest.PublicReportAuction.strict_information_tradeoff","MathEconLibTest.PublicReportAuction.three_bidder_revenue_reversal"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Mechanism.PublicReportAuction
+          lake env leanchecker --fresh MathEconLibTest.Mechanism.PublicReportAuction
