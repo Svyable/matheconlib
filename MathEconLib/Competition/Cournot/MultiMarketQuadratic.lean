@@ -46,6 +46,7 @@ def marketPenalty (b : M → ℝ) (v : I → M → ℝ) : ℝ :=
 def costPenalty (d : I → ℝ) (v : I → M → ℝ) : ℝ :=
   ∑ i, d i * (firmTotal v i) ^ 2
 
+omit [Fintype M] in
 private theorem market_add (a b : M → ℝ) (q v : I → M → ℝ) (m : M) :
     a m * marketTotal (fun i n ↦ q i n + v i n) m -
         b m / 2 * (marketTotal (fun i n ↦ q i n + v i n) m) ^ 2 -
@@ -75,6 +76,7 @@ private theorem market_add (a b : M → ℝ) (q v : I → M → ℝ) (m : M) :
   rw [htot, hs, hg]
   ring
 
+omit [Fintype I] in
 private theorem firm_add (c d : I → ℝ) (q v : I → M → ℝ) (i : I) :
     cost c d i (firmTotal (fun j m ↦ q j m + v j m) i) -
       cost c d i (firmTotal q i) =
@@ -112,10 +114,13 @@ theorem potential_add_sub (a b : M → ℝ) (c d : I → ℝ) (q v : I → M →
           rw [sum_comm]
           apply sum_congr rfl
           intro i _
-          rw [firmTotal, mul_sum]
+          change (∑ m, (c i + 2 * d i * firmTotal q i) * v i m) =
+            (c i + 2 * d i * firmTotal q i) * (∑ m, v i m)
+          rw [mul_sum]
         simp only [sum_sub_distrib, hsum]
   unfold potential marketPenalty costPenalty
   rw [hl]
+  simp only [sum_sub_distrib]
   linear_combination hm - hf
 
 /-- The exact global gap from any candidate to any competing profile. -/
@@ -192,13 +197,16 @@ def shiftAction {access : I → M → Prop} {i : I} (x : Action access i) (m : M
       have hne : n ≠ m := fun h ↦ hn (h.symm ▸ hm)
       simpa only [Function.update_of_ne hne] using x.property.2 n hn⟩
 
+omit [DecidableEq M] in
 private theorem nash_shift_nonpos {access : I → M → Prop}
     {a b : M → ℝ} {c d : I → ℝ} {q : ∀ i, Action access i}
     (hn : (game access a b (cost c d)).IsNash q) (i : I) (m : M)
     (hm : access i m) (z : ℝ) (hz : 0 ≤ (q i).val m + z) :
     marginal a b c d (fun j ↦ (q j).val) i m * z - (b m + d i) * z ^ 2 ≤ 0 := by
+  let _ : DecidableEq M := Classical.decEq M
   let x := shiftAction (q i) m hm z hz
-  have h := (StrategicGame.isNash_iff.mp hn) i x
+  rw [StrategicGame.isNash_iff] at hn
+  have h := hn i x
   have hu := funext (Function.apply_update (fun j (y : Action access j) ↦ y.val) q i x)
   simp only [game, hu] at h
   have hg := profit_shift a b c d (fun j ↦ (q j).val) i m z
@@ -214,7 +222,6 @@ theorem marginal_nonpos_of_nash {access : I → M → Prop}
     {a b : M → ℝ} {c d : I → ℝ} {q : ∀ i, Action access i}
     (hn : (game access a b (cost c d)).IsNash q) (i : I) (m : M) (hm : access i m) :
     marginal a b c d (fun j ↦ (q j).val) i m ≤ 0 := by
-  letI : DecidableEq M := Classical.decEq M
   apply linear_nonpos_of_small _ (b m + d i) 1 zero_lt_one
   intro ε he _
   exact nash_shift_nonpos hn i m hm ε (add_nonneg ((q i).property.1 m) he.le)
@@ -226,7 +233,6 @@ theorem marginal_eq_zero_of_nash {access : I → M → Prop}
     (hn : (game access a b (cost c d)).IsNash q) (i : I) (m : M)
     (hm : access i m) (hq : 0 < (q i).val m) :
     marginal a b c d (fun j ↦ (q j).val) i m = 0 := by
-  letI : DecidableEq M := Classical.decEq M
   apply le_antisymm (marginal_nonpos_of_nash hn i m hm)
   apply neg_nonpos.mp
   apply linear_nonpos_of_small _ (b m + d i) ((q i).val m) hq
