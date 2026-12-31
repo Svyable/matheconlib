@@ -72,6 +72,7 @@ private def netDelivery (c : E →ₗ[ℝ] ℝ) (D : E →ₗ[ℝ] (ι → ℝ))
     E →ₗ[ℝ] (ι → ℝ) :=
   D - (LinearMap.toSpanSingleton ℝ (ι → ℝ) 1).comp c
 
+omit [Fintype ι] in
 private theorem netDelivery_apply (c : E →ₗ[ℝ] ℝ) (D : E →ₗ[ℝ] (ι → ℝ)) (x : E) :
     netDelivery c D x = D x - c x • (1 : ι → ℝ) := rfl
 
@@ -151,6 +152,7 @@ theorem pos_prices_iff_no_arbitrage (c : E →ₗ[ℝ] ℝ) (D : E →ₗ[ℝ] (
     rw [hc, hD] at hb
     simpa [dotProduct] using hb.symm
 
+omit [Fintype ι] in
 /-- The weaker criterion still excludes a strictly negative initial cost
 with nonnegative delivery: invest the receipt in the normalized cash asset. -/
 theorem no_negative_cost_nonneg_delivery (c : E →ₗ[ℝ] ℝ) (D : E →ₗ[ℝ] (ι → ℝ))
@@ -162,8 +164,9 @@ theorem no_negative_cost_nonneg_delivery (c : E →ₗ[ℝ] ℝ) (D : E →ₗ[�
   apply hno y hcy.le
   intro i
   have hpay : D y i = D x i - c x := by
-    simp [y, hD, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Pi.one_apply]
+    simp [y, hD, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
   rw [hpay]
-  linarith [hx i]
+  have hi : 0 ≤ D x i := hx i
+  exact sub_pos.mpr (lt_of_lt_of_le hcx hi)
 
 end MathEconLib.AssetPricing.CashStatePrices
