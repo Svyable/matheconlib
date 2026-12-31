@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: 0BSD
+name: ID96 reversible network certificate
+on:
+  push:
+    branches: ["research/id96-reversible-network-repair-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source build and warning-fatal replay inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:MathEconLibExamples/DynamicProgramming/ReversibleNetwork.lean)" = "bff8cbae687deb296aa2a6d0f157c287601eccca"
+          test "$(git rev-parse HEAD:MathEconLibTest/DynamicProgramming/ReversibleNetwork.lean)" = "02c9b42bb8dd6d1336bf3c371adbb9448b1e3e26"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/StationaryEnergy.lean)" = "8adb65860c248cc25623d9d8e6d321ad311876ff"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          lake build MathEconLibTest.DynamicProgramming.ReversibleNetwork
+          lake env lean -DwarningAsError=true MathEconLibExamples/DynamicProgramming/ReversibleNetwork.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/DynamicProgramming/ReversibleNetwork.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ReversibleNetworkAudit.lean <<'EOF'
+          import MathEconLibExamples.DynamicProgramming.ReversibleNetwork
+          import MathEconLibTest.DynamicProgramming.ReversibleNetwork
+          #print axioms MathEconLibExamples.ReversibleNetwork.stationary_of_balanced
+          #print axioms MathEconLibExamples.ReversibleNetwork.balanced_iff_selfAdjoint
+          #print axioms MathEconLibExamples.ReversibleNetwork.expect_selfAdjoint_of_balanced
+          #print axioms MathEconLibExamples.ReversibleNetwork.dirichlet_eq_drift
+          #print axioms MathEconLibExamples.ReversibleNetwork.dirichlet_self_eq_energy
+          #print axioms MathEconLibExamples.ReversibleNetwork.positiveEdge_symmetric
+          #print axioms MathEconLibExamples.ReversibleNetwork.zero_iff_edges
+          #print axioms MathEconLibExamples.ReversibleNetwork.zero_iff_paths
+          #print axioms MathEconLibExamples.ReversibleNetwork.zero_iff_harmonic
+          #print axioms MathEconLibTest.ReversibleNetwork.pair_balanced
+          #print axioms MathEconLibTest.ReversibleNetwork.pair_zero
+          #print axioms MathEconLibTest.ReversibleNetwork.pair_not_constant
+          #print axioms MathEconLibTest.ReversibleNetwork.pair_harmonic
+          #print axioms MathEconLibTest.ReversibleNetwork.cycle_stationary
+          #print axioms MathEconLibTest.ReversibleNetwork.cycle_not_balanced
+          #print axioms MathEconLibTest.ReversibleNetwork.cycle_not_selfAdjoint
+          #print axioms MathEconLibTest.ReversibleNetwork.zeroLaw_balanced
+          #print axioms MathEconLibTest.ReversibleNetwork.zeroLaw_energy
+          #print axioms MathEconLibTest.ReversibleNetwork.off_support_not_harmonic
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ReversibleNetworkAudit.lean | tee /tmp/network-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/network-audits.txt').read()
+          names = ["MathEconLibExamples.ReversibleNetwork.stationary_of_balanced","MathEconLibExamples.ReversibleNetwork.balanced_iff_selfAdjoint","MathEconLibExamples.ReversibleNetwork.expect_selfAdjoint_of_balanced","MathEconLibExamples.ReversibleNetwork.dirichlet_eq_drift","MathEconLibExamples.ReversibleNetwork.dirichlet_self_eq_energy","MathEconLibExamples.ReversibleNetwork.positiveEdge_symmetric","MathEconLibExamples.ReversibleNetwork.zero_iff_edges","MathEconLibExamples.ReversibleNetwork.zero_iff_paths","MathEconLibExamples.ReversibleNetwork.zero_iff_harmonic","MathEconLibTest.ReversibleNetwork.pair_balanced","MathEconLibTest.ReversibleNetwork.pair_zero","MathEconLibTest.ReversibleNetwork.pair_not_constant","MathEconLibTest.ReversibleNetwork.pair_harmonic","MathEconLibTest.ReversibleNetwork.cycle_stationary","MathEconLibTest.ReversibleNetwork.cycle_not_balanced","MathEconLibTest.ReversibleNetwork.cycle_not_selfAdjoint","MathEconLibTest.ReversibleNetwork.zeroLaw_balanced","MathEconLibTest.ReversibleNetwork.zeroLaw_energy","MathEconLibTest.ReversibleNetwork.off_support_not_harmonic"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.DynamicProgramming.ReversibleNetwork
+          lake env leanchecker --fresh MathEconLibTest.DynamicProgramming.ReversibleNetwork
