@@ -5,19 +5,24 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLibExamples.GeneralEquilibrium.PureExchange.UnboundedDemand
+public import MathEconLibExamples.GeneralEquilibrium.PureExchange.UnboundedDemand
+
 import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 
 /-! # Endogenous budget bounds and the missing price-floor hypothesis -/
 
-set_option linter.privateModule false
+@[expose] public section
 
 open scoped BigOperators
 open MathEconLib.RevealedPreference MathEconLib.GeneralEquilibrium.PureExchange
 open MathEconLib.GeneralEquilibrium.PureExchange.Internal
 open MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear
 
-example : fullBudget (1 : Bundle 2) (![1 / 4, 3 / 4] : Bundle 2) =
+namespace MathEconLibTest.PureExchange.FloorBudget
+
+theorem derived_box_exact : fullBudget (1 : Bundle 2) (![1 / 4, 3 / 4] : Bundle 2) =
     cappedBudget 1 (fun _ => 4) (![1 / 4, 3 / 4] : Bundle 2) := by
   have hp : (![1 / 4, 3 / 4] : Bundle 2) ∈ floorPrices (1 / 4) := by
     refine ⟨⟨?_, ?_⟩, ?_⟩
@@ -27,17 +32,17 @@ example : fullBudget (1 : Bundle 2) (![1 / 4, 3 / 4] : Bundle 2) =
     · intro k
       fin_cases k <;> norm_num
   have h := fullBudget_eq_cappedBudget_of_floor (W := 1) (by norm_num) hp
-    (e := (1 : Bundle 2)) (fun k => by simp)
+    (e := (1 : Bundle 2)) (fun _ => by simp)
   norm_num at h
   exact h
 
-example : ∃ (p : Bundle 2) (x : Orthant 2), p ∈ priceSimplex ∧
+theorem arbitrary_bound_fails : ∃ (p : Bundle 2) (x : Orthant 2), p ∈ priceSimplex ∧
     (∀ k, 0 < p k) ∧ x ∈ demand sumPreference (1 : Bundle 2) p ∧ 100 < x.val 0 :=
   no_uniform_fullDemand_bound 100
 
 -- Equality is possible in the abstract floor auction bound (the lower
 -- bound on total excess is a supplied scalar, not a physical resource law).
-example : (1 - (2 : ℝ) * (1 / 4)) * (1 : ℝ) ≤ (1 / 4) * 2 := by
+theorem auction_control : (1 - (2 : ℝ) * (1 / 4)) * (1 : ℝ) ≤ (1 / 4) * 2 := by
   let p : Bundle 2 := ![3 / 4, 1 / 4]
   let z : Bundle 2 := ![1, -3]
   have ha : ∀ q ∈ floorPrices (1 / 4), dot q z ≤ dot p z := by
@@ -52,3 +57,5 @@ example : (1 - (2 : ℝ) * (1 / 4)) * (1 : ℝ) ≤ (1 / 4) * 2 := by
     (by norm_num [p, z, dot, dotProduct, Fin.sum_univ_succ])
     (by norm_num [z, Fin.sum_univ_succ]) ha (0 : Fin 2)
   simpa [z] using h
+
+end MathEconLibTest.PureExchange.FloorBudget

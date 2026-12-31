@@ -7,6 +7,9 @@ module
 
 public import MathEconLib.GeneralEquilibrium.PureExchange.Basic
 
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+
 /-!
 # Full budgets on a positive price floor
 
@@ -82,16 +85,28 @@ theorem floor_auction_excess_bound {δ E : ℝ} {p z : Bundle L}
   let q : Bundle L := fun j => δ + if j = k then c else 0
   have hqsum : (∑ j, q j) = 1 := by
     have hspike : (∑ j : Fin L, if j = k then c else 0) = c := by simp
-    simp only [q, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ,
-      Fintype.card_fin, nsmul_eq_mul, hspike, c] <;> ring
+    calc
+      (∑ j, q j) = (L : ℝ) * δ + c := by
+        simp only [q, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ,
+          Fintype.card_fin, nsmul_eq_mul, hspike]
+      _ = 1 := by
+        dsimp [c]
+        ring
   have hqlower (j : Fin L) : δ ≤ q j := by
-    dsimp [q]
-    split_ifs <;> linarith [hsize]
+    by_cases hj : j = k
+    · have h : δ ≤ δ + c := le_add_of_nonneg_right hsize
+      simpa [q, hj] using h
+    · simp [q, hj]
   have hq : q ∈ floorPrices δ :=
     ⟨⟨fun j => hδ.trans (hqlower j), hqsum⟩, hqlower⟩
   have hdot : dot q z = δ * (∑ j, z j) + c * z k := by
-    simp only [dot, dotProduct, q, add_mul, Finset.sum_add_distrib, ← Finset.mul_sum,
-      ite_mul, zero_mul] <;> simp
+    have hspike : (∑ j : Fin L, (if j = k then c else 0) * z j) = c * z k := by
+      simp [ite_mul]
+    calc
+      dot q z = (∑ j : Fin L, δ * z j) +
+          (∑ j : Fin L, (if j = k then c else 0) * z j) := by
+        simp only [dot, dotProduct, q, add_mul, Finset.sum_add_distrib]
+      _ = δ * (∑ j, z j) + c * z k := by rw [← Finset.mul_sum, hspike]
   have hle := (hmax q hq).trans hprice
   rw [hdot] at hle
   have hlow := mul_le_mul_of_nonneg_left hsum hδ

@@ -8,7 +8,10 @@ module
 public import MathEconLibExamples.GeneralEquilibrium.PureExchange.Linear
 public import MathEconLib.GeneralEquilibrium.PureExchange.FloorBudget
 
+import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # Full demand need not have a compact image on positive prices
@@ -34,17 +37,26 @@ theorem cheapGood_optimal (t : ℝ) (ht : 2 ≤ t) :
       (∀ k, 0 < p k) ∧ x ∈ demand sumPreference (1 : Bundle 2) p ∧ x.val 0 = t := by
   have htpos : 0 < t := by linarith
   let p : Bundle 2 := ![1 / t, (t - 1) / t]
-  let x : Orthant 2 := ⟨![t, 0], by intro k; fin_cases k <;> simp <;> linarith⟩
+  let x : Orthant 2 := ⟨![t, 0], by
+    intro k
+    fin_cases k
+    · exact htpos.le
+    · exact le_rfl⟩
   have hpos (k : Fin 2) : 0 < p k := by
     fin_cases k
     · exact one_div_pos.mpr htpos
     · exact div_pos (by linarith) htpos
   have hsum : (∑ k, p k) = 1 := by
-    simp [p, Fin.sum_univ_succ] <;> field_simp <;> ring
+    calc
+      (∑ k, p k) = 1 / t + (t - 1) / t := by simp [p, Fin.sum_univ_succ]
+      _ = 1 := by rw [← add_div, show 1 + (t - 1) = t by ring, div_self htpos.ne']
   have hw : dot p (1 : Bundle 2) = 1 := by
     simpa [dot, dotProduct] using hsum
   have hcost : dot p x.val = 1 := by
-    simp [p, x, dot, dotProduct, Fin.sum_univ_succ, htpos.ne'] <;> field_simp <;> ring
+    calc
+      dot p x.val = (1 / t) * t := by
+        simp [p, x, dot, dotProduct, Fin.sum_univ_succ]
+      _ = 1 := by field_simp [htpos.ne']
   have hvalue : dot (1 : Bundle 2) x.val = t := by
     simp [x, dot, dotProduct, Fin.sum_univ_succ]
   refine ⟨p, x, ⟨fun k => (hpos k).le, hsum⟩, hpos,
@@ -55,7 +67,10 @@ theorem cheapGood_optimal (t : ℝ) (ht : 2 ≤ t) :
     change dot p y.val ≤ dot p (1 : Bundle 2) at hy
     rw [hw] at hy
     have hc : t * dot p y.val = y.val 0 + (t - 1) * y.val 1 := by
-      simp [p, dot, dotProduct, Fin.sum_univ_succ] <;> field_simp <;> ring
+      calc
+        t * dot p y.val = t * ((1 / t) * y.val 0 + ((t - 1) / t) * y.val 1) := by
+          simp [p, dot, dotProduct, Fin.sum_univ_succ]
+        _ = y.val 0 + (t - 1) * y.val 1 := by field_simp [htpos.ne'] <;> ring
     have hbudget := mul_le_mul_of_nonneg_left hy htpos.le
     rw [hc, mul_one] at hbudget
     have hy1 : 0 ≤ y.val 1 := y.property 1
