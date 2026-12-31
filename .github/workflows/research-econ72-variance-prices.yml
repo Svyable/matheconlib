@@ -1,0 +1,119 @@
+name: Focused constrained variance prices
+on:
+  push:
+    branches: [research/econ72-variance-prices-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact candidate, dependency and lock pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = f81c98050c21e36c469bc1c01ca6224ca440d72b
+          test "$(git rev-parse HEAD:MathEconLib/Optimization/MixedFeasibility.lean)" = 34c82970443208be00d0022d4e8b1cde5cd20316
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/ConstrainedVariancePrices.lean)" = 255b5f9d9d902bbca1d99e350dcaf1036fe2b415
+          test "$(git rev-parse HEAD:MathEconLibTest/AssetPricing/ConstrainedVariancePrices.lean)" = 34c00f576be9d85c2589a2d27f2e961bb866ed8d
+          test "$(git rev-parse HEAD:MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/ConstrainedFrontier.lean)" = 6e567e068ecc782f8484a811b399f58d7d7cd029
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PortfolioAllocation.lean)" = fad00fe146437add26e84c54e15282397e9c950c
+          test "$(git rev-parse HEAD:MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          git rev-parse HEAD
+          git diff --name-only HEAD^ HEAD
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Pinned selective native dependency cache
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Module.Pi Mathlib.Algebra.Module.Prod Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Card Mathlib.Data.Fintype.BigOperators Mathlib.Data.Fintype.EquivFin Mathlib.Data.Fintype.Sum Mathlib.Data.Matrix.Mul Mathlib.LinearAlgebra.Dual.Defs Mathlib.Order.Antisymmetrization Mathlib.Order.Filter.Extr Mathlib.Order.Preorder.Finite Mathlib.Order.Prod.Lex.Basic Mathlib.Order.WellFounded Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native selective proofs and warning-fatal leaves
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Optimization.MixedFeasibility +MathEconLibExamples.AssetPricing.ConstrainedVariancePrices +MathEconLibTest.AssetPricing.ConstrainedVariancePrices 2>&1 | tee /tmp/variance-build.log
+          for path in MathEconLib/Optimization/MixedFeasibility.lean MathEconLibExamples/AssetPricing/ConstrainedVariancePrices.lean MathEconLibTest/AssetPricing/ConstrainedVariancePrices.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$path"
+          done
+          if grep -E 'warning: (MathEconLib/Optimization/MixedFeasibility|MathEconLibExamples/AssetPricing/ConstrainedVariancePrices|MathEconLibTest/AssetPricing/ConstrainedVariancePrices)\.lean:' /tmp/variance-build.log; then exit 1; fi
+      - name: All named production and regression axiom audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/VarianceAudit.lean <<'LEAN'
+          import MathEconLibTest.AssetPricing.ConstrainedVariancePrices
+          #print axioms MathEconLib.Optimization.FiniteLP.balanced_iff_nonneg_bill
+          #print axioms MathEconLib.Optimization.FiniteLP.not_balanced_iff_negative_bill
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.payoff
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.balanceRows
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.balanceTarget
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.mean_payoff
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.attainable_iff_balanced
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.nonempty_iff_balanced
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.nonempty_iff_prices
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.empty_iff_negative_bill
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.gradient
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.gradient_dot
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.prices_of_optimal
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.variance_gap
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.dual_terms_nonneg
+          #print axioms MathEconLibExamples.ConstrainedVariancePrices.optimal_iff_prices
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.assets
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.exposure
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.cap
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.weights
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.p
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.q
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.mean_zero
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.concrete_risk
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.gradient_values
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.binding_certificate
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.feasible_price_control
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.binding_optimum
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.constantAssets
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.pointWeight
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.covariance_zero
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.zero_prices
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.zero_rank_ties
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.target_infeasible
+          #print axioms MathEconLibTest.ConstrainedVariancePrices.π
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/VarianceAudit.lean | tee /tmp/variance-audit.log
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/variance-audit.log').read()
+          names=["MathEconLib.Optimization.FiniteLP.balanced_iff_nonneg_bill","MathEconLib.Optimization.FiniteLP.not_balanced_iff_negative_bill","MathEconLibExamples.ConstrainedVariancePrices.payoff","MathEconLibExamples.ConstrainedVariancePrices.balanceRows","MathEconLibExamples.ConstrainedVariancePrices.balanceTarget","MathEconLibExamples.ConstrainedVariancePrices.mean_payoff","MathEconLibExamples.ConstrainedVariancePrices.attainable_iff_balanced","MathEconLibExamples.ConstrainedVariancePrices.nonempty_iff_balanced","MathEconLibExamples.ConstrainedVariancePrices.nonempty_iff_prices","MathEconLibExamples.ConstrainedVariancePrices.empty_iff_negative_bill","MathEconLibExamples.ConstrainedVariancePrices.gradient","MathEconLibExamples.ConstrainedVariancePrices.gradient_dot","MathEconLibExamples.ConstrainedVariancePrices.prices_of_optimal","MathEconLibExamples.ConstrainedVariancePrices.variance_gap","MathEconLibExamples.ConstrainedVariancePrices.dual_terms_nonneg","MathEconLibExamples.ConstrainedVariancePrices.optimal_iff_prices","MathEconLibTest.ConstrainedVariancePrices.assets","MathEconLibTest.ConstrainedVariancePrices.exposure","MathEconLibTest.ConstrainedVariancePrices.cap","MathEconLibTest.ConstrainedVariancePrices.weights","MathEconLibTest.ConstrainedVariancePrices.p","MathEconLibTest.ConstrainedVariancePrices.q","MathEconLibTest.ConstrainedVariancePrices.mean_zero","MathEconLibTest.ConstrainedVariancePrices.concrete_risk","MathEconLibTest.ConstrainedVariancePrices.gradient_values","MathEconLibTest.ConstrainedVariancePrices.binding_certificate","MathEconLibTest.ConstrainedVariancePrices.feasible_price_control","MathEconLibTest.ConstrainedVariancePrices.binding_optimum","MathEconLibTest.ConstrainedVariancePrices.constantAssets","MathEconLibTest.ConstrainedVariancePrices.pointWeight","MathEconLibTest.ConstrainedVariancePrices.covariance_zero","MathEconLibTest.ConstrainedVariancePrices.zero_prices","MathEconLibTest.ConstrainedVariancePrices.zero_rank_ties","MathEconLibTest.ConstrainedVariancePrices.target_infeasible","MathEconLibTest.ConstrainedVariancePrices.π"]
+          for name in names:
+              m=re.search(r"'"+re.escape(name)+r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",s)
+              assert m, 'missing audit: '+name
+              axioms={v.strip() for v in (m.group(2) or '').split(',') if v.strip()}
+              assert axioms<={'propext','Classical.choice','Quot.sound'}, (name,axioms)
+          print(f'{len(names)} named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay of actual three leaves
+        run: |
+          set -euo pipefail
+          for m in MathEconLib.Optimization.MixedFeasibility MathEconLibExamples.AssetPricing.ConstrainedVariancePrices MathEconLibTest.AssetPricing.ConstrainedVariancePrices; do
+            lake env leanchecker --fresh "$m"
+          done
+          git diff --exit-code
