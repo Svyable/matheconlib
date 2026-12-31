@@ -1,0 +1,112 @@
+name: Held Leontief target phase-I verification
+on:
+  push:
+    branches: ['ci/leontief-target-phase1']
+    paths: ['.github/workflows/leontief-target-phase1.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ac6c4f9ccc06ad253f674ca1932b43fa372a967e
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact native dependency and source pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "ac6c4f9ccc06ad253f674ca1932b43fa372a967e"
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefTarget.lean)" = 08739dd516d9b3dc40a1934238f110b07796c40d
+          test "$(git hash-object MathEconLibTest/Macroeconomics/LeontiefTarget.lean)" = 2b99439592a89866911dbcf33ea2fb7823075985
+          test "$(git hash-object MathEconLibExamples/Process/ActivityNetwork.lean)" = b8ba67ca8c975ceff668a2cf1bb02ae92b8806a2
+          test "$(git hash-object MathEconLib/Optimization/Basic.lean)" = 6e7b1d70323f36d4213b04e4cd93cbe5722d7354
+          test "$(git hash-object MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git hash-object MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git hash-object MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git hash-object MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' MathEconLibExamples/Macroeconomics/LeontiefTarget.lean MathEconLibTest/Macroeconomics/LeontiefTarget.lean; then exit 1; fi
+          awk 'length($0)>100 { print FILENAME ":" FNR; bad=1 } END { exit bad }' MathEconLibExamples/Macroeconomics/LeontiefTarget.lean MathEconLibTest/Macroeconomics/LeontiefTarget.lean
+      - name: Native build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibTest.Macroeconomics.LeontiefTarget
+      - name: Strict production and test
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefTarget.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Macroeconomics/LeontiefTarget.lean
+      - name: Named standard-only axioms
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/LeontiefTargetAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.LeontiefTarget
+          #print axioms MathEconLibExamples.LeontiefTarget.phasePlan
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseResource
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseCaps
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseBalance
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseObjective
+          #print axioms MathEconLibExamples.LeontiefTarget.infeasible_iff
+          #print axioms MathEconLibExamples.LeontiefTarget.alternative
+          #print axioms MathEconLibExamples.LeontiefTarget.leontief_infeasible_iff
+          #print axioms MathEconLibTest.LeontiefTarget.technology
+          #print axioms MathEconLibTest.LeontiefTarget.balance
+          #print axioms MathEconLibTest.LeontiefTarget.resource
+          #print axioms MathEconLibTest.LeontiefTarget.demand
+          #print axioms MathEconLibTest.LeontiefTarget.plan
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_feasible
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_supports
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_attained
+          #print axioms MathEconLibTest.LeontiefTarget.balance_eq
+          #print axioms MathEconLibTest.LeontiefTarget.five_separator
+          #print axioms MathEconLibTest.LeontiefTarget.five_infeasible
+          #print axioms MathEconLibTest.LeontiefTarget.leontief_five_infeasible
+          #print axioms MathEconLibTest.LeontiefTarget.wrong_price
+          #print axioms MathEconLibTest.LeontiefTarget.singular_zero
+          #print axioms MathEconLibTest.LeontiefTarget.singular_positive
+          #print axioms MathEconLibTest.LeontiefTarget.negative_phase_zero
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/LeontiefTargetAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/LeontiefTargetAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 24
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh source replay
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.LeontiefTarget
+      - name: Independent fresh test replay
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.LeontiefTarget
