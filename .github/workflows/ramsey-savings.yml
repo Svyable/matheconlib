@@ -1,0 +1,100 @@
+name: Held finite Ramsey savings proof
+on:
+  push:
+    branches: ['ci/ramsey-savings']
+    paths: ['.github/workflows/ramsey-savings.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 83e6bf237109b196114d8fe340125c3b639e85dc
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "83e6bf237109b196114d8fe340125c3b639e85dc"
+          lib=MathEconLibExamples/Macroeconomics/RamseySavings.lean
+          client=MathEconLibTest/Macroeconomics/RamseySavings.lean
+          test "$(git hash-object "$lib")" = 8db9706519db75d7ccf091951a12689c71108f62
+          test "$(git hash-object "$client")" = 1924abc38c51552984d43b049181705aafcc074a
+          test "$(git hash-object MathEconLib/DynamicProgramming/Bellman.lean)" = 1cdce112f041ed82128f010de107f6ee07f84c69
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git hash-object MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git hash-object MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Macroeconomics.RamseySavings
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/RamseySavingsAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.RamseySavings
+          #print axioms MathEconLibExamples.RamseySavings.consumption
+          #print axioms MathEconLibExamples.RamseySavings.model
+          #print axioms MathEconLibExamples.RamseySavings.mem_menu_iff
+          #print axioms MathEconLibExamples.RamseySavings.objective_gap
+          #print axioms MathEconLibExamples.RamseySavings.deviation_loss_nonneg
+          #print axioms MathEconLibExamples.RamseySavings.optimal_iff_tradeoff
+          #print axioms MathEconLibExamples.RamseySavings.tradeoff_error_bound
+          #print axioms MathEconLibExamples.RamseySavings.reducedScore
+          #print axioms MathEconLibExamples.RamseySavings.full_affordability_value
+          #print axioms MathEconLibExamples.RamseySavings.full_affordability_loss
+          #print axioms MathEconLibTest.RamseySavings.resources
+          #print axioms MathEconLibTest.RamseySavings.cost
+          #print axioms MathEconLibTest.RamseySavings.full
+          #print axioms MathEconLibTest.RamseySavings.economy
+          #print axioms MathEconLibTest.RamseySavings.exact_threshold
+          #print axioms MathEconLibTest.RamseySavings.high_beats_low_iff
+          #print axioms MathEconLibTest.RamseySavings.value_at_half
+          #print axioms MathEconLibTest.RamseySavings.constant_residual
+          #print axioms MathEconLibTest.RamseySavings.trial_tradeoff_exact
+          #print axioms MathEconLibTest.RamseySavings.scarceResources
+          #print axioms MathEconLibTest.RamseySavings.low_available
+          #print axioms MathEconLibTest.RamseySavings.scarceEconomy
+          #print axioms MathEconLibTest.RamseySavings.investment_unaffordable
+          #print axioms MathEconLibTest.RamseySavings.scarceValue
+          #print axioms MathEconLibTest.RamseySavings.scarce_fixed
+          #print axioms MathEconLibTest.RamseySavings.no_common_resource_shift
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/RamseySavingsAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/RamseySavingsAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 26
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.RamseySavings
+          lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.RamseySavings
