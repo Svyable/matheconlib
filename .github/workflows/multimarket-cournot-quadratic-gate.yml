@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: 0BSD
+name: Quadratic multimarket Cournot native follow-up
+on:
+  push:
+    branches: ["research/multimarket-cournot-quadratic-regression-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 6
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "2d11dda3728e84dc268228db9e175d6917c0d98f"
+          test "$(git rev-parse HEAD^^)" = "2bbc1796755cc1663a65ee649bb5fe89a624c7e8"
+          test "$(git rev-parse HEAD^^^)" = "399033bd762ad113259d215e4bbb5ea64e4750a0"
+          test "$(git rev-parse HEAD^^^^)" = "98b4664648497e01f121fba0985cbddf1296fefd"
+          test "$(git rev-parse HEAD^^^^^)" = "fa423fe080eeeaaaeb73ec4aa582e3c40b716995"
+          test "$(git rev-parse HEAD:MathEconLib/Competition/Cournot/MultiMarket.lean)" = "fd7039ebfc1adcd467706e9764eea5802fc8a0ee"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Competition/Cournot/MultiMarket.lean)" = "d36e805e3ba2855969198cb589be88fc703a127d"
+          test "$(git rev-parse HEAD:MathEconLib/Competition/Cournot/Linear.lean)" = "5a0be2897c638567479db41038d7aa9fcb17c6ea"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/FinsetUpdate.lean)" = "2a12ad88afb1f7ca6b616772a2e5d1a1335a53d8"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "a6aff065db2882c535684f8c5bcd4f16e9a23915"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "39f6e9b92d228ea5870e86c6b63f0d55b3b3603d"
+          test "$(git rev-parse HEAD:MathEconLib/Competition/Cournot/MultiMarketQuadratic.lean)" = "8dd29c73e9fdff437586eb655a51e881b2d8e5c9"
+          test "$(git rev-parse HEAD:MathEconLibTest/Competition/Cournot/MultiMarketQuadratic.lean)" = "36657dc1d012dfc18e84cc22e35afbdcd3108a2e"
+          test "$(git rev-parse HEAD:MathEconLib/GameTheory/Strategic/Basic.lean)" = "7ba7fdccc88803f74c1689937350c74d468cc4cb"
+          bash scripts/check-headers.sh
+          git diff --check fa423fe080eeeaaaeb73ec4aa582e3c40b716995 HEAD
+          lake build MathEconLibTest.Competition.Cournot.MultiMarketQuadratic
+          lake env lean -DwarningAsError=true MathEconLib/Competition/Cournot/MultiMarketQuadratic.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Competition/Cournot/MultiMarketQuadratic.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/MultimarketQuadraticAudit.lean <<'EOF'
+          import MathEconLibTest.Competition.Cournot.MultiMarketQuadratic
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_add_sub
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_gap
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.marginal_nonpos_of_nash
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.marginal_eq_zero_of_nash
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.isNash_iff_maximizes_potential
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_lt_of_nash_ne
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.Quadratic.nash_unique
+          #print axioms MathEconLibTest.MultiMarketQuadratic.coupled_unique
+          #print axioms MathEconLibTest.MultiMarketQuadratic.upward_demand_counterexample
+          #print axioms MathEconLibTest.MultiMarketQuadratic.zero_slope_distinct_nash
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.marketTotal_update
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.potential_action_update_sub
+          #print axioms MathEconLib.Competition.Cournot.MultiMarket.isNash_of_maximizes_potential
+          #print axioms MathEconLibExamples.Competition.Cournot.MultiMarket.equilibrium_isNash
+          EOF
+          lake env lean -DwarningAsError=true /tmp/MultimarketQuadraticAudit.lean | tee /tmp/quadratic-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/quadratic-audits.txt').read()
+          names = ["MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_add_sub","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_gap","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.marginal_nonpos_of_nash","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.marginal_eq_zero_of_nash","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.isNash_iff_maximizes_potential","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.potential_lt_of_nash_ne","MathEconLib.Competition.Cournot.MultiMarket.Quadratic.nash_unique","MathEconLibTest.MultiMarketQuadratic.coupled_unique","MathEconLibTest.MultiMarketQuadratic.upward_demand_counterexample","MathEconLibTest.MultiMarketQuadratic.zero_slope_distinct_nash","MathEconLib.Competition.Cournot.MultiMarket.marketTotal_update","MathEconLib.Competition.Cournot.MultiMarket.potential_action_update_sub","MathEconLib.Competition.Cournot.MultiMarket.isNash_of_maximizes_potential","MathEconLibExamples.Competition.Cournot.MultiMarket.equilibrium_isNash"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Competition.Cournot.MultiMarketQuadratic
+          lake env leanchecker --fresh MathEconLibTest.Competition.Cournot.MultiMarketQuadratic
