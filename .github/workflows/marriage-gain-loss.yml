@@ -1,0 +1,111 @@
+name: Held marriage gain-loss count proof
+on:
+  push:
+    branches: ['ci/marriage-gain-loss']
+    paths: ['.github/workflows/marriage-gain-loss.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d9a78584a33d7c577ee285d885d7f21dbff0018
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "2d9a78584a33d7c577ee285d885d7f21dbff0018"
+          lib=MathEconLibExamples/Matching/MarriageGainLoss.lean
+          client=MathEconLibTest/Matching/MarriageGainLoss.lean
+          test "$(git hash-object "$lib")" = ab3d7eeb2de6369994538c92ab53fb12a2154064
+          test "$(git hash-object "$client")" = b144e141cd0d19ea2b0be0872ea5fa96462ff5dd
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Basic.lean)" = 9eb8c531364e8756fd0bdc6a2fd7b2f5b7755ae1
+          test "$(git hash-object MathEconLibExamples/Matching/UnbalancedMarriage.lean)" = b940caf5c4ffbc39cfcd65d2b786af02d1add019
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Preferences.lean)" = 24ef03a4db8c27ac6c39db6df334d1c8624229a7
+          test "$(git hash-object MathEconLib/ForMathlib/Data/PartialMatching.lean)" = 15185b1db6c642796a27976d8d1fe57091bdb5de
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Distributive.lean)" = 530459d49c7e90967f588660fe76c9b2255a1d17
+          test "$(git hash-object MathEconLib/Choice/Induced.lean)" = 0c63af865f88e43af68758006afca08ffa90f4dd
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/Matching/PartnerComparisons.lean)" = 0ce2a2ac63f4e2808397ed48748db6aef5d7d129
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/StableOrder.lean)" = 2713e74c324caad461eebf29cbdc27191d5bb94e
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/LoneWolf.lean)" = 3d9e923a6085bdbb54d86339bdc94f9db31983ef
+          test "$(git hash-object MathEconLib/Choice/Map.lean)" = a98f82dec35482cfbaf71eac438571ff7cd1f8af
+          test "$(git hash-object MathEconLib/Choice/FiniteOption.lean)" = 62699c9d69d92d59f3099e9cc15a48ad481d3b41
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Optimality.lean)" = 5bc30e04808a75fe913770b386ad10fa5c94c451
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/ToContracts.lean)" = 46f0812a7d252efc37179814c0d10d4ec5a21029
+          test "$(git hash-object MathEconLib/Matching/Contracts/RuralHospitals.lean)" = 46edde533d4e6d2275fdf0763ab1085c0bfab03f
+          test "$(git hash-object MathEconLib/Choice/Conditions.lean)" = 0d2d309c4e7a543af447c9433a50a2b081c5297e
+          test "$(git hash-object MathEconLib/Matching/Classical/Marriage/Existence.lean)" = 8d17977431c66c5605f17c76e27a7a9f0379f710
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableOrder.lean)" = 0d3e377e7da2cde300295dd71cc49aba0cbb8c45
+          test "$(git hash-object MathEconLib/Matching/Contracts/Basic.lean)" = 3df7495963f05d19e9c4cd8e066a4b3aef213f27
+          test "$(git hash-object MathEconLib/ForMathlib/Data/SetFiber.lean)" = 2325e43c4e2107c96d7e1832aaf06438c16f782e
+          test "$(git hash-object MathEconLib/Choice/Basic.lean)" = da35a001fdf29c4918ba8959953d00eab32a8f60
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableFixedPoints.lean)" = e43dd2dea6dfe50831cafa30b4bc0f8df44b90a1
+          test "$(git hash-object MathEconLib/ForMathlib/Order/FixedPointLattice.lean)" = 32e4a5aba718c39a5af0d5a48adb4245a4448ed5
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Matching.MarriageGainLoss
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/MarriageGainLossAudit.lean <<'LEAN'
+          import MathEconLibTest.Matching.MarriageGainLoss
+          #print axioms MathEconLibExamples.MarriageGainLoss.gainer_has_losing_partner
+          #print axioms MathEconLibExamples.MarriageGainLoss.loser_has_gaining_old_partner
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_injects_into_loss
+          #print axioms MathEconLibExamples.MarriageGainLoss.loss_injects_into_gain
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_count_le_loss_count
+          #print axioms MathEconLibExamples.MarriageGainLoss.gain_count_eq_loss_count
+          #print axioms MathEconLibTest.MarriageGainLoss.Unequal.native_count_balance
+          #print axioms MathEconLibTest.MarriageGainLoss.Unequal.native_gain_controls
+          #print axioms MathEconLibTest.MarriageGainLoss.manRank
+          #print axioms MathEconLibTest.MarriageGainLoss.womanRank
+          #print axioms MathEconLibTest.MarriageGainLoss.manRank_injective
+          #print axioms MathEconLibTest.MarriageGainLoss.womanRank_injective
+          #print axioms MathEconLibTest.MarriageGainLoss.market
+          #print axioms MathEconLibTest.MarriageGainLoss.old
+          #print axioms MathEconLibTest.MarriageGainLoss.new
+          #print axioms MathEconLibTest.MarriageGainLoss.old_stable
+          #print axioms MathEconLibTest.MarriageGainLoss.gain_all
+          #print axioms MathEconLibTest.MarriageGainLoss.loss_all
+          #print axioms MathEconLibTest.MarriageGainLoss.not_ir
+          #print axioms MathEconLibTest.MarriageGainLoss.one_gain_two_losses
+          #print axioms MathEconLibTest.MarriageGainLoss.weak_count_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/MarriageGainLossAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/MarriageGainLossAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 21
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Matching.MarriageGainLoss
+          lake env leanchecker --fresh --verbose MathEconLibTest.Matching.MarriageGainLoss
