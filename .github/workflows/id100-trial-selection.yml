@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: 0BSD
+name: ID100 matroid orthogonal trial certificate
+on:
+  push:
+    branches: ["research/id100-trial-selection-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact source and lock preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "57682321b9913cece336a313eafd664671e52877"
+          test "$(git rev-parse HEAD^^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/id100-trial-selection.yml"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/TrialSelection.lean)" = "4ad27fe04632646b7ad8bcd4a313217c3060b48c"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/TrialSelection.lean)" = "dd09db92496f425950aef0fa4070b2d2b4e59456"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "e2615490b18c6999bcb5c0390d2f784868bb3d88"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "aa6f55171353fae8b97347f01a1d4a1d88d1b559"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          python3 - <<'PY'
+          import re
+          for path in ["MathEconLib/ForMathlib/TrialSelection.lean","MathEconLibExamples/Econometrics/TrialSelection.lean"]:
+              txt = open(path).read()
+              assert txt.startswith('/-\nCopyright (c) 2026 Sven Benson. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Sven Benson\n-/\nmodule\n')
+              assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b', txt)
+              assert not re.search(r'^\s*(axiom|constant)\s+', txt, re.M)
+              assert all(len(l) <= 100 for l in txt.splitlines()), path
+          print('Exact source preflight passed')
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native module and strict production/client
+        run: |
+          set -euo pipefail
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          lake build MathEconLibExamples.Econometrics.TrialSelection 2>&1 | tee /tmp/id100-native.log
+          if grep -E 'warning: .*TrialSelection\.lean:' /tmp/id100-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/TrialSelection.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/TrialSelection.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID100Audit.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.TrialSelection
+          #print axioms MathEconLib.ForMathlib.TrialSelection.intersection_isBasis_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layer_card_le
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layerWeight
+          #print axioms MathEconLib.ForMathlib.TrialSelection.sum_layerWeight
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layerWeight_optimal_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_det_eq_product
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_logdet_eq_sum
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_det_optimal_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.two_trial_gram_det
+          #print axioms MathEconLib.ForMathlib.TrialSelection.two_trial_factor_iff
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_ground
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_indep
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_base_of_card_two
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.chosen
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.level
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.increment
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score_values
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trace_rejections
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.chosen_is_optimal
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.measurementRows
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score_eq_row_norm
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.firstPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.secondPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.thirdPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.all_pairs_full_rank
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.gram_counterexample
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.log_score_counterexample
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.orthogonal_control
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID100Audit.lean | tee /tmp/id100-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id100-audits.txt').read()
+          names = ["MathEconLib.ForMathlib.TrialSelection.intersection_isBasis_of_rejections","MathEconLib.ForMathlib.TrialSelection.layer_card_le","MathEconLib.ForMathlib.TrialSelection.layerWeight","MathEconLib.ForMathlib.TrialSelection.sum_layerWeight","MathEconLib.ForMathlib.TrialSelection.layerWeight_optimal_of_rejections","MathEconLib.ForMathlib.TrialSelection.orthogonal_det_eq_product","MathEconLib.ForMathlib.TrialSelection.orthogonal_logdet_eq_sum","MathEconLib.ForMathlib.TrialSelection.orthogonal_det_optimal_of_rejections","MathEconLib.ForMathlib.TrialSelection.two_trial_gram_det","MathEconLib.ForMathlib.TrialSelection.two_trial_factor_iff","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_ground","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_indep","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_base_of_card_two","MathEconLibExamples.Econometrics.TrialSelection.chosen","MathEconLibExamples.Econometrics.TrialSelection.level","MathEconLibExamples.Econometrics.TrialSelection.increment","MathEconLibExamples.Econometrics.TrialSelection.score","MathEconLibExamples.Econometrics.TrialSelection.score_values","MathEconLibExamples.Econometrics.TrialSelection.trace_rejections","MathEconLibExamples.Econometrics.TrialSelection.chosen_is_optimal","MathEconLibExamples.Econometrics.TrialSelection.measurementRows","MathEconLibExamples.Econometrics.TrialSelection.score_eq_row_norm","MathEconLibExamples.Econometrics.TrialSelection.firstPair","MathEconLibExamples.Econometrics.TrialSelection.secondPair","MathEconLibExamples.Econometrics.TrialSelection.thirdPair","MathEconLibExamples.Econometrics.TrialSelection.all_pairs_full_rank","MathEconLibExamples.Econometrics.TrialSelection.gram_counterexample","MathEconLibExamples.Econometrics.TrialSelection.log_score_counterexample","MathEconLibExamples.Econometrics.TrialSelection.orthogonal_control"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay of both leaves
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.ForMathlib.TrialSelection
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.TrialSelection
