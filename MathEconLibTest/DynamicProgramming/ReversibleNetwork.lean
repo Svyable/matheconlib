@@ -41,7 +41,8 @@ theorem pair_zero : dirichlet pairLaw pairKernel pairPotential pairPotential = 0
   intro i j h
   simp only [PositiveEdge, conductance, pairLaw, pairKernel, FinDist.uniform_pmf,
     FinDist.pure_pmf, Fintype.card_fin] at h
-  fin_cases i <;> fin_cases j <;> norm_num [pairNext, pairPotential] at h ⊢
+  fin_cases i <;> fin_cases j <;> norm_num [pairNext, pairPotential] at h
+  all_goals norm_num [pairNext, pairPotential]
 
 theorem pair_not_constant : pairPotential 0 ≠ pairPotential 2 := by
   norm_num [pairPotential]
@@ -92,7 +93,8 @@ theorem zeroLaw_energy : dirichlet zeroLaw zeroKernel zeroPotential zeroPotentia
   apply (zero_iff_edges zeroLaw zeroKernel zeroPotential).mpr
   intro i j h
   simp only [PositiveEdge, conductance, zeroLaw, zeroKernel, FinDist.pure_pmf] at h
-  fin_cases i <;> fin_cases j <;> norm_num [zeroPotential] at h ⊢
+  fin_cases i <;> fin_cases j <;> norm_num [zeroPotential] at h
+  all_goals norm_num [zeroPotential]
 
 theorem off_support_not_harmonic : (zeroKernel 1).expect zeroPotential ≠ zeroPotential 1 := by
   rw [zeroKernel, FinDist.expect_pure]
