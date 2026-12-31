@@ -103,6 +103,7 @@ public import MathEconLib.ForMathlib.Order.ThinChains
 public import MathEconLib.ForMathlib.ProbabilityMeasure
 public import MathEconLib.ForMathlib.Quasiconvex
 public import MathEconLib.ForMathlib.Schauder
+public import MathEconLib.ForMathlib.SchauderCompactImage
 public import MathEconLib.ForMathlib.StochasticOrder
 public import MathEconLib.ForMathlib.Topology.MetricSpace.CoverMax
 public import MathEconLib.GameTheory.Equilibrium.Choice
@@ -223,6 +224,7 @@ public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.OverlapCertificate
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
+public import MathEconLib.Probability.InvariantDistribution
 public import MathEconLib.Probability.ScoreRegretTotalVariation
 public import MathEconLib.Probability.TiltIdentity
 public import MathEconLib.RevealedPreference
