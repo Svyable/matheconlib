@@ -171,7 +171,7 @@ theorem compatible_set_eq_Icc [Fintype I] (m v R : I → ℝ)
     (h : (orientedPairs v).Nonempty) (heq : equalStageFit m v R) :
     {β | compatible m v R β} = Set.Icc (lower m v R h) (upper m v R h) := by
   ext β
-  simpa only [Set.mem_setOf_eq, Set.mem_Icc, heq, true_and] using
+  simpa only [Set.mem_ofPred_eq, Set.mem_Icc, heq, true_and] using
     (compatible_iff_interval m v R h β)
 
 theorem halfWidth_nonneg [Fintype I] (v R : I → ℝ) (h : (orientedPairs v).Nonempty)
@@ -247,6 +247,7 @@ theorem affine_compatible_iff [Fintype I] (v R : I → ℝ) (h : (orientedPairs 
   · rintro ⟨hl, hu⟩
     refine ⟨?_, ?_⟩
     · intro i j hij
+      change |c + b * v i - (c + b * v j)| ≤ R i + R j
       rw [hij, sub_self, abs_zero]
       exact add_nonneg (hR i) (hR j)
     · intro p hp
@@ -320,7 +321,8 @@ theorem constant_stage_iff [Finite I] (m v R : I → ℝ) (hv : ∀ i j, v i = v
     simpa only [hv i j, sub_self, mul_zero, sub_zero] using h i j (hv i j)
 
 theorem constant_stage_set [Finite I] (m v R : I → ℝ) (hv : ∀ i j, v i = v j) :
-    {β | compatible m v R β} = if equalStageFit m v R then Set.univ else ∅ := by
+    {β | compatible m v R β} =
+      @ite (Set ℝ) (equalStageFit m v R) (Classical.propDecidable _) Set.univ ∅ := by
   classical
   by_cases h : equalStageFit m v R
   · ext β
@@ -338,6 +340,7 @@ theorem stage_affine_set_eq_image [Finite I] (m v R : I → ℝ) (a t : ℝ) (ht
   · intro hb
     change compatible m (fun i => a + t * v i) R β at hb
     refine ⟨t * β, (stage_affine_compatible m v R a t β).mp hb, ?_⟩
+    change t * β / t = β
     rw [mul_comm t β, mul_div_cancel_right₀ _ ht]
   · rintro ⟨γ, hγ, rfl⟩
     apply (stage_affine_compatible m v R a t (γ / t)).mpr
