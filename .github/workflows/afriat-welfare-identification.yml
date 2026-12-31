@@ -1,0 +1,57 @@
+name: Afriat welfare identification replay
+on:
+  push:
+    branches:
+      - research/afriat-welfare-identification
+  pull_request:
+    paths:
+      - MathEconLib/RevealedPreference/WelfareIdentification.lean
+      - MathEconLibTest/RevealedPreference/WelfareIdentification.lean
+      - .github/workflows/afriat-welfare-identification.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and independently replay welfare identification and public client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lib=MathEconLib/RevealedPreference/WelfareIdentification.lean
+          client=MathEconLibTest/RevealedPreference/WelfareIdentification.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLib.RevealedPreference.WelfareIdentification
+          lake env lean -DwarningAsError=true "$lib"
+          focused=MathEconLibTest/RevealedPreference/WelfareIdentificationFocusedTemporary.lean
+          sed 's/^import MathEconLib$/import MathEconLib.RevealedPreference.WelfareIdentification/' "$client" > "$focused"
+          lake env lean -DwarningAsError=true "$focused"
+          rm "$focused"
+          lake build MathEconLibTest.RevealedPreference.WelfareIdentification
+          lake env lean -DwarningAsError=true "$client" | tee welfare-audit.log
+          lake env leanchecker -v MathEconLib.RevealedPreference.WelfareIdentification
+          lake env leanchecker -v MathEconLibTest.RevealedPreference.WelfareIdentification
+          python3 - <<'PY'
+          import re
+          text=open('welfare-audit.log').read()
+          names=['dot_utility_regular','first_good_corner_strict','first_good_corner_rationalizes','corner_welfare_ranking_reversal','feasible_unobserved','two_income_welfare_reversal','explicit_unique_rationalizers']
+          for n in names:
+              m=re.search(r"'[^']*\."+re.escape(n)+r"' depends on axioms: \[([^\]]*)\]",text)
+              if not m: raise RuntimeError('missing axiom audit: '+n)
+              axioms={a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext','Classical.choice','Quot.sound'}:
+                  raise RuntimeError((n,axioms))
+          print('PASS: all seven named endpoints audited')
+          PY
