@@ -5,7 +5,7 @@ Authors: Sven Benson
 -/
 module
 
-public import MathEconLib.ForMathlib.WeightedIntervalRelaxation
+public import MathEconLib.ForMathlib.Order.WeightedIntervalRelaxation
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
