@@ -1,0 +1,84 @@
+name: Held serial feedback proof
+on:
+  push:
+    branches: ['ci/serial-feedback']
+    paths: ['.github/workflows/serial-feedback.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cec78795134f55187e82668ffdda44f3eae96657
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "cec78795134f55187e82668ffdda44f3eae96657"
+          lib=MathEconLibExamples/Macroeconomics/SerialFeedback.lean
+          client=MathEconLibTest/Macroeconomics/SerialFeedback.lean
+          test "$(git hash-object "$lib")" = ad7601a610a898e9c6dd5b9a893c390f42c03de9
+          test "$(git hash-object "$client")" = 823e6366830757572f8f28d9f5bbd913c7197e6d
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Macroeconomics.SerialFeedback
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/SerialFeedbackAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.SerialFeedback
+          #print axioms MathEconLibExamples.SerialFeedback.local_balance_iff
+          #print axioms MathEconLibExamples.SerialFeedback.serialSolution
+          #print axioms MathEconLibExamples.SerialFeedback.serialSolution_eq
+          #print axioms MathEconLibExamples.SerialFeedback.serial_equilibrium_existsUnique
+          #print axioms MathEconLibExamples.SerialFeedback.singular_exists_iff
+          #print axioms MathEconLibExamples.SerialFeedback.local_unique_for_all_iff
+          #print axioms MathEconLibExamples.SerialFeedback.local_residual_exact
+          #print axioms MathEconLibExamples.SerialFeedback.local_residual_with_intercept
+          #print axioms MathEconLibExamples.SerialFeedback.two_block_residual_bound
+          #print axioms MathEconLibTest.SerialFeedback.earlier
+          #print axioms MathEconLibTest.SerialFeedback.earlier_wf
+          #print axioms MathEconLibTest.SerialFeedback.coefficient
+          #print axioms MathEconLibTest.SerialFeedback.intercept
+          #print axioms MathEconLibTest.SerialFeedback.profile
+          #print axioms MathEconLibTest.SerialFeedback.nonlinear_two_sector
+          #print axioms MathEconLibTest.SerialFeedback.singular_controls
+          #print axioms MathEconLibTest.SerialFeedback.residual_attains
+          #print axioms MathEconLibTest.SerialFeedback.residual_native_bound
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/SerialFeedbackAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/SerialFeedbackAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 18
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.SerialFeedback
+          lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.SerialFeedback
