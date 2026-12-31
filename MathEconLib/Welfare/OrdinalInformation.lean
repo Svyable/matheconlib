@@ -43,7 +43,7 @@ private theorem expect_bump [DecidableEq Ω] (p : FinDist Ω) (f : Ω → ℝ) (
   rw [h, p.expect_add]
   congr 1
   simp only [FinDist.expect_eq_sum, smul_eq_mul, mul_ite, mul_zero,
-    Finset.sum_ite_eq', Finset.mem_univ, if_true]
+    Finset.sum_ite_eq', Finset.mem_univ, ite_true]
   ring
 
 /-- With a fixed score, an optimal decision on each finer posterior weakly
@@ -80,12 +80,12 @@ theorem rescaling_robust_iff (p : FinDist Ω) (u : Ω → A → ℝ) (menu : Set
     let w : Ω → ℝ := fun t => 1 + if t = s then k else 0
     have hw (t : Ω) : 0 < w t := by
       by_cases ht : t = s
-      · simp only [w, ht, if_true]
+      · simp only [w, ht, ite_true]
         linarith
       · simp [w, ht]
     have hd : p.expect (fun t => w t * f t) ≤ 0 := by
       rw [show (fun t => w t * f t) =
-          (fun t => w t * u t b) - (fun t => w t * u t a) by
+          (fun t => w t * u t b - w t * u t a) by
         funext t
         exact mul_sub _ _ _]
       rw [FinDist.expect_sub]
