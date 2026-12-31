@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: 0BSD
+name: ID65 ordinal majority domain certificate
+on:
+  push:
+    branches: ["research/id65-majority-domain-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact semantic pins and source header
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "26ab49ffaa98a5ef71b5af78a1d18364d4bfa819"
+          git merge-base --is-ancestor "9c7e56b7468dcde6736b49f83b382cf6d8b6bf5e" HEAD^
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/id65-majority-domain.yml"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Choice/MajorityDomain.lean)" = "c7869b00f5eef2b294c77492f3755f5ca27be354"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Profile.lean)" = "f2ae82c40605f7e32b91362e75997dd4c17741b0"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Basic.lean)" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Complete.lean)" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Basic.lean)" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "d3d8f38937d402cae4311e6132bdcd6872413a07"
+          python3 - <<'PY'
+          import re
+          p = 'MathEconLibExamples/Choice/MajorityDomain.lean'
+          txt = open(p).read()
+          assert txt.startswith('/-\nCopyright (c) 2026 Sven Benson. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Sven Benson\n-/\nmodule\n')
+          assert not re.search(r'\b(sorry|admit|sorryAx)\b', txt)
+          assert not re.search(r'^\s*(axiom|constant)\s+', txt, re.M)
+          assert all(len(line) <= 100 for line in txt.splitlines()), 'long source line'
+          print('Exact source header and conservative lexical/style preflight passed')
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native module and strict source/lint check
+        run: |
+          set -euo pipefail
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          lake build MathEconLibExamples.Choice.MajorityDomain 2>&1 | tee /tmp/id65-build.log
+          if grep -E 'warning: .*MajorityDomain\.lean:' /tmp/id65-build.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/MajorityDomain.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID65Audit.lean <<'EOF'
+          import MathEconLibExamples.Choice.MajorityDomain
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.supporters
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictTriangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.mem_supporters
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_iff_supporter_card_gt
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.common_supporter
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns_of_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.three_le_card_of_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.exists_three_vote_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_triangles_iff
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.rank
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.concrete_three_voter_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_asymm
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_total_of_odd
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_transitive_of_domain_odd
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.addBallot
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_addBallot_of_even
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_of_strict_domain
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_iff_strict_domain
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID65Audit.lean | tee /tmp/id65-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id65-audits.txt').read()
+          names = ["MathEconLibExamples.Choice.MajorityDomain.supporters","MathEconLibExamples.Choice.MajorityDomain.strictMajority","MathEconLibExamples.Choice.MajorityDomain.strictTriangle","MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns","MathEconLibExamples.Choice.MajorityDomain.mem_supporters","MathEconLibExamples.Choice.MajorityDomain.strictMajority_iff_supporter_card_gt","MathEconLibExamples.Choice.MajorityDomain.common_supporter","MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns_of_triangle","MathEconLibExamples.Choice.MajorityDomain.three_le_card_of_triangle","MathEconLibExamples.Choice.MajorityDomain.exists_three_vote_triangle","MathEconLibExamples.Choice.MajorityDomain.no_majority_triangles_iff","MathEconLibExamples.Choice.MajorityDomain.rank","MathEconLibExamples.Choice.MajorityDomain.concrete_three_voter_triangle","MathEconLibExamples.Choice.MajorityDomain.strictMajority_asymm","MathEconLibExamples.Choice.MajorityDomain.strictMajority_total_of_odd","MathEconLibExamples.Choice.MajorityDomain.strictMajority_transitive_of_domain_odd","MathEconLibExamples.Choice.MajorityDomain.addBallot","MathEconLibExamples.Choice.MajorityDomain.strictMajority_addBallot_of_even","MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_of_strict_domain","MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_iff_strict_domain"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Choice.MajorityDomain
