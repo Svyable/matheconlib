@@ -44,13 +44,13 @@ variable {I : Type*}
 def candidateResidual (m v : I → ℝ) (β : ℝ) : I → ℝ := fun i => m i - β * v i
 
 /-- The candidate is compatible when one nuisance intercept fits all moment boxes. -/
-def candidateCompatible (m v r s : I → ℝ) (β λ : ℝ) : Prop :=
-  Feasible (candidateResidual m v β) r s λ
+def candidateCompatible (m v r s : I → ℝ) (β ρ : ℝ) : Prop :=
+  Feasible (candidateResidual m v β) r s ρ
 
 /-- Connect the residual definition to the actual affine moment equations. -/
-theorem candidateCompatible_iff_structural (m v r s : I → ℝ) (β λ : ℝ) :
-    candidateCompatible m v r s β λ ↔
-      0 ≤ λ ∧ ∃ c : ℝ, ∀ i, |m i - (c + β * v i)| ≤ r i + λ * s i := by
+theorem candidateCompatible_iff_structural (m v r s : I → ℝ) (β ρ : ℝ) :
+    candidateCompatible m v r s β ρ ↔
+      0 ≤ ρ ∧ ∃ c : ℝ, ∀ i, |m i - (c + β * v i)| ≤ r i + ρ * s i := by
   unfold candidateCompatible Feasible candidateResidual
   constructor
   · rintro ⟨h0, c, hc⟩
@@ -64,15 +64,15 @@ theorem candidateCompatible_iff_structural (m v r s : I → ℝ) (β λ : ℝ) :
 
 /-- Exact feasible-radius threshold for a fixed effect in the finite moment model. -/
 theorem candidateCompatible_iff_radius [Fintype I] (m v r s : I → ℝ)
-    (hs : ∀ i, 0 < s i) (β λ : ℝ) :
-    candidateCompatible m v r s β λ ↔
-      requiredRadius (candidateResidual m v β) r s ≤ λ :=
-  feasible_iff_requiredRadius_le _ _ _ hs λ
+    (hs : ∀ i, 0 < s i) (β ρ : ℝ) :
+    candidateCompatible m v r s β ρ ↔
+      requiredRadius (candidateResidual m v β) r s ≤ ρ :=
+  feasible_iff_requiredRadius_le _ _ _ hs ρ
 
 /-- At the threshold the stated affine model has an attaining intercept. -/
 theorem candidate_minimum_attained [Fintype I] (m v r s : I → ℝ)
     (hs : ∀ i, 0 < s i) (β : ℝ) :
-    IsLeast {λ : ℝ | candidateCompatible m v r s β λ}
+    IsLeast {ρ : ℝ | candidateCompatible m v r s β ρ}
       (requiredRadius (candidateResidual m v β) r s) :=
   requiredRadius_isLeast _ _ _ hs
 
@@ -122,9 +122,9 @@ theorem heterogeneous_witness :
     heterogeneousBase, heterogeneousScale]
 
 /-- All smaller radii are ruled out and all larger radii are feasible. -/
-theorem heterogeneous_threshold (λ : ℝ) :
+theorem heterogeneous_threshold (ρ : ℝ) :
     candidateCompatible heterogeneousMoments heterogeneousStage
-      heterogeneousBase heterogeneousScale 1 λ ↔ 5 / 4 ≤ λ := by
+      heterogeneousBase heterogeneousScale 1 ρ ↔ 5 / 4 ≤ ρ := by
   rw [candidateCompatible_iff_radius _ _ _ _ heterogeneousScale_pos, heterogeneous_radius]
 
 /-- Two reduced-form moments 0 and 2 with a vanishing first stage. -/
@@ -147,9 +147,9 @@ theorem zero_stage_radius (β : ℝ) :
     exact h
 
 /-- With no first stage, the failure at small radius concerns model fit, not β. -/
-theorem zero_stage_threshold (β λ : ℝ) :
+theorem zero_stage_threshold (β ρ : ℝ) :
     candidateCompatible zeroStageMoments (fun _ => 0)
-      (fun _ => 0) (fun _ => 1) β λ ↔ 1 ≤ λ := by
+      (fun _ => 0) (fun _ => 1) β ρ ↔ 1 ≤ ρ := by
   rw [candidateCompatible_iff_radius _ _ _ _ (fun _ => zero_lt_one), zero_stage_radius]
 
 /-- Intercept one attains the threshold for the zero-stage example. -/
@@ -159,12 +159,12 @@ theorem zero_stage_witness (β : ℝ) :
   fin_cases i <;> norm_num [zeroStageMoments]
 
 /-- If both relaxation scales vanish, no finite increase repairs the inconsistency. -/
-theorem zero_scale_failure (β λ : ℝ) :
+theorem zero_scale_failure (β ρ : ℝ) :
     ¬candidateCompatible zeroStageMoments (fun _ => 0)
-      (fun _ => 0) (fun _ => 0) β λ := by
+      (fun _ => 0) (fun _ => 0) β ρ := by
   exact no_relaxation_of_zero_pair
     (candidateResidual zeroStageMoments (fun _ => 0) β)
     (fun _ => 0) (fun _ => 0) (0 : Fin 2) 1 rfl rfl
-    (by norm_num [candidateResidual, zeroStageMoments]) λ
+    (by norm_num [candidateResidual, zeroStageMoments]) ρ
 
 end MathEconLibExamples.Econometrics.WeakIVRadius

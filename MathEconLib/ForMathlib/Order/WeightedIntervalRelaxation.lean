@@ -43,10 +43,11 @@ namespace MathEconLib.ForMathlib.WeightedIntervalRelaxation
 variable {I : Type*}
 
 /-- A largest lower endpoint witnesses a feasible common intercept. -/
-private theorem lower_endpoint_witness [Fintype I] [Nonempty I] (d R : I → ℝ)
+private theorem lower_endpoint_witness [Finite I] [Nonempty I] (d R : I → ℝ)
     (h : ∀ i j, |d i - d j| ≤ R i + R j) :
     ∃ k : I, (∀ i, d i - R i ≤ d k - R k) ∧
       ∀ i, |d i - (d k - R k)| ≤ R i := by
+  let := Fintype.ofFinite I
   obtain ⟨k, _, hk⟩ := (Finset.univ : Finset I).exists_max_image
     (fun i => d i - R i) Finset.univ_nonempty
   refine ⟨k, fun i => hk i (Finset.mem_univ i), ?_⟩
@@ -57,7 +58,7 @@ private theorem lower_endpoint_witness [Fintype I] [Nonempty I] (d R : I → ℝ
 
 /-- Finite interval feasibility is exactly pairwise compatibility.
 Self-pairs enforce nonnegative effective radii, and empty data need no check. -/
-private theorem exists_intercept_iff_pairs [Fintype I] (d R : I → ℝ) :
+private theorem exists_intercept_iff_pairs [Finite I] (d R : I → ℝ) :
     (∃ c : ℝ, ∀ i, |d i - c| ≤ R i) ↔
       ∀ i j, |d i - d j| ≤ R i + R j := by
   constructor
@@ -86,8 +87,8 @@ def requiredRadius [Fintype I] (d r s : I → ℝ) : ℝ :=
   Finset.univ.sup' Finset.univ_nonempty (radiusScore d r s)
 
 /-- Its finite half-space description is zero and every pair discrepancy. -/
-theorem requiredRadius_le_iff [Fintype I] (d r s : I → ℝ) (λ : ℝ) :
-    requiredRadius d r s ≤ λ ↔ 0 ≤ λ ∧ ∀ i j, pairGap d r s i j ≤ λ := by
+theorem requiredRadius_le_iff [Fintype I] (d r s : I → ℝ) (ρ : ℝ) :
+    requiredRadius d r s ≤ ρ ↔ 0 ≤ ρ ∧ ∀ i j, pairGap d r s i j ≤ ρ := by
   rw [requiredRadius, Finset.sup'_le_iff]
   constructor
   · intro h
@@ -110,41 +111,41 @@ theorem pairGap_le_requiredRadius [Fintype I] (d r s : I → ℝ) (i j : I) :
 
 /-- Positive relaxation scales convert the dual ratio into the pair constraint. -/
 theorem pairGap_le_iff (d r s : I → ℝ) (hs : ∀ i, 0 < s i)
-    (λ : ℝ) (i j : I) :
-    pairGap d r s i j ≤ λ ↔
-      |d i - d j| ≤ (r i + λ * s i) + (r j + λ * s j) := by
+    (ρ : ℝ) (i j : I) :
+    pairGap d r s i j ≤ ρ ↔
+      |d i - d j| ≤ (r i + ρ * s i) + (r j + ρ * s j) := by
   unfold pairGap
   rw [div_le_iff₀ (add_pos (hs i) (hs j)), mul_add]
   constructor <;> intro h <;> linarith
 
 /-- A nonnegative relaxation with a common nuisance intercept. -/
-def Feasible (d r s : I → ℝ) (λ : ℝ) : Prop :=
-  0 ≤ λ ∧ ∃ c : ℝ, ∀ i, |d i - c| ≤ r i + λ * s i
+def Feasible (d r s : I → ℝ) (ρ : ℝ) : Prop :=
+  0 ≤ ρ ∧ ∃ c : ℝ, ∀ i, |d i - c| ≤ r i + ρ * s i
 
 /-- Exact pairwise certificate in the weighted relaxation model. -/
-theorem feasible_iff_pairs [Fintype I] (d r s : I → ℝ) (λ : ℝ) :
-    Feasible d r s λ ↔ 0 ≤ λ ∧
-      ∀ i j, |d i - d j| ≤ (r i + λ * s i) + (r j + λ * s j) := by
+theorem feasible_iff_pairs [Finite I] (d r s : I → ℝ) (ρ : ℝ) :
+    Feasible d r s ρ ↔ 0 ≤ ρ ∧
+      ∀ i j, |d i - d j| ≤ (r i + ρ * s i) + (r j + ρ * s j) := by
   unfold Feasible
   rw [exists_intercept_iff_pairs]
 
 /-- An exact feasibility test and not merely a necessary dual bound. -/
 theorem feasible_iff_requiredRadius_le [Fintype I] (d r s : I → ℝ)
-    (hs : ∀ i, 0 < s i) (λ : ℝ) :
-    Feasible d r s λ ↔ requiredRadius d r s ≤ λ := by
+    (hs : ∀ i, 0 < s i) (ρ : ℝ) :
+    Feasible d r s ρ ↔ requiredRadius d r s ≤ ρ := by
   rw [feasible_iff_pairs, requiredRadius_le_iff]
   constructor
   · rintro ⟨h0, h⟩
-    exact ⟨h0, fun i j => (pairGap_le_iff d r s hs λ i j).mpr (h i j)⟩
+    exact ⟨h0, fun i j => (pairGap_le_iff d r s hs ρ i j).mpr (h i j)⟩
   · rintro ⟨h0, h⟩
-    exact ⟨h0, fun i j => (pairGap_le_iff d r s hs λ i j).mp (h i j)⟩
+    exact ⟨h0, fun i j => (pairGap_le_iff d r s hs ρ i j).mp (h i j)⟩
 
 /-- The minimum is attained, even when the candidate effect is not identified. -/
 theorem requiredRadius_isLeast [Fintype I] (d r s : I → ℝ) (hs : ∀ i, 0 < s i) :
-    IsLeast {λ : ℝ | Feasible d r s λ} (requiredRadius d r s) := by
+    IsLeast {ρ : ℝ | Feasible d r s ρ} (requiredRadius d r s) := by
   refine ⟨(feasible_iff_requiredRadius_le d r s hs _).mpr le_rfl, ?_⟩
-  intro λ hλ
-  exact (feasible_iff_requiredRadius_le d r s hs λ).mp hλ
+  intro ρ hρ
+  exact (feasible_iff_requiredRadius_le d r s hs ρ).mp hρ
 
 /-- With nonempty observations, the optimum has an explicit intercept given by
 one of the finitely many lower endpoints (and no division by a first stage). -/
@@ -185,14 +186,14 @@ theorem positive_requiredRadius_pair [Fintype I] (d r s : I → ℝ)
 candidate radius, providing an explicit two-row infeasibility certificate. -/
 theorem smaller_radius_pair_obstruction [Fintype I] (d r s : I → ℝ)
     (hr : ∀ i, 0 ≤ r i) (hs : ∀ i, 0 < s i)
-    (λ : ℝ) (hλ : 0 ≤ λ) (hsmall : λ < requiredRadius d r s) :
+    (ρ : ℝ) (hρ : 0 ≤ ρ) (hsmall : ρ < requiredRadius d r s) :
     ∃ i j : I, i ≠ j ∧
-      (r i + λ * s i) + (r j + λ * s j) < |d i - d j| := by
+      (r i + ρ * s i) + (r j + ρ * s j) < |d i - d j| := by
   obtain ⟨i, j, hij, hp⟩ := positive_requiredRadius_pair d r s hr hs
-    (hλ.trans_lt hsmall)
+    (hρ.trans_lt hsmall)
   refine ⟨i, j, hij, lt_of_not_ge ?_⟩
   intro hbad
-  have hle := (pairGap_le_iff d r s hs λ i j).mpr hbad
+  have hle := (pairGap_le_iff d r s hs ρ i j).mpr hbad
   rw [hp] at hle
   exact (not_le_of_gt hsmall) hle
 
@@ -213,10 +214,10 @@ theorem requiredRadius_eq_zero_of_subsingleton [Fintype I] [Subsingleton I]
 remain inconsistent at every finite relaxation. -/
 theorem no_relaxation_of_zero_pair [Fintype I] (d r s : I → ℝ) (i j : I)
     (hi : s i = 0) (hj : s j = 0) (h : r i + r j < |d i - d j|) :
-    ∀ λ : ℝ, ¬Feasible d r s λ := by
-  intro λ hfit
+    ∀ ρ : ℝ, ¬Feasible d r s ρ := by
+  intro ρ hfit
   obtain ⟨_, c, hc⟩ := hfit
-  have hp := (exists_intercept_iff_pairs d (fun k => r k + λ * s k)).mp ⟨c, hc⟩ i j
+  have hp := (exists_intercept_iff_pairs d (fun k => r k + ρ * s k)).mp ⟨c, hc⟩ i j
   simp [hi, hj] at hp
   exact (not_le_of_gt h) hp
 
