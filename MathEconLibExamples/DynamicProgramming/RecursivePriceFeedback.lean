@@ -65,7 +65,7 @@ def update (g : ℝ × ℝ → ℝ × ℝ) (u : Schedule) : Schedule :=
 /-- Pointwise form of the affine interpolation. -/
 private theorem interpolate_apply (c : ℝ × ℝ) (s : unitInterval) :
     interpolate c s = c.1 * (1 - (s : ℝ)) + c.2 * (s : ℝ) := by
-  first | rfl | simp [interpolate, smul_eq_mul]
+  rfl
 
 /-- Interpolation preserves the two endpoint observations. -/
 theorem read_interpolate (c : ℝ × ℝ) : readEndpoints (interpolate c) = c := by
@@ -314,7 +314,7 @@ def distributedPressureUpdate (u : Schedule) : Schedule :=
 /-- Pointwise form of the distributed update. -/
 private theorem distributedPressure_apply (u : Schedule) (s : unitInterval) :
     distributedPressureUpdate u s = (1 - (s : ℝ)) * u s + (s : ℝ) := by
-  first | rfl | simp [distributedPressureUpdate, ContinuousMap.mul_apply]
+  rfl
 
 /-- Pointwise pressure towards price one is a continuous schedule operator. -/
 theorem distributedPressure_continuous : Continuous distributedPressureUpdate :=
@@ -325,12 +325,10 @@ theorem distributedPressure_maps : MapsTo distributedPressureUpdate anchored anc
   intro u hu
   refine ⟨?_, ?_⟩
   · intro s
-    change 0 ≤ (distributedPressureUpdate u) s ∧ (distributedPressureUpdate u) s ≤ 1
     rw [distributedPressure_apply]
     exact ⟨add_nonneg (mul_nonneg (sub_nonneg.mpr s.2.2) (hu.1 s).1) s.2.1,
       by nlinarith [mul_nonneg (sub_nonneg.mpr s.2.2) (sub_nonneg.mpr (hu.1 s).2)]⟩
-  · change distributedPressureUpdate u 0 = 0
-    rw [distributedPressure_apply]
+  · rw [distributedPressure_apply]
     simp [hu.2]
 
 /-- Dropping range compactness is not harmless: this continuous self-map
