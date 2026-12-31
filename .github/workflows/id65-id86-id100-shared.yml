@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: 0BSD
+name: Shared ID65 ID86 ID100 exact native verification
+on:
+  push:
+    branches: ["research/id65-id86-id100-shared-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact semantic source and native lock preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "8808269ee261524ad4e0ef9546a769112abe3025"
+          test "$(git rev-parse HEAD^^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/id65-id86-id100-shared.yml"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Choice/MajorityDomain.lean)" = "5304fafeed6b5b762dd0b588425b0ecf809df3b4"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean)" = "09c844af9f9888efb86227590c4b212804876521"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/WeakIVRadius.lean)" = "23b65afa80b8a7260afb632c517f688e97060747"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/TrialSelection.lean)" = "873c8b4fe19b389d9a6d124269f2133e583af7f9"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/TrialSelection.lean)" = "dd09db92496f425950aef0fa4070b2d2b4e59456"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Profile.lean)" = "f2ae82c40605f7e32b91362e75997dd4c17741b0"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Representation/Basic.lean)" = "62839bb32e8ddf4bca6f33117afc2c5c463d6502"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Complete.lean)" = "636f563f1338ccd34eb8ceab268f001e07698403"
+          test "$(git rev-parse HEAD:MathEconLib/Preferences/Basic.lean)" = "707d2e156ce40456a20f751bce1b1744f2f53e95"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "dd91bb7915f9cb5cfa75d9e224e6332e7450276c"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "88ad32ccd47ec529461b311e162bba16130413bd"
+          python3 - <<'PY'
+          import re
+          for p in ["MathEconLibExamples/Choice/MajorityDomain.lean","MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean","MathEconLibExamples/Econometrics/WeakIVRadius.lean","MathEconLib/ForMathlib/TrialSelection.lean","MathEconLibExamples/Econometrics/TrialSelection.lean"]:
+              txt=open(p).read()
+              assert txt.startswith('/-\nCopyright (c) 2026 Sven Benson. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Sven Benson\n-/\nmodule\n')
+              assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b',txt)
+              assert not re.search(r'^\s*(axiom|constant)\s+',txt,re.M)
+              assert all(len(l)<=100 for l in txt.splitlines()),p
+          print('Exact source preflight passed')
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native dependency pin
+        run: test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+      - name: ID65 independent native strict audit and replay
+        id: card65
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.Choice.MajorityDomain 2>&1 | tee /tmp/id65-native.log
+          if grep -E 'warning: .*((MajorityDomain))\.lean:' /tmp/id65-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/MajorityDomain.lean
+          cat >/tmp/ID65Audit.lean <<'EOF'
+          import MathEconLibExamples.Choice.MajorityDomain
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.supporters
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictTriangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.mem_supporters
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_iff_supporter_card_gt
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.common_supporter
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns_of_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.three_le_card_of_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.exists_three_vote_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_triangles_iff
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.rank
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.concrete_three_voter_triangle
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_asymm
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_total_of_odd
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_transitive_of_domain_odd
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.addBallot
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.strictMajority_addBallot_of_even
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_of_strict_domain
+          #print axioms MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_iff_strict_domain
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID65Audit.lean | tee /tmp/id65-audits.txt
+          python3 - <<'PY'
+          import re
+          txt=open('/tmp/id65-audits.txt').read()
+          names=["MathEconLibExamples.Choice.MajorityDomain.supporters","MathEconLibExamples.Choice.MajorityDomain.strictMajority","MathEconLibExamples.Choice.MajorityDomain.strictTriangle","MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns","MathEconLibExamples.Choice.MajorityDomain.mem_supporters","MathEconLibExamples.Choice.MajorityDomain.strictMajority_iff_supporter_card_gt","MathEconLibExamples.Choice.MajorityDomain.common_supporter","MathEconLibExamples.Choice.MajorityDomain.cyclicPatterns_of_triangle","MathEconLibExamples.Choice.MajorityDomain.three_le_card_of_triangle","MathEconLibExamples.Choice.MajorityDomain.exists_three_vote_triangle","MathEconLibExamples.Choice.MajorityDomain.no_majority_triangles_iff","MathEconLibExamples.Choice.MajorityDomain.rank","MathEconLibExamples.Choice.MajorityDomain.concrete_three_voter_triangle","MathEconLibExamples.Choice.MajorityDomain.strictMajority_asymm","MathEconLibExamples.Choice.MajorityDomain.strictMajority_total_of_odd","MathEconLibExamples.Choice.MajorityDomain.strictMajority_transitive_of_domain_odd","MathEconLibExamples.Choice.MajorityDomain.addBallot","MathEconLibExamples.Choice.MajorityDomain.strictMajority_addBallot_of_even","MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_of_strict_domain","MathEconLibExamples.Choice.MajorityDomain.no_majority_cycles_iff_strict_domain"]
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m=re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  actual={a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual<=allowed,(name,actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt,name
+          print(f'ID65: {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Choice.MajorityDomain
+          echo 'ID65 independent strict/audit/fresh PASS'
+      - name: ID86 independent native strict audit and replay
+        id: card86
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.Econometrics.WeakIVRadius 2>&1 | tee /tmp/id86-native.log
+          if grep -E 'warning: .*((WeightedIntervalRelaxation|WeakIVRadius))\.lean:' /tmp/id86-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/WeakIVRadius.lean
+          cat >/tmp/ID86Audit.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.WeakIVRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.radiusScore
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_le_iff
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_nonneg
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_requiredRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_iff
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.Feasible
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_pairs
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_requiredRadius_le
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_isLeast
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_attaining_lower_endpoint
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.positive_requiredRadius_pair
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.smaller_radius_pair_obstruction
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_eq_zero_of_subsingleton
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.no_relaxation_of_zero_pair
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateResidual
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_structural
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidate_minimum_attained
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.singleton_candidate_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousMoments
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousStage
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousBase
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale_pos
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_witness
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_threshold
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zeroStageMoments
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_threshold
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_witness
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_scale_failure
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID86Audit.lean | tee /tmp/id86-audits.txt
+          python3 - <<'PY'
+          import re
+          txt=open('/tmp/id86-audits.txt').read()
+          names=["MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap","MathEconLib.ForMathlib.WeightedIntervalRelaxation.radiusScore","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_le_iff","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_nonneg","MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_requiredRadius","MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_iff","MathEconLib.ForMathlib.WeightedIntervalRelaxation.Feasible","MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_pairs","MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_requiredRadius_le","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_isLeast","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_attaining_lower_endpoint","MathEconLib.ForMathlib.WeightedIntervalRelaxation.positive_requiredRadius_pair","MathEconLib.ForMathlib.WeightedIntervalRelaxation.smaller_radius_pair_obstruction","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_eq_zero_of_subsingleton","MathEconLib.ForMathlib.WeightedIntervalRelaxation.no_relaxation_of_zero_pair","MathEconLibExamples.Econometrics.WeakIVRadius.candidateResidual","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_structural","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_radius","MathEconLibExamples.Econometrics.WeakIVRadius.candidate_minimum_attained","MathEconLibExamples.Econometrics.WeakIVRadius.singleton_candidate_radius","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousMoments","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousStage","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousBase","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale_pos","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_radius","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_witness","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_threshold","MathEconLibExamples.Econometrics.WeakIVRadius.zeroStageMoments","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_radius","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_threshold","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_witness","MathEconLibExamples.Econometrics.WeakIVRadius.zero_scale_failure"]
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m=re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  actual={a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual<=allowed,(name,actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt,name
+          print(f'ID86: {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.ForMathlib.Order.WeightedIntervalRelaxation
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.WeakIVRadius
+          echo 'ID86 independent strict/audit/fresh PASS'
+      - name: ID100 independent native strict audit and replay
+        id: card100
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.Econometrics.TrialSelection 2>&1 | tee /tmp/id100-native.log
+          if grep -E 'warning: .*((TrialSelection|TrialSelection))\.lean:' /tmp/id100-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/TrialSelection.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/TrialSelection.lean
+          cat >/tmp/ID100Audit.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.TrialSelection
+          #print axioms MathEconLib.ForMathlib.TrialSelection.intersection_isBasis_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layer_card_le
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layerWeight
+          #print axioms MathEconLib.ForMathlib.TrialSelection.sum_layerWeight
+          #print axioms MathEconLib.ForMathlib.TrialSelection.layerWeight_optimal_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_det_eq_product
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_logdet_eq_sum
+          #print axioms MathEconLib.ForMathlib.TrialSelection.orthogonal_det_optimal_of_rejections
+          #print axioms MathEconLib.ForMathlib.TrialSelection.two_trial_gram_det
+          #print axioms MathEconLib.ForMathlib.TrialSelection.two_trial_factor_iff
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_ground
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_indep
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_base_of_card_two
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.chosen
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.level
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.increment
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score_values
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.trace_rejections
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.chosen_is_optimal
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.measurementRows
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.score_eq_row_norm
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.firstPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.secondPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.thirdPair
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.all_pairs_full_rank
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.gram_counterexample
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.log_score_counterexample
+          #print axioms MathEconLibExamples.Econometrics.TrialSelection.orthogonal_control
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID100Audit.lean | tee /tmp/id100-audits.txt
+          python3 - <<'PY'
+          import re
+          txt=open('/tmp/id100-audits.txt').read()
+          names=["MathEconLib.ForMathlib.TrialSelection.intersection_isBasis_of_rejections","MathEconLib.ForMathlib.TrialSelection.layer_card_le","MathEconLib.ForMathlib.TrialSelection.layerWeight","MathEconLib.ForMathlib.TrialSelection.sum_layerWeight","MathEconLib.ForMathlib.TrialSelection.layerWeight_optimal_of_rejections","MathEconLib.ForMathlib.TrialSelection.orthogonal_det_eq_product","MathEconLib.ForMathlib.TrialSelection.orthogonal_logdet_eq_sum","MathEconLib.ForMathlib.TrialSelection.orthogonal_det_optimal_of_rejections","MathEconLib.ForMathlib.TrialSelection.two_trial_gram_det","MathEconLib.ForMathlib.TrialSelection.two_trial_factor_iff","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_ground","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_indep","MathEconLibExamples.Econometrics.TrialSelection.trialMatroid_base_of_card_two","MathEconLibExamples.Econometrics.TrialSelection.chosen","MathEconLibExamples.Econometrics.TrialSelection.level","MathEconLibExamples.Econometrics.TrialSelection.increment","MathEconLibExamples.Econometrics.TrialSelection.score","MathEconLibExamples.Econometrics.TrialSelection.score_values","MathEconLibExamples.Econometrics.TrialSelection.trace_rejections","MathEconLibExamples.Econometrics.TrialSelection.chosen_is_optimal","MathEconLibExamples.Econometrics.TrialSelection.measurementRows","MathEconLibExamples.Econometrics.TrialSelection.score_eq_row_norm","MathEconLibExamples.Econometrics.TrialSelection.firstPair","MathEconLibExamples.Econometrics.TrialSelection.secondPair","MathEconLibExamples.Econometrics.TrialSelection.thirdPair","MathEconLibExamples.Econometrics.TrialSelection.all_pairs_full_rank","MathEconLibExamples.Econometrics.TrialSelection.gram_counterexample","MathEconLibExamples.Econometrics.TrialSelection.log_score_counterexample","MathEconLibExamples.Econometrics.TrialSelection.orthogonal_control"]
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m=re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]",txt,re.S)
+              if m:
+                  actual={a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual<=allowed,(name,actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt,name
+          print(f'ID100: {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.ForMathlib.TrialSelection
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.TrialSelection
+          echo 'ID100 independent strict/audit/fresh PASS'
+
+      - name: Fail closed on every raw independent outcome
+        if: always()
+        run: |
+          set -euo pipefail
+          echo "ID65 raw outcome: ${{ steps.card65.outcome }}"
+          echo "ID86 raw outcome: ${{ steps.card86.outcome }}"
+          echo "ID100 raw outcome: ${{ steps.card100.outcome }}"
+          test "${{ steps.card65.outcome }}" = success && test "${{ steps.card86.outcome }}" = success && test "${{ steps.card100.outcome }}" = success
