@@ -1,0 +1,104 @@
+name: Held equality query entropy proof
+on:
+  push:
+    branches: ['ci/equality-query-entropy']
+    paths: ['.github/workflows/equality-query-entropy.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0561df6f974787d78801084e14ad882d151a32c3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "0561df6f974787d78801084e14ad882d151a32c3"
+          lib=MathEconLibExamples/DynamicProgramming/EqualityQueries.lean
+          client=MathEconLibTest/DynamicProgramming/EqualityQueries.lean
+          test "$(git hash-object "$lib")" = 5b72046765c4a031bce4d080f6e08b63c4f41511
+          test "$(git hash-object "$client")" = 1174481ed528ae85a16551bc26fd9efc9c9c5370
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.DynamicProgramming.EqualityQueries
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/EqualityQueriesAudit.lean <<'LEAN'
+          import MathEconLibTest.DynamicProgramming.EqualityQueries
+          #print axioms MathEconLibExamples.EqualityQueries.weightedCost
+          #print axioms MathEconLibExamples.EqualityQueries.lowerCost
+          #print axioms MathEconLibExamples.EqualityQueries.weightedCost_step
+          #print axioms MathEconLibExamples.EqualityQueries.lowerCost_perm
+          #print axioms MathEconLibExamples.EqualityQueries.lowerCost_le
+          #print axioms MathEconLibExamples.EqualityQueries.weightedCost_eq_of_pairwise
+          #print axioms MathEconLibExamples.EqualityQueries.densityBefore
+          #print axioms MathEconLibExamples.EqualityQueries.sorted_attains
+          #print axioms MathEconLibExamples.EqualityQueries.allLower
+          #print axioms MathEconLibExamples.EqualityQueries.inferenceSavings
+          #print axioms MathEconLibExamples.EqualityQueries.inferred_eq_allLower_sub_savings
+          #print axioms MathEconLibExamples.EqualityQueries.pathCost
+          #print axioms MathEconLibExamples.EqualityQueries.weightedCost_eq_path_expect
+          #print axioms MathEconLibExamples.EqualityQueries.unit_path_le_length
+          #print axioms MathEconLibExamples.EqualityQueries.inferred_unit_path
+          #print axioms MathEconLibExamples.EqualityQueries.pathDepth
+          #print axioms MathEconLibExamples.EqualityQueries.unit_pathCost_eq_depth
+          #print axioms MathEconLibExamples.EqualityQueries.kraft_eq_one
+          #print axioms MathEconLibExamples.EqualityQueries.entropy_term_le
+          #print axioms MathEconLibExamples.EqualityQueries.entropyBits
+          #print axioms MathEconLibExamples.EqualityQueries.entropyBits_le_weightedCost
+          #print axioms MathEconLibExamples.EqualityQueries.finDist_entropy_le_weightedCost
+          #print axioms MathEconLibExamples.EqualityQueries.inferredMinimum
+          #print axioms MathEconLibExamples.EqualityQueries.inferredMinimum_attained
+          #print axioms MathEconLibExamples.EqualityQueries.global_attained
+          #print axioms MathEconLibExamples.EqualityQueries.finDist_global_attained
+          #print axioms MathEconLibExamples.EqualityQueries.singleton_free
+          #print axioms MathEconLibTest.EqualityQueries.weights
+          #print axioms MathEconLibTest.EqualityQueries.prices
+          #print axioms MathEconLibTest.EqualityQueries.density_shortcut_fails
+          #print axioms MathEconLibTest.EqualityQueries.exact_tariffs
+          #print axioms MathEconLibTest.EqualityQueries.optimum_ten
+          #print axioms MathEconLibTest.EqualityQueries.prior
+          #print axioms MathEconLibTest.EqualityQueries.normalized_comparison
+          #print axioms MathEconLibTest.EqualityQueries.savings_control
+          #print axioms MathEconLibTest.EqualityQueries.dyadicWeights
+          #print axioms MathEconLibTest.EqualityQueries.dyadic_entropy_attains
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/EqualityQueriesAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/EqualityQueriesAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 37
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.DynamicProgramming.EqualityQueries
+          lake env leanchecker --fresh --verbose MathEconLibTest.DynamicProgramming.EqualityQueries
