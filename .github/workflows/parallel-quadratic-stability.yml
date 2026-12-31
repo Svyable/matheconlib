@@ -1,0 +1,83 @@
+name: Held parallel quadratic stability proof
+on:
+  push:
+    branches: ['ci/parallel-quadratic-stability']
+    paths: ['.github/workflows/parallel-quadratic-stability.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 14868c1f79be26f31020b0dc1e8fb5214009c5b2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "14868c1f79be26f31020b0dc1e8fb5214009c5b2"
+          lib=MathEconLib/GameTheory/Strategic/ParallelQuadratic.lean
+          client=MathEconLibTest/GameTheory/ParallelQuadratic.lean
+          test "$(git hash-object "$lib")" = bd33ced2fc0fda15f7d93e591966e1fd994b920f
+          test "$(git hash-object "$client")" = 8ca8400f52f960d8359f375d25d13b81ea8eeaa7
+          test "$(git hash-object MathEconLib/GameTheory/Strategic/Basic.lean)" = d262f22386c03ad3b284692ce7cf27a5d5c7eb7a
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.GameTheory.ParallelQuadratic
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/ParallelQuadraticAudit.lean <<'LEAN'
+          import MathEconLibTest.GameTheory.ParallelQuadratic
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.bilinear
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.potential
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.localGain
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.correction
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.Stable
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.potential_gap
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.localGain_self
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.potential_le_of_stable
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.IsMenuResponse
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.stable_iff_universal_menu_response
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.frozenGame
+          #print axioms MathEconLib.GameTheory.ParallelQuadratic.restricted_nash_iff_menuResponse
+          #print axioms MathEconLibTest.ParallelQuadratic.profitable_local_changes_destroy_joint_value
+          #print axioms MathEconLibTest.ParallelQuadratic.unstabilized_menu_maximizers
+          #print axioms MathEconLibTest.ParallelQuadratic.uniform_weight_iff
+          #print axioms MathEconLibTest.ParallelQuadratic.unit_weight_menu_guarantee
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/ParallelQuadraticAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/ParallelQuadraticAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 16
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.GameTheory.Strategic.ParallelQuadratic
+          lake env leanchecker --fresh --verbose MathEconLibTest.GameTheory.ParallelQuadratic
