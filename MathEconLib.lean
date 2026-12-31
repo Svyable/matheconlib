@@ -66,6 +66,7 @@ public import MathEconLib.Decision.RiskAversion
 public import MathEconLib.DynamicProgramming.Bellman
 public import MathEconLib.DynamicProgramming.OptimalStopping
 public import MathEconLib.DynamicProgramming.ReservationFee
+public import MathEconLib.DynamicProgramming.SnellEnvelope
 public import MathEconLib.DynamicProgramming.StochasticBellman
 public import MathEconLib.DynamicProgramming.StoppingBridge
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
