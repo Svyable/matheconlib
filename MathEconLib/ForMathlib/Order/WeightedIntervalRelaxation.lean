@@ -212,13 +212,12 @@ theorem requiredRadius_eq_zero_of_subsingleton [Fintype I] [Subsingleton I]
 
 /-- Positive scales are load-bearing: inconsistent pairs with both scales zero
 remain inconsistent at every finite relaxation. -/
-theorem no_relaxation_of_zero_pair [Fintype I] (d r s : I → ℝ) (i j : I)
+theorem no_relaxation_of_zero_pair [Finite I] (d r s : I → ℝ) (i j : I)
     (hi : s i = 0) (hj : s j = 0) (h : r i + r j < |d i - d j|) :
     ∀ ρ : ℝ, ¬Feasible d r s ρ := by
   intro ρ hfit
   obtain ⟨_, c, hc⟩ := hfit
   have hp := (exists_intercept_iff_pairs d (fun k => r k + ρ * s k)).mp ⟨c, hc⟩ i j
-  simp [hi, hj] at hp
-  exact (not_le_of_gt h) hp
+  exact (not_le_of_gt h) (by simpa only [hi, hj, mul_zero, add_zero] using hp)
 
 end MathEconLib.ForMathlib.WeightedIntervalRelaxation
