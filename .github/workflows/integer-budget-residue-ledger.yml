@@ -1,0 +1,103 @@
+name: Held integer procurement residue proof
+on:
+  push:
+    branches: ['ci/integer-budget-residue-ledger']
+    paths: ['.github/workflows/integer-budget-residue-ledger.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 66ce55b75e8b3812eb231556ee66979d27f7789a
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "66ce55b75e8b3812eb231556ee66979d27f7789a"
+          lib=MathEconLibExamples/Optimization/IntegerBudgetResidues.lean
+          client=MathEconLibTest/Optimization/IntegerBudgetResidues.lean
+          test "$(git hash-object "$lib")" = 949880ba6928ec71859cea1e7ab089d6c793296c
+          test "$(git hash-object "$client")" = 8895a9600e982412b9104a7bb08a93fcdcb97b13
+          test "$(git hash-object MathEconLib/Optimization/Basic.lean)" = 6e7b1d70323f36d4213b04e4cd93cbe5722d7354
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Optimization.IntegerBudgetResidues
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/IntegerBudgetResiduesAudit.lean <<'LEAN'
+          import MathEconLibTest.Optimization.IntegerBudgetResidues
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.BudgetBundle
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.quotient
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.residue
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.rebuild
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.residueCost
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.Slice
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.splitEquiv
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.weight_rebuild
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.budgetEquiv
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.slice_nonempty_iff
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.slice_iff_budget
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.sliceBudgetEquiv
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.budget_finite
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.slice_finite
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.budget_card_eq_sum
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.slice_card
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.budget_card_scale
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.procurementProgram
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.mem_feasible_iff
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.mem_solutions_iff_residues
+          #print axioms MathEconLib.Examples.Optimization.IntegerBudgetResidues.exists_solution
+          #print axioms MathEconLibTest.IntegerBudgetResidues.prices
+          #print axioms MathEconLibTest.IntegerBudgetResidues.pairBundle
+          #print axioms MathEconLibTest.IntegerBudgetResidues.pairBundle_zero
+          #print axioms MathEconLibTest.IntegerBudgetResidues.pairBundle_one
+          #print axioms MathEconLibTest.IntegerBudgetResidues.weight_pair
+          #print axioms MathEconLibTest.IntegerBudgetResidues.boxEquiv
+          #print axioms MathEconLibTest.IntegerBudgetResidues.small_budget_counts
+          #print axioms MathEconLibTest.IntegerBudgetResidues.bits
+          #print axioms MathEconLibTest.IntegerBudgetResidues.four_slice_counts
+          #print axioms MathEconLibTest.IntegerBudgetResidues.unaffordable_residue_empty
+          #print axioms MathEconLibTest.IntegerBudgetResidues.targetUtility
+          #print axioms MathEconLibTest.IntegerBudgetResidues.unique_target
+          #print axioms MathEconLibTest.IntegerBudgetResidues.even_only_loses_optimum
+          #print axioms MathEconLibTest.IntegerBudgetResidues.radix_one
+          #print axioms MathEconLibTest.IntegerBudgetResidues.free_good_infinite
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/IntegerBudgetResiduesAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/IntegerBudgetResiduesAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 36
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Optimization.IntegerBudgetResidues
+          lake env leanchecker --fresh --verbose MathEconLibTest.Optimization.IntegerBudgetResidues
