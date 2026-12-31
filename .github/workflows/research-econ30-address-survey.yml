@@ -1,0 +1,136 @@
+name: Focused stochastic address survey
+on:
+  push:
+    branches: [research/econ30-address-survey-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact source and dependency pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = d14092434cb3fe65cbe5562dbefcd021ddf880cc
+          test "$(git rev-parse HEAD:MathEconLib/DynamicProgramming/AdaptiveObservation.lean)" = 3dae120684ea513e8941b927504a156e80cd4d23
+          test "$(git rev-parse HEAD:MathEconLibTest/DynamicProgramming/AdaptiveObservation.lean)" = 5e67448c5f0f072d53be454e08e2dae4a2547f2b
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git rev-parse HEAD:MathEconLibExamples/DynamicProgramming/AddressSurvey.lean)" = a2bdc2069014b9345540c6fb0f071a6a2d92a35b
+          test "$(git rev-parse HEAD:MathEconLibTest/DynamicProgramming/AddressSurvey.lean)" = 9c859300a06dab52144cb2ed19668c55eb6d380a
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          git rev-parse HEAD
+          git diff --name-only HEAD^ HEAD
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Pinned selective dependency cache
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get Mathlib.Algebra.BigOperators.Expect Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.Order.Monovary Mathlib.Analysis.Convex.StdSimplex Mathlib.Basic.Real.Basic Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.FinCases
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native selective build and strict leaf compilation
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.DynamicProgramming.AdaptiveObservation +MathEconLibTest.DynamicProgramming.AdaptiveObservation +MathEconLibExamples.DynamicProgramming.AddressSurvey +MathEconLibTest.DynamicProgramming.AddressSurvey 2>&1 | tee /tmp/address-build.log
+          for path in MathEconLib/DynamicProgramming/AdaptiveObservation.lean MathEconLibTest/DynamicProgramming/AdaptiveObservation.lean MathEconLibExamples/DynamicProgramming/AddressSurvey.lean MathEconLibTest/DynamicProgramming/AddressSurvey.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$path"
+          done
+          if grep -E 'warning: (MathEconLib/DynamicProgramming/AdaptiveObservation|MathEconLibTest/DynamicProgramming/(AdaptiveObservation|AddressSurvey)|MathEconLibExamples/DynamicProgramming/AddressSurvey)\.lean:' /tmp/address-build.log; then
+            exit 1
+          fi
+      - name: Named public API and exact regression-body audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/AddressAudit.lean <<'LEAN'
+          import MathEconLibExamples.DynamicProgramming.AddressSurvey
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.payoffs
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.step
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.attain
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.horizon_subset
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.stop_le
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.fee_split
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.strict_premium_iff
+          #print axioms MathEconLib.DynamicProgramming.AdaptiveObservation.premature_stop_iff
+          #print axioms MathEconLibExamples.AddressSurvey.World
+          #print axioms MathEconLibExamples.AddressSurvey.State
+          #print axioms MathEconLibExamples.AddressSurvey.Bundle
+          #print axioms MathEconLibExamples.AddressSurvey.empty
+          #print axioms MathEconLibExamples.AddressSurvey.target
+          #print axioms MathEconLibExamples.AddressSurvey.agrees
+          #print axioms MathEconLibExamples.AddressSurvey.compatible
+          #print axioms MathEconLibExamples.AddressSurvey.yesCount
+          #print axioms MathEconLibExamples.AddressSurvey.noCount
+          #print axioms MathEconLibExamples.AddressSurvey.posteriorAccuracy
+          #print axioms MathEconLibExamples.AddressSurvey.accuracy
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_table
+          #print axioms MathEconLibExamples.AddressSurvey.stop
+          #print axioms MathEconLibExamples.AddressSurvey.known
+          #print axioms MathEconLibExamples.AddressSurvey.menu
+          #print axioms MathEconLibExamples.AddressSurvey.next
+          #print axioms MathEconLibExamples.AddressSurvey.readBit
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_partition
+          #print axioms MathEconLibExamples.AddressSurvey.posterior_halves
+          #print axioms MathEconLibExamples.AddressSurvey.menu_erases
+          #print axioms MathEconLibExamples.AddressSurvey.response
+          #print axioms MathEconLibExamples.AddressSurvey.fee
+          #print axioms MathEconLibExamples.AddressSurvey.first_gross
+          #print axioms MathEconLibExamples.AddressSurvey.one_query_stop_iff
+          #print axioms MathEconLibExamples.AddressSurvey.adaptive_attains
+          #print axioms MathEconLibExamples.AddressSurvey.size
+          #print axioms MathEconLibExamples.AddressSurvey.observe
+          #print axioms MathEconLibExamples.AddressSurvey.fixedGross
+          #print axioms MathEconLibExamples.AddressSurvey.fixedGain
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_gross_eq
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_gain_le
+          #print axioms MathEconLibExamples.AddressSurvey.fixedResults
+          #print axioms MathEconLibExamples.AddressSurvey.fixed_best
+          #print axioms MathEconLibExamples.AddressSurvey.strict_adaptive
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/AddressAudit.lean | tee /tmp/address-api.log
+          cp MathEconLibTest/DynamicProgramming/AddressSurvey.lean /tmp/AddressRegressionAudit.lean
+          cat >>/tmp/AddressRegressionAudit.lean <<'LEAN'
+          #print axioms AddressSurveyTest.fixed_eighth
+          #print axioms AddressSurveyTest.adaptive_eighth
+          #print axioms AddressSurveyTest.eighth_strict
+          #print axioms AddressSurveyTest.quarter_stop
+          #print axioms AddressSurveyTest.expensive_fixed
+          LEAN
+          python3 - <<'PY'
+          from pathlib import Path
+          orig=Path('MathEconLibTest/DynamicProgramming/AddressSurvey.lean').read_bytes()
+          generated=Path('/tmp/AddressRegressionAudit.lean').read_bytes()
+          assert generated.startswith(orig)
+          assert generated[len(orig):].decode().splitlines()==["#print axioms AddressSurveyTest.fixed_eighth","#print axioms AddressSurveyTest.adaptive_eighth","#print axioms AddressSurveyTest.eighth_strict","#print axioms AddressSurveyTest.quarter_stop","#print axioms AddressSurveyTest.expensive_fixed"]
+          PY
+          lake env lean -DwarningAsError=true -DautoImplicit=false /tmp/AddressRegressionAudit.lean | tee /tmp/address-regression.log
+          python3 - <<'PY'
+          import re
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for path,names in [('/tmp/address-api.log',["MathEconLib.DynamicProgramming.AdaptiveObservation.payoffs","MathEconLib.DynamicProgramming.AdaptiveObservation.step","MathEconLib.DynamicProgramming.AdaptiveObservation.attain","MathEconLib.DynamicProgramming.AdaptiveObservation.stop_iff","MathEconLib.DynamicProgramming.AdaptiveObservation.horizon_subset","MathEconLib.DynamicProgramming.AdaptiveObservation.stop_le","MathEconLib.DynamicProgramming.AdaptiveObservation.fee_split","MathEconLib.DynamicProgramming.AdaptiveObservation.strict_premium_iff","MathEconLib.DynamicProgramming.AdaptiveObservation.premature_stop_iff","MathEconLibExamples.AddressSurvey.World","MathEconLibExamples.AddressSurvey.State","MathEconLibExamples.AddressSurvey.Bundle","MathEconLibExamples.AddressSurvey.empty","MathEconLibExamples.AddressSurvey.target","MathEconLibExamples.AddressSurvey.agrees","MathEconLibExamples.AddressSurvey.compatible","MathEconLibExamples.AddressSurvey.yesCount","MathEconLibExamples.AddressSurvey.noCount","MathEconLibExamples.AddressSurvey.posteriorAccuracy","MathEconLibExamples.AddressSurvey.accuracy","MathEconLibExamples.AddressSurvey.posterior_table","MathEconLibExamples.AddressSurvey.stop","MathEconLibExamples.AddressSurvey.known","MathEconLibExamples.AddressSurvey.menu","MathEconLibExamples.AddressSurvey.next","MathEconLibExamples.AddressSurvey.readBit","MathEconLibExamples.AddressSurvey.posterior_partition","MathEconLibExamples.AddressSurvey.posterior_halves","MathEconLibExamples.AddressSurvey.menu_erases","MathEconLibExamples.AddressSurvey.response","MathEconLibExamples.AddressSurvey.fee","MathEconLibExamples.AddressSurvey.first_gross","MathEconLibExamples.AddressSurvey.one_query_stop_iff","MathEconLibExamples.AddressSurvey.adaptive_attains","MathEconLibExamples.AddressSurvey.size","MathEconLibExamples.AddressSurvey.observe","MathEconLibExamples.AddressSurvey.fixedGross","MathEconLibExamples.AddressSurvey.fixedGain","MathEconLibExamples.AddressSurvey.fixed_gross_eq","MathEconLibExamples.AddressSurvey.fixed_gain_le","MathEconLibExamples.AddressSurvey.fixedResults","MathEconLibExamples.AddressSurvey.fixed_best","MathEconLibExamples.AddressSurvey.strict_adaptive"]),('/tmp/address-regression.log',["AddressSurveyTest.fixed_eighth","AddressSurveyTest.adaptive_eighth","AddressSurveyTest.eighth_strict","AddressSurveyTest.quarter_stop","AddressSurveyTest.expensive_fixed"])]:
+              s=open(path).read()
+              rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",s)
+              for name in names:
+                  found=[r for r in rows if r[0]==name or r[0].endswith('.'+name)]
+                  assert len(found)==1, (name,found)
+                  axioms={v.strip() for v in found[0][2].split(',') if v.strip()}
+                  assert axioms<=allowed, (name,axioms)
+              print(f'{len(names)} named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay of four actual modules
+        run: |
+          set -euo pipefail
+          for m in MathEconLib.DynamicProgramming.AdaptiveObservation MathEconLibTest.DynamicProgramming.AdaptiveObservation MathEconLibExamples.DynamicProgramming.AddressSurvey MathEconLibTest.DynamicProgramming.AddressSurvey; do
+            lake env leanchecker --fresh "$m"
+          done
+          git diff --exit-code
