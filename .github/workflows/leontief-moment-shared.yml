@@ -1,0 +1,250 @@
+name: Held Leontief and moment-band independent verification
+on:
+  push:
+    branches: ['ci/leontief-moment-shared']
+    paths: ['.github/workflows/leontief-moment-shared.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1327e4209b1eb466f87366a98db291bd09677ee2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact native source and dependency pins
+        id: pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "1327e4209b1eb466f87366a98db291bd09677ee2"
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefTarget.lean)" = a01a23c35aa6fd513f4b7298a2014c51b23adb36
+          test "$(git hash-object MathEconLibTest/Macroeconomics/LeontiefTarget.lean)" = 1535302592bb251b936dd9a479da68ede02420a0
+          test "$(git hash-object MathEconLibExamples/Process/ActivityNetwork.lean)" = b8ba67ca8c975ceff668a2cf1bb02ae92b8806a2
+          test "$(git hash-object MathEconLib/Optimization/Basic.lean)" = 6e7b1d70323f36d4213b04e4cd93cbe5722d7354
+          test "$(git hash-object MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git hash-object MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git hash-object MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git hash-object MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object MathEconLib/Identification/MomentBands.lean)" = 70632ccf3eaaa907c6fece0968efa11f942290b8
+          test "$(git hash-object MathEconLibTest/Identification/MomentBands.lean)" = c0beb32b874692eef2340961c7f1b73744e70aee
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          known_prose = 'mass of type 2 admit both a point mass and a symmetric extreme-type'
+          files = ["MathEconLibExamples/Macroeconomics/LeontiefTarget.lean","MathEconLibTest/Macroeconomics/LeontiefTarget.lean","MathEconLib/Identification/MomentBands.lean","MathEconLibTest/Identification/MomentBands.lean"]
+          allowed = 0
+          for p in files:
+              for i, l in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(l) <= 100, (p, i)
+                  if p == 'MathEconLibTest/Identification/MomentBands.lean' and l == known_prose:
+                      allowed += 1
+                      continue
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', l), (p, i)
+          assert allowed == 1
+          PY
+      - name: "#31 Leontief native build"
+        id: phase_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build MathEconLibTest.Macroeconomics.LeontiefTarget 2>&1 | tee /tmp/phase-build.log
+      - name: "#89 Moment bands native build"
+        id: moment_build
+        if: ${{ steps.pins.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.Identification.MomentBands +MathEconLibTest.Identification.MomentBands 2>&1 | tee /tmp/moment-build.log
+      - name: "#31 Leontief strict production and test"
+        id: phase_strict
+        if: ${{ steps.phase_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/LeontiefTarget.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Macroeconomics/LeontiefTarget.lean
+          if grep -E 'warning: (MathEconLibExamples/Macroeconomics/LeontiefTarget\.lean|MathEconLibTest/Macroeconomics/LeontiefTarget\.lean):' /tmp/phase-build.log; then exit 1; fi
+      - name: "#89 Moment bands strict production and test"
+        id: moment_strict
+        if: ${{ steps.moment_build.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Identification/MomentBands.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/Identification/MomentBands.lean
+          if grep -E 'warning: (MathEconLib/Identification/MomentBands\.lean|MathEconLibTest/Identification/MomentBands\.lean):' /tmp/moment-build.log; then exit 1; fi
+      - name: "#31 Leontief named standard-only audits"
+        id: phase_audit
+        if: ${{ steps.phase_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/phaseAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.LeontiefTarget
+          #print axioms MathEconLibExamples.LeontiefTarget.phasePlan
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseResource
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseCaps
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseBalance
+          #print axioms MathEconLibExamples.LeontiefTarget.phaseObjective
+          #print axioms MathEconLibExamples.LeontiefTarget.infeasible_iff
+          #print axioms MathEconLibExamples.LeontiefTarget.alternative
+          #print axioms MathEconLibExamples.LeontiefTarget.leontief_infeasible_iff
+          #print axioms MathEconLibTest.LeontiefTarget.technology
+          #print axioms MathEconLibTest.LeontiefTarget.balance
+          #print axioms MathEconLibTest.LeontiefTarget.resource
+          #print axioms MathEconLibTest.LeontiefTarget.demand
+          #print axioms MathEconLibTest.LeontiefTarget.plan
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_feasible
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_supports
+          #print axioms MathEconLibTest.LeontiefTarget.boundary_attained
+          #print axioms MathEconLibTest.LeontiefTarget.balance_eq
+          #print axioms MathEconLibTest.LeontiefTarget.five_separator
+          #print axioms MathEconLibTest.LeontiefTarget.five_infeasible
+          #print axioms MathEconLibTest.LeontiefTarget.leontief_five_infeasible
+          #print axioms MathEconLibTest.LeontiefTarget.wrong_price
+          #print axioms MathEconLibTest.LeontiefTarget.singular_zero
+          #print axioms MathEconLibTest.LeontiefTarget.singular_positive
+          #print axioms MathEconLibTest.LeontiefTarget.negative_phase_zero
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/phaseAudit.lean | tee /tmp/phase-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/phaseAudit.lean').read(), re.M)
+          raw = open('/tmp/phase-audit.log').read()
+          assert len(names) == 24
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+              assert m, ('missing audit', name)
+              axioms = {a.strip() for a in (m.group(2) or '').split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+
+      - name: "#89 Moment bands named standard-only audits"
+        id: moment_audit
+        if: ${{ steps.moment_strict.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/momentAudit.lean <<'LEAN'
+          import MathEconLibTest.Identification.MomentBands
+          #print axioms MathEconLib.Identification.MomentBands.momentRows
+          #print axioms MathEconLib.Identification.MomentBands.momentTargets
+          #print axioms MathEconLib.Identification.MomentBands.intervalRows
+          #print axioms MathEconLib.Identification.MomentBands.intervalTargets
+          #print axioms MathEconLib.Identification.MomentBands.Compatible
+          #print axioms MathEconLib.Identification.MomentBands.compatible_iff_balanced
+          #print axioms MathEconLib.Identification.MomentBands.exists_compatible_iff_balanced
+          #print axioms MathEconLib.Identification.MomentBands.exists_compatible_iff_prices
+          #print axioms MathEconLib.Identification.MomentBands.not_compatible_iff_separation
+          #print axioms MathEconLibTest.MomentBands.m
+          #print axioms MathEconLibTest.MomentBands.high
+          #print axioms MathEconLibTest.MomentBands.middle
+          #print axioms MathEconLibTest.MomentBands.splitLaw
+          #print axioms MathEconLibTest.MomentBands.underidentified
+          #print axioms MathEconLibTest.MomentBands.negative_bill
+          #print axioms MathEconLibTest.MomentBands.incompatible
+          #print axioms Module.Dual.exists_nonneg_sum_eq_of_forall_nonneg
+          #print axioms MathEconLib.Optimization.FiniteLP.weak_mixed
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/momentAudit.lean | tee /tmp/moment-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/momentAudit.lean').read(), re.M)
+          raw = open('/tmp/moment-audit.log').read()
+          assert len(names) == 18
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+              assert m, ('missing audit', name)
+              axioms = {a.strip() for a in (m.group(2) or '').split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+          cp MathEconLib/Identification/MomentBands.lean /tmp/MomentPrivateAudit.lean
+          printf '%s\n' '#print axioms MathEconLib.Identification.MomentBands.balanced_iff_nonneg_bill' >> /tmp/MomentPrivateAudit.lean
+          python3 - <<'PY'
+          from pathlib import Path
+          original=Path('MathEconLib/Identification/MomentBands.lean').read_bytes()
+          added=('#print axioms MathEconLib.Identification.MomentBands.balanced_iff_nonneg_bill\n').encode()
+          assert Path('/tmp/MomentPrivateAudit.lean').read_bytes() == original + added
+          PY
+          lake env lean -DwarningAsError=true -DautoImplicit=false /tmp/MomentPrivateAudit.lean | tee /tmp/moment-private.log
+          python3 - <<'PY'
+          import re
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", open('/tmp/moment-private.log').read())
+          rows = [r for r in rows if r[0].endswith('balanced_iff_nonneg_bill')]
+          assert len(rows) == 1, rows
+          assert {v.strip() for v in rows[0][2].split(',') if v.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, rows
+          print('Private helper exact copied-source audit passed')
+          PY
+      - name: "#31 Leontief independent fresh source and test"
+        id: phase_fresh
+        if: ${{ steps.phase_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.LeontiefTarget
+          source_rc=$?
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.LeontiefTarget
+          test_rc=$?
+          echo "source_rc=$source_rc test_rc=$test_rc"
+          test "$source_rc" = 0 && test "$test_rc" = 0
+      - name: "#89 Moment bands independent fresh source and test"
+        id: moment_fresh
+        if: ${{ steps.moment_audit.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uxo pipefail
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLib.Identification.MomentBands
+          source_rc=$?
+          timeout 15m lake env leanchecker --fresh --verbose MathEconLibTest.Identification.MomentBands
+          test_rc=$?
+          echo "source_rc=$source_rc test_rc=$test_rc"
+          test "$source_rc" = 0 && test "$test_rc" = 0
+      - name: Final independent outcomes
+        if: always()
+        shell: bash
+        run: |
+          set -euxo pipefail
+          echo "Pins: ${{ steps.pins.outcome }}"
+          echo "#31 Leontief: build=${{ steps.phase_build.outcome }} strict=${{ steps.phase_strict.outcome }} audit=${{ steps.phase_audit.outcome }} fresh=${{ steps.phase_fresh.outcome }}"
+          echo "#89 Moment bands: build=${{ steps.moment_build.outcome }} strict=${{ steps.moment_strict.outcome }} audit=${{ steps.moment_audit.outcome }} fresh=${{ steps.moment_fresh.outcome }}"
+          test "${{ steps.pins.outcome }}" = success
+          git diff --exit-code
+          test "${{ steps.phase_build.outcome }}" = success
+          test "${{ steps.phase_strict.outcome }}" = success
+          test "${{ steps.phase_audit.outcome }}" = success
+          test "${{ steps.phase_fresh.outcome }}" = success
+          test "${{ steps.moment_build.outcome }}" = success
+          test "${{ steps.moment_strict.outcome }}" = success
+          test "${{ steps.moment_audit.outcome }}" = success
+          test "${{ steps.moment_fresh.outcome }}" = success
