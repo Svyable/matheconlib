@@ -88,12 +88,12 @@ theorem infeasible_iff {B : Matrix R I ℝ} {b : R → ℝ}
       refine ⟨⟨fun _ ↦ le_rfl, fun r ↦ ?_⟩, fun j ↦ ?_⟩
       · rcases r with r | u
         · rw [phase_resource_eval]
-          simpa [phaseCaps] using hb r
+          simpa [phaseCaps, Matrix.mulVec, dotProduct] using hb r
         · cases u
           rw [phase_scale_eval]
           norm_num [phaseCaps]
       · rw [phase_balance_eval]
-        simp
+        simp [Matrix.mulVec, dotProduct]
     have hbound (x : I ⊕ Unit → ℝ)
         (hx : Balanced (phaseResource B) (phaseCaps b) (phaseBalance S d) 0 x) :
         dotProduct phaseObjective x ≤ 1 := by
@@ -104,7 +104,7 @@ theorem infeasible_iff {B : Matrix R I ℝ} {b : R → ℝ}
       (c := phaseObjective) hzero ⟨1, hbound⟩
     have ht : y (.inr ()) < 1 := by
       refine lt_of_le_of_ne ?_ ?_
-      · rw [← phase_objective_eval]
+      · rw [← phase_objective_eval y]
         exact hbound y hy
       · intro ht
         apply hn
@@ -162,7 +162,7 @@ theorem leontief_infeasible_iff [DecidableEq I] {B : Matrix R I ℝ}
   let S := Matrix.of (fun i k ↦ (if k = i then 1 else 0) - T i k)
   have h (x : I → ℝ) :
       Balanced B b S d x ↔ Feasible B b x ∧ ∀ i, x i = (T.mulVec x) i + d i := by
-    simp only [Balanced, S, MathEconLibExamples.ActivityNetwork.leontief,
+    simp only [FiniteLP.Balanced, S, MathEconLibExamples.ActivityNetwork.leontief,
       sub_eq_iff_eq_add']
   simpa only [h, S] using (infeasible_iff (B := B) (S := S) (d := d) hb)
 

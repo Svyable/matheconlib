@@ -40,7 +40,7 @@ def plan : Bool → ℝ :=
 
 /-- Full target attains capacity six (rather than requiring strict slack). -/
 theorem boundary_feasible : Balanced resource (fun _ ↦ 6) balance demand plan := by
-  norm_num [Balanced, Feasible, resource, balance, demand, plan,
+  norm_num [FiniteLP.Balanced, Feasible, resource, balance, demand, plan,
     Matrix.mulVec, dotProduct, Bool.forall_bool, Fintype.sum_bool]
 
 /-- The resource price one and zero material prices support the maximal
@@ -102,7 +102,7 @@ theorem wrong_price : ¬ (dotProduct (fun _ : Unit ↦ 5) (fun _ ↦ 1) +
 /-- A unit technology, hence identically zero net output, is feasible for
 zero demand, so productivity is not a prerequisite. -/
 theorem singular_zero : Balanced (0 : Matrix Unit Unit ℝ) 0 (0 : Matrix Unit Unit ℝ) 0 0 := by
-  simp [Balanced, Feasible]
+  simp [FiniteLP.Balanced, Feasible]
 
 /-- That same singular system is infeasible for positive final demand. -/
 theorem singular_positive :
