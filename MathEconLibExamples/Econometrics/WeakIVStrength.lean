@@ -344,7 +344,7 @@ theorem stage_affine_set_eq_image [Finite I] (m v R : I → ℝ) (a t : ℝ) (ht
     rw [mul_comm t, div_mul_cancel₀ _ ht]
     exact hγ
 
-/-- Exact moments and a nonconstant stage admit at most one compatible slope. -/
+/-- Exact moments and a nonconstant stage allow at most one compatible slope. -/
 theorem zero_radii_unique [Fintype I] (m v : I → ℝ) (h : (orientedPairs v).Nonempty)
     {β γ : ℝ} (hb : compatible m v (fun _ => 0) β)
     (hg : compatible m v (fun _ => 0) γ) : β = γ := by
