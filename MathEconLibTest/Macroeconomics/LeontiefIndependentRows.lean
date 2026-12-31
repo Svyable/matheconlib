@@ -110,7 +110,7 @@ theorem family_closed :
   · exact hB
   · exact hA
 
-/-- Both diagonal and cross-row technologies admit a common positive
+/-- Both diagonal and cross-row technologies have a common positive
 surplus; the family is nonnegative and productive. -/
 theorem family_productive :
     ∀ A ∈ family, Productive A := by
