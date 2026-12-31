@@ -5,8 +5,12 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLib.GameTheory.Strategic.ParallelQuadratic
+public import MathEconLib.GameTheory.Strategic.ParallelQuadratic
 import Mathlib.Tactic
+
+/-! Regression controls for the exact parallel-response stability certificate. -/
+
+@[expose] public section
 
 namespace MathEconLibTest.ParallelQuadratic
 
@@ -65,7 +69,7 @@ theorem uniform_weight_iff (d : ℝ) :
       correction network (fun _ => d) z =
         (z 0 + z 1)^2 + (d - 1) * ((z 0)^2 + (z 1)^2) := by
     norm_num [correction, bilinear, network, Fin.sum_univ_two]
-    <;> ring
+    ring
   constructor
   · intro h
     have hz := h (fun i => if i = 0 then (1 : ℝ) else -1)

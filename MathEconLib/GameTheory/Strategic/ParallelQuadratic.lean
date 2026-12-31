@@ -7,7 +7,7 @@ module
 
 public import MathEconLib.GameTheory.Strategic.Basic
 public import Mathlib.Algebra.BigOperators.Fin
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Tactic
 
