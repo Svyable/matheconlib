@@ -2,9 +2,9 @@ name: Held molecule 99 symmetry proof
 on:
   push:
     branches:
-      - research/galois-nash-symmetry-certificate
+      - verify/molecule99-symmetry-repair-v1
     paths:
-      - .github/workflows/galois-nash-replay.yml
+      - .github/workflows/molecule99-symmetry-repair-v1.yml
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: db4166c1a41cedd7567f76431bbf89a2114ef354
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -25,10 +25,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git rev-parse HEAD)" = "db4166c1a41cedd7567f76431bbf89a2114ef354"
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object MathEconLib/GameTheory/Strategic/Mixed/Finite.lean)" = a7ca0899f804b8ed4352cfea8cf922b366617758
+          test "$(git hash-object MathEconLib/GameTheory/Strategic/Basic.lean)" = d262f22386c03ad3b284692ce7cf27a5d5c7eb7a
+          test "$(git hash-object MathEconLib/Probability/FinDist/Simplex.lean)" = b75f090267d47a20cc15c05a3ffc42dfa660c774
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
           lib=MathEconLib/GameTheory/Strategic/Mixed/SymmetryCertificate.lean
           client=MathEconLibTest/GameTheory/MixedSymmetryCertificate.lean
-          test "$(git hash-object "$lib")" = ff2c01eb9b4b6e0a2ff15a7facdefafa42ae7867
+          test "$(git hash-object "$lib")" = 72d9d2a4ab7a7015ddf430397cd823c6d4cf2026
           test "$(git hash-object "$client")" = 9827eae616e4dc690d9c4bc6682cb95e8aeb5f62
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
           lake build MathEconLibTest.GameTheory.MixedSymmetryCertificate
