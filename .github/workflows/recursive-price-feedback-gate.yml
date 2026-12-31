@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: 0BSD
+name: Recursive price feedback final lint proof gate
+on:
+  push:
+    branches: ["research/recursive-price-feedback-lint-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "aca21d1246ac3c0f0ae4e66de6ed5a112bcc4887"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/recursive-price-feedback-gate.yml"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Schauder.lean')" = '4f37f95d7320a5846c4d5e0b76f5ec9fcf40031d'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback.lean')" = '3131423d57fe067b188ff4ac9ebdf03ece38a45c'
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source native and independent replay
+        run: |
+          set -euo pipefail
+          git checkout --detach 'aca21d1246ac3c0f0ae4e66de6ed5a112bcc4887'
+          test "$(git rev-parse HEAD)" = 'aca21d1246ac3c0f0ae4e66de6ed5a112bcc4887'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Schauder.lean')" = '4f37f95d7320a5846c4d5e0b76f5ec9fcf40031d'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback.lean')" = '3131423d57fe067b188ff4ac9ebdf03ece38a45c'
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          lake env lean --version | grep -F 'version 4.36.0,'
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' 'MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback.lean'; then exit 1; fi
+          rm -rf .lake/build
+          lake build MathEconLibExamples.DynamicProgramming.RecursivePriceFeedback 2>&1 | tee /tmp/recursive-price-native.log
+          if grep -E 'warning: .*MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback\.lean:' /tmp/recursive-price-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback.lean'
+          cat >/tmp/RecursivePriceAudit.lean <<'EOF'
+          import MathEconLibExamples.DynamicProgramming.RecursivePriceFeedback
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.read_interpolate
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.continuous_read
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.continuous_interpolate
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.interpolate_mem
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.read_mem
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.rectangle_compact
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.rectangle_convex
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.admissible_closed
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.admissible_convex
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.admissible_nonempty
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.read_image
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.update_compact_image
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.update_continuous
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.update_admissible
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.exists_stationary_schedule
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.admissible_not_compact
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.crossed_continuous
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.crossed_maps
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.crossed_two_stationary
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.crossed_not_strict_contraction
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.crossed_quarter_response
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.anchored_closed
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.anchored_convex
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.anchored_nonempty
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.distributedPressure_continuous
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.distributedPressure_maps
+          #print axioms MathEconLibExamples.RecursivePriceFeedback.distributedPressure_no_stationary
+          EOF
+          lake env lean -DwarningAsError=true /tmp/RecursivePriceAudit.lean | tee /tmp/recursive-price-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/recursive-price-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/RecursivePriceAudit.lean').read_text(), re.M)
+          assert len(names) == 27 and len(set(names)) == 27, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLibExamples.DynamicProgramming.RecursivePriceFeedback
+          test "$(git rev-parse HEAD)" = 'aca21d1246ac3c0f0ae4e66de6ed5a112bcc4887'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/DynamicProgramming/RecursivePriceFeedback.lean')" = '3131423d57fe067b188ff4ac9ebdf03ece38a45c'
+          echo "RECURSIVE PRICE FEEDBACK EXACT PASS aca21d1246ac3c0f0ae4e66de6ed5a112bcc4887 3131423d57fe067b188ff4ac9ebdf03ece38a45c"
