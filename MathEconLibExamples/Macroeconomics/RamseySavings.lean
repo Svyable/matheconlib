@@ -101,6 +101,9 @@ theorem optimal_iff_tradeoff (resources cost : S → ℝ) (u : ℝ → ℝ)
   have hf : D.bellman β V k = V k := congrFun (D.bellman_valueFunction β hβ) k
   constructor
   · intro he b hb
+    change V k = u (consumption resources cost k a) + (β : ℝ) * V a at he
+    change (β : ℝ) * (V b - V a) ≤
+      u (consumption resources cost k a) - u (consumption resources cost k b)
     have hb' : b ∈ D.feasible k := by simp [D, model, hb]
     have h := D.objective_le_bellman β V k hb'
     rw [hf, he] at h
