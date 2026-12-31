@@ -12,10 +12,11 @@ import Mathlib.Tactic
 # Quadratic costs and strictly downward affine demand
 
 A follow-up to Bo Cowgill's multi-market exact potential (#386).
-For nonnegative quadratic costs and strictly positive demand slopes,
+For nonnegative quadratic costs and nonnegative demand slopes,
 coordinatewise feasible Nash best responses characterize the global potential
-maximum, which is unique if it exists. No new action or game carrier and no
-existence or equilibrium-price claim. The cost depends on total firm output,
+maximum. Strictly positive demand slopes make it unique if it exists.
+No new action or game carrier and no existence or equilibrium-price claim.
+The cost depends on total firm output,
 so the proof retains cross-market interactions.
 
 See Bimpikis, Ehsani and İlkılıç (2019), *Cournot Competition in Networked
@@ -261,7 +262,7 @@ private theorem marginal_product_nonpos {access : I → M → Prop}
 omit [DecidableEq M] in
 /-- Under the economic slope and curvature signs, Nash is equivalent to global maximality. -/
 theorem isNash_iff_maximizes_potential (access : I → M → Prop)
-    (a b : M → ℝ) (c d : I → ℝ) (hb : ∀ m, 0 < b m) (hd : ∀ i, 0 ≤ d i)
+    (a b : M → ℝ) (c d : I → ℝ) (hb : ∀ m, 0 ≤ b m) (hd : ∀ i, 0 ≤ d i)
     (q : ∀ i, Action access i) :
     (game access a b (cost c d)).IsNash q ↔
       ∀ r : ∀ i, Action access i,
@@ -274,7 +275,7 @@ theorem isNash_iff_maximizes_potential (access : I → M → Prop)
     exact add_nonneg (add_nonneg
       (neg_nonneg.mpr (sum_nonpos fun m _ ↦ sum_nonpos fun i _ ↦
         marginal_product_nonpos hn r i m))
-      (marketPenalty_nonneg b (fun m ↦ (hb m).le) _)) (costPenalty_nonneg d hd _)
+      (marketPenalty_nonneg b hb _)) (costPenalty_nonneg d hd _)
   · exact isNash_of_maximizes_potential access a b (cost c d) q
 
 omit [DecidableEq M] in
@@ -321,7 +322,8 @@ theorem nash_unique {access : I → M → Prop}
     (hq : (game access a b (cost c d)).IsNash q)
     (hr : (game access a b (cost c d)).IsNash r) : q = r := by
   by_contra! hne
-  exact (not_lt_of_ge ((isNash_iff_maximizes_potential access a b c d hb hd r).mp hr q))
-    (potential_lt_of_nash_ne hb hd hq r hne.symm)
+  have hm := (isNash_iff_maximizes_potential access a b c d
+    (fun m ↦ (hb m).le) hd r).mp hr q
+  exact (not_lt_of_ge hm) (potential_lt_of_nash_ne hb hd hq r hne.symm)
 
 end MathEconLib.Competition.Cournot.MultiMarket.Quadratic

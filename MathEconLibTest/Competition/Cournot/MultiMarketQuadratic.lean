@@ -78,4 +78,22 @@ theorem upward_demand_counterexample :
   · norm_num [potential, marketTotal, firmTotal, Quadratic.cost, oneProfile,
       Fin.sum_univ_two, Fintype.sum_unique]
 
+/-- Weakly downward demand suffices for the potential characterization, not uniqueness. -/
+theorem zero_slope_distinct_nash :
+    (game fullAccess (fun _ ↦ 0) (fun _ ↦ 0)
+      (Quadratic.cost (fun _ ↦ 0) (fun _ ↦ 0))).IsNash zeroProfile ∧
+    (game fullAccess (fun _ ↦ 0) (fun _ ↦ 0)
+      (Quadratic.cost (fun _ ↦ 0) (fun _ ↦ 0))).IsNash oneProfile ∧
+      zeroProfile ≠ oneProfile := by
+  have h (r : ∀ i, Action fullAccess i) :
+      (game fullAccess (fun _ ↦ 0) (fun _ ↦ 0)
+        (Quadratic.cost (fun _ ↦ 0) (fun _ ↦ 0))).IsNash r := by
+    rw [StrategicGame.isNash_iff]
+    intro i x
+    simp [game, profit, Quadratic.cost]
+  refine ⟨h _, h _, ?_⟩
+  intro he
+  have hz := congrArg (fun f : ∀ i, Action fullAccess i ↦ (f 0).val ()) he
+  norm_num [zeroProfile, zeroAction, oneProfile] at hz
+
 end MathEconLibTest.MultiMarketQuadratic
