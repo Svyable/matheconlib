@@ -1,0 +1,92 @@
+name: Held efficient linear activity verification
+on:
+  push:
+    branches:
+      - verify/activity-efficiency-v2
+    paths:
+      - .github/workflows/activity-efficiency-v2.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bc9ce573d1de4473c0b0f83414730c1f1054ea10
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = bc9ce573d1de4473c0b0f83414730c1f1054ea10
+          test "$(git hash-object MathEconLibExamples/Process/ActivityEfficiency.lean)" = 920fdfce32bfa88c0fd8dda27c674b028007e3fc
+          test "$(git hash-object MathEconLibTest/Process/ActivityEfficiency.lean)" = f5d9a0b1fedc80f4429fb2573e8351381bbbe8ea
+          test "$(git hash-object MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git hash-object MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          lib=MathEconLibExamples/Process/ActivityEfficiency.lean
+          client=MathEconLibTest/Process/ActivityEfficiency.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          python3 - "$lib" "$client" <<'PY'
+          import sys
+          for path in sys.argv[1:]:
+              for i,line in enumerate(open(path),1):
+                  assert len(line.rstrip('\n'))<=100,(path,i)
+          PY
+          lake build MathEconLibTest.Process.ActivityEfficiency
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/ActivityEfficiencyAudit.lean <<'EOF'
+          import MathEconLibTest.Process.ActivityEfficiency
+          #print axioms MathEconLibExamples.ActivityEfficiency.weak_efficient_iff
+          #print axioms MathEconLibExamples.ActivityEfficiency.strong_efficient_iff
+          #print axioms MathEconLibTest.ActivityEfficiency.outcome
+          #print axioms MathEconLibTest.ActivityEfficiency.middle_efficient
+          #print axioms MathEconLibTest.ActivityEfficiency.middle_unsupported
+          #print axioms MathEconLibTest.ActivityEfficiency.capacity
+          #print axioms MathEconLibTest.ActivityEfficiency.allowance
+          #print axioms MathEconLibTest.ActivityEfficiency.technology
+          #print axioms MathEconLibTest.ActivityEfficiency.feasible_iff
+          #print axioms MathEconLibTest.ActivityEfficiency.outcomes
+          #print axioms MathEconLibTest.ActivityEfficiency.idle_weakly_supported
+          #print axioms MathEconLibTest.ActivityEfficiency.idle_weak_efficient
+          #print axioms MathEconLibTest.ActivityEfficiency.idle_strictly_dominated
+          #print axioms MathEconLibTest.ActivityEfficiency.full_strong_efficient
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ActivityEfficiencyAudit.lean | tee /tmp/activity-efficiency-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/ActivityEfficiencyAudit.lean').read(), re.M)
+          text = open('/tmp/activity-efficiency-audit.log').read()
+          assert len(names) == 14
+          for n in names:
+              full = "'" + re.escape(n) + "'"
+              if re.search(full + " does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLibExamples.Process.ActivityEfficiency
+          lake env leanchecker --fresh -v MathEconLibTest.Process.ActivityEfficiency
