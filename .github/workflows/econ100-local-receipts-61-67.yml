@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: 0BSD
+name: Econ100 exact local receipt promotions 61 67
+on:
+  push:
+    branches: ["research/econ100-local-receipts-61-67-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "23f071e0328d45b77ebaf9458f33595018fe4ebd"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/econ100-local-receipts-61-67.yml"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Molecule 61 independent exact source gate
+        id: proof61
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git cat-file -e '23f071e0328d45b77ebaf9458f33595018fe4ebd^{commit}' || git fetch --no-tags origin '23f071e0328d45b77ebaf9458f33595018fe4ebd'
+          git checkout --detach '23f071e0328d45b77ebaf9458f33595018fe4ebd'
+          test "$(git rev-parse HEAD)" = '23f071e0328d45b77ebaf9458f33595018fe4ebd'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/Hall.lean')" = '0e3da67b88d3a617dd8210a14a2279666ae71c88'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Matching/Hall.lean')" = 'a111115e71a9d6d743033a309a46f99ef5e7b68e'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/DeferredAcceptance.lean')" = 'b2b671f4b9c85fc925f98b5534edc967a14b693e'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/LoneWolf.lean')" = '3d9e923a6085bdbb54d86339bdc94f9db31983ef'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/FixedPointConvergence.lean')" = 'e07ba6aeb39590afac6338bf308c9fc41e546b2a'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/IterateFiniteSet.lean')" = '6c9a386e0e640fb898d736fca08de2d0bd9baee3'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/ToContracts.lean')" = '46f0812a7d252efc37179814c0d10d4ec5a21029'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Contracts/RuralHospitals.lean')" = '46edde533d4e6d2275fdf0763ab1085c0bfab03f'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/Optimality.lean')" = '5bc30e04808a75fe913770b386ad10fa5c94c451'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Contracts/FixedPointConvergence.lean')" = 'f0f8d6b5c9d1d96b3c25a8d456896a41f37333c5'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/IterateFixedPoint.lean')" = '995352f77eb04372fd10f07b894ae6774adab683'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/Basic.lean')" = '9eb8c531364e8756fd0bdc6a2fd7b2f5b7755ae1'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Contracts/Basic.lean')" = '3df7495963f05d19e9c4cd8e066a4b3aef213f27'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Contracts/StableOrder.lean')" = '0d3e377e7da2cde300295dd71cc49aba0cbb8c45'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Data/SetFiber.lean')" = '2325e43c4e2107c96d7e1832aaf06438c16f782e'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/Existence.lean')" = '8d17977431c66c5605f17c76e27a7a9f0379f710'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Classical/Marriage/Preferences.lean')" = '24ef03a4db8c27ac6c39db6df334d1c8624229a7'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Data/PartialMatching.lean')" = '15185b1db6c642796a27976d8d1fe57091bdb5de'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Conditions.lean')" = 'db5ac33eb618d090f274864141a8d4f98a567649'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/Contracts/StableFixedPoints.lean')" = 'e43dd2dea6dfe50831cafa30b4bc0f8df44b90a1'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/FixedPointLattice.lean')" = '32e4a5aba718c39a5af0d5a48adb4245a4448ed5'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Induced.lean')" = '0c63af865f88e43af68758006afca08ffa90f4dd'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Complete.lean')" = '636f563f1338ccd34eb8ceab268f001e07698403'
+          test "$(git hash-object --no-filters 'MathEconLib/Matching/PartnerComparisons.lean')" = '0ce2a2ac63f4e2808397ed48748db6aef5d7d129'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Basic.lean')" = 'da35a001fdf29c4918ba8959953d00eab32a8f60'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Map.lean')" = 'a98f82dec35482cfbaf71eac438571ff7cd1f8af'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/FiniteOption.lean')" = '62699c9d69d92d59f3099e9cc15a48ad481d3b41'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Basic.lean')" = '707d2e156ce40456a20f751bce1b1744f2f53e95'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          echo "MOLECULE 61 exact source and 32 native/config/receipt pins verified: 23f071e0328d45b77ebaf9458f33595018fe4ebd"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibExamples.Matching.Hall 2>&1 | tee /tmp/molecule-61-native.log
+          if grep -E 'warning: .*(MathEconLib/Matching/Classical/Marriage/Hall\.lean|MathEconLibExamples/Matching/Hall\.lean):' /tmp/molecule-61-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/Matching/Classical/Marriage/Hall.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Matching/Hall.lean'
+          cat >/tmp/Molecule61HostedAudit.lean <<'EOF'
+          import MathEconLibExamples.Matching.Hall
+          #print axioms MathEconLib.Matching.MarriageMarket.SurvivingAcceptable
+          #print axioms MathEconLib.Matching.MarriageMarket.acceptable_of_ir_pair
+          #print axioms MathEconLib.Matching.MarriageMarket.hallNeighbors
+          #print axioms MathEconLib.Matching.MarriageMarket.mem_hallNeighbors
+          #print axioms MathEconLib.Matching.MarriageMarket.HallAfter
+          #print axioms MathEconLib.Matching.MarriageMarket.hallAfter_iff_ir_cover
+          #print axioms MathEconLib.Matching.MarriageMarket.hall_initial_iff_ir_cover
+          #print axioms MathEconLib.Matching.MarriageMarket.hallAfter_round_of_stable_cover
+          #print axioms MathEconLib.Matching.MarriageMarket.no_stable_cover_of_hall_failure
+          #print axioms MathEconLib.Matching.MarriageMarket.hall_terminal_iff_galeShapley_cover
+          #print axioms MathEconLib.Matching.MarriageMarket.hall_terminal_iff_stable_cover
+          #print axioms MathEconLib.Matching.MarriageMarket.galeShapley_none_iff_empty_survivors
+          #print axioms MathEconLibExamples.Matching.Hall.rank
+          #print axioms MathEconLibExamples.Matching.Hall.rank_injective
+          #print axioms MathEconLibExamples.Matching.Hall.preference
+          #print axioms MathEconLibExamples.Matching.Hall.market
+          #print axioms MathEconLibExamples.Matching.Hall.crossed
+          #print axioms MathEconLibExamples.Matching.Hall.singlePair
+          #print axioms MathEconLibExamples.Matching.Hall.crossed_ir
+          #print axioms MathEconLibExamples.Matching.Hall.crossed_covers
+          #print axioms MathEconLibExamples.Matching.Hall.crossed_blocked
+          #print axioms MathEconLibExamples.Matching.Hall.singlePair_stable
+          #print axioms MathEconLibExamples.Matching.Hall.initial_hall
+          #print axioms MathEconLibExamples.Matching.Hall.no_stable_cover
+          #print axioms MathEconLibExamples.Matching.Hall.terminal_hall_fails
+          #print axioms MathEconLibExamples.Matching.Hall.man_one_unmatched
+          #print axioms MathEconLibExamples.Matching.Hall.singleton_obstruction
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule61HostedAudit.lean | tee /tmp/molecule-61-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-61-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule61HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 27 and len(set(names)) == 27, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 61 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.Matching.Classical.Marriage.Hall
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Matching.Hall
+          test "$(git rev-parse HEAD)" = '23f071e0328d45b77ebaf9458f33595018fe4ebd'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 61 EXACT PASS 23f071e0328d45b77ebaf9458f33595018fe4ebd 0e3da67b88d3a617dd8210a14a2279666ae71c88"
+      - name: Molecule 67 independent exact source gate
+        id: proof67
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git cat-file -e '25c6850e2e05dfb12161ed8aba2c49e4ad737347^{commit}' || git fetch --no-tags origin '25c6850e2e05dfb12161ed8aba2c49e4ad737347'
+          git checkout --detach '25c6850e2e05dfb12161ed8aba2c49e4ad737347'
+          test "$(git rev-parse HEAD)" = '25c6850e2e05dfb12161ed8aba2c49e4ad737347'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/PotentialImprovement.lean')" = '9fdcd4c3f83190852e2f34673643c0c49a412576'
+          test "$(git hash-object --no-filters 'MathEconLibTest/GameTheory/PotentialImprovement.lean')" = '4e9dd219489e7695d45c8f7329a13c67d2eb1dba'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Potential.lean')" = '1be01e9e317aac32efae75d4be8ac5afa395a25a'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Basic.lean')" = 'd262f22386c03ad3b284692ce7cf27a5d5c7eb7a'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Problem.lean')" = 'fef48be8be5b21157bfcd7817a120a1cff07ffa4'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          echo "MOLECULE 67 exact source and 9 native/config/receipt pins verified: 25c6850e2e05dfb12161ed8aba2c49e4ad737347"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.GameTheory.PotentialImprovement 2>&1 | tee /tmp/molecule-67-native.log
+          if grep -E 'warning: .*(MathEconLib/GameTheory/Strategic/PotentialImprovement\.lean|MathEconLibTest/GameTheory/PotentialImprovement\.lean):' /tmp/molecule-67-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/GameTheory/Strategic/PotentialImprovement.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/GameTheory/PotentialImprovement.lean'
+          cat >/tmp/Molecule67HostedAudit.lean <<'EOF'
+          import MathEconLibTest.GameTheory.PotentialImprovement
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.improvesAbove
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.vertices_length
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.potential_le_of_mem_vertices
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.vertices_nodup_of_gain_bound
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.length_lt_card_of_gain_bound
+          #print axioms MathEconLib.GameTheory.StrategicGame.DeviationPath.length_lt_card_of_exact
+          #print axioms MathEconLib.GameTheory.StrategicGame.restricted_gain_le_of_potential
+          #print axioms MathEconLib.GameTheory.StrategicGame.IsExactPotential.epsilon_deviation_le
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.orderedGame
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.orderedGame_exact
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.two_moves_sharp
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.restricted_not_nash
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.binaryGame
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.exact_error_threshold
+          #print axioms MathEconLibTest.GameTheory.PotentialImprovement.weak_improvement_repeats
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule67HostedAudit.lean | tee /tmp/molecule-67-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-67-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule67HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 15 and len(set(names)) == 15, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 67 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.GameTheory.Strategic.PotentialImprovement
+          lake env leanchecker --fresh --verbose MathEconLibTest.GameTheory.PotentialImprovement
+          test "$(git rev-parse HEAD)" = '25c6850e2e05dfb12161ed8aba2c49e4ad737347'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 67 EXACT PASS 25c6850e2e05dfb12161ed8aba2c49e4ad737347 9fdcd4c3f83190852e2f34673643c0c49a412576"
+      - name: Aggregate raw proof outcomes
+        if: always()
+        env:
+          M61: ${{ steps.proof61.outcome }}
+          M67: ${{ steps.proof67.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'MOLECULE 61 raw outcome: %s\n' "$M61"
+          printf 'MOLECULE 67 raw outcome: %s\n' "$M67"
+          test "$M61" = success && test "$M67" = success
