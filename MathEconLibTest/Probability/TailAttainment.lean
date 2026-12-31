@@ -94,7 +94,7 @@ theorem null_high_state :
   have hz : q.pmf true = 0 := by linarith only [h, q.nonneg true]
   have hs := q.sum_one
   rw [Fintype.sum_bool, hz] at hs
-  simp only [zero_add, add_zero] at hs
+  simp only [zero_add] at hs
   have hq : q = FinDist.pure false := FinDist.eq_pure_of_pmf_eq_one hs
   refine ⟨i, q, hz, ?_, he⟩
   simp [hq, FinDist.expect_pure]

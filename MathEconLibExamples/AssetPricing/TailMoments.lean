@@ -120,7 +120,7 @@ theorem tail_slack (p q : FinDist S) (x : S → ℝ) (τ : ℝ)
   ring
 
 theorem full_tail_eq (p q : FinDist S) (hc : ∀ i, q.pmf i ≤ p.pmf i) : q = p := by
-  have hs : (∑ i, p.pmf i - q.pmf i) = 0 := by
+  have hs : (∑ i, (p.pmf i - q.pmf i)) = 0 := by
     rw [Finset.sum_sub_distrib, p.sum_one, q.sum_one, sub_self]
   apply Subtype.ext
   funext i
