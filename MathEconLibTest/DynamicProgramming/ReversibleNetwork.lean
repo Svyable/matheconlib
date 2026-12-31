@@ -94,6 +94,7 @@ theorem zeroLaw_energy : dirichlet zeroLaw zeroKernel zeroPotential zeroPotentia
   intro i j h
   simp only [PositiveEdge, conductance, zeroLaw, zeroKernel, FinDist.pure_pmf] at h
   fin_cases i <;> fin_cases j <;> norm_num [zeroPotential] at h
+  rfl
 
 theorem off_support_not_harmonic : (zeroKernel 1).expect zeroPotential ≠ zeroPotential 1 := by
   rw [zeroKernel, FinDist.expect_pure]
