@@ -267,6 +267,34 @@ theorem affine_width_attained [Fintype I] (v R : I → ℝ) (h : (orientedPairs 
   rw [show b + halfWidth v R h - (b - halfWidth v R h) =
     2 * halfWidth v R h by ring, abs_of_nonneg (mul_nonneg (by norm_num) hw)]
 
+/-- The midpoint of a nonempty feasible interval estimates every compatible slope
+within the uniform half-width. -/
+theorem midpoint_error_le [Fintype I] (m v R : I → ℝ)
+    (h : (orientedPairs v).Nonempty) {β : ℝ} (hb : compatible m v R β) :
+    |(lower m v R h + upper m v R h) / 2 - β| ≤ halfWidth v R h := by
+  obtain ⟨heq, hl, hu⟩ := (compatible_iff_interval m v R h β).mp hb
+  have hw := endpoint_width m v R h heq (hl.trans hu)
+  apply abs_le.mpr
+  exact ⟨by linarith, by linarith⟩
+
+/-- At an affine dataset, no single estimate has uniform error strictly less
+than the sharp half-width. The endpoint slopes are both compatible. -/
+theorem affine_estimator_lower [Fintype I] (v R : I → ℝ)
+    (h : (orientedPairs v).Nonempty) (hR : ∀ i, 0 ≤ R i) (c b estimate : ℝ) :
+    ∃ β, compatible (fun i => c + b * v i) v R β ∧
+      halfWidth v R h ≤ |estimate - β| := by
+  have hw := halfWidth_nonneg v R h hR
+  by_cases hk : halfWidth v R h ≤ |estimate - (b - halfWidth v R h)|
+  · exact ⟨b - halfWidth v R h,
+      (affine_compatible_iff v R h hR c b _).mpr ⟨le_rfl, by linarith⟩, hk⟩
+  · have hh : halfWidth v R h ≤ |estimate - (b + halfWidth v R h)| := by
+      by_contra! hn
+      have hleft := (abs_lt.mp (lt_of_not_ge hk)).2
+      have hright := (abs_lt.mp hn).1
+      linarith
+    exact ⟨b + halfWidth v R h,
+      (affine_compatible_iff v R h hR c b _).mpr ⟨by linarith, le_rfl⟩, hh⟩
+
 /-- Translation of first-stage rows changes only the nuisance intercept; rescaling
 the rows by t changes the compatible effect to tβ, with no nonzero assumption needed
 for this forward preimage identity. Invert it when t ≠ 0. -/
