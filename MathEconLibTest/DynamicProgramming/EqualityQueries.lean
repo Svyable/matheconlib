@@ -98,4 +98,30 @@ theorem savings_control :
   rw [← inferred_eq_allLower_sub_savings]
   exact exact_tariffs.2.2
 
+/-- A dyadic prior matching the three-leaf comb. -/
+def dyadicWeights (i : Fin 3) : ℝ := if i = 0 then 1 / 2 else 1 / 4
+
+/-- Exact Kraft and Shannon equality for the unit-cost query order
+asking zero and one, with two inferred. -/
+theorem dyadic_entropy_attains :
+    weightedCost dyadicWeights (fun _ => 1) 2 [0, 1] = 3 / 2 ∧
+    entropyBits dyadicWeights 2 [0, 1] = 3 / 2 := by
+  constructor
+  · norm_num [weightedCost, dyadicWeights]
+  · have hlog : Real.log 2 ≠ 0 := (Real.log_pos (by norm_num)).ne'
+    have h₂ : Real.log (1 / 2 : ℝ) = -Real.log 2 := by
+      rw [Real.log_div (by norm_num) (by norm_num), Real.log_one, zero_sub]
+    have h₄ : Real.log (1 / 4 : ℝ) = -2 * Real.log 2 := by
+      rw [Real.log_div (by norm_num) (by norm_num), Real.log_one, zero_sub]
+      have h : Real.log (4 : ℝ) = 2 * Real.log 2 := by
+        rw [show (4 : ℝ) = 2 ^ (2 : ℕ) by norm_num, Real.log_pow]
+        norm_num
+      rw [h]
+      ring
+    simp only [entropyBits, dyadicWeights, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil]
+    norm_num [h₂, h₄]
+    apply (div_eq_iff hlog).2
+    ring
+
 end MathEconLibTest.EqualityQueries

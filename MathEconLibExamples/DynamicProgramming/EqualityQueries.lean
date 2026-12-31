@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Probability.FinDist.Basic
 public import Mathlib.Data.Finset.Sort
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Tactic
 
 /-!
@@ -27,12 +28,15 @@ optimal to infer.
 Weights may be unnormalized; the native FinDist client uses actual
 probability masses. No claim about arbitrary subset questions, noisy
 tests, differential entropy, or the optimal general prefix-code problem.
+The unit-price entropy bound uses Kraft equality and the classical Gibbs
+inequality; exact equality is possible for the comb-shaped dyadic prior.
 -/
 
 @[expose] public noncomputable section
 namespace MathEconLibExamples.EqualityQueries
 
 open MathEconLib.Probability
+open scoped BigOperators
 
 variable {I : Type*}
 
@@ -249,6 +253,126 @@ theorem inferred_unit_path (j : I) (l : List I) (hj : j ∉ l) :
     have hjl : j ∉ l := fun h => hj (by simp [h])
     simp only [pathCost, if_neg hja, List.length_cons, Nat.cast_succ, ih hjl]
     ring
+
+/-- Number of paid queries on the deterministic path of a hidden state. -/
+def pathDepth (x : I) : List I → ℕ
+  | [] => 0
+  | a :: l => if x = a then 1 else pathDepth x l + 1
+
+/-- The unit-price path cost is exactly the natural query depth. -/
+theorem unit_pathCost_eq_depth (x : I) (l : List I) :
+    pathCost (fun _ => 1) x l = (pathDepth x l : ℝ) := by
+  induction l with
+  | nil => simp [pathCost, pathDepth]
+  | cons a l ih =>
+    by_cases h : x = a
+    · simp [pathCost, pathDepth, h]
+    · simp only [pathCost, pathDepth, if_neg h, Nat.cast_add, Nat.cast_one, ih]
+      ring
+
+/-- Complete singleton-query trees are combs: each nonterminal step
+has one positive branch and one continuing negative branch. Their
+binary Kraft sum is identically one, including the empty-query boundary. -/
+theorem kraft_eq_one (j : I) (l : List I) (hd : l.Nodup) (hj : j ∉ l) :
+    (l.map fun x => (1 / 2 : ℝ) ^ pathDepth x l).sum +
+      (1 / 2 : ℝ) ^ pathDepth j l = 1 := by
+  induction l with
+  | nil => simp [pathDepth]
+  | cons a l ih =>
+    have hn : a ∉ l := (List.nodup_cons.mp hd).1
+    have hja : j ≠ a := fun h => hj (by simp [h])
+    have hjl : j ∉ l := fun h => hj (by simp [h])
+    have hs := map_sum_eq (fun x => (1 / 2 : ℝ) ^ pathDepth x (a :: l))
+      (fun x => (1 / 2 : ℝ) * (1 / 2 : ℝ) ^ pathDepth x l) l
+      (fun x hx => by
+        have hxa : x ≠ a := fun h => hn (h ▸ hx)
+        simp only [pathDepth, if_neg hxa, pow_succ]
+        ring)
+    simp only [List.map_cons, List.sum_cons, hs, map_sum_mul, pathDepth, if_pos rfl,
+      if_neg hja, pow_one, pow_succ]
+    linarith only [ih (List.nodup_cons.mp hd).2 hjl]
+
+/-- Single-state Gibbs tariff in natural-log units. The dyadic mass is
+strictly positive even for large depths. -/
+theorem entropy_term_le (p : ℝ) (hp : 0 < p) (d : ℕ) :
+    -p * Real.log p ≤ p * (d : ℝ) * Real.log 2 + (1 / 2 : ℝ)^d - p := by
+  let q : ℝ := (1 / 2 : ℝ)^d
+  have hq : 0 < q := by
+    dsimp [q]
+    positivity
+  have hlog : Real.log q = -(d : ℝ) * Real.log 2 := by
+    dsimp [q]
+    rw [Real.log_pow, Real.log_div (by norm_num) (by norm_num), Real.log_one]
+    ring
+  have h := mul_le_mul_of_nonneg_left (Real.log_le_sub_one_of_pos (div_pos hq hp)) hp.le
+  have hc : p * (q / p - 1) = q - p := by
+    rw [mul_sub, mul_div_cancel₀ q hp.ne', mul_one]
+  rw [Real.log_div hq.ne' hp.ne', hlog, hc] at h
+  change -p * Real.log p ≤ p * (d : ℝ) * Real.log 2 + q - p
+  linarith only [h]
+
+private theorem map_sum_sub (f g : I → ℝ) (l : List I) :
+    (l.map fun x => f x - g x).sum = (l.map f).sum - (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    ring
+
+/-- Binary Shannon entropy on the enumerated candidates, in bits. -/
+def entropyBits (p : I → ℝ) (j : I) (l : List I) : ℝ :=
+  ((l.map fun x => -p x * Real.log (p x)).sum - p j * Real.log (p j)) /
+    Real.log 2
+
+/-- Shannon lower bound on the mean number of paid queries. Positivity and
+normalization refer to exactly the enumerated states, including inference.
+The proof sums the pointwise Gibbs inequality and cancels the Kraft sum. -/
+theorem entropyBits_le_weightedCost (p : I → ℝ) (j : I) (l : List I)
+    (hd : l.Nodup) (hj : j ∉ l) (hp : ∀ x, 0 < p x)
+    (hnorm : (l.map p).sum + p j = 1) :
+    entropyBits p j l ≤ weightedCost p (fun _ => 1) j l := by
+  have hlog : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  let f := fun x => p x * (pathDepth x l : ℝ)
+  let q := fun x => (1 / 2 : ℝ) ^ pathDepth x l
+  have hs := map_sum_le (fun x => -p x * Real.log (p x))
+    (fun x => Real.log 2 * f x + q x - p x) l (fun x _ => by
+      have ht := entropy_term_le (p x) (hp x) (pathDepth x l)
+      dsimp [f, q]
+      linarith only [ht])
+  rw [map_sum_sub, map_sum_add, map_sum_mul] at hs
+  have hk : (l.map q).sum + q j = 1 := kraft_eq_one j l hd hj
+  have ht : -p j * Real.log (p j) ≤ Real.log 2 * f j + q j - p j := by
+    have ht := entropy_term_le (p j) (hp j) (pathDepth j l)
+    dsimp [f, q]
+    linarith only [ht]
+  have he := weightedCost_eq_path_expect p (fun _ => 1) j l hd hj
+  simp only [unit_pathCost_eq_depth] at he
+  change weightedCost p (fun _ => 1) j l = (l.map f).sum + f j at he
+  unfold entropyBits
+  apply (div_le_iff₀ hlog).2
+  rw [he]
+  linarith only [hs, hk, ht, hnorm]
+
+/-- The native finite distribution's full entropy is bounded by the
+expected depth of every exhaustive equality-query policy. -/
+theorem finDist_entropy_le_weightedCost [Fintype I] (p : FinDist I)
+    (hp : ∀ x, 0 < p.pmf x) (j : I) (l : List I)
+    (hl : l.Perm (Finset.univ.erase j).toList) :
+    (∑ x, -p.pmf x * Real.log (p.pmf x)) / Real.log 2 ≤
+      weightedCost p.pmf (fun _ => 1) j l := by
+  have hd := hl.nodup_iff.mpr (Finset.nodup_toList _)
+  have hj : j ∉ l := by
+    intro hh
+    have hm := hl.mem_iff.mp hh
+    simpa using hm
+  have hs (f : I → ℝ) : (l.map f).sum + f j = ∑ x, f x := by
+    rw [(hl.map f).sum_eq, Finset.sum_map_toList]
+    exact Finset.sum_erase_add Finset.univ f (Finset.mem_univ j)
+  have hh := entropyBits_le_weightedCost p.pmf j l hd hj hp
+    ((hs p.pmf).trans p.sum_one)
+  unfold entropyBits at hh
+  rw [← hs (fun x => -p.pmf x * Real.log (p.pmf x))]
+  simpa only [neg_mul, sub_eq_add_neg] using hh
 
 /-- Exact minimum conditional on the chosen final inferred candidate.
 The Finset enumeration is arbitrary; the pair tariff is symmetric. -/
