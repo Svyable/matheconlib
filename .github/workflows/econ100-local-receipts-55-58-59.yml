@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: 0BSD
+name: Econ100 exact local receipt promotions 55 58 59
+on:
+  push:
+    branches: ["research/econ100-local-receipts-55-58-59-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "0d44634ef820a791f58f10ca92cc63ca622d7ba0"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/econ100-local-receipts-55-58-59.yml"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Molecule 55 independent exact source gate
+        id: proof55
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git cat-file -e '0d44634ef820a791f58f10ca92cc63ca622d7ba0^{commit}' || git fetch --no-tags origin '0d44634ef820a791f58f10ca92cc63ca622d7ba0'
+          git checkout --detach '0d44634ef820a791f58f10ca92cc63ca622d7ba0'
+          test "$(git rev-parse HEAD)" = '0d44634ef820a791f58f10ca92cc63ca622d7ba0'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/RevealedPreference/RochetBridge.lean')" = '59a7f9b8beed7338ba468ee6220aebb73d19559b'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Mechanism/AfriatRochet.lean')" = '5ad7a104cafe8523abfd90b5cacc2e102f819673'
+          test "$(git hash-object --no-filters 'MathEconLib/RevealedPreference/AfriatGeometry.lean')" = 'c7263d212d422c7602fc5dd2abc53354b0032e44'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/CyclicMonotonicity.lean')" = '53727ea4a92442f7324c56b9d4d361d8da39b55f'
+          test "$(git hash-object --no-filters 'MathEconLib/RevealedPreference/Basic.lean')" = 'a2631825c5e5e2073dc4d867a92393b22485bd5f'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Combinatorics/Quiver/Path/Potential.lean')" = '6c3540403fbf0eb40462a6a6f0305a9305b035eb'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/SolutionConcepts.lean')" = '246d7400f4de25682624a5f9de3f7aee19e8b778'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Environment.lean')" = 'f2b801d0f5857b8491a15db796a01022dad56356'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Mechanism.lean')" = '85c3a4025f4158c0a3c18a2bac4cc43c557c58ff'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Profile.lean')" = '9ba146b5c39db4af15a6042f7ac2bec7903b5f2c'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          echo "MOLECULE 55 exact source and 14 native/config/receipt pins verified: 0d44634ef820a791f58f10ca92cc63ca622d7ba0"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibExamples.Mechanism.AfriatRochet 2>&1 | tee /tmp/molecule-55-native.log
+          if grep -E 'warning: .*(MathEconLib/RevealedPreference/RochetBridge\.lean|MathEconLibExamples/Mechanism/AfriatRochet\.lean):' /tmp/molecule-55-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/RevealedPreference/RochetBridge.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Mechanism/AfriatRochet.lean'
+          cat >/tmp/Molecule55HostedAudit.lean <<'EOF'
+          import MathEconLibExamples.Mechanism.AfriatRochet
+          #print axioms MathEconLib.RevealedPreference.expenditureValue
+          #print axioms MathEconLib.RevealedPreference.expenditure_misreportLoss
+          #print axioms MathEconLib.RevealedPreference.afriat_iff_truthful_payment
+          #print axioms MathEconLib.RevealedPreference.exists_afriat_iff_cyclicallyMonotone
+          #print axioms MathEconLib.RevealedPreference.afriat_levels_eq_of_bundle_eq
+          #print axioms MathEconLib.RevealedPreference.afriatEnvelope_quasilinear
+          #print axioms MathEconLib.RevealedPreference.afriat_of_global_quasilinear
+          #print axioms MathEconLib.RevealedPreference.cyclicallyMonotone_iff_global_quasilinear
+          #print axioms MathEconLib.RevealedPreference.budget_rationalization_of_scaled_cycles
+          #print axioms MathEconLibExamples.AfriatRochet.price
+          #print axioms MathEconLibExamples.AfriatRochet.choice
+          #print axioms MathEconLibExamples.AfriatRochet.multiplier
+          #print axioms MathEconLibExamples.AfriatRochet.level
+          #print axioms MathEconLibExamples.AfriatRochet.scaled_afriat
+          #print axioms MathEconLibExamples.AfriatRochet.scaled_cycles
+          #print axioms MathEconLibExamples.AfriatRochet.unscaled_no_afriat
+          #print axioms MathEconLibExamples.AfriatRochet.unscaled_no_cycles
+          #print axioms MathEconLibExamples.AfriatRochet.scaled_global_optimum
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule55HostedAudit.lean | tee /tmp/molecule-55-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-55-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule55HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 18 and len(set(names)) == 18, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 55 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.RevealedPreference.RochetBridge
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Mechanism.AfriatRochet
+          test "$(git rev-parse HEAD)" = '0d44634ef820a791f58f10ca92cc63ca622d7ba0'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 55 EXACT PASS 0d44634ef820a791f58f10ca92cc63ca622d7ba0 59a7f9b8beed7338ba468ee6220aebb73d19559b"
+      - name: Molecule 58 independent exact source gate
+        id: proof58
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git cat-file -e 'eeb8fdcd463f82f0d056687d6127ab2aae1f8585^{commit}' || git fetch --no-tags origin 'eeb8fdcd463f82f0d056687d6127ab2aae1f8585'
+          git checkout --detach 'eeb8fdcd463f82f0d056687d6127ab2aae1f8585'
+          test "$(git rev-parse HEAD)" = 'eeb8fdcd463f82f0d056687d6127ab2aae1f8585'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/ContractTheory/SignalRefinement.lean')" = '7ae2728d55319c5ed6c34c1deba4ec7bf858b1c4'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/ContractTheory/SignalRefinement.lean')" = '72b6897cadb674b62d065bd0aaadf2ddc36e9576'
+          test "$(git hash-object --no-filters 'MathEconLib/ContractTheory/HiddenAction.lean')" = '7bc8f96fc7ee5eb8aff280554f672a8e52642307'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Map.lean')" = 'd10c0ba167d129d7e2cf99824e4fe0cfade99687'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/ContractTheory/HiddenAction.lean')" = 'c0ba70e2fa62131d9c086bc7278f62248119849a'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Simplex.lean')" = 'b75f090267d47a20cc15c05a3ffc42dfa660c774'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/ConditionalOn.lean')" = '704064cd389b0247b556a60b681610798ae7fcbe'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          echo "MOLECULE 58 exact source and 14 native/config/receipt pins verified: eeb8fdcd463f82f0d056687d6127ab2aae1f8585"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibExamples.ContractTheory.SignalRefinement 2>&1 | tee /tmp/molecule-58-native.log
+          if grep -E 'warning: .*(MathEconLib/ContractTheory/SignalRefinement\.lean|MathEconLibExamples/ContractTheory/SignalRefinement\.lean):' /tmp/molecule-58-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/ContractTheory/SignalRefinement.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/ContractTheory/SignalRefinement.lean'
+          cat >/tmp/Molecule58HostedAudit.lean <<'EOF'
+          import MathEconLibExamples.ContractTheory.SignalRefinement
+          #print axioms MathEconLib.ContractTheory.HiddenAction.limitedLiability_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.transferCap_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.expectedWage_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.agentUtility_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.effortIC_comp_iff
+          #print axioms MathEconLib.ContractTheory.HiddenAction.participates_comp_iff
+          #print axioms MathEconLib.ContractTheory.HiddenAction.principalPayoff_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.exists_feasible_comp
+          #print axioms MathEconLib.ContractTheory.HiddenAction.not_effortIC_of_map_eq
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.diagnosticLaw
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.diagnosticCost
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.coarseLaw
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.coarseLaw_eq
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.no_coarse_IC
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.diagnostic_expect
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.fine_IC_iff
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.fine_strict_iff
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.expected_wage_lower
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premiumWage
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premium_expect
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premium_IC
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premium_participates
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premium_LL
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.premium_cap
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.feasible_cap_iff
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.strict_cap_iff
+          #print axioms MathEconLibExamples.ContractTheory.SignalRefinement.half_diagnostic_example
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule58HostedAudit.lean | tee /tmp/molecule-58-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-58-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule58HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 27 and len(set(names)) == 27, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 58 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.ContractTheory.SignalRefinement
+          lake env leanchecker --fresh --verbose MathEconLibExamples.ContractTheory.SignalRefinement
+          test "$(git rev-parse HEAD)" = 'eeb8fdcd463f82f0d056687d6127ab2aae1f8585'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 58 EXACT PASS eeb8fdcd463f82f0d056687d6127ab2aae1f8585 7ae2728d55319c5ed6c34c1deba4ec7bf858b1c4"
+      - name: Molecule 59 independent exact source gate
+        id: proof59
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git cat-file -e 'cdbbadef4a772f5d987be1c4f10bb54fed2da311^{commit}' || git fetch --no-tags origin 'cdbbadef4a772f5d987be1c4f10bb54fed2da311'
+          git checkout --detach 'cdbbadef4a772f5d987be1c4f10bb54fed2da311'
+          test "$(git rev-parse HEAD)" = 'cdbbadef4a772f5d987be1c4f10bb54fed2da311'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/CappedPayments.lean')" = 'bd462d7147c1b6b511122aadab20b121bef1524b'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Mechanism/CappedPayments.lean')" = 'dec328b13e6e31183a8c17d441a35e0cc5755ec6'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/CyclicMonotonicity.lean')" = '53727ea4a92442f7324c56b9d4d361d8da39b55f'
+          test "$(git hash-object --no-filters 'MathEconLib/Optimization/FiniteLP.lean')" = 'a66d1623c69177d421745c5bafa07616261a746d'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Combinatorics/Quiver/Path/Potential.lean')" = '6c3540403fbf0eb40462a6a6f0305a9305b035eb'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/SolutionConcepts.lean')" = '246d7400f4de25682624a5f9de3f7aee19e8b778'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean')" = '973560bb6f1bbc63886c7376d244f4af2b13a517'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Environment.lean')" = 'f2b801d0f5857b8491a15db796a01022dad56356'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Mechanism.lean')" = '85c3a4025f4158c0a3c18a2bac4cc43c557c58ff'
+          test "$(git hash-object --no-filters 'MathEconLib/Mechanism/Core/Profile.lean')" = '9ba146b5c39db4af15a6042f7ac2bec7903b5f2c'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          echo "MOLECULE 59 exact source and 14 native/config/receipt pins verified: cdbbadef4a772f5d987be1c4f10bb54fed2da311"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibExamples.Mechanism.CappedPayments 2>&1 | tee /tmp/molecule-59-native.log
+          if grep -E 'warning: .*(MathEconLib/Mechanism/CappedPayments\.lean|MathEconLibExamples/Mechanism/CappedPayments\.lean):' /tmp/molecule-59-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/Mechanism/CappedPayments.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Mechanism/CappedPayments.lean'
+          cat >/tmp/Molecule59HostedAudit.lean <<'EOF'
+          import MathEconLibExamples.Mechanism.CappedPayments
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.Admissible
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.rows
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.bounds
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.row_misreport
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.row_cap
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.admissible_iff_feasible
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.exists_admissible_iff_weighted
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.impossible_iff_obstruction
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.weighted_bill
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.cyclicallyMonotone_of_admissible
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.irCap
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.admissible_ir_iff
+          #print axioms MathEconLib.Mechanism.DirectMechanism.Quasilinear.CappedPayments.exists_admissible_ir_iff_weighted
+          #print axioms MathEconLibExamples.CappedPayments.value
+          #print axioms MathEconLibExamples.CappedPayments.pay
+          #print axioms MathEconLibExamples.CappedPayments.cap_iff
+          #print axioms MathEconLibExamples.CappedPayments.unrestricted_cycles
+          #print axioms MathEconLibExamples.CappedPayments.witness
+          #print axioms MathEconLibExamples.CappedPayments.witness_covers
+          #print axioms MathEconLibExamples.CappedPayments.witness_bill
+          #print axioms MathEconLibExamples.CappedPayments.witness_obstruction
+          #print axioms MathEconLibExamples.CappedPayments.cap_two_and_ir
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule59HostedAudit.lean | tee /tmp/molecule-59-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-59-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule59HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 22 and len(set(names)) == 22, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 59 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.Mechanism.CappedPayments
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Mechanism.CappedPayments
+          test "$(git rev-parse HEAD)" = 'cdbbadef4a772f5d987be1c4f10bb54fed2da311'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 59 EXACT PASS cdbbadef4a772f5d987be1c4f10bb54fed2da311 bd462d7147c1b6b511122aadab20b121bef1524b"
+      - name: Aggregate raw proof outcomes
+        if: always()
+        env:
+          M55: ${{ steps.proof55.outcome }}
+          M58: ${{ steps.proof58.outcome }}
+          M59: ${{ steps.proof59.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'MOLECULE 55 raw outcome: %s\n' "$M55"
+          printf 'MOLECULE 58 raw outcome: %s\n' "$M58"
+          printf 'MOLECULE 59 raw outcome: %s\n' "$M59"
+          test "$M55" = success && test "$M58" = success && test "$M59" = success
