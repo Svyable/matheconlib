@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: 0BSD
+name: Exact deterministic weak-IV strength and minimax
+on:
+  push:
+    branches: ["research/weakiv-strength-minimax-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact semantic source and native locks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "b680abd9458011ecf22925be4d130faed110dcb3"
+          test "$(git rev-parse HEAD^^)" = "ac1e961d9ca4cb200d8fd9023ace19d7d198c639"
+          git merge-base --is-ancestor "87eff3b3ca59d6d60ad363daaf1d509ac3744be8" HEAD^
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/weakiv-strength-minimax-gate.yml"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean)" = "6ea05b8838dcdb2ccc96f1734c7dc27c46f2fdaf"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/WeakIVRadius.lean)" = "23b65afa80b8a7260afb632c517f688e97060747"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/WeakIVStrength.lean)" = "a69a8085e2b92825953c9dcc79bb6233d389dbf0"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "5a59e503e61766dd6f68ca8a2da870ab47f45b68"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "91636dedde33d472311b790e4194eafc4a601cd7"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          python3 - <<'PY'
+          import re
+          path = 'MathEconLibExamples/Econometrics/WeakIVStrength.lean'
+          txt = open(path).read()
+          assert txt.startswith('/-\nCopyright (c) 2026 Sven Benson. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Sven Benson\n-/\nmodule\n')
+          assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b', txt)
+          assert not re.search(r'^\s*(axiom|constant)\s+', txt, re.M)
+          assert all(len(l) <= 100 for l in txt.splitlines()), path
+          print('Exact source preflight passed')
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native module and warning-fatal source
+        run: |
+          set -euo pipefail
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          lake build MathEconLibExamples.Econometrics.WeakIVStrength 2>&1 | tee /tmp/weakiv-strength-native.log
+          if grep -E 'warning: .*WeakIVStrength\.lean:' /tmp/weakiv-strength-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/WeakIVStrength.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/WeakIVStrengthAudit.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.WeakIVStrength
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible_iff_pairs
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.orientedPairs
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.mem_orientedPairs
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.orientedPairs_nonempty_iff
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.equalStageFit
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.pairLower
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.pairUpper
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.pairHalfWidth
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.oriented_pair_iff
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible_iff_oriented
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.lower
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.upper
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.halfWidth
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible_iff_interval
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.exists_compatible_iff
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible_set_eq_Icc
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.halfWidth_nonneg
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.halfWidth_le_pair
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.exists_pair_halfWidth
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.pair_width
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.compatible_width
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.endpoint_width
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.affine_compatible_iff
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.affine_width_attained
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.midpoint_error_le
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.affine_estimator_lower
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.stage_affine_compatible
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.constant_stage_iff
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.constant_stage_set
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.stage_affine_set_eq_image
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.zero_radii_unique
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.exampleStage
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.exampleMoment
+          #print axioms MathEconLibExamples.Econometrics.WeakIVStrength.nonaffine_control
+          EOF
+          lake env lean -DwarningAsError=true /tmp/WeakIVStrengthAudit.lean | tee /tmp/weakiv-strength-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/weakiv-strength-audits.txt').read()
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/WeakIVStrengthAudit.lean').read(), re.M)
+          assert len(names) == 35
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.WeakIVStrength
