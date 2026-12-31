@@ -37,6 +37,7 @@ def relabelProfile (p : Equiv.Perm I) (e : I → Equiv.Perm A) :
   left_inv x := by funext i; simp
   right_inv y := by funext j; simp
 
+omit [Fintype I] [DecidableEq I] [Fintype A] in
 @[simp] theorem relabelProfile_apply (p : Equiv.Perm I) (e : I → Equiv.Perm A)
     (x : I → A) (i : I) :
     relabelProfile p e x (p i) = e i (x i) := by
@@ -52,13 +53,17 @@ def RelabeledWeights (p : Equiv.Perm I) (e : I → Equiv.Perm A)
     (σ τ : FiniteMixedStrategy (fun _ : I ↦ A)) : Prop :=
   ∀ i a, τ (p i) (e i a) = σ i a
 
+omit [Fintype I] [DecidableEq I] in
 /-- At a fixed player, the stabilizer forces equal masses on actions it exchanges. -/
 theorem relabeledWeights_fixed_player
     (p : Equiv.Perm I) (e : I → Equiv.Perm A)
     (σ : FiniteMixedStrategy (fun _ : I ↦ A))
     (hσ : RelabeledWeights p e σ σ) (i : I) (hi : p i = i) (a : A) :
     σ i (e i a) = σ i a := by
-  simpa only [hi] using hσ i a
+  calc
+    σ i (e i a) = σ (p i) (e i a) :=
+      congrArg (fun j : I ↦ σ j (e i a)) hi.symm
+    _ = σ i a := hσ i a
 
 /-- Product-law expected payoffs respect both player and action relabeling. -/
 theorem finiteExpectedPayoff_relabel
@@ -79,6 +84,8 @@ theorem finiteExpectedPayoff_relabel
     intro j
     rw [relabelProfile_apply, hστ]
   rw [hprod, hG i x]
+
+variable [DecidableEq A]
 
 /-- Relabeling the incumbent and a pure deviation commutes with unilateral update. -/
 theorem relabeledWeights_update_pure
@@ -115,6 +122,7 @@ theorem finitePureGain_relabel
     (relabeledWeights_update_pure p e σ σ hσ i a) i,
     G.finiteExpectedPayoff_relabel p e hG σ σ hσ i]
 
+omit [DecidableEq A] in
 private theorem update_product (σ : FiniteMixedStrategy (fun _ : I ↦ A))
     (i : I) (d : FinDist A) (x : I → A) :
     (∏ j, Function.update σ i d j (x j)) =
@@ -177,7 +185,8 @@ theorem isFiniteMixedNash_iff_pureGain_nonpos
         Finset.sum_le_sum fun a _ ↦
           mul_le_mul_of_nonneg_left (sub_nonpos.mp (h i a)) (d.nonneg a)
       _ = G.finiteExpectedPayoff i σ := by
-        rw [← Finset.sum_mul, d.sum_one, one_mul]
+        have hm : ∑ a, d a = 1 := d.sum_one
+        rw [← Finset.sum_mul, hm, one_mul]
 
 /-- An invariant incumbent can be tested using only representatives that cover all
 player-action pairs by payoff-preserving relabelings fixing that incumbent. -/
