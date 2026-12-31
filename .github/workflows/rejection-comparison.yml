@@ -1,0 +1,101 @@
+name: Held deferred acceptance rejection comparison
+on:
+  push:
+    branches: ['ci/rejection-comparison']
+    paths: ['.github/workflows/rejection-comparison.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 27e690f64005399bf6b5df974adf2c65e3356ec7
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "27e690f64005399bf6b5df974adf2c65e3356ec7"
+          lib=MathEconLibExamples/Matching/RejectionComparison.lean
+          client=MathEconLibTest/Matching/RejectionComparison.lean
+          test "$(git hash-object "$lib")" = 8e2bd21cb1cc9955067884091ff3b39087645019
+          test "$(git hash-object "$client")" = 0b4456962254addc8727a5907f1a858704f409d7
+          test "$(git hash-object MathEconLib/Matching/Contracts/FixedPointConvergence.lean)" = f0f8d6b5c9d1d96b3c25a8d456896a41f37333c5
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableOrder.lean)" = 0d3e377e7da2cde300295dd71cc49aba0cbb8c45
+          test "$(git hash-object MathEconLib/ForMathlib/Order/IterateFixedPoint.lean)" = 995352f77eb04372fd10f07b894ae6774adab683
+          test "$(git hash-object MathEconLib/Matching/Contracts/StableFixedPoints.lean)" = e43dd2dea6dfe50831cafa30b4bc0f8df44b90a1
+          test "$(git hash-object MathEconLib/ForMathlib/Order/FixedPointLattice.lean)" = 32e4a5aba718c39a5af0d5a48adb4245a4448ed5
+          test "$(git hash-object MathEconLib/Matching/Contracts/Basic.lean)" = 3df7495963f05d19e9c4cd8e066a4b3aef213f27
+          test "$(git hash-object MathEconLib/Choice/Conditions.lean)" = 0d2d309c4e7a543af447c9433a50a2b081c5297e
+          test "$(git hash-object MathEconLib/Choice/Basic.lean)" = da35a001fdf29c4918ba8959953d00eab32a8f60
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Matching.RejectionComparison
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/RejectionComparisonAudit.lean <<'LEAN'
+          import MathEconLibTest.Matching.RejectionComparison
+          #print axioms MathEconLibExamples.RejectionComparison.OpposedRejections
+          #print axioms MathEconLibExamples.RejectionComparison.availability_compare
+          #print axioms MathEconLibExamples.RejectionComparison.operator_compare
+          #print axioms MathEconLibExamples.RejectionComparison.orderHom_compare
+          #print axioms MathEconLibExamples.RejectionComparison.round_compare
+          #print axioms MathEconLibExamples.RejectionComparison.endpoints_compare
+          #print axioms MathEconLibExamples.RejectionComparison.finite_seller_terminal_compare
+          #print axioms MathEconLibExamples.RejectionComparison.finite_buyer_terminal_compare
+          #print axioms MathEconLibTest.RejectionComparison.choose
+          #print axioms MathEconLibTest.RejectionComparison.choose_eval
+          #print axioms MathEconLibTest.RejectionComparison.reject_true
+          #print axioms MathEconLibTest.RejectionComparison.reject_false
+          #print axioms MathEconLibTest.RejectionComparison.choose_sub
+          #print axioms MathEconLibTest.RejectionComparison.choose_cons
+          #print axioms MathEconLibTest.RejectionComparison.market
+          #print axioms MathEconLibTest.RejectionComparison.market_sub
+          #print axioms MathEconLibTest.RejectionComparison.market_cons
+          #print axioms MathEconLibTest.RejectionComparison.accept_to_seller_reject
+          #print axioms MathEconLibTest.RejectionComparison.buyer_reject_to_accept
+          #print axioms MathEconLibTest.RejectionComparison.availability
+          #print axioms MathEconLibTest.RejectionComparison.operator_constant
+          #print axioms MathEconLibTest.RejectionComparison.endpoints_eq_availability
+          #print axioms MathEconLibTest.RejectionComparison.both_accept_outcome
+          #print axioms MathEconLibTest.RejectionComparison.seller_reject_outcome
+          #print axioms MathEconLibTest.RejectionComparison.buyer_reject_outcome
+          #print axioms MathEconLibTest.RejectionComparison.ordered_but_outcome_drops
+          #print axioms MathEconLibTest.RejectionComparison.ordered_but_outcome_grows
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/RejectionComparisonAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/RejectionComparisonAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 27
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Matching.RejectionComparison
+          lake env leanchecker --fresh --verbose MathEconLibTest.Matching.RejectionComparison
