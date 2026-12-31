@@ -1,0 +1,75 @@
+name: Held Leontief robust productivity receipt
+on:
+  push:
+    branches:
+      - verify/leontief-box-receipt-v1
+    paths:
+      - .github/workflows/leontief-box-receipt-v1.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3d14ff00988ae7d2e64dbb7242cb4a76b4b63cb4
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and verify exact source and client
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3d14ff00988ae7d2e64dbb7242cb4a76b4b63cb4
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefTiers.lean)" = f65f32041b01f2a86d8d52c26005f77c2122db2b
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefSavings.lean)" = e599440e5c84f92fdbd12f4457ff69ca58de86b4
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefProductivity.lean)" = bfa86c25422ef1000fc6f455f85df32b787f9c50
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          lib=MathEconLibExamples/Macroeconomics/LeontiefTiers.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib"; then exit 1; fi
+          lake build MathEconLibExamples.Macroeconomics.LeontiefTiers
+          lake env lean -DwarningAsError=true "$lib"
+      - name: Named axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/LeontiefBoxAudit.lean <<'EOF'
+          import MathEconLibExamples.Macroeconomics.LeontiefTiers
+          #print axioms MathEconLibExamples.Leontief.productive_box_iff
+          #print axioms MathEconLibExamples.Leontief.Productive
+          #print axioms MathEconLibExamples.Leontief.productive_of_reduction
+          #print axioms MathEconLibExamples.Leontief.weighted_iff
+          #print axioms MathEconLibExamples.Leontief.tier_geometric
+          #print axioms MathEconLibExamples.Leontief.inverse_mono
+          #print axioms MathEconLibExamples.Leontief.resource_mono
+          EOF
+          lake env lean -DwarningAsError=true /tmp/LeontiefBoxAudit.lean | tee /tmp/leontief-box-audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/LeontiefBoxAudit.lean').read(), re.M)
+          text = open('/tmp/leontief-box-audit.log').read()
+          assert len(names) == 7
+          for n in names:
+              full = "'" + re.escape(n) + "'"
+              if re.search(full + " does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              if not axioms <= {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise RuntimeError((n, axioms))
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLibExamples.Macroeconomics.LeontiefTiers
