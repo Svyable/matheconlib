@@ -154,7 +154,6 @@ theorem dirichlet_self_eq_energy (μ : FinDist S) (P : S → FinDist S) (v : S �
     dirichlet μ P v v = (1 / 2 : ℝ) *
       μ.expect (fun i ↦ (P i).expect fun j ↦ (v j - v i) ^ 2) := by
   simp only [dirichlet, FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
-  congr 1
   apply Finset.sum_congr rfl
   intro i _
   apply Finset.sum_congr rfl
@@ -166,7 +165,8 @@ def PositiveEdge (μ : FinDist S) (P : S → FinDist S) (i j : S) : Prop :=
   0 < conductance μ P i j
 
 theorem positiveEdge_symmetric (μ : FinDist S) (P : S → FinDist S)
-    (h : Balanced μ P) : Symmetric (PositiveEdge μ P) := by
+    (h : Balanced μ P) : Std.Symm (PositiveEdge μ P) := by
+  refine ⟨?_⟩
   intro i j he
   change 0 < conductance μ P j i
   rw [h j i]
