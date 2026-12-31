@@ -46,7 +46,7 @@ theorem gainer_has_losing_partner {μ ν : M ≃. W}
     cases hm : ν m with
     | none =>
       let := mkt.prefM m
-      have hi : mkt.leM m none (μ m) := hμ.individuallyRationalForM m
+      have hi : mkt.leM m none (μ m) := hμ.1.1 m
       have hg' : mkt.ltM m (μ m) none := by simpa only [hm] using hg
       exact (not_lt_of_ge hi hg').elim
     | some w => exact ⟨w, rfl⟩
