@@ -1,0 +1,93 @@
+name: Focused welfare target prices
+on:
+  push:
+    branches: [research/econ41-welfare-targets-verify]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact candidate, dependency and lock pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 0f6cfa7d019395222913f0cd4e868fd35425fb9b
+          test "$(git rev-parse HEAD:MathEconLib/Optimization/MixedFeasibility.lean)" = 34c82970443208be00d0022d4e8b1cde5cd20316
+          test "$(git rev-parse HEAD:MathEconLibExamples/Welfare/WelfareTargets.lean)" = 9cdafc4c2084977dbcb52407b1cc561606b33251
+          test "$(git rev-parse HEAD:MathEconLibTest/Welfare/WelfareTargets.lean)" = fda1059f863f936cfbdf0e0d8625b6b262a4b3d0
+          test "$(git rev-parse HEAD:MathEconLib/Optimization/FiniteLP.lean)" = a66d1623c69177d421745c5bafa07616261a746d
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/LinearAlgebra/Farkas.lean)" = 973560bb6f1bbc63886c7376d244f4af2b13a517
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          git rev-parse HEAD
+          git diff --name-only HEAD^ HEAD
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Pinned selective native dependency cache
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get Mathlib.Basic.Real.Basic Mathlib.Algebra.BigOperators.Field Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Tactic.FieldSimp Mathlib.Algebra.Module.Pi Mathlib.Algebra.Module.Prod Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Data.Fintype.Sum Mathlib.Data.Fintype.BigOperators Mathlib.Data.Matrix.Mul Mathlib.LinearAlgebra.Dual.Defs Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.Ring
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git diff --exit-code -- lake-manifest.json lean-toolchain
+      - name: Native selective proofs and warning-fatal leaves
+        run: |
+          set -euo pipefail
+          lake build +MathEconLib.Optimization.MixedFeasibility +MathEconLibExamples.Welfare.WelfareTargets +MathEconLibTest.Welfare.WelfareTargets 2>&1 | tee /tmp/welfare-build.log
+          for path in MathEconLib/Optimization/MixedFeasibility.lean MathEconLibExamples/Welfare/WelfareTargets.lean MathEconLibTest/Welfare/WelfareTargets.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$path"
+          done
+          if grep -E 'warning: (MathEconLib/Optimization/MixedFeasibility|MathEconLibExamples/Welfare/WelfareTargets|MathEconLibTest/Welfare/WelfareTargets)\.lean:' /tmp/welfare-build.log; then exit 1; fi
+      - name: All named production and regression axiom audits
+        run: |
+          set -euo pipefail
+          cat >/tmp/WelfareAudit.lean <<'LEAN'
+          import MathEconLibTest.Welfare.WelfareTargets
+          #print axioms MathEconLib.Optimization.FiniteLP.balanced_iff_nonneg_bill
+          #print axioms MathEconLib.Optimization.FiniteLP.not_balanced_iff_negative_bill
+          #print axioms MathEconLibExamples.WelfareTargets.rows
+          #print axioms MathEconLibExamples.WelfareTargets.bounds
+          #print axioms MathEconLibExamples.WelfareTargets.massRow
+          #print axioms MathEconLibExamples.WelfareTargets.Meets
+          #print axioms MathEconLibExamples.WelfareTargets.bill
+          #print axioms MathEconLibExamples.WelfareTargets.ColumnCovers
+          #print axioms MathEconLibExamples.WelfareTargets.meets_iff_balanced
+          #print axioms MathEconLibExamples.WelfareTargets.covers_iff_supports
+          #print axioms MathEconLibExamples.WelfareTargets.native_bill
+          #print axioms MathEconLibExamples.WelfareTargets.exists_meets_iff_prices
+          #print axioms MathEconLibExamples.WelfareTargets.not_exists_meets_iff_separation
+          #print axioms MathEconLibExamples.WelfareTargets.exists_gain_iff
+          #print axioms MathEconLibTest.WelfareTargets.utility
+          #print axioms MathEconLibTest.WelfareTargets.resource
+          #print axioms MathEconLibTest.WelfareTargets.halfWeight
+          #print axioms MathEconLibTest.WelfareTargets.half_gain
+          #print axioms MathEconLibTest.WelfareTargets.impossible_certificate
+          #print axioms MathEconLibTest.WelfareTargets.impossible_target
+          #print axioms MathEconLibTest.WelfareTargets.smaller_target_still_improves
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/WelfareAudit.lean | tee /tmp/welfare-audit.log
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/welfare-audit.log').read()
+          names=["MathEconLib.Optimization.FiniteLP.balanced_iff_nonneg_bill","MathEconLib.Optimization.FiniteLP.not_balanced_iff_negative_bill","MathEconLibExamples.WelfareTargets.rows","MathEconLibExamples.WelfareTargets.bounds","MathEconLibExamples.WelfareTargets.massRow","MathEconLibExamples.WelfareTargets.Meets","MathEconLibExamples.WelfareTargets.bill","MathEconLibExamples.WelfareTargets.ColumnCovers","MathEconLibExamples.WelfareTargets.meets_iff_balanced","MathEconLibExamples.WelfareTargets.covers_iff_supports","MathEconLibExamples.WelfareTargets.native_bill","MathEconLibExamples.WelfareTargets.exists_meets_iff_prices","MathEconLibExamples.WelfareTargets.not_exists_meets_iff_separation","MathEconLibExamples.WelfareTargets.exists_gain_iff","MathEconLibTest.WelfareTargets.utility","MathEconLibTest.WelfareTargets.resource","MathEconLibTest.WelfareTargets.halfWeight","MathEconLibTest.WelfareTargets.half_gain","MathEconLibTest.WelfareTargets.impossible_certificate","MathEconLibTest.WelfareTargets.impossible_target","MathEconLibTest.WelfareTargets.smaller_target_still_improves"]
+          for name in names:
+              m=re.search(r"'"+re.escape(name)+r"' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",s)
+              assert m, 'missing audit: '+name
+              axioms={v.strip() for v in (m.group(2) or '').split(',') if v.strip()}
+              assert axioms<={'propext','Classical.choice','Quot.sound'}, (name,axioms)
+          print(f'{len(names)} named standard-only audits')
+          PY
+      - name: Independent fresh kernel replay of actual three leaves
+        run: |
+          set -euo pipefail
+          for m in MathEconLib.Optimization.MixedFeasibility MathEconLibExamples.Welfare.WelfareTargets MathEconLibTest.Welfare.WelfareTargets; do
+            lake env leanchecker --fresh "$m"
+          done
+          git diff --exit-code
