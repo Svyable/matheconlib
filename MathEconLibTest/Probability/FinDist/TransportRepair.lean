@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2027 Sven Hardy Benson. All rights reserved.
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Hardy Benson
 -/
@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Probability.FinDist.TransportRepair
 import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
 /-! # A sharp two-row, two-column boundary for transport repair -/
