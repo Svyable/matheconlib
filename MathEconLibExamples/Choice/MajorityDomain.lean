@@ -8,6 +8,8 @@ module
 public import MathEconLib.Preferences.Profile
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Fintype.Card
+import Mathlib.Data.Fintype.Option
+import Mathlib.Logic.Relation
 import Mathlib.Tactic.FinCases
 
 /-!
@@ -222,5 +224,135 @@ theorem concrete_three_voter_triangle :
       decide
   obtain ⟨P, _, hp⟩ := exists_three_vote_triangle Set.univ h
   exact ⟨P, hp⟩
+
+/-- Strict majority cannot point in both directions, even with tied ballots. -/
+theorem strictMajority_asymm [Fintype N] (P : Profile N (fun _ => X)) {a b : X}
+    (hab : strictMajority P a b) : ¬strictMajority P b a := by
+  intro hba
+  obtain ⟨i, hi, hj⟩ := common_supporter P hab hba
+  exact (P i).toPreference.lt_asymm hi hj
+
+/-- On a pair with no individual ties, an odd electorate picks one direction. -/
+theorem strictMajority_total_of_odd [Fintype N] (P : Profile N (fun _ => X))
+    (hodd : Fintype.card N % 2 = 1) {a b : X}
+    (h : ∀ i, (P i).toPreference.lt a b ∨ (P i).toPreference.lt b a) :
+    strictMajority P a b ∨ strictMajority P b a := by
+  classical
+  have hd : Disjoint (supporters P a b) (supporters P b a) := by
+    refine Finset.disjoint_left.mpr ?_
+    intro i hi hj
+    exact (P i).toPreference.lt_asymm ((mem_supporters P i a b).mp hi)
+      ((mem_supporters P i b a).mp hj)
+  have hu : supporters P a b ∪ supporters P b a = Finset.univ := by
+    ext i
+    simp only [Finset.mem_union, mem_supporters, Finset.mem_univ, iff_true]
+    exact h i
+  have hc := Finset.card_union_of_disjoint hd
+  rw [hu, Finset.card_univ] at hc
+  unfold strictMajority
+  omega
+
+/-- A strict-profile odd electorate on a domain excluding cyclic patterns
+has a transitive strict majority relation. No tie-breaking or cardinal
+utility assumption enters the result. -/
+theorem strictMajority_transitive_of_domain_odd [Fintype N]
+    (D : Set (CompletePreference X)) (P : Profile N (fun _ => X))
+    (hP : ∀ i, P i ∈ D) (hD : ∀ a b c, ¬cyclicPatterns D a b c)
+    (hodd : Fintype.card N % 2 = 1)
+    (hstrict : ∀ i (a b : X), a ≠ b →
+      (P i).toPreference.lt a b ∨ (P i).toPreference.lt b a) :
+    Transitive (strictMajority P) := by
+  intro a b c hab hbc
+  by_cases hac : a = c
+  · subst c
+    exact False.elim (strictMajority_asymm P hab hbc)
+  rcases strictMajority_total_of_odd P hodd (fun i => hstrict i a c hac) with h | h
+  · exact h
+  · exact False.elim (hD a b c (cyclicPatterns_of_triangle D P hP ⟨hab, hbc, h⟩))
+
+/-- Add one voter while retaining every original voter and preference. -/
+def addBallot (P : Profile N (fun _ => X)) (p : CompletePreference X) :
+    Profile (Option N) (fun _ => X)
+  | none => p
+  | some i => P i
+
+/-- For an even electorate all existing strict majority comparisons survive
+addition of any one ballot. This is persistence of strict edges, not a
+claim that the original even majority relation is transitive. -/
+theorem strictMajority_addBallot_of_even [Fintype N]
+    (P : Profile N (fun _ => X)) (p : CompletePreference X)
+    (heven : Fintype.card N % 2 = 0) {a b : X} (hab : strictMajority P a b) :
+    strictMajority (addBallot P p) a b := by
+  classical
+  let e : N ↪ Option N := ⟨Option.some, fun _ _ h => Option.some.inj h⟩
+  have hs : (supporters P a b).map e ⊆ supporters (addBallot P p) a b := by
+    intro j hj
+    obtain ⟨i, hi, rfl⟩ := Finset.mem_map.mp hj
+    apply (mem_supporters (addBallot P p) (e i) a b).mpr
+    exact (mem_supporters P i a b).mp hi
+  have hc := Finset.card_le_card hs
+  rw [Finset.card_map] at hc
+  unfold strictMajority at hab ⊢
+  rw [Fintype.card_option]
+  omega
+
+private theorem no_majority_cycle_of_transitive [Fintype N]
+    (P : Profile N (fun _ => X)) (ht : Transitive (strictMajority P)) (a : X) :
+    ¬Relation.TransGen (strictMajority P) a a := by
+  letI : IsTrans X (strictMajority P) := ⟨fun _ _ _ h₁ h₂ => ht h₁ h₂⟩
+  intro h
+  rw [Relation.transGen_eq_self] at h
+  exact strictMajority_asymm P h h
+
+/-- Every finite electorate on a nonempty domain of strict linear rankings
+excluding the cyclic patterns is acyclic, including even electorates.
+For even electorates, add a domain ballot and use the transitive odd
+majority relation; any directed cycle of the original strict edges
+would survive. The original even relation need not be transitive. -/
+theorem no_majority_cycles_of_strict_domain [Fintype N]
+    (D : Set (CompletePreference X)) (P : Profile N (fun _ => X))
+    (hne : D.Nonempty) (hP : ∀ i, P i ∈ D)
+    (hD : ∀ a b c, ¬cyclicPatterns D a b c)
+    (hstrict : ∀ p ∈ D, ∀ (a b : X), a ≠ b →
+      p.toPreference.lt a b ∨ p.toPreference.lt b a) (a : X) :
+    ¬Relation.TransGen (strictMajority P) a a := by
+  by_cases hodd : Fintype.card N % 2 = 1
+  · exact no_majority_cycle_of_transitive P
+      (strictMajority_transitive_of_domain_odd D P hP hD hodd
+        (fun i => hstrict (P i) (hP i))) a
+  · have heven : Fintype.card N % 2 = 0 := by omega
+    obtain ⟨p, hp⟩ := hne
+    let Q := addBallot P p
+    have hQ : ∀ i, Q i ∈ D := by
+      intro i
+      cases i with
+      | none => exact hp
+      | some j => exact hP j
+    have hoddQ : Fintype.card (Option N) % 2 = 1 := by
+      rw [Fintype.card_option]
+      omega
+    have ht := strictMajority_transitive_of_domain_odd D Q hQ hD hoddQ
+      (fun i => hstrict (Q i) (hQ i))
+    intro hc
+    have hh : strictMajority P ≤ strictMajority Q :=
+      fun _ _ hab => strictMajority_addBallot_of_even P p heven hab
+    exact no_majority_cycle_of_transitive Q ht a (Relation.TransGen.mono hh a a hc)
+
+/-- Exact acyclicity criterion across all finite electorates of a nonempty
+strict-ranking domain. The three-voter construction supplies necessity;
+odd completion of an even electorate supplies sufficiency. -/
+theorem no_majority_cycles_iff_strict_domain (D : Set (CompletePreference X))
+    (hne : D.Nonempty)
+    (hstrict : ∀ p ∈ D, ∀ (a b : X), a ≠ b →
+      p.toPreference.lt a b ∨ p.toPreference.lt b a) :
+    (∀ (n : ℕ) (P : Profile (Fin n) (fun _ => X)), (∀ i, P i ∈ D) →
+      ∀ a, ¬Relation.TransGen (strictMajority P) a a) ↔
+      ∀ a b c, ¬cyclicPatterns D a b c := by
+  constructor
+  · intro h a b c hc
+    obtain ⟨P, hp, ht⟩ := exists_three_vote_triangle D hc
+    exact h 3 P hp a (.tail (.tail (.single ht.1) ht.2.1) ht.2.2)
+  · intro h n P hp a
+    exact no_majority_cycles_of_strict_domain D P hne hp h hstrict a
 
 end MathEconLibExamples.Choice.MajorityDomain
