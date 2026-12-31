@@ -14,6 +14,7 @@ public import MathEconLibExamples.AssetPricing.PortfolioAllocation
 public import MathEconLibExamples.AssetPricing.CovariancePricing
 public import MathEconLibExamples.AssetPricing.InfrastructureBudget
 public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
+public import MathEconLibExamples.Choice.MajorityDomain
 public import MathEconLibExamples.Choice.Optimality
 public import MathEconLibExamples.Choice.ProductionLot
 public import MathEconLibExamples.Choice.RetailerSubstitution
@@ -46,6 +47,8 @@ public import MathEconLibExamples.Econometrics.Encouragement
 public import MathEconLibExamples.Econometrics.PricingErrors
 public import MathEconLibExamples.Econometrics.FrischWaughLovell
 public import MathEconLibExamples.Econometrics.LinearIdentification
+public import MathEconLibExamples.Econometrics.TrialSelection
+public import MathEconLibExamples.Econometrics.WeakIVRadius
 public import MathEconLibExamples.GameTheory.BayesCorrelated
 public import MathEconLibExamples.GameTheory.ExplicitComparisons
 public import MathEconLibExamples.GameTheory.IntervalMinimax
