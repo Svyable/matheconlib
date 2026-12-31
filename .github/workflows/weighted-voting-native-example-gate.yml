@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: 0BSD
+name: Weighted voting native CMU example lint gate
+on:
+  push:
+    branches: ["research/weighted-voting-native-example-lint-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "3fdb8261d08c2e3a8651e56a472d7145ce1dbff9"
+          test "$(git rev-parse HEAD^^)" = "a746fd5c87489d1e1bd8e6e360f72d5a7c18e1d1"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/weighted-voting-native-example-gate.yml"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git rev-parse HEAD^^^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(git rev-parse HEAD:MathEconLibExamples/RevealedPreference/WeightedVoting.lean)" = "97a27a613952166b449d07a237f4c0626fd5cd89"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "0e9037b65e5b404ce241b7ce51ed0d8be3cf7ebf"
+          test "$(git rev-parse HEAD:MathEconLib/RevealedPreference/WGARP/FiniteCMU.lean)" = "221d31d1fd7b43f73fc749a96b2f0a5c4f57f5f0"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:scripts/check-nolints.py)" = "5514363d5d4d0ac125f40898a97bb77166042e5d"
+          test "$(git rev-parse HEAD:scripts/check-headers.sh)" = "dfa797f297b8a9875e38ca087aae47282ffe16ee"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          bash scripts/check-headers.sh
+          python3 scripts/check-nolints.py 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          git diff --check 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' MathEconLibExamples/RevealedPreference/WeightedVoting.lean; then exit 1; fi
+          lake build MathEconLibExamples.RevealedPreference.WeightedVoting 2>&1 | tee /tmp/weighted-native.log
+          if grep -E 'warning: .*MathEconLibExamples/RevealedPreference/WeightedVoting\.lean:' /tmp/weighted-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLibExamples/RevealedPreference/WeightedVoting.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/WeightedAudit.lean <<'EOF'
+          import MathEconLibExamples.RevealedPreference.WeightedVoting
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.Winning
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.not_winning_and_winning_of_disjoint
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_zero
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_one
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_two
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_nonneg
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_total
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_card_totals
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_half_quota_not_proper
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_eq_of_strictMajority
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_strictMajority_of_eq
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_strictMajority_winning
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.coherent_of_winning
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions_winning
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions_coherent
+          #print axioms MathEconLibExamples.RevealedPreference.WeightedVoting.deck_finiteCMU_add_swap_nonpos
+          EOF
+          lake env lean -DwarningAsError=true /tmp/WeightedAudit.lean | tee /tmp/weighted-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/weighted-audits.txt').read()
+          names = ["MathEconLibExamples.RevealedPreference.WeightedVoting.Winning","MathEconLibExamples.RevealedPreference.WeightedVoting.not_winning_and_winning_of_disjoint","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_zero","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_one","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_two","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_nonneg","MathEconLibExamples.RevealedPreference.WeightedVoting.deckWeights_total","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_card_totals","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_half_quota_not_proper","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_eq_of_strictMajority","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_strictMajority_of_eq","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_strictMajority_winning","MathEconLibExamples.RevealedPreference.WeightedVoting.coherent_of_winning","MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions","MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions_winning","MathEconLibExamples.RevealedPreference.WeightedVoting.deckCoalitions_coherent","MathEconLibExamples.RevealedPreference.WeightedVoting.deck_finiteCMU_add_swap_nonpos"]
+          assert len(names) == 18 and len(set(names)) == 18
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.RevealedPreference.WeightedVoting
+          test -z "$(git status --porcelain --untracked-files=no)"
