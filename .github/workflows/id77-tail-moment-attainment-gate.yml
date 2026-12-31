@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: 0BSD
+name: ID77 finite threshold and tail moment certificates
+on:
+  push:
+    branches: ["research/id77-tail-moment-attainment-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "5c1964af996ed945d6670a5dea46d894a7c444a1"
+          test "$(git rev-parse HEAD^^)" = "822c68acf3c8b59c8ace8921a855f0f492f6c26b"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/TailMoments.lean)" = "4cfe08da8702f69fdb2b850b3a6636f42dbf44f3"
+          test "$(git rev-parse HEAD:MathEconLibTest/AssetPricing/TailMoments.lean)" = "363dcff20ba6199232edf87dbd8098bdf9846e79"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/TailAttainment.lean)" = "95c947c874d8b2fda6e474c688b22b3308b6db92"
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/TailAttainment.lean)" = "813e38e0d3a9c588c2cf4f2f0d41ba7a4ef4a84a"
+          test "$(git rev-parse HEAD:MathEconLibExamples/AssetPricing/PortfolioAllocation.lean)" = "fad00fe146437add26e84c54e15282397e9c950c"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/BayesianTailRestart.lean)" = "170afcbbb91ba4d654fe8174b96814328d6f88bd"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          bash scripts/check-headers.sh
+          python3 scripts/check-nolints.py 822c68acf3c8b59c8ace8921a855f0f492f6c26b HEAD
+          git diff --check 822c68acf3c8b59c8ace8921a855f0f492f6c26b HEAD
+          lake build MathEconLibTest.AssetPricing.TailMoments MathEconLibTest.Probability.TailAttainment
+          lake env lean -DwarningAsError=true MathEconLibExamples/AssetPricing/TailMoments.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/AssetPricing/TailMoments.lean
+          lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/TailAttainment.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Probability/TailAttainment.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/TailMomentAttainmentAudit.lean <<'EOF'
+          import MathEconLibTest.AssetPricing.TailMoments
+          import MathEconLibTest.Probability.TailAttainment
+          #print axioms MathEconLibExamples.TailMoments.residual_positive_iff
+          #print axioms MathEconLibExamples.TailMoments.prior_eq_mixture
+          #print axioms MathEconLibExamples.TailMoments.mixture_variance
+          #print axioms MathEconLibExamples.TailMoments.variance_zero_iff
+          #print axioms MathEconLibExamples.TailMoments.tail_slack
+          #print axioms MathEconLibExamples.TailMoments.full_tail_eq
+          #print axioms MathEconLibExamples.TailMoments.tail_mean_variance
+          #print axioms MathEconLibExamples.TailMoments.tail_equality_iff
+          #print axioms MathEconLibTest.TailMoments.pure_variance
+          #print axioms MathEconLibTest.TailMoments.sharp
+          #print axioms MathEconLib.Probability.FinDist.tail_threshold_attained
+          #print axioms MathEconLibTest.TailAttainment.equal_moments_distinct_tail
+          #print axioms MathEconLibTest.TailAttainment.null_high_state
+          EOF
+          lake env lean -DwarningAsError=true /tmp/TailMomentAttainmentAudit.lean | tee /tmp/tail-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/tail-audits.txt').read()
+          names = ["MathEconLibExamples.TailMoments.residual_positive_iff","MathEconLibExamples.TailMoments.prior_eq_mixture","MathEconLibExamples.TailMoments.mixture_variance","MathEconLibExamples.TailMoments.variance_zero_iff","MathEconLibExamples.TailMoments.tail_slack","MathEconLibExamples.TailMoments.full_tail_eq","MathEconLibExamples.TailMoments.tail_mean_variance","MathEconLibExamples.TailMoments.tail_equality_iff","MathEconLibTest.TailMoments.pure_variance","MathEconLibTest.TailMoments.sharp","MathEconLib.Probability.FinDist.tail_threshold_attained","MathEconLibTest.TailAttainment.equal_moments_distinct_tail","MathEconLibTest.TailAttainment.null_high_state"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.AssetPricing.TailMoments
+          lake env leanchecker --fresh MathEconLibTest.AssetPricing.TailMoments
+          lake env leanchecker --fresh MathEconLib.Probability.FinDist.TailAttainment
+          lake env leanchecker --fresh MathEconLibTest.Probability.TailAttainment
