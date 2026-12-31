@@ -73,6 +73,7 @@ theorem upward_demand_counterexample :
     fin_cases i <;>
       norm_num [game, profit, marketTotal, firmTotal, Quadratic.cost, zeroProfile,
         zeroAction, Fin.sum_univ_two, Fintype.sum_unique, Function.update] <;> ring_nf
+    all_goals exact le_rfl
   · norm_num [potential, marketTotal, firmTotal, Quadratic.cost, zeroProfile,
       zeroAction, Fin.sum_univ_two, Fintype.sum_unique]
   · norm_num [potential, marketTotal, firmTotal, Quadratic.cost, oneProfile,
