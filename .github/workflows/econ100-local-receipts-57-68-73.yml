@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: 0BSD
+name: Econ100 exact local receipt promotions 57 68 73
+on:
+  push:
+    branches: ["research/econ100-local-receipts-57-68-73-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/econ100-local-receipts-57-68-73.yml"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Molecule 57 independent exact source gate
+        id: proof57
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach '0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1'
+          test "$(git rev-parse HEAD)" = '0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/PostedPriceMonotonicity.lean')" = '510f5180c3cd3aac1f431d7ad2c02fe9b02b7930'
+          test "$(git hash-object --no-filters 'docs/research/Molecule57Verification.md')" = '0327cae6c05f7de8e295da708b3a74777845c30a'
+          test "$(git hash-object --no-filters 'MathEconLibTest/ValueDistribution/PostedPriceMonotonicity.lean')" = 'd0b1067e9996a678eabe895e6278235ab8963fbe'
+          test "$(git hash-object --no-filters 'docs/research/Molecule57Audit.lean')" = '01024248cc10a5aa62fee1408979c4e12fb4f577'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/PostedPrice.lean')" = '8bac0832078420494b8448edb32f836fbe35e253'
+          test "$(git hash-object --no-filters 'MathEconLib/ComparativeStatics/Topkis.lean')" = 'def00a572636fd9c96a1b102ac4903fb0e9c3ec1'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/StochasticDominance.lean')" = '0d11d7ef1cc6abb5f8f8a70b9e414f6c9ccca442'
+          test "$(git hash-object --no-filters 'MathEconLib/SingleParameter/PostedPrice.lean')" = 'cc3aca8627c7a4cb1a3c60fe6cb79a1700621317'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/Demand.lean')" = '68af0cc3400ee45d8ce99c30750975e8d579352e'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/SingleParameter.lean')" = '0d3446e197799a99871959407314272cc3bf9d1a'
+          test "$(git hash-object --no-filters 'MathEconLib/ComparativeStatics/MilgromShannon.lean')" = '8f70ae72da8b9fae3d3e7b6614f5aebcf0f88230'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/MeasureTheory/StochasticDominance.lean')" = '60a2ff5d297639a9733961528644a94a0a055e09'
+          test "$(git hash-object --no-filters 'MathEconLib/SingleParameter/Payment.lean')" = '3c68ed089241f5d8501dc60d3903d677f0dd3080'
+          test "$(git hash-object --no-filters 'MathEconLib/ValueDistribution/Basic.lean')" = 'c9be66bc96563bfaa4bf477925cc1bbad70a0cab'
+          test "$(git hash-object --no-filters 'MathEconLib/SingleParameter/Basic.lean')" = 'e140b75d2b0bf0efbd570489b8fffe8be0f84fe1'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Value.lean')" = 'fcb00e41a752951fb67c16feec43130b9b64b291'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/StrongSetOrder.lean')" = 'a14b0e45051397626ffcc02e27354b584cb99e90'
+          test "$(git hash-object --no-filters 'MathEconLib/SingleParameter/EnvelopeIC.lean')" = '276b3da42fc5d156d5ae3fee3d8b3d6d90527e6b'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Basic.lean')" = 'da35a001fdf29c4918ba8959953d00eab32a8f60'
+          test "$(git hash-object --no-filters 'MathEconLib/Choice/Maximizers.lean')" = 'c2dafd4fda8dbae11bd953521929cac755ab84da'
+          test "$(git hash-object --no-filters 'MathEconLib/SingleParameter/IC.lean')" = 'de15924ed347b9cf137c424a10cd716146bc48d1'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Finite.lean')" = '5e7eddd5ce2ac824dbadc1ba9578e40614a25632'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Refinement.lean')" = '821cbec44cff863f85998c6963177a45ad95a319'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Representation/Basic.lean')" = '62839bb32e8ddf4bca6f33117afc2c5c463d6502'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Complete.lean')" = '636f563f1338ccd34eb8ceab268f001e07698403'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Order/Refinement.lean')" = '5889f987124897345bf5cd5894fc238cc9858830'
+          test "$(git hash-object --no-filters 'MathEconLib/Preferences/Basic.lean')" = '707d2e156ce40456a20f751bce1b1744f2f53e95'
+          echo "MOLECULE 57 exact source and 27 native/audit/receipt files verified: 0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.ValueDistribution.PostedPriceMonotonicity 2>&1 | tee /tmp/molecule-57-native.log
+          if grep -E 'warning: .*(MathEconLib/ValueDistribution/PostedPriceMonotonicity\.lean|MathEconLibTest/ValueDistribution/PostedPriceMonotonicity\.lean):' /tmp/molecule-57-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/ValueDistribution/PostedPriceMonotonicity.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/ValueDistribution/PostedPriceMonotonicity.lean'
+          cat >/tmp/Molecule57HostedAudit.lean <<'EOF'
+          import MathEconLibTest.ValueDistribution.PostedPriceMonotonicity
+          #print axioms MathEconLib.ValueDistribution.regimeProfit
+          #print axioms MathEconLib.ValueDistribution.priceGain
+          #print axioms MathEconLib.ValueDistribution.regimeProfit_sub
+          #print axioms MathEconLib.ValueDistribution.increasingDifferences_iff_priceGain
+          #print axioms MathEconLib.ValueDistribution.priceGain_le_iff_weighted_demand
+          #print axioms MathEconLib.ValueDistribution.priceGain_monotone_continuation
+          #print axioms MathEconLib.ValueDistribution.bestPrices
+          #print axioms MathEconLib.ValueDistribution.bestPrices_strongSetLE
+          #print axioms MathEconLib.ValueDistribution.bestPrices_strongSetLE_fixed
+          #print axioms MathEconLib.ValueDistribution.bestPrices_extrema
+          #print axioms MathEconLib.ValueDistribution.bestPrices_extrema_le
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.twoPoint
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.twoPoint_demand
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.twoPoint_fosd
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.atomProfit
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.atomProfit_eq
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.low_strict
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.high_strict
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.low_max_iff
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.high_max_iff
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.demand_improves
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.gain_reversal
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.regular_slopes
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.gridPrice
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.continuation_tie
+          #print axioms MathEconLibTest.PostedPriceMonotonicity.continuation_unique
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule57HostedAudit.lean | tee /tmp/molecule-57-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-57-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule57HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 26 and len(set(names)) == 26, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 57 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.ValueDistribution.PostedPriceMonotonicity
+          lake env leanchecker --fresh --verbose MathEconLibTest.ValueDistribution.PostedPriceMonotonicity
+          test "$(git rev-parse HEAD)" = '0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 57 EXACT PASS 0acc1984d5633ef1231ea01d9d7dc5e9742b3fb1 510f5180c3cd3aac1f431d7ad2c02fe9b02b7930"
+      - name: Molecule 68 independent exact source gate
+        id: proof68
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach '391008b6f3e209e66a7f7d45475fc4bb0ff999fd'
+          test "$(git rev-parse HEAD)" = '391008b6f3e209e66a7f7d45475fc4bb0ff999fd'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Routing/AtomicPotential.lean')" = '5ca6c761113cb3f3ff8b8f5941632e8de93968c9'
+          test "$(git hash-object --no-filters 'docs/verification/atomic-routing-potential.md')" = '8836a974797b52cd347a976c276fbb36c5693185'
+          test "$(git hash-object --no-filters 'MathEconLibTest/GameTheory/AtomicRoutingPotential.lean')" = 'f93fe836223b15ee6e6ea209a592de79ec8c308d'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Routing/Basic.lean')" = 'd91b45a745d3a62bd2d47dc519fb2bcc4ac1628f'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Strategic/Basic.lean')" = 'd262f22386c03ad3b284692ce7cf27a5d5c7eb7a'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Population.lean')" = '25770f68b98842b403a851695465c9090d1aa115'
+          test "$(git hash-object --no-filters 'MathEconLib/GameTheory/Equilibrium/Problem.lean')" = 'fef48be8be5b21157bfcd7817a120a1cff07ffa4'
+          echo "MOLECULE 68 exact source and 7 native/audit/receipt files verified: 391008b6f3e209e66a7f7d45475fc4bb0ff999fd"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.GameTheory.AtomicRoutingPotential 2>&1 | tee /tmp/molecule-68-native.log
+          if grep -E 'warning: .*(MathEconLib/GameTheory/Routing/AtomicPotential\.lean|MathEconLibTest/GameTheory/AtomicRoutingPotential\.lean):' /tmp/molecule-68-native.log; then exit 1; fi
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true 'MathEconLib/GameTheory/Routing/AtomicPotential.lean'
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true 'MathEconLibTest/GameTheory/AtomicRoutingPotential.lean'
+          cat >/tmp/Molecule68HostedAudit.lean <<'EOF'
+          import MathEconLibTest.GameTheory.AtomicRoutingPotential
+          #print axioms MathEconLib.GameTheory.RoutingGame.affineAtomicPotential
+          #print axioms MathEconLib.GameTheory.RoutingGame.unitMove
+          #print axioms MathEconLib.GameTheory.RoutingGame.affinePotential_nat_eq_sum
+          #print axioms MathEconLib.GameTheory.RoutingGame.affineAtomicPotential_eq_discrete
+          #print axioms MathEconLib.GameTheory.RoutingGame.load_add_flow
+          #print axioms MathEconLib.GameTheory.RoutingGame.load_unitMove
+          #print axioms MathEconLib.GameTheory.RoutingGame.affineAtomicPotential_add_two
+          #print axioms MathEconLib.GameTheory.RoutingGame.affineAtomicPotential_unitMove
+          #print axioms MathEconLib.GameTheory.RoutingGame.affineAtomicPotential_two_unitMoves
+          #print axioms MathEconLib.GameTheory.RoutingGame.profileFlow
+          #print axioms MathEconLib.GameTheory.RoutingGame.profileFlow_update
+          #print axioms MathEconLib.GameTheory.RoutingGame.atomicGame
+          #print axioms MathEconLib.GameTheory.RoutingGame.atomicGame_isNash_iff
+          #print axioms MathEconLib.GameTheory.RoutingGame.exists_atomicGame_isNash
+          #print axioms MathEconLibTest.AtomicRoutingPotential.routes
+          #print axioms MathEconLibTest.AtomicRoutingPotential.slope
+          #print axioms MathEconLibTest.AtomicRoutingPotential.intercept
+          #print axioms MathEconLibTest.AtomicRoutingPotential.before
+          #print axioms MathEconLibTest.AtomicRoutingPotential.oneMove
+          #print axioms MathEconLibTest.AtomicRoutingPotential.twoMoves
+          #print axioms MathEconLibTest.AtomicRoutingPotential.binary_usage
+          #print axioms MathEconLibTest.AtomicRoutingPotential.affine_latency
+          #print axioms MathEconLibTest.AtomicRoutingPotential.route_load
+          #print axioms MathEconLibTest.AtomicRoutingPotential.route_latency
+          #print axioms MathEconLibTest.AtomicRoutingPotential.all_feasible
+          #print axioms MathEconLibTest.AtomicRoutingPotential.coordinated_accounting
+          #print axioms MathEconLibTest.AtomicRoutingPotential.coordination_falsifier
+          #print axioms MathEconLibTest.AtomicRoutingPotential.driverGame
+          #print axioms MathEconLibTest.AtomicRoutingPotential.driverGame_exists_nash
+          #print axioms MathEconLibTest.AtomicRoutingPotential.initial_profile_flow
+          #print axioms MathEconLib.GameTheory.PopulationGame.isSubpopulationEquilibrium_iff
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule68HostedAudit.lean | tee /tmp/molecule-68-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-68-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule68HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 31 and len(set(names)) == 31, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 68 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.GameTheory.Routing.AtomicPotential
+          lake env leanchecker --fresh --verbose MathEconLibTest.GameTheory.AtomicRoutingPotential
+          test "$(git rev-parse HEAD)" = '391008b6f3e209e66a7f7d45475fc4bb0ff999fd'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 68 EXACT PASS 391008b6f3e209e66a7f7d45475fc4bb0ff999fd 5ca6c761113cb3f3ff8b8f5941632e8de93968c9"
+      - name: Molecule 73 independent exact source gate
+        id: proof73
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach 'cc05ed7d7288132afd281eef1b50d33380f3aa08'
+          test "$(git rev-parse HEAD)" = 'cc05ed7d7288132afd281eef1b50d33380f3aa08'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/HedgeResidual.lean')" = 'ea631cf89577686d83e6ef388812a5c42b056902'
+          test "$(git hash-object --no-filters 'docs/verification/finite-hedge-residual.md')" = '429311652e062e43b66236fc0621c25809cbacb7'
+          test "$(git hash-object --no-filters 'MathEconLibTest/AssetMarket/HedgeResidual.lean')" = '803b9f4a1236d022685cf9bc8bc91289e1362763'
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/ClaimPricing.lean')" = 'b32f8c53a3b6ee9375b5334fc8d192455d4aa1f0'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '507c20069b410dcc1c80f0e69f864523b4605735'
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/Pricing.lean')" = '5ed43d869442ccfd8d0935aa674f957752658708'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/PositiveExtension.lean')" = '2e4af1ace82936b1ca80f7bddb7460c37e1dda16'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = 'e36e59e56bc13e4ea64e5a223bac8e296c9bdeba'
+          test "$(git hash-object --no-filters 'MathEconLib/AssetMarket/Basic.lean')" = '7a005f4cf385a001a742b0e983c9bd681f2234c5'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/PositiveValuation.lean')" = 'a94c9c9c825558436c4147c7dd40ef02dbbcbb72'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/Analysis/Convex/Stiemke.lean')" = '58262f256099f1a50032b7e249c82f617393b116'
+          echo "MOLECULE 73 exact source and 11 native/audit/receipt files verified: cc05ed7d7288132afd281eef1b50d33380f3aa08"
+          # Disallow reuse of project-local artifacts from another source tree.
+          rm -rf .lake/build
+          lake build MathEconLibTest.AssetMarket.HedgeResidual 2>&1 | tee /tmp/molecule-73-native.log
+          if grep -E 'warning: .*(MathEconLib/AssetMarket/HedgeResidual\.lean|MathEconLibTest/AssetMarket/HedgeResidual\.lean):' /tmp/molecule-73-native.log; then exit 1; fi
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true 'MathEconLib/AssetMarket/HedgeResidual.lean'
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true 'MathEconLibTest/AssetMarket/HedgeResidual.lean'
+          cat >/tmp/Molecule73HostedAudit.lean <<'EOF'
+          import MathEconLibTest.AssetMarket.HedgeResidual
+          #print axioms MathEconLib.AssetMarket.Market.hedgeResidual
+          #print axioms MathEconLib.AssetMarket.Market.hedgeLoss
+          #print axioms MathEconLib.AssetMarket.Market.hedgeVariance
+          #print axioms MathEconLib.AssetMarket.Market.hedgeLoss_gap_of_orthogonal
+          #print axioms MathEconLib.AssetMarket.Market.hedgeLoss_min_of_orthogonal
+          #print axioms MathEconLib.AssetMarket.Market.hedgeLoss_cash_adjust
+          #print axioms MathEconLib.AssetMarket.Market.hedgeVariance_min_of_orthogonal
+          #print axioms MathEconLib.AssetMarket.Market.hedgeVariance_cash_shift
+          #print axioms MathEconLib.AssetMarket.Market.exists_same_hedgeVariance_any_cost
+          #print axioms MathEconLib.AssetMarket.Market.hedgeLoss_zero_iff_delivery
+          #print axioms MathEconLib.AssetMarket.Market.noArbitrage_quote_of_zero_hedgeLoss
+          #print axioms MathEconLib.AssetMarket.Market.noArbitrage_quote_iff_residual
+          #print axioms MathEconLibTest.HedgeResidual.law
+          #print axioms MathEconLibTest.HedgeResidual.market
+          #print axioms MathEconLibTest.HedgeResidual.claim
+          #print axioms MathEconLibTest.HedgeResidual.hedge
+          #print axioms MathEconLibTest.HedgeResidual.cash
+          #print axioms MathEconLibTest.HedgeResidual.delivery_formula
+          #print axioms MathEconLibTest.HedgeResidual.cost_formula
+          #print axioms MathEconLibTest.HedgeResidual.cash_delivery
+          #print axioms MathEconLibTest.HedgeResidual.statePrice_iff
+          #print axioms MathEconLibTest.HedgeResidual.admissible_quote_iff
+          #print axioms MathEconLibTest.HedgeResidual.market_noArbitrage
+          #print axioms MathEconLibTest.HedgeResidual.residual_values
+          #print axioms MathEconLibTest.HedgeResidual.hedge_orthogonal
+          #print axioms MathEconLibTest.HedgeResidual.variance_minimum
+          #print axioms MathEconLibTest.HedgeResidual.variance_value
+          #print axioms MathEconLibTest.HedgeResidual.hedge_cost_not_admissible
+          #print axioms MathEconLibTest.HedgeResidual.any_cost_same_minimal_variance
+          EOF
+          lake env lean -DwarningAsError=true /tmp/Molecule73HostedAudit.lean | tee /tmp/molecule-73-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/molecule-73-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/Molecule73HostedAudit.lean').read_text(), re.M)
+          assert len(names) == 29 and len(set(names)) == 29, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'MOLECULE 73 {len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.AssetMarket.HedgeResidual
+          lake env leanchecker --fresh --verbose MathEconLibTest.AssetMarket.HedgeResidual
+          test "$(git rev-parse HEAD)" = 'cc05ed7d7288132afd281eef1b50d33380f3aa08'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "MOLECULE 73 EXACT PASS cc05ed7d7288132afd281eef1b50d33380f3aa08 ea631cf89577686d83e6ef388812a5c42b056902"
+      - name: Aggregate raw proof outcomes
+        if: always()
+        env:
+          M57: ${{ steps.proof57.outcome }}
+          M68: ${{ steps.proof68.outcome }}
+          M73: ${{ steps.proof73.outcome }}
+        run: |
+          set -euo pipefail
+          printf 'MOLECULE 57 raw outcome: %s\n' "$M57"
+          printf 'MOLECULE 68 raw outcome: %s\n' "$M68"
+          printf 'MOLECULE 73 raw outcome: %s\n' "$M73"
+          test "$M57" = success && test "$M68" = success && test "$M73" = success
