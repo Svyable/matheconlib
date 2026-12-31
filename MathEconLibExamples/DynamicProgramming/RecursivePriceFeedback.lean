@@ -50,14 +50,12 @@ def admissible : Set Schedule := {u | ∀ s, 0 ≤ u s ∧ u s ≤ 1}
 /-- The pair of admissible endpoint prices. -/
 def rectangle : Set (ℝ × ℝ) := Set.Icc 0 1 ×ˢ Set.Icc 0 1
 
-/-- The state coordinate as a continuous schedule. -/
-private def state : Schedule := ⟨Subtype.val, continuous_subtype_val⟩
-
 /-- Observe the endpoint prices. -/
 def readEndpoints (u : Schedule) : ℝ × ℝ := (u 0, u 1)
 
 /-- Affine clearing rule for the intermediate states. -/
 def interpolate (c : ℝ × ℝ) : Schedule :=
+  let state : Schedule := ⟨Subtype.val, continuous_subtype_val⟩
   c.1 • (1 - state) + c.2 • state
 
 /-- One recursive update: observe, jointly revise and interpolate. -/
@@ -66,7 +64,8 @@ def update (g : ℝ × ℝ → ℝ × ℝ) (u : Schedule) : Schedule :=
 
 /-- Pointwise form of the affine interpolation. -/
 private theorem interpolate_apply (c : ℝ × ℝ) (s : unitInterval) :
-    interpolate c s = c.1 * (1 - (s : ℝ)) + c.2 * (s : ℝ) := rfl
+    interpolate c s = c.1 * (1 - (s : ℝ)) + c.2 * (s : ℝ) := by
+  first | rfl | simp [interpolate, smul_eq_mul]
 
 /-- Interpolation preserves the two endpoint observations. -/
 theorem read_interpolate (c : ℝ × ℝ) : readEndpoints (interpolate c) = c := by
@@ -114,7 +113,7 @@ theorem rectangle_convex : Convex ℝ rectangle :=
 theorem admissible_closed : IsClosed admissible := by
   have h : admissible = ⋂ s : unitInterval, (fun u : Schedule ↦ u s) ⁻¹' Set.Icc 0 1 := by
     ext u
-    simp only [admissible, mem_setOf_eq, mem_iInter, mem_preimage, mem_Icc]
+    simp only [admissible, mem_ofPred_eq, mem_iInter, mem_preimage, mem_Icc]
   rw [h]
   exact isClosed_iInter fun s ↦ isClosed_Icc.preimage (continuous_eval_const s)
 
@@ -142,7 +141,13 @@ theorem read_image : readEndpoints '' admissible = rectangle := by
 theorem update_compact_image {g : ℝ × ℝ → ℝ × ℝ} (hg : Continuous g) :
     IsCompact (update g '' admissible) := by
   have h : update g '' admissible = interpolate '' (g '' rectangle) := by
-    simp only [← read_image, Set.image_image, update, Function.comp_def]
+    ext u
+    constructor
+    · rintro ⟨v, hv, rfl⟩
+      exact ⟨g (readEndpoints v), ⟨readEndpoints v, read_mem hv, rfl⟩, rfl⟩
+    · rintro ⟨y, ⟨c, hc, rfl⟩, rfl⟩
+      refine ⟨interpolate c, interpolate_mem hc, ?_⟩
+      simp only [update, read_interpolate]
   rw [h]
   exact (rectangle_compact.image hg).image continuous_interpolate
 
@@ -232,7 +237,7 @@ theorem admissible_not_compact : ¬ IsCompact admissible := by
     · have hsep := ramp_separated hgt
       rw [dist_comm] at hsep
       linarith
-  haveI : Finite t := ht.to_subtype
+  have : Finite t := ht.to_subtype
   exact (Set.infinite_range_of_injective hi) (Set.toFinite _)
 
 /-- Positive feedback from the other endpoint, with a physical price cap. -/
@@ -262,7 +267,7 @@ theorem crossed_two_stationary :
     norm_num [update, readEndpoints, crossedFeedback, interpolate_apply]
   · intro h
     have h' := congrArg (fun u : Schedule ↦ u (0 : unitInterval)) h
-    simpa using h'
+    simp at h'
 
 /-- The crossed update is not a strict contraction even on admissible schedules. -/
 theorem crossed_not_strict_contraction :
@@ -303,7 +308,13 @@ theorem anchored_nonempty : anchored.Nonempty := ⟨0, fun _ ↦ by simp, by sim
 
 /-- Increasing pressure towards price one at each positive state. -/
 def distributedPressureUpdate (u : Schedule) : Schedule :=
+  let state : Schedule := ⟨Subtype.val, continuous_subtype_val⟩
   (1 - state) * u + state
+
+/-- Pointwise form of the distributed update. -/
+private theorem distributedPressure_apply (u : Schedule) (s : unitInterval) :
+    distributedPressureUpdate u s = (1 - (s : ℝ)) * u s + (s : ℝ) := by
+  first | rfl | simp [distributedPressureUpdate, ContinuousMap.mul_apply]
 
 /-- Pointwise pressure towards price one is a continuous schedule operator. -/
 theorem distributedPressure_continuous : Continuous distributedPressureUpdate :=
@@ -314,12 +325,13 @@ theorem distributedPressure_maps : MapsTo distributedPressureUpdate anchored anc
   intro u hu
   refine ⟨?_, ?_⟩
   · intro s
-    change 0 ≤ (1 - (s : ℝ)) * u s + (s : ℝ) ∧
-      (1 - (s : ℝ)) * u s + (s : ℝ) ≤ 1
+    change 0 ≤ (distributedPressureUpdate u) s ∧ (distributedPressureUpdate u) s ≤ 1
+    rw [distributedPressure_apply]
     exact ⟨add_nonneg (mul_nonneg (sub_nonneg.mpr s.2.2) (hu.1 s).1) s.2.1,
       by nlinarith [mul_nonneg (sub_nonneg.mpr s.2.2) (sub_nonneg.mpr (hu.1 s).2)]⟩
-  · change (1 - ((0 : unitInterval) : ℝ)) * u 0 + ((0 : unitInterval) : ℝ) = 0
-    simpa using hu.2
+  · change distributedPressureUpdate u 0 = 0
+    rw [distributedPressure_apply]
+    simp [hu.2]
 
 /-- Dropping range compactness is not harmless: this continuous self-map
 of anchored bounded price schedules has no continuous stationary schedule. -/
@@ -339,7 +351,8 @@ theorem distributedPressure_no_stationary :
     exact (min_le_right 1 (δ / 2)).trans_lt (by linarith)
   have hnear := hclose hd
   have hfix := congrArg (fun f : Schedule ↦ f s) he
-  change (1 - (s : ℝ)) * u s + (s : ℝ) = u s at hfix
+  change distributedPressureUpdate u s = u s at hfix
+  rw [distributedPressure_apply] at hfix
   have hz : (s : ℝ) * (1 - u s) = 0 := by nlinarith
   have h1 : u s = 1 := by
     rcases mul_eq_zero.mp hz with h | h
