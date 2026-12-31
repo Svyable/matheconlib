@@ -1,0 +1,139 @@
+name: Held full-budget price-floor certificate
+on:
+  push:
+    branches: ['ci/pure-exchange-floor-budget']
+    paths: ['.github/workflows/pure-exchange-floor-budget.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c5a90b206e1f4388f3ba0622bbd2e65aa719d5fe
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "c5a90b206e1f4388f3ba0622bbd2e65aa719d5fe"
+          test "$(git rev-parse HEAD^)" = "4b6eadb1c8bf27bd1a1f5ed199ae3af8b30971ab"
+          test "$(git rev-parse HEAD^^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/FloorBudget.lean)" = 3524e6f248ccd8240a6cdc5b2b46ee6e846be17f
+          test "$(git hash-object MathEconLibExamples/GeneralEquilibrium/PureExchange/UnboundedDemand.lean)" = cf79ed0dc941758bdb7a2734e36f3e3cef4c380a
+          test "$(git hash-object MathEconLibTest/GeneralEquilibrium/PureExchange/FloorBudget.lean)" = 3e69c65cb870b2415313318cfd45aebb05bad0ba
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/Basic.lean)" = a63a102a215507d6590cb921e7a328ad26c10626
+          test "$(git hash-object MathEconLibExamples/GeneralEquilibrium/PureExchange/Linear.lean)" = 57794ab29dd0c607d6ce4e1eeda49062894b7386
+          test "$(git hash-object MathEconLib/RevealedPreference/Basic.lean)" = 6ae5c5ceb7e516b1254d711072313d413b443360
+          test "$(git hash-object MathEconLib/Preferences/Complete.lean)" = 636f563f1338ccd34eb8ceab268f001e07698403
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = c2dafd4fda8dbae11bd953521929cac755ab84da
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange.lean)" = 955b819b11410a24604aa2be1b77959f02a657ad
+          test "$(git hash-object MathEconLib/Preferences/Basic.lean)" = 707d2e156ce40456a20f751bce1b1744f2f53e95
+          test "$(git hash-object MathEconLib/Preferences/Representation/Finite.lean)" = 5e7eddd5ce2ac824dbadc1ba9578e40614a25632
+          test "$(git hash-object MathEconLib/Preferences/Refinement.lean)" = 821cbec44cff863f85998c6963177a45ad95a319
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/Existence.lean)" = 35c329aa80e5d253dfdc58763501f66c5fd8109e
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/Welfare.lean)" = ee8721761a4f37b0837595005dd09a0fa28fb2f3
+          test "$(git hash-object MathEconLib/Preferences/Representation/Basic.lean)" = 62839bb32e8ddf4bca6f33117afc2c5c463d6502
+          test "$(git hash-object MathEconLib/ForMathlib/Order/Refinement.lean)" = 5889f987124897345bf5cd5894fc238cc9858830
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/FixedPoint.lean)" = 5ad1ba5e520b49c618e047ff9c1edfef15a724ed
+          test "$(git hash-object MathEconLib/Welfare/Pareto.lean)" = 031ba3f6dd477f9a08931b206e7b8dc31b036e96
+          test "$(git hash-object MathEconLib/GeneralEquilibrium/PureExchange/Demand.lean)" = bfb9925fa21bcdb419f213c48d52f33e7fcfdcfa
+          test "$(git hash-object MathEconLib/ForMathlib/Kakutani.lean)" = 2b3b8ca939971bc9c683dd8483a26017843fb71b
+          test "$(git hash-object MathEconLib/Choice/Compact.lean)" = a76673129a900a8ea3bee17a432568754559d4c9
+          test "$(git hash-object MathEconLib/ForMathlib/ApproximateSelection.lean)" = 325de9db24cfed7a16d1a338ecc16ae59b32f79f
+          test "$(git hash-object MathEconLib/ForMathlib/Schauder.lean)" = 4f37f95d7320a5846c4d5e0b76f5ec9fcf40031d
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLib/GeneralEquilibrium/PureExchange/FloorBudget.lean","MathEconLibExamples/GeneralEquilibrium/PureExchange/UnboundedDemand.lean","MathEconLibTest/GeneralEquilibrium/PureExchange/FloorBudget.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal direct checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.GeneralEquilibrium.PureExchange.FloorBudget +MathEconLibExamples.GeneralEquilibrium.PureExchange.UnboundedDemand +MathEconLibTest.GeneralEquilibrium.PureExchange.FloorBudget 2>&1 | tee /tmp/floor-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/GeneralEquilibrium/PureExchange/FloorBudget.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/GeneralEquilibrium/PureExchange/UnboundedDemand.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/GeneralEquilibrium/PureExchange/FloorBudget.lean
+          if grep -E 'warning: (MathEconLib/GeneralEquilibrium/PureExchange/FloorBudget\.lean|MathEconLibExamples/GeneralEquilibrium/PureExchange/UnboundedDemand\.lean|MathEconLibTest/GeneralEquilibrium/PureExchange/FloorBudget\.lean):' /tmp/floor-build.log; then exit 1; fi
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/FloorBudgetAudit.lean <<'LEAN'
+          import MathEconLibTest.GeneralEquilibrium.PureExchange.FloorBudget
+          open MathEconLib.GeneralEquilibrium.PureExchange.Internal
+          #print axioms floorPrices
+          #print axioms fullBudget_coord_bound
+          #print axioms fullBudget_eq_cappedBudget_of_floor
+          #print axioms floor_auction_excess_bound
+          open MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear
+          #print axioms sumPreference
+          #print axioms sumPreference_regularity
+          #print axioms cheapGood_optimal
+          #print axioms no_uniform_fullDemand_bound
+          #print axioms regularity_does_not_bound_fullDemand
+          open MathEconLibTest.PureExchange.FloorBudget
+          #print axioms derived_box_exact
+          #print axioms arbitrary_bound_fails
+          #print axioms auction_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/FloorBudgetAudit.lean | tee /tmp/floor-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLib.GeneralEquilibrium.PureExchange.Internal.floorPrices","MathEconLib.GeneralEquilibrium.PureExchange.Internal.fullBudget_coord_bound","MathEconLib.GeneralEquilibrium.PureExchange.Internal.fullBudget_eq_cappedBudget_of_floor","MathEconLib.GeneralEquilibrium.PureExchange.Internal.floor_auction_excess_bound","MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear.sumPreference","MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear.sumPreference_regularity","MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear.cheapGood_optimal","MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear.no_uniform_fullDemand_bound","MathEconLib.GeneralEquilibrium.PureExchange.Examples.Linear.regularity_does_not_bound_fullDemand","MathEconLibTest.PureExchange.FloorBudget.derived_box_exact","MathEconLibTest.PureExchange.FloorBudget.arbitrary_bound_fails","MathEconLibTest.PureExchange.FloorBudget.auction_control"]
+          raw = open('/tmp/floor-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 12
+          assert len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLib.GeneralEquilibrium.PureExchange.FloorBudget MathEconLibExamples.GeneralEquilibrium.PureExchange.UnboundedDemand MathEconLibTest.GeneralEquilibrium.PureExchange.FloorBudget; do
+            timeout 30m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "c5a90b206e1f4388f3ba0622bbd2e65aa719d5fe"
+          git diff --exit-code
