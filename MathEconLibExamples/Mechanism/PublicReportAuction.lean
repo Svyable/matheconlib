@@ -53,7 +53,7 @@ noncomputable def revenue (d : FinDist S) (v : S → Fin 2 → ℝ≥0) : ℝ :=
 /-- Actual expected valuation of the selected recipient. -/
 theorem welfare_eq_expected_value (d : FinDist S) (v : S → Fin 2 → ℝ≥0) :
     welfare d v = d.expect (fun s ↦ (v s (winner (bids d v)) : ℝ)) := by
-  rw [welfare, totalValue_eq] <;> rfl
+  rw [welfare, totalValue_eq]; rfl
 
 theorem winner_value_eq_max (r : Fin 2 → ℝ≥0) :
     environment.totalValue r (winner r) = max (r 0 : ℝ) (r 1 : ℝ) := by
@@ -65,7 +65,7 @@ theorem winner_value_eq_max (r : Fin 2 → ℝ≥0) :
 
 theorem seller_revenue_eq_min (r : Fin 2 → ℝ≥0) :
     auction.revenue r = min (r 0 : ℝ) (r 1 : ℝ) := by
-  simp only [MathEconLib.Mechanism.revenue_eq_sum_payment, Fin.sum_univ_succ, payment]
+  simp only [MathEconLib.Mechanism.revenue_eq_sum_payment, Fin.sum_univ_succ, SecondPricePivot.payment]
   by_cases h : r 1 ≤ r 0
   · rw [min_eq_right (show (r 1 : ℝ) ≤ (r 0 : ℝ) from h)]
     simp [winner, h, other]
@@ -115,6 +115,7 @@ theorem revenue_loss_eq_welfare_gain (p : FinDist R) (K : R → FinDist S)
   have h := welfare_revenue_sum (FinDist.finMixture p K) v
   rw [FinDist.expect_finMixture] at h
   simp_rw [← welfare_revenue_sum _ v] at h
+  change _ = p.expect ((fun r ↦ welfare (K r) v) + fun r ↦ revenue (K r) v) at h
   rw [FinDist.expect_add] at h
   linarith only [h]
 
