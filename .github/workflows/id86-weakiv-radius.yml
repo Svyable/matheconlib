@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: 0BSD
+name: ID86 weighted finite sensitivity radius
+on:
+  push:
+    branches: ["research/id86-weakiv-radius-lint-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact source and lock preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "be806094a4a1b7ed01c479efb3e3af47ef604fc5"
+          test "$(git rev-parse HEAD^^)" = "e04541bfa51cef9c460eeaaab1f903761bf74b03"
+          git merge-base --is-ancestor "22e5498540e724afe1f5e392d3c561db48d8c29f" HEAD^
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/id86-weakiv-radius.yml"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean)" = "6ea05b8838dcdb2ccc96f1734c7dc27c46f2fdaf"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Econometrics/WeakIVRadius.lean)" = "23b65afa80b8a7260afb632c517f688e97060747"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "5a59e503e61766dd6f68ca8a2da870ab47f45b68"
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = "760bfffd1b6d91853c2b85a881c5024335f62f2b"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          python3 - <<'PY'
+          import re
+          for path in ["MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean","MathEconLibExamples/Econometrics/WeakIVRadius.lean"]:
+              txt = open(path).read()
+              assert txt.startswith('/-\nCopyright (c) 2026 Sven Benson. All rights reserved.\nReleased under Apache 2.0 license as described in the file LICENSE.\nAuthors: Sven Benson\n-/\nmodule\n')
+              assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b', txt)
+              assert not re.search(r'^\s*(axiom|constant)\s+', txt, re.M)
+              assert all(len(l) <= 100 for l in txt.splitlines()), path
+          print('Exact source preflight passed')
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native module and strict production/client
+        run: |
+          set -euo pipefail
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          lake build MathEconLibExamples.Econometrics.WeakIVRadius 2>&1 | tee /tmp/id86-native.log
+          if grep -E 'warning: .*(WeightedIntervalRelaxation|WeakIVRadius)\.lean:' /tmp/id86-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/Order/WeightedIntervalRelaxation.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/WeakIVRadius.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/ID86Audit.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.WeakIVRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.radiusScore
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_le_iff
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_nonneg
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_requiredRadius
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_iff
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.Feasible
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_pairs
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_requiredRadius_le
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_isLeast
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_attaining_lower_endpoint
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.positive_requiredRadius_pair
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.smaller_radius_pair_obstruction
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_eq_zero_of_subsingleton
+          #print axioms MathEconLib.ForMathlib.WeightedIntervalRelaxation.no_relaxation_of_zero_pair
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateResidual
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_structural
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.candidate_minimum_attained
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.singleton_candidate_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousMoments
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousStage
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousBase
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale_pos
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_witness
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_threshold
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zeroStageMoments
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_radius
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_threshold
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_witness
+          #print axioms MathEconLibExamples.Econometrics.WeakIVRadius.zero_scale_failure
+          EOF
+          lake env lean -DwarningAsError=true /tmp/ID86Audit.lean | tee /tmp/id86-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/id86-audits.txt').read()
+          names = ["MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap","MathEconLib.ForMathlib.WeightedIntervalRelaxation.radiusScore","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_le_iff","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_nonneg","MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_requiredRadius","MathEconLib.ForMathlib.WeightedIntervalRelaxation.pairGap_le_iff","MathEconLib.ForMathlib.WeightedIntervalRelaxation.Feasible","MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_pairs","MathEconLib.ForMathlib.WeightedIntervalRelaxation.feasible_iff_requiredRadius_le","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_isLeast","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_attaining_lower_endpoint","MathEconLib.ForMathlib.WeightedIntervalRelaxation.positive_requiredRadius_pair","MathEconLib.ForMathlib.WeightedIntervalRelaxation.smaller_radius_pair_obstruction","MathEconLib.ForMathlib.WeightedIntervalRelaxation.requiredRadius_eq_zero_of_subsingleton","MathEconLib.ForMathlib.WeightedIntervalRelaxation.no_relaxation_of_zero_pair","MathEconLibExamples.Econometrics.WeakIVRadius.candidateResidual","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_structural","MathEconLibExamples.Econometrics.WeakIVRadius.candidateCompatible_iff_radius","MathEconLibExamples.Econometrics.WeakIVRadius.candidate_minimum_attained","MathEconLibExamples.Econometrics.WeakIVRadius.singleton_candidate_radius","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousMoments","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousStage","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousBase","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneousScale_pos","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_radius","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_witness","MathEconLibExamples.Econometrics.WeakIVRadius.heterogeneous_threshold","MathEconLibExamples.Econometrics.WeakIVRadius.zeroStageMoments","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_radius","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_threshold","MathEconLibExamples.Econometrics.WeakIVRadius.zero_stage_witness","MathEconLibExamples.Econometrics.WeakIVRadius.zero_scale_failure"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay of both leaves
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.ForMathlib.Order.WeightedIntervalRelaxation
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.WeakIVRadius
