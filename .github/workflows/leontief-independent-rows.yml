@@ -1,0 +1,90 @@
+name: Held independent row Leontief proof
+on:
+  push:
+    branches: ['ci/leontief-independent-rows']
+    paths: ['.github/workflows/leontief-independent-rows.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e9440f6e3bc29a37eb1010f061a22d9dc16d23da
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and client build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "e9440f6e3bc29a37eb1010f061a22d9dc16d23da"
+          lib=MathEconLibExamples/Macroeconomics/LeontiefIndependentRows.lean
+          client=MathEconLibTest/Macroeconomics/LeontiefIndependentRows.lean
+          test "$(git hash-object "$lib")" = 7d2c87318d7931f6aa0bd66c63fefeae162acbf3
+          test "$(git hash-object "$client")" = d861dad28c9886dd412debe913d9ce894fbaab31
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefProductivity.lean)" = bfa86c25422ef1000fc6f455f85df32b787f9c50
+          test "$(git hash-object MathEconLibExamples/Macroeconomics/LeontiefSpectrum.lean)" = aa5106dfa750c51039e664a1a404e718836a0a16
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$lib" "$client"; then exit 1; fi
+          lake build MathEconLibTest.Macroeconomics.LeontiefIndependentRows
+          lake env lean -DwarningAsError=true "$lib"
+          lake env lean -DwarningAsError=true "$client"
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/LeontiefIndependentRowsAudit.lean <<'LEAN'
+          import MathEconLibTest.Macroeconomics.LeontiefIndependentRows
+          #print axioms MathEconLibExamples.Leontief.rowSplice
+          #print axioms MathEconLibExamples.Leontief.rowSplice_mulVec
+          #print axioms MathEconLibExamples.Leontief.requiredPlan
+          #print axioms MathEconLibExamples.Leontief.requiredPlan_net
+          #print axioms MathEconLibExamples.Leontief.requiredPlan_nonneg
+          #print axioms MathEconLibExamples.Leontief.exists_worst_requiredPlan
+          #print axioms MathEconLibExamples.Leontief.exists_robust_least_plan
+          #print axioms MathEconLibExamples.Leontief.exists_robust_resource_minimum
+          #print axioms MathEconLibExamples.Leontief.all_productive_iff_common_surplus
+          #print axioms MathEconLibExamples.Leontief.all_radius_lt_one_iff_common_surplus
+          #print axioms MathEconLibTest.LeontiefIndependentRows.vec
+          #print axioms MathEconLibTest.LeontiefIndependentRows.forward
+          #print axioms MathEconLibTest.LeontiefIndependentRows.backward
+          #print axioms MathEconLibTest.LeontiefIndependentRows.both_productive
+          #print axioms MathEconLibTest.LeontiefIndependentRows.no_common_surplus
+          #print axioms MathEconLibTest.LeontiefIndependentRows.spliced_nonproductive
+          #print axioms MathEconLibTest.LeontiefIndependentRows.diagonalHalf
+          #print axioms MathEconLibTest.LeontiefIndependentRows.crossHalf
+          #print axioms MathEconLibTest.LeontiefIndependentRows.incomparable
+          #print axioms MathEconLibTest.LeontiefIndependentRows.family
+          #print axioms MathEconLibTest.LeontiefIndependentRows.family_closed
+          #print axioms MathEconLibTest.LeontiefIndependentRows.family_productive
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/LeontiefIndependentRowsAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = re.findall(r'^#print axioms (.+)$', open('/tmp/LeontiefIndependentRowsAudit.lean').read(), re.M)
+          text = open('audit.log').read()
+          assert len(names) == 22
+          for n in names:
+              full = r"'" + re.escape(n) + r"'"
+              if re.search(full + r" does not depend on any axioms", text):
+                  continue
+              m = re.search(full + r" depends on axioms: \[([^\]]*)\]", text)
+              if not m:
+                  raise RuntimeError('missing axiom audit: ' + n)
+              axioms = {a.strip() for a in m.group(1).split(',') if a.strip()}
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (n,axioms)
+          print('PASS: all %d named endpoints standard-only' % len(names))
+          PY
+      - name: Independent fresh source and test kernel replays
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Macroeconomics.LeontiefIndependentRows
+          lake env leanchecker --fresh --verbose MathEconLibTest.Macroeconomics.LeontiefIndependentRows
