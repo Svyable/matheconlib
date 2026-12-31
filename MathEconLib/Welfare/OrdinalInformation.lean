@@ -51,17 +51,18 @@ dominates any single action on the mixture. Apply this within each coarse
 report to obtain information monotonicity. -/
 theorem fixed_score_refinement {R : Type*} [Fintype R] (weights : FinDist R)
     (post : R → FinDist Ω) (u : Ω → A → ℝ) (menu : Set A)
-    (a : A) (policy : R → A) (ha : a ∈ menu)
+    (a : A) (policy : R → menu) (ha : a ∈ menu)
     (hopt : ∀ r, ∀ b ∈ menu, (post r).expect (fun s => u s b) ≤
-      (post r).expect (fun s => u s (policy r))) :
+      (post r).expect (fun s => u s (policy r : A))) :
     (FinDist.finMixture weights post).expect (fun s => u s a) ≤
-      weights.expect (fun r => (post r).expect (fun s => u s (policy r))) := by
+      weights.expect (fun r => (post r).expect (fun s => u s (policy r : A))) := by
   rw [FinDist.expect_finMixture]
   exact weights.expect_mono _ _ fun r => hopt r a ha
 
-/-- An action robust to all positive state-dependent score scales is
-optimal at each positive-probability state, and conversely.
-No condition is imposed on null states. -/
+/-- An incumbent weakly beats every menu action under all positive state-dependent
+score scales exactly when it weakly beats each menu action in every positive-probability
+state. If the incumbent is in the menu, this characterizes robust optimality. No
+condition is imposed on null states. -/
 theorem rescaling_robust_iff (p : FinDist Ω) (u : Ω → A → ℝ) (menu : Set A)
     (a : A) :
     (∀ w : Ω → ℝ, (∀ s, 0 < w s) → ∀ b ∈ menu,
@@ -99,9 +100,10 @@ theorem rescaling_robust_iff (p : FinDist Ω) (u : Ω → A → ℝ) (menu : Set
     exact p.expect_mono_of_support _ _ fun s hs =>
       mul_le_mul_of_nonneg_left (h s (Finset.mem_filter.mp hs).2 b hb) (hw s).le
 
-/-- An ordinally invariant pooled choice is a common maximizer on the
-support. The quantifier ranges over alternative statewise representations
-of the same preference, not different preference profiles. -/
+/-- An incumbent weakly beats every menu action under all alternative statewise ordinal
+representations exactly when it weakly beats them on the support. For an incumbent in
+the menu this is common optimality. The quantifier ranges over representations of the
+same preference, not different preference profiles. -/
 theorem ordinal_robust_iff (p : FinDist Ω) (u : Ω → A → ℝ) (menu : Set A)
     (a : A) :
     (∀ v : Ω → A → ℝ, (∀ s, (Preference.ofUtility (u s)).IsRepresentedBy (v s)) →

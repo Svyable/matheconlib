@@ -59,6 +59,15 @@ theorem revealed_value :
   constructor <;> rw [FinDist.expect_eq_sum, Fintype.univ_bool] <;>
     norm_num [prior, FinDist.uniform_pmf, score₁, score₂]
 
+/-- The fully revealing policy chooses feasible actions and weakly dominates either
+pooled decision for the fixed first score. -/
+theorem feasible_revelation_gain (a : Bool) :
+    prior.expect (fun s => score₁ s a) ≤ prior.expect (fun s => score₁ s s) := by
+  have h := fixed_score_refinement prior FinDist.pure score₁ Set.univ a
+    (fun r => ⟨r, Set.mem_univ r⟩) (Set.mem_univ a) fun r b _ => by
+      simpa only [FinDist.expect_pure] using (revealed_optimal r b).1
+  simpa only [FinDist.finMixture_pure_right, FinDist.expect_pure] using h
+
 /-- The second state is irrelevant when it has zero probability. -/
 theorem null_state_ordinal_robust :
     ∀ v : Bool → Bool → ℝ,
