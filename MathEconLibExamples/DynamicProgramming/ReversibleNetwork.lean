@@ -23,7 +23,7 @@ not global constancy or harmonicity at zero-mass states.
 
 This is a mathematical network analogue of conductance and dissipation,
 not a physical transport model. Classical reversible-chain/Dirichlet-form
-theory; no originality claim. Reuses FinDist.stationary_energy and
+theory; no originality claim. Reuses FinDist.stationary_energy and extends
 FinDist.eq_on_stationary_edges_of_harmonic (#1130).
 -/
 
@@ -152,7 +152,7 @@ theorem dirichlet_eq_drift (μ : FinDist S) (P : S → FinDist S)
 /-- The diagonal is half the native expected-square stationary energy. -/
 theorem dirichlet_self_eq_energy (μ : FinDist S) (P : S → FinDist S) (v : S → ℝ) :
     dirichlet μ P v v = (1 / 2 : ℝ) *
-      μ.expect (fun i ↦ (P i).expect fun j ↦ (v j - v i)^2) := by
+      μ.expect (fun i ↦ (P i).expect fun j ↦ (v j - v i) ^ 2) := by
   simp only [dirichlet, FinDist.expect_eq_sum, smul_eq_mul, Finset.mul_sum]
   congr 1
   apply Finset.sum_congr rfl
@@ -178,12 +178,12 @@ theorem zero_iff_edges (μ : FinDist S) (P : S → FinDist S) (v : S → ℝ) :
   have hn (i j : S) : 0 ≤ conductance μ P i j :=
     mul_nonneg (μ.nonneg i) ((P i).nonneg j)
   have he (i j : S) : conductance μ P i j * (v i - v j) * (v i - v j) =
-      conductance μ P i j * (v i - v j)^2 := by ring
+      conductance μ P i j * (v i - v j) ^ 2 := by ring
   unfold dirichlet
   simp_rw [he]
   constructor
   · intro hz i j hij
-    have hsum : (∑ i, ∑ j, conductance μ P i j * (v i - v j)^2) = 0 := by
+    have hsum : (∑ i, ∑ j, conductance μ P i j * (v i - v j) ^ 2) = 0 := by
       linarith only [hz]
     have hi := (Finset.sum_eq_zero_iff_of_nonneg fun i _ ↦
       Finset.sum_nonneg fun j _ ↦ mul_nonneg (hn i j) (sq_nonneg _)).mp
