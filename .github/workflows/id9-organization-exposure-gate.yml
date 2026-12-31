@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: 0BSD
+name: ID9 organization boundary input-output exposure
+on:
+  push:
+    branches: ["research/id9-organization-exposure-gate-v2"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source and native checks
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "9a7906701bebb433faabaaa037a936da1a3e3713"
+          test "$(git rev-parse HEAD^^)" = "77522092f21ca61f7ccaa23d10866beb5f587064"
+          test "$(git rev-parse HEAD^^^)" = "aef130ddd7dd2dcebc20cb05ff0dab1da95b5292"
+          test "$(git rev-parse HEAD^^^^)" = "049a275c819c8fd852b4b29cae45590f0e9c4bb5"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/OrganizationExposure.lean)" = "d88646a8700f496d5b41eb469c2e89eb1eda01f8"
+          test "$(git rev-parse HEAD:MathEconLibTest/Macroeconomics/OrganizationExposure.lean)" = "0773b3340c7c2831d675a0a4afcea4ecefc3c9f5"
+          test "$(git rev-parse HEAD:MathEconLib/Choice/OrganizationBoundary.lean)" = "f6f4c185addc8563a98302ce8c3ad0e479a82800"
+          test "$(git rev-parse HEAD:MathEconLibExamples/Macroeconomics/LeontiefProductivity.lean)" = "bfa86c25422ef1000fc6f455f85df32b787f9c50"
+          test "$(git rev-parse HEAD:MathEconLib/Choice/Maximizers.lean)" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          bash scripts/check-headers.sh
+          python3 scripts/check-nolints.py 049a275c819c8fd852b4b29cae45590f0e9c4bb5 HEAD
+          git diff --check 049a275c819c8fd852b4b29cae45590f0e9c4bb5 HEAD
+          lake build MathEconLibTest.Macroeconomics.OrganizationExposure
+          lake env lean -DwarningAsError=true MathEconLibExamples/Macroeconomics/OrganizationExposure.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/Macroeconomics/OrganizationExposure.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/OrganizationExposureAudit.lean <<'EOF'
+          import MathEconLibTest.Macroeconomics.OrganizationExposure
+          #print axioms MathEconLibExamples.Leontief.Organization.pricedCost_nonneg
+          #print axioms MathEconLibExamples.Leontief.Organization.pricedCost_sub
+          #print axioms MathEconLibExamples.Leontief.Organization.feasible_output
+          #print axioms MathEconLibExamples.Leontief.Organization.savings_eq
+          #print axioms MathEconLibExamples.Leontief.Organization.savings_unit
+          #print axioms MathEconLibExamples.Leontief.Organization.all_demands_iff
+          #print axioms MathEconLibExamples.Leontief.Organization.unit_counterexample
+          #print axioms MathEconLibTest.OrganizationExposure.dominates_despite_costly_interface
+          #print axioms MathEconLibTest.OrganizationExposure.demand_reverses_preference
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_nonneg
+          #print axioms MathEconLib.Choice.OrganizationBoundary.cost_sub_eq
+          #print axioms MathEconLibExamples.Leontief.inputs_mono
+          #print axioms MathEconLibExamples.Leontief.inverse_iff
+          #print axioms MathEconLibExamples.Leontief.output_iff
+          EOF
+          lake env lean -DwarningAsError=true /tmp/OrganizationExposureAudit.lean | tee /tmp/org-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/org-audits.txt').read()
+          names = ["MathEconLibExamples.Leontief.Organization.pricedCost_nonneg","MathEconLibExamples.Leontief.Organization.pricedCost_sub","MathEconLibExamples.Leontief.Organization.feasible_output","MathEconLibExamples.Leontief.Organization.savings_eq","MathEconLibExamples.Leontief.Organization.savings_unit","MathEconLibExamples.Leontief.Organization.all_demands_iff","MathEconLibExamples.Leontief.Organization.unit_counterexample","MathEconLibTest.OrganizationExposure.dominates_despite_costly_interface","MathEconLibTest.OrganizationExposure.demand_reverses_preference","MathEconLib.Choice.OrganizationBoundary.cost_nonneg","MathEconLib.Choice.OrganizationBoundary.cost_sub_eq","MathEconLibExamples.Leontief.inputs_mono","MathEconLibExamples.Leontief.inverse_iff","MathEconLibExamples.Leontief.output_iff"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.Macroeconomics.OrganizationExposure
+          lake env leanchecker --fresh MathEconLibTest.Macroeconomics.OrganizationExposure
