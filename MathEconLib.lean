@@ -76,6 +76,7 @@ public import MathEconLib.Econometrics.CausalInference.PotentialResponse
 public import MathEconLib.Econometrics.Identification
 public import MathEconLib.Econometrics.Identification.Linear
 public import MathEconLib.ForMathlib.AbsolutelyContinuous
+public import MathEconLib.ForMathlib.Analysis.Convex.BudgetedEndpointIncrement
 public import MathEconLib.ForMathlib.Analysis.Convex.EndpointIncrement
 public import MathEconLib.ForMathlib.Analysis.Convex.Hinge
 public import MathEconLib.ForMathlib.Analysis.Convex.PositiveExtension
@@ -259,6 +260,7 @@ public import MathEconLib.Probability.FinDist.ConditionalExpect
 public import MathEconLib.Probability.FinDist.ConditionalOn
 public import MathEconLib.Probability.FinDist.Convex
 public import MathEconLib.Probability.FinDist.Coupling
+public import MathEconLib.Probability.FinDist.DeductiblePortfolio
 public import MathEconLib.Probability.FinDist.DeductibleSeverity
 public import MathEconLib.Probability.FinDist.Expect
 public import MathEconLib.Probability.FinDist.IncreasingConcave
