@@ -1,0 +1,75 @@
+name: Sparse reserve certificate
+on:
+  push:
+    branches: [audit/sparse-reserve-cf98272]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVISION }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Build and audit both modules at the submitted revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git rev-parse HEAD^)" = cf98272208877cc96fc710b74d64a1d61f5dca12
+          test "$(git diff HEAD^ HEAD --name-only)" = .github/workflows/sparse-reserve-held.yml
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Analysis/SparseReserve.lean)" = ffe02aa6b45371787600aa7b7fd2590abfb78b81
+          test "$(git rev-parse HEAD:MathEconLibExamples/Choice/SparseReserve.lean)" = 789b5e5d5fcf3f5e2e5b8bea5dcc8668d13f0932
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = 91416a3002fdb251842f1ff20d8a552562ecb248
+          test "$(git rev-parse HEAD:MathEconLibExamples.lean)" = 96b99ebc84c385c722edde1d15bcd80378da8369
+          bash scripts/update-imports.sh --check
+          echo "Checking $REVISION"
+          lib=MathEconLib.ForMathlib.Analysis.SparseReserve
+          client=MathEconLibExamples.Choice.SparseReserve
+          lake build "$lib" "$client"
+          for mod in "$lib" "$client"; do
+            src="${mod//.//}.lean"
+            if grep -En '\b(sorry|admit|sorryAx|native_decide|axiom)\b' "$src"; then exit 1; fi
+            lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$src"
+          done
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          names = ["MathEconLib.SparseReserve." + n for n in
+                   "redundant_iff_mem redundant_iff_sparse spike_uniform spike_forces_uniform".split()]
+          names += ["MathEconLib.Examples.SparseReserve." + n for n in (
+              "pooledNeed_le_iff pooledNeed_one dedicated_one pooling_gap peak_eq_of_pooledNeed_eq "
+              "dedicated_eq_of_pooledNeed_eq pooledNeed_eq_iff_sparse recentering_fails").split()]
+          path = pathlib.Path("/tmp/ReserveAudit.lean")
+          path.write_text("import MathEconLibExamples.Choice.SparseReserve\n" +
+                          "".join("#print axioms " + n + "\n" for n in names))
+          log = subprocess.check_output(["lake", "env", "lean", "-DwarningAsError=true", str(path)], text=True)
+          print(log)
+          for n in names:
+              entry = re.search("'" + re.escape(n) + r"' depends on axioms: \[([^\]]*)\]", log)
+              if f"'{n}' does not depend on any axioms" in log:
+                  continue
+              if not entry or set(map(str.strip, entry[1].split(","))) - {
+                      "propext", "Classical.choice", "Quot.sound"}:
+                  raise RuntimeError("Missing or unexpected axioms for " + n)
+          print(f"Verified {len(names)} named declarations")
+          PY
+      - name: Replay the client and its full import closure in a fresh kernel environment
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh -v MathEconLib.ForMathlib.Analysis.SparseReserve
+          lake env leanchecker --fresh -v MathEconLibExamples.Choice.SparseReserve
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json MathEconLib MathEconLibExamples MathEconLib.lean MathEconLibExamples.lean
+
