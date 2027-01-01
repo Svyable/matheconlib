@@ -1,0 +1,127 @@
+name: Held signed-exposure cancellation
+on:
+  push:
+    branches: ['ci/signed-exposure-cancellation']
+    paths: ['.github/workflows/signed-exposure-cancellation.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ae9e181e7d164a15ad8eb54d67b7d9a4d58f909a
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "ae9e181e7d164a15ad8eb54d67b7d9a4d58f909a"
+          test "$(git rev-parse HEAD^)" = "22e5498540e724afe1f5e392d3c561db48d8c29f"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLibExamples/AssetPricing/SignedExposureCancellation.lean)" = ce04d2b833a9f67b409027e9254a6e7c6a2d2a38
+          test "$(git hash-object MathEconLibTest/AssetPricing/SignedExposureCancellation.lean)" = bd3f0c10f9acd2d2ce9da07eeadf6655c994aab9
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 22e5498540e724afe1f5e392d3c561db48d8c29f HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/AssetPricing/SignedExposureCancellation.lean","MathEconLibTest/AssetPricing/SignedExposureCancellation.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal direct checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.AssetPricing.SignedExposureCancellation +MathEconLibTest.AssetPricing.SignedExposureCancellation 2>&1 | tee /tmp/signed-exposure-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/AssetPricing/SignedExposureCancellation.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/AssetPricing/SignedExposureCancellation.lean
+          if grep -E 'warning: (MathEconLibExamples/AssetPricing/SignedExposureCancellation\.lean|MathEconLibTest/AssetPricing/SignedExposureCancellation\.lean):' /tmp/signed-exposure-build.log; then exit 1; fi
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/SignedExposureAudit.lean <<'LEAN'
+          import MathEconLibTest.AssetPricing.SignedExposureCancellation
+          #print axioms MathEconLibExamples.SignedExposure.net
+          #print axioms MathEconLibExamples.SignedExposure.gross
+          #print axioms MathEconLibExamples.SignedExposure.cross
+          #print axioms MathEconLibExamples.SignedExposure.residual
+          #print axioms MathEconLibExamples.SignedExposure.row_identity
+          #print axioms MathEconLibExamples.SignedExposure.net_sq_eq_gross_add_cross
+          #print axioms MathEconLibExamples.SignedExposure.gross_nonneg
+          #print axioms MathEconLibExamples.SignedExposure.residual_nonneg
+          #print axioms MathEconLibExamples.SignedExposure.residual_sq_le
+          #print axioms MathEconLibExamples.SignedExposure.residual_le
+          #print axioms MathEconLibExamples.SignedExposure.row_zero_of_net_zero
+          #print axioms MathEconLibExamples.SignedExposure.expect_residual_sq_le
+          #print axioms MathEconLibExamples.SignedExposure.expect_residual_le
+          #print axioms MathEconLibExamples.SignedExposure.expect_cross_eq
+          #print axioms MathEconLibExamples.SignedExposure.cancellation_ratio
+          #print axioms MathEconLibExamples.SignedExposure.net_zero_of_expect_sq_zero
+          #print axioms MathEconLibTest.SignedExposure.sharp_residual
+          #print axioms MathEconLibTest.SignedExposure.opposite_positions
+          #print axioms MathEconLibTest.SignedExposure.ratio_endpoints
+          #print axioms MathEconLibTest.SignedExposure.null_state
+          #print axioms MathEconLibTest.SignedExposure.zero_gross
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/SignedExposureAudit.lean | tee /tmp/signed-exposure-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLibExamples.SignedExposure.net","MathEconLibExamples.SignedExposure.gross","MathEconLibExamples.SignedExposure.cross","MathEconLibExamples.SignedExposure.residual","MathEconLibExamples.SignedExposure.row_identity","MathEconLibExamples.SignedExposure.net_sq_eq_gross_add_cross","MathEconLibExamples.SignedExposure.gross_nonneg","MathEconLibExamples.SignedExposure.residual_nonneg","MathEconLibExamples.SignedExposure.residual_sq_le","MathEconLibExamples.SignedExposure.residual_le","MathEconLibExamples.SignedExposure.row_zero_of_net_zero","MathEconLibExamples.SignedExposure.expect_residual_sq_le","MathEconLibExamples.SignedExposure.expect_residual_le","MathEconLibExamples.SignedExposure.expect_cross_eq","MathEconLibExamples.SignedExposure.cancellation_ratio","MathEconLibExamples.SignedExposure.net_zero_of_expect_sq_zero","MathEconLibTest.SignedExposure.sharp_residual","MathEconLibTest.SignedExposure.opposite_positions","MathEconLibTest.SignedExposure.ratio_endpoints","MathEconLibTest.SignedExposure.null_state","MathEconLibTest.SignedExposure.zero_gross"]
+          raw = open('/tmp/signed-exposure-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 21
+          assert len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLibExamples.AssetPricing.SignedExposureCancellation MathEconLibTest.AssetPricing.SignedExposureCancellation; do
+            timeout 30m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "ae9e181e7d164a15ad8eb54d67b7d9a4d58f909a"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/AssetPricing/SignedExposureCancellation.lean)" = ce04d2b833a9f67b409027e9254a6e7c6a2d2a38
+          test "$(git hash-object MathEconLibTest/AssetPricing/SignedExposureCancellation.lean)" = bd3f0c10f9acd2d2ce9da07eeadf6655c994aab9
