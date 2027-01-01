@@ -5,8 +5,8 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import RobustSlope.Recovery
-public import RobustSlope.TrimmedDesign
+public import MathEconLibExamples.RobustSlope.Recovery
+public import MathEconLibExamples.RobustSlope.TrimmedDesign
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Ring

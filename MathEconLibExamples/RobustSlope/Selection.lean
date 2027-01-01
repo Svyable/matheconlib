@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson
 -/
 module
 
-public import RobustSlope.Optimal
+public import MathEconLibExamples.RobustSlope.Optimal
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 

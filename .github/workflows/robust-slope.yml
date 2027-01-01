@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'research/robust-slope/**'
+      - 'MathEconLibExamples/RobustSlope/**'
       - '.github/workflows/robust-slope.yml'
 permissions:
   contents: read

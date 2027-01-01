@@ -1,3 +1,11 @@
+# Calibrating two-film conductance
+
+This example needs the separate FormalChem toolchain pinned in [the replay script](replay.sh).
+The workflow extracts the two Lean blocks below verbatim and checks them in that environment.
+
+## Film.lean
+
+```lean
 /-
 Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -6,7 +14,7 @@ Authors: Sven Hardy Benson
 module
 
 public import FormalChem.ChemicalEngineering.FilmInterfacialResistance
-public import RobustSlope.Recovery
+public import MathEconLibExamples.RobustSlope.Recovery
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
@@ -88,3 +96,20 @@ theorem conductance_calibration_iff [Fintype ι] [DecidableEq ι]
 
 end FormalChem.ChemicalEngineering.FilmTheory
 
+```
+
+## AuditChem.lean
+
+```lean
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
+import Film
+
+#print axioms RobustSlope.canEstimate_Ioc_iff
+#print axioms FormalChem.ChemicalEngineering.FilmTheory.conductance_range
+#print axioms FormalChem.ChemicalEngineering.FilmTheory.fitsFlux_iff
+#print axioms FormalChem.ChemicalEngineering.FilmTheory.conductance_calibration_iff
+```

@@ -61,11 +61,11 @@ with i = 0. It attains the clean radius 2 ε/L precisely when n ≥ 4k + 2.
 
 ## Two clients of the same proof
 
-- **Demand.lean** uses MathEconLib's native identifiedSet. The signed marginal
+- [Demand.lean](Demand.md) uses MathEconLib's native identifiedSet. The signed marginal
   demand response has unrestricted sign. A report may cover slopes in different
   feasible components without itself being a feasible slope. Structural demand,
   endogenous prices and causal identification require additional assumptions.
-- **Film.lean** uses FormalChem's resistiveFlux and resistiveTotal. The target is
+- [Film.lean](Film.md) uses FormalChem's resistiveFlux and resistiveTotal. The target is
   conductance, with known positive gas and liquid conductances and Henry slope,
   known bulk driving forces, nonnegative unknown interface resistance, and one
   common additive instrument offset. The admissible conductance range is (0,C],
@@ -76,23 +76,29 @@ with i = 0. It attains the clean radius 2 ε/L precisely when n ≥ 4k + 2.
 
 ## Reproduction
 
-The core is in RobustSlope/Recovery.lean, TrimmedDesign.lean and Optimal.lean.
-Selection.lean formalizes the four-reading obstruction. Each client uses its own
+The [four core modules](../../MathEconLibExamples/RobustSlope) build with the fork's
+ordinary examples. Selection.lean formalizes the four-reading obstruction.
+The two clients are executable Markdown because neither client's native imports
+are available at the fork's base revision. The dedicated workflow extracts their
+Lean blocks verbatim, checks for proof holes, and compiles each with its own imports.
+Each client uses its own
 pinned dependencies and imports the same recovery source. No fork of a probability
 library, new axiom, or transitive import between the two scientific libraries is needed.
 
+Run these commands from `research/robust-slope` in the fork.
 Use a clean checkout of each indicated revision with elan and Python 3. The replay
 script installs the locked dependencies through Lake, builds the named upstream
 target, compiles into a temporary directory, audits named declarations, and runs
 Lean's kernel replay of the added modules against their imports.
 
 ```sh
-git clone https://github.com/matheconlib/matheconlib.git econ
-git -C econ checkout --detach 830ae6b911fd687c33b2ab08622a62d09da98cd5
-bash replay.sh econ econ
-git clone https://github.com/FormalChem/FormalChem.git chemistry
-git -C chemistry checkout --detach 0f47d9e3f78fde66016814cc2162f1d185449d44
-bash replay.sh chem chemistry
+work=$(mktemp -d)
+git clone https://github.com/matheconlib/matheconlib.git "$work/econ"
+git -C "$work/econ" checkout --detach 830ae6b911fd687c33b2ab08622a62d09da98cd5
+bash replay.sh econ "$work/econ"
+git clone https://github.com/FormalChem/FormalChem.git "$work/chemistry"
+git -C "$work/chemistry" checkout --detach 0f47d9e3f78fde66016814cc2162f1d185449d44
+bash replay.sh chem "$work/chemistry"
 ```
 
 - Economics uses Lean 4.36.0 and Mathlib fc4f59e577feb1a4956671bc04ac18aaaf8cd842.
@@ -112,4 +118,4 @@ use a two-deletion observability condition for a vector problem with a different
 noise constraint. Those works provide context. No claim of historical priority is made.
 
 Prepared for Sven Hardy Benson (Svyable) with OpenAI Codex assistance.
-The upstream libraries are separate Apache-2.0 projects. See LICENSE.
+The upstream libraries are separate Apache-2.0 projects. See [LICENSE](../../LICENSE).
