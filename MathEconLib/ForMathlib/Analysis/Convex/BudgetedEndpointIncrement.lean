@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.ForMathlib.Analysis.Convex.EndpointIncrement
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
