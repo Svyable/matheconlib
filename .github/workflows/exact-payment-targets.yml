@@ -1,13 +1,12 @@
 name: Verify exact-payment-targets
 on:
-  push:
-    branches: [research/exact-payment-targets]
   pull_request:
     paths:
       - 'MathEconLibExamples/Choice/ExactPaymentTargets.lean'
       - 'scripts/check_exact_targets.py'
       - '.github/workflows/exact-payment-targets.yml'
       - 'MathEconLibExamples/Choice/InterbankClearing.lean'
+      - 'MathEconLibExamples/Choice/AssetClearing.lean'
       - 'lean-toolchain'
       - 'lakefile.toml'
       - 'lake-manifest.json'
