@@ -41,7 +41,7 @@ theorem exchange_lower {r x y a b u v : ℝ} (hr : r ∈ Set.Icc (0 : ℝ) 1)
   · linarith [mul_le_mul_of_nonneg_left hx hr.1, mul_nonneg hs hv, mul_nonneg h ha]
 
 /-- Send spare balances and inject only residual shortages. -/
-theorem exchange_attain (r x y : ℝ) (hr : r ∈ Set.Icc (0 : ℝ) 1) :
+theorem exchange_attain (r x y : ℝ) :
     ∃ a b u v : ℝ, 0 ≤ a ∧ 0 ≤ b ∧ 0 ≤ u ∧ 0 ≤ v ∧
       x ≤ a - u + r * v ∧ y ≤ b - v + r * u ∧ a + b ≤ exchangeCost r x y := by
   unfold exchangeCost
@@ -89,7 +89,7 @@ theorem least_exchange_budget (k : B × Bool → B × Bool → ℝ) (face cash :
         exact min_eq_left ((h i).trans (le_max_right _ _))
       exact fun p => ⟨fun hp => unique k face c 0 hk ho hp fixed, by rintro rfl; exact fixed⟩
   constructor
-  · choose a b u v h using fun j => exchange_attain r (gap (j, false)) (gap (j, true)) hr
+  · choose a b u v h using fun j => exchange_attain r (gap (j, false)) (gap (j, true))
     refine ⟨a, b, u, v, fun j => ⟨(h j).1, (h j).2.1, (h j).2.2.1, (h j).2.2.2.1⟩,
       Finset.sum_le_sum (fun j _ => (h j).2.2.2.2.2.2), (full _).mpr ?_⟩
     rintro ⟨j, z⟩
