@@ -7,6 +7,7 @@ module
 
 public import MathEconLibExamples.Econometrics.AffineSlopeRecovery
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+import Mathlib.Data.Set.Finite.Basic
 import Mathlib.Tactic.Linarith
 
 /-!
