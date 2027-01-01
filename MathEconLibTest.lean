@@ -60,6 +60,7 @@ import MathEconLibTest.Econometrics.Identification
 import MathEconLibTest.Econometrics.Identification.Linear
 import MathEconLibTest.Econometrics.Identification.LinearCompletion
 import MathEconLibTest.Econometrics.Identification.PartialIdentification
+import MathEconLibTest.Econometrics.Identification.Radius
 import MathEconLibTest.ForMathlib.Analysis.Convex.PositiveValuation
 import MathEconLibTest.ForMathlib.Analysis.Convex.PositiveValuationCompatibility
 import MathEconLibTest.ForMathlib.BirkhoffHopf
