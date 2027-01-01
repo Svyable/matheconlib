@@ -92,6 +92,7 @@ theorem joint_iff (p : I → ℝ) (q : A → ℝ) :
   · rintro ⟨rfl, hb, he⟩
     exact ⟨rfl, hb, ht.trans he⟩
 
+omit [Fintype I] in
 private theorem link_nonneg (hs : ∀ j i, 0 ≤ share j i) (hh : ∀ i a, 0 ≤ hold i a)
     (hd : ∀ j a, 0 ≤ impact j a) (j i : I) : 0 ≤ link share hold impact j i :=
   add_nonneg (hs j i) (Finset.sum_nonneg fun a _ => mul_nonneg (hd j a) (hh i a))
@@ -172,7 +173,7 @@ def diagonal (ρ : ℝ) (j a : Bool) := if j = a then ρ / 2 else 0
 
 theorem diagonal_gain (ρ : ℝ) (j : Bool) :
     gain 0 (fun _ _ => 1) (diagonal ρ) j = ρ := by
-  cases j <;> simp [gain, diagonal] <;> ring
+  cases j <;> simp [gain, diagonal]
 
 /-- Symmetric cash (1−ρ)t supports payments t at both banks. -/
 theorem diagonal_joint (ρ t : ℝ) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
@@ -180,7 +181,7 @@ theorem diagonal_joint (ρ t : ℝ) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
       (fun _ => t) (fun _ => ρ * t / 2) := by
   refine ⟨funext fun a => ?_, fun _ => ht, funext fun i => ?_⟩
   · cases a <;> simp [quote, diagonal] <;> ring
-  · have he : (1 - ρ) * t + (ρ * t / 2 + ρ * t / 2) = t := by ring
+  · have he : (1 - ρ) * t + 2 * (ρ * t / 2) = t := by ring
     simp [step, marked, receipts, he, max_eq_right ht.1, min_eq_right ht.2]
 
 /-- At unit gain, every t in [0,1] clears with the very same zero cash and zero
@@ -188,7 +189,7 @@ base prices. No positive margin can be dropped from the uniform uniqueness test.
 theorem critical_family (t : ℝ) (ht : t ∈ Set.Icc (0 : ℝ) 1) :
     joint 0 (fun _ => 1) 0 0 (fun _ _ => 1) (diagonal 1) 0
       (fun _ => t) (fun _ => t / 2) := by
-  simpa only [sub_self, zero_mul, one_mul] using diagonal_joint 1 t ht
+  simpa only [sub_self, zero_mul, one_mul] using! diagonal_joint 1 t ht
 
 /-- For every positive margin δ ≤ 1, moving cash from zero to δ per bank
 increases payments by one per bank. This attains the sensitivity bound. -/
@@ -201,13 +202,13 @@ theorem sharp_margin (δ : ℝ) (hd : 0 < δ) (hu : δ ≤ 1) :
     δ * (∑ i : Bool, excess 0 (fun _ => 1) i) =
       ∑ i : Bool, excess 0 (fun _ => δ) i := by
   refine ⟨diagonal_gain _, ?_, ?_, ?_, ?_⟩
-  · simpa only [mul_zero, zero_div] using diagonal_joint (1 - δ) 0 ⟨le_rfl, zero_le_one⟩
+  · simpa only [mul_zero, zero_div] using! diagonal_joint (1 - δ) 0 ⟨le_rfl, zero_le_one⟩
   · simpa using diagonal_joint (1 - δ) 1 ⟨zero_le_one, le_rfl⟩
   · intro j a
     unfold diagonal
     split
     · exact div_nonneg (sub_nonneg.mpr hu) (by norm_num)
     · exact le_rfl
-  · simp [excess, max_eq_right hd.le, mul_add]
+  · simp [excess, max_eq_right hd.le, mul_comm]
 
 end MathEconLib.Examples.Choice.MultiAssetClearing
