@@ -49,9 +49,10 @@ theorem exists_conflicting_reports [Finite ι] (hr : ∀ i, 0 ≤ r i) (hR : 0 �
     · simpa [hi, hj] using hfit ⟨i, hi, hj⟩
     · simpa [hi, hj] using hr i
   · intro i hj
+    rw [show -a + -t * x i = -(a + t * x i) by linarith]
     by_cases hi : i ∈ S
-    · simpa [hi, hj, neg_mul, ← neg_add] using hfit ⟨i, hi, hj⟩
-    · simpa [hi, neg_mul, ← neg_add] using hr i
+    · simpa [hi, hj] using hfit ⟨i, hi, hj⟩
+    · simpa [hi] using hr i
 
 /-- Exact minimax test for arbitrary families of possible reliable rows. The same
 decoder must work for all sets, even when the pattern of errors depends on the data. -/
