@@ -1,0 +1,124 @@
+name: Held inverse call moment bound
+on:
+  push:
+    branches: ['ci/call-inverse-moment']
+    paths: ['.github/workflows/call-inverse-moment.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 569d94206dc7a1b08a7a611a9686dd98b9204140
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "569d94206dc7a1b08a7a611a9686dd98b9204140"
+          test "$(git rev-parse HEAD^)" = "f36e393850ebedd0ff35de2eab5b91b2f681cb3e"
+          test "$(git rev-parse HEAD^^)" = "40ee851fb839dc2614227f53f0fecc3289609325"
+          test "$(git rev-parse HEAD^^^)" = "66415d8e3fec5dc5e3dfeef0464a4f8a4ac42726"
+          test "$(git rev-parse HEAD^^^^)" = "6de372197c0c99f775a04d2fc9ad72116a95050d"
+          test "$(git rev-parse HEAD^^^^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallInverseMoment.lean)" = 6961db69f2afe3ae7b0de9aaa6199da9bbc9d11b
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 3f1a2c4e78d4b793a2b74f99bc301a45cbd183d2
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 830ae6b911fd687c33b2ab08622a62d09da98cd5 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/AssetPricing/CallInverseMoment.lean","MathEconLibExamples/AssetPricing/CallMomentBound.lean","MathEconLibTest/AssetPricing/CallMomentBound.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and strict direct source check
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.AssetPricing.CallInverseMoment 2>&1 | tee /tmp/inverse-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/AssetPricing/CallInverseMoment.lean
+          if grep -E 'warning: (MathEconLibExamples/AssetPricing/CallInverseMoment\.lean|MathEconLibExamples/AssetPricing/CallMomentBound\.lean):' /tmp/inverse-build.log; then exit 1; fi
+      - name: Named public and private standard-only axiom audit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/CallInverseAudit.lean <<'LEAN'
+          import MathEconLibExamples.AssetPricing.CallInverseMoment
+          #print axioms MathEconLibExamples.CallMomentBound.minSecondMoment
+          #print axioms MathEconLibExamples.CallMomentBound.minSecondMoment_le
+          #print axioms MathEconLibExamples.CallMomentBound.minSecondMoment_attains
+          #print axioms MathEconLibExamples.CallMomentBound.inverse_controls
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/CallInverseAudit.lean | tee /tmp/inverse-audit.log
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("MathEconLibExamples/AssetPricing/CallInverseMoment.lean").read_text()
+          suffix = "end MathEconLibExamples.CallMomentBound\n"
+          assert source.endswith(suffix)
+          generated = source[:-len(suffix)] + "#print axioms low_candidate\n\n" + suffix
+          assert generated.replace("#print axioms low_candidate\n\n","") == source
+          Path("/tmp/CallInversePrivateAudit.lean").write_text(generated)
+          PY
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false /tmp/CallInversePrivateAudit.lean | tee /tmp/inverse-private.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLibExamples.CallMomentBound.minSecondMoment","MathEconLibExamples.CallMomentBound.minSecondMoment_le","MathEconLibExamples.CallMomentBound.minSecondMoment_attains","MathEconLibExamples.CallMomentBound.inverse_controls"]
+          pattern = r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])"
+          rows = re.findall(pattern, open('/tmp/inverse-audit.log').read())
+          assert len(rows) == len(names) == 4, rows
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          private = re.findall(pattern, open('/tmp/inverse-private.log').read())
+          assert len(private) == 1 and private[0][0].split('.')[-1] == 'low_candidate', private
+          used = {a.strip() for a in private[0][2].split(',') if a.strip()}
+          assert used <= {'propext','Classical.choice','Quot.sound'}, ('low_candidate',used)
+          print('All four public and one private named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          timeout 30m lake env leanchecker --fresh --verbose MathEconLibExamples.AssetPricing.CallInverseMoment
+          result=$?
+          echo "MathEconLibExamples.AssetPricing.CallInverseMoment fresh_rc=$result"
+          exit "$result"
+      - name: Exact source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "569d94206dc7a1b08a7a611a9686dd98b9204140"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallInverseMoment.lean)" = 6961db69f2afe3ae7b0de9aaa6199da9bbc9d11b
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 3f1a2c4e78d4b793a2b74f99bc301a45cbd183d2
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
