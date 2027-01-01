@@ -1,0 +1,115 @@
+name: Multi-asset settlement focused replay
+on:
+  push:
+    branches: ['ci/multi-asset-settlement-line-length']
+    paths: ['.github/workflows/multi-asset-settlement.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8d9272a7b1f690cf54407c630f3598c0e5516244
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Exact source and dependency pins
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "8d9272a7b1f690cf54407c630f3598c0e5516244"
+          test "$(git rev-parse HEAD^)" = "5d89af1e6419642156cb524caee1c864d5a281bd"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git hash-object MathEconLibExamples/Optimization/AssetSettlement.lean)" = "97bb64e942048071a99e41d6e18e408440b55e74"
+          test "$(git hash-object MathEconLibTest/Optimization/AssetSettlement.lean)" = "27dd448820d53177ba729ed2126f33eae5ae22bb"
+          test "$(git hash-object MathEconLib/Optimization/Settlement.lean)" = "98439296c48001886aca453117d21ea88b9b4410"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          git diff --check 5d89af1e6419642156cb524caee1c864d5a281bd HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/Optimization/AssetSettlement.lean","MathEconLibTest/Optimization/AssetSettlement.lean"]:
+              for i,line in enumerate(Path(p).read_text().splitlines(),1):
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s',line),(p,i)
+          PY
+      - name: Warning-fatal focused source and fixture
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.Optimization.AssetSettlement +MathEconLibTest.Optimization.AssetSettlement 2>&1 | tee /tmp/asset.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/Optimization/AssetSettlement.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/Optimization/AssetSettlement.lean
+          if grep -E 'warning: (MathEconLibExamples|MathEconLibTest)/Optimization/AssetSettlement\.lean:' /tmp/asset.log; then exit 1; fi
+      - name: Named standard-only audits
+        run: |
+          set -euxo pipefail
+          cat > /tmp/AssetAudit.lean <<'LEAN'
+          import MathEconLibExamples.Optimization.AssetSettlement
+          import MathEconLibTest.Optimization.AssetSettlement
+          #print axioms MathEconLib.Examples.AssetSettlement.Quote
+          #print axioms MathEconLib.Examples.AssetSettlement.Admissible
+          #print axioms MathEconLib.Examples.AssetSettlement.conversionPulse
+          #print axioms MathEconLib.Examples.AssetSettlement.conversionNet
+          #print axioms MathEconLib.Examples.AssetSettlement.residual
+          #print axioms MathEconLib.Examples.AssetSettlement.conversionCount
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue
+          #print axioms MathEconLib.Examples.AssetSettlement.spread
+          #print axioms MathEconLib.Examples.AssetSettlement.IsPriceCertificate
+          #print axioms MathEconLib.Examples.AssetSettlement.exists_settlement_iff
+          #print axioms MathEconLib.Examples.AssetSettlement.exists_settlement_le_iff
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_add
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_sub
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_pulse
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_net
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_eq_spread_sum
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_nonneg
+          #print axioms MathEconLib.Examples.AssetSettlement.markedValue_le_capacity_spread
+          #print axioms MathEconLib.Examples.AssetSettlement.zero_quantity_of_positive_spread
+          #print axioms MathEconLibTest.AssetSettlement.quote
+          #print axioms MathEconLibTest.AssetSettlement.balances
+          #print axioms MathEconLibTest.AssetSettlement.mark
+          #print axioms MathEconLibTest.AssetSettlement.price_certificate
+          #print axioms MathEconLibTest.AssetSettlement.redemption_feasible
+          #print axioms MathEconLibTest.AssetSettlement.par_redemption_impossible
+          #print axioms MathEconLibTest.AssetSettlement.cap_blocks_equal_value
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/AssetAudit.lean | tee /tmp/asset-audit.log
+          python3 - <<'PY'
+          import re
+          names=["MathEconLib.Examples.AssetSettlement.Quote","MathEconLib.Examples.AssetSettlement.Admissible","MathEconLib.Examples.AssetSettlement.conversionPulse","MathEconLib.Examples.AssetSettlement.conversionNet","MathEconLib.Examples.AssetSettlement.residual","MathEconLib.Examples.AssetSettlement.conversionCount","MathEconLib.Examples.AssetSettlement.markedValue","MathEconLib.Examples.AssetSettlement.spread","MathEconLib.Examples.AssetSettlement.IsPriceCertificate","MathEconLib.Examples.AssetSettlement.exists_settlement_iff","MathEconLib.Examples.AssetSettlement.exists_settlement_le_iff","MathEconLib.Examples.AssetSettlement.markedValue_add","MathEconLib.Examples.AssetSettlement.markedValue_sub","MathEconLib.Examples.AssetSettlement.markedValue_pulse","MathEconLib.Examples.AssetSettlement.markedValue_net","MathEconLib.Examples.AssetSettlement.markedValue_eq_spread_sum","MathEconLib.Examples.AssetSettlement.markedValue_nonneg","MathEconLib.Examples.AssetSettlement.markedValue_le_capacity_spread","MathEconLib.Examples.AssetSettlement.zero_quantity_of_positive_spread","MathEconLibTest.AssetSettlement.quote","MathEconLibTest.AssetSettlement.balances","MathEconLibTest.AssetSettlement.mark","MathEconLibTest.AssetSettlement.price_certificate","MathEconLibTest.AssetSettlement.redemption_feasible","MathEconLibTest.AssetSettlement.par_redemption_impossible","MathEconLibTest.AssetSettlement.cap_blocks_equal_value"]
+          raw=open('/tmp/asset-audit.log').read()
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",raw)
+          assert len(rows)==len(names),(len(rows),len(names))
+          for name in names:
+              found=[r for r in rows if r[0]==name]
+              assert len(found)==1,(name,found)
+              used={a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'},(name,used)
+          print(f'Multi-asset settlement: {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent kernel replay
+        run: |
+          set -euxo pipefail
+          timeout 30m lake env leanchecker --fresh --verbose MathEconLibExamples.Optimization.AssetSettlement
+          timeout 20m lake env leanchecker --fresh --verbose MathEconLibTest.Optimization.AssetSettlement
+      - name: Exact source unchanged
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "8d9272a7b1f690cf54407c630f3598c0e5516244"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/Optimization/AssetSettlement.lean)" = "97bb64e942048071a99e41d6e18e408440b55e74"
+          test "$(git hash-object MathEconLibTest/Optimization/AssetSettlement.lean)" = "27dd448820d53177ba729ed2126f33eae5ae22bb"
+          test "$(git hash-object MathEconLib/Optimization/Settlement.lean)" = "98439296c48001886aca453117d21ea88b9b4410"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          echo "Multi-asset settlement SOURCE AND FRESH REPLAY VERIFIED"
