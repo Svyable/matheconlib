@@ -25,6 +25,8 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "a8d431de7a770cac6cb8f2a6cabb8253f2293cc4"
           git rev-parse HEAD
+          git diff --exit-code
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
           lake build MathEconLibExamples.Decision.SharedDisclosure
           lake env lean -DwarningAsError=true MathEconLib/Probability/FinDist/FibreResampling.lean
           lake env lean -DwarningAsError=true MathEconLibExamples/Decision/SharedDisclosure.lean
