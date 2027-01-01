@@ -1,0 +1,138 @@
+name: Verify finite fixed-policy evaluator (held)
+on:
+  push:
+    branches:
+      - verify/fixed-policy-fa0e6c36
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fa0e6c369049ca292d59144c641e2a98db6dee86
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Set up pinned native Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Verify exact semantic tree and native locks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "fa0e6c369049ca292d59144c641e2a98db6dee86"
+          test "$(git rev-parse HEAD^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicy.lean')" = "74f0adf58f325557f2b25714dddb46415b0efcf9"
+          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/FixedPolicy.lean')" = "5f733991171a4315ef75f52799265529b08bbe88"
+          test "$(git hash-object --no-filters 'MathEconLib.lean')" = "f98c0b1df312aece0add7e002a161140e68c817d"
+          test "$(git hash-object --no-filters 'MathEconLibTest.lean')" = "f4b0fe4b2486408cf7543003ebbbbd9cce5bc379"
+          test "$(git hash-object --no-filters 'docs/held-fixed-policy-evaluation.md')" = "9f69ce99ccd1b2b5a5fa1d900e596bb70d4bd52a"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/StochasticBellman.lean')" = "fc8b0f2bc82bb44a90ca52d788db2d4ae963a62b"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/Bellman.lean')" = "1cdce112f041ed82128f010de107f6ee07f84c69"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariation.lean')" = "af527c499c2d5de0aa0013b6b644493583fd2f5a"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD | wc -l)" = 5
+          bash scripts/update-imports.sh --check
+      - name: Fetch actual public-umbrella Mathlib dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The real regression imports MathEconLib. Collect production import roots,
+          # not other native tests, examples, or an independently constructed umbrella.
+          mapfile -t deps < <(python3 - <<'PY'
+          import pathlib, re
+          files = [pathlib.Path('MathEconLib.lean'),
+                   *pathlib.Path('MathEconLib').rglob('*.lean'),
+                   pathlib.Path('MathEconLibTest/DynamicProgramming/FixedPolicy.lean')]
+          imports = set()
+          for file in files:
+              for line in file.read_text().splitlines():
+                  m = re.match(r'^(?:public )?import\s+(.+)$', line)
+                  if m:
+                      imports.update(x for x in m[1].split() if x.startswith('Mathlib.'))
+          assert imports
+          print('\n'.join(sorted(imports)))
+          PY
+          )
+          test "${#deps[@]}" -gt 0
+          lake exe cache get "${deps[@]}"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          test "$(git hash-object --no-filters lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+      - name: Native strict core and actual public import test
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake build MathEconLib.DynamicProgramming.FixedPolicy
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false \
+            -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true \
+            MathEconLib/DynamicProgramming/FixedPolicy.lean
+          lake build MathEconLibTest.DynamicProgramming.FixedPolicy
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false \
+            -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true \
+            MathEconLibTest/DynamicProgramming/FixedPolicy.lean
+      - name: All named core declaration axiom audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/FixedPolicyAudit.lean" <<'LEAN'
+          import MathEconLib.DynamicProgramming.FixedPolicy
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contracts
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.fixed
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.eq_value
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.dist_value_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step_mono
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step_add_const
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_le_of_step_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.le_value_of_le_step
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_le_add_of_step_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.add_le_value_of_le_step
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/FixedPolicyAudit.lean" | tee "$RUNNER_TEMP/fixed-policy-audit.log"
+          python3 - <<'PY'
+          import os, pathlib, re
+          want = set('''
+          MathEconLib.DynamicProgramming.FixedPolicy.step
+          MathEconLib.DynamicProgramming.FixedPolicy.contracts
+          MathEconLib.DynamicProgramming.FixedPolicy.value
+          MathEconLib.DynamicProgramming.FixedPolicy.fixed
+          MathEconLib.DynamicProgramming.FixedPolicy.eq_value
+          MathEconLib.DynamicProgramming.FixedPolicy.dist_value_le
+          MathEconLib.DynamicProgramming.FixedPolicy.step_mono
+          MathEconLib.DynamicProgramming.FixedPolicy.step_add_const
+          MathEconLib.DynamicProgramming.FixedPolicy.value_le_of_step_le
+          MathEconLib.DynamicProgramming.FixedPolicy.le_value_of_le_step
+          MathEconLib.DynamicProgramming.FixedPolicy.value_le_add_of_step_le
+          MathEconLib.DynamicProgramming.FixedPolicy.add_le_value_of_le_step
+          '''.split())
+          text = pathlib.Path(os.environ['RUNNER_TEMP'], 'fixed-policy-audit.log').read_text()
+          found = re.findall(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", text)
+          assert len(want) == 12
+          assert len(found) == len(want) and {name for name, _ in found} == want, text
+          for name, group in found:
+              assert {x.strip() for x in group.split(',') if x.strip()} <= {'propext','Classical.choice','Quot.sound'}, (name,group)
+          print('Standard-only named core audits: 12')
+          PY
+      - name: Independent fresh kernel replay of both immutable modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.DynamicProgramming.FixedPolicy
+          lake env leanchecker --fresh --verbose MathEconLibTest.DynamicProgramming.FixedPolicy
+          test "$(git rev-parse HEAD)" = "fa0e6c369049ca292d59144c641e2a98db6dee86"
+          git diff --exit-code -- .
