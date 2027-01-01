@@ -18,17 +18,19 @@ import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
 /-!
-# Stable least - norm certificates for finite probability assessments
+# Stable least-norm certificates for finite probability assessments
 
 Eliminate one probability coordinate using total mass one. The squared
 Euclidean norm of the full probability vector is strictly convex in the
 remaining coordinates. For a fixed compact convex base and finitely many
-closed convex restrictions, a feasible family has a unique least - norm
+closed convex restrictions, a feasible family has a unique least-norm
 assessment. Helly's theorem gives a determining subfamily of size at most
 the number of free coordinates. A fixed injective ordering of candidate
 subfamilies gives stability under deleting only discarded restrictions.
+Such a ranking into natural numbers is available on any fixed finite label
+universe; for an unrestricted index type it is an explicit hypothesis.
 
-This is an exact finite convex - set specialization of the least - norm
+This is an exact finite convex-set specialization of the least-norm
 selection idea in Hanneke and Shaeiri, Hexagon 2701.00078v1, Lemma 3,
 using classical Helly's theorem. It does not claim a stable compression
 bound for arbitrary binary concept classes or a statistical error bound.
@@ -332,23 +334,24 @@ theorem stable_selection {d : ℕ} {ι : Type*} {C : Set (Coordinates d)}
   exact ⟨hxT, hAT', fun y hy ↦ least_unique hcv (fun i hi ↦ hhv i (hTS hi)) hy hxT,
     fun B hB ↦ first_unique hr hB hAT'⟩
 
-/-- The free-coordinate simplex is compact, by projection of the native simplex. -/
+/-- The free-coordinate simplex is a closed subset of the compact unit box. -/
 theorem simplex_compact (d : ℕ) : IsCompact (simplex d) := by
-  let project : (Fin (d + 1) → ℝ) → Coordinates d := fun w i ↦ w i.succ
-  have hp : Continuous project := by
-    unfold project
-    fun_prop
-  have he : simplex d = project '' stdSimplex ℝ (Fin (d + 1)) := by
+  have he : simplex d =
+      (⋂ i : Fin d, {x : Coordinates d | 0 ≤ x i}) ∩ {x | ∑ i, x i ≤ 1} := by
     ext x
-    constructor
-    · intro hx
-      exact ⟨(toLaw x hx).pmf, (toLaw x hx).2, rfl⟩
-    · rintro ⟨w, hw, rfl⟩
-      have hs := hw.2
-      rw [Fin.sum_univ_succ] at hs
-      exact ⟨fun i ↦ hw.1 i.succ, by change (∑ i, w i.succ) ≤ 1; linarith [hw.1 0]⟩
-  rw [he]
-  exact (isCompact_stdSimplex ℝ (Fin (d + 1))).image hp
+    simp [simplex]
+  have hsum : Continuous (fun x : Coordinates d ↦ ∑ i, x i) := by
+    fun_prop
+  have hclosed : IsClosed (simplex d) := by
+    rw [he]
+    exact (isClosed_iInter fun i ↦ isClosed_le continuous_const (continuous_apply i)).inter
+      (isClosed_le hsum continuous_const)
+  have hbox : simplex d ⊆ Set.Icc (0 : Coordinates d) 1 := by
+    intro x hx
+    refine ⟨hx.1, ?_⟩
+    intro i
+    exact (Finset.single_le_sum (fun j _ ↦ hx.1 j) (Finset.mem_univ i)).trans hx.2
+  exact IsCompact.of_isClosed_subset isCompact_Icc hclosed hbox
 
 /-- The free-coordinate simplex is convex. -/
 theorem simplex_convex (d : ℕ) : Convex ℝ (simplex d) := by
@@ -420,7 +423,7 @@ theorem quota_least {d : ℕ} (q : ℝ) (hq : 0 ≤ q)
 
 /-- Deleting any one of the d strict quota constraints permits a strictly
 smaller squared norm. Pool half the gap with the residual cell. Thus the
-d - coordinate Helly bound is sharp, not merely an upper bound. -/
+d-coordinate Helly bound is sharp, not merely an upper bound. -/
 theorem quota_all_necessary {d : ℕ} (q : ℝ) (hq : 0 ≤ q)
     (hres : 0 ≤ 1 - (d : ℝ) * q) (hstrict : 1 - (d : ℝ) * q < q)
     (A : Finset (Fin d)) (hA : A ≠ Finset.univ) :
