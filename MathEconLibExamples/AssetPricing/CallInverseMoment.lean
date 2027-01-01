@@ -126,7 +126,7 @@ theorem minSecondMoment_attains (m K c : ℝ) (hm : 0 < m) (hK : 0 < K)
     have he : m - K * m ^ 2 / q = c := by
       dsimp [q]
       field_simp [hm.ne', hK.ne', hd.ne']
-      <;> ring
+      ring
     simpa only [he] using support_attains m q K hm hq hK.le hb
 
 /-- Exact low, high, boundary, and deterministic examples of the inverse function. -/
