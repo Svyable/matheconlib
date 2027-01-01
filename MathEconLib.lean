@@ -89,6 +89,7 @@ public import MathEconLib.ForMathlib.Data.PartialMatching
 public import MathEconLib.ForMathlib.Data.SetFiber
 public import MathEconLib.ForMathlib.FinsetUpdate
 public import MathEconLib.ForMathlib.IndepFun
+public import MathEconLib.ForMathlib.InvariantDistribution
 public import MathEconLib.ForMathlib.Kakutani
 public import MathEconLib.ForMathlib.LogicalCompactness
 public import MathEconLib.ForMathlib.MeasureTheory
