@@ -75,7 +75,7 @@ theorem slot_marginal (i : I) :
       simp only [FinDist.expect, smul_eq_mul, mul_ite, mul_one, mul_zero,
         Finset.sum_filter, FinDist.pmf_eq_coe]
     _ = (Fintype.card I : ℝ)⁻¹ := by
-      rw [slot_scalar]
+      rw [slot_scalar (fun k : I ↦ if k = j then (1 : ℝ) else 0) i]
       simp [one_div]
     _ = (uniform (α := I)).pmf j := (uniform_pmf j).symm
 
@@ -236,8 +236,8 @@ omit [DecidableEq I] in
 theorem meanError_eq (s : Finset I) (hs : s.Nonempty) (x : I → ℝ) (π : Equiv.Perm I) :
     meanError s x π = centeredTotal s x π / s.card := by
   have h : (s.card : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hs.card_ne_zero
-  simp only [meanError, sampleMean, centeredTotal, centered, sum_sub_distrib, sum_const, nsmul_eq_mul,
-    sub_div, mul_div_cancel_left₀ _ h]
+  simp only [meanError, sampleMean, centeredTotal, centered, sum_sub_distrib, sum_const,
+    nsmul_eq_mul, sub_div, mul_div_cancel_left₀ _ h]
 
 /-- A scalar division commutes with finite expectation, including Lean's totalized zero. -/
 theorem expect_div (f : Equiv.Perm I → ℝ) (a : ℝ) :
