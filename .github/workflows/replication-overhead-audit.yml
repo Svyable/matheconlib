@@ -1,0 +1,80 @@
+name: Replication overhead replay
+on:
+  push:
+    branches: ['audit/replication-overhead-f7533bf6']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: f7533bf6f787d3301f53ef4837620b645296c5c2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Compile and replay the exact example
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "f7533bf6f787d3301f53ef4837620b645296c5c2"
+          lake env lean --version
+          mod=MathEconLibExamples.AssetPricing.ReplicationOverhead
+          file=MathEconLibExamples/AssetPricing/ReplicationOverhead.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx|axiom)\b' "$file"; then exit 1; fi
+          lake build "$mod"
+          lake env lean -DwarningAsError=true --setup=.lake/build/ir/MathEconLibExamples/AssetPricing/ReplicationOverhead.setup.json "$file"
+          lake env leanchecker -v "$mod"
+      - name: Check four boundary cases and all thirteen named axiom reports
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/Boundary.lean" <<'LEAN'
+          import MathEconLibExamples.AssetPricing.ReplicationOverhead
+          import Mathlib.Tactic.NormNum
+          open Filter MathEconLibExamples.ReplicationOverhead
+          example (x y κ : ℝ) (hx : 0 < x) (hy : 0 < y) (tie : Real.log (x / y) = κ) :
+              ¬ (∃ᶠ n : ℕ in atTop, x ^ n ≤ y ^ n * Real.exp (κ * n + (-1))) := by
+            rw [frequently_pow_le_exp_add_iff hx hy, tie]
+            norm_num
+          example (x y κ : ℝ) (hx : 0 < x) (hy : 0 < y) (lt : Real.log (x / y) < κ) :
+              ∃ᶠ n : ℕ in atTop, x ^ n ≤ y ^ n * Real.exp (κ * n + (-1)) :=
+            (frequently_pow_le_exp_add_iff hx hy κ (-1)).mpr (Or.inl lt)
+          example (x y κ : ℝ) (hx : 0 < x) (hy : 0 < y) (tie : Real.log (x / y) = κ) :
+              ∃ᶠ n : ℕ in atTop, x ^ n ≤ y ^ n * Real.exp (κ * n) :=
+            (frequently_pow_le_exp_iff hx hy κ).mpr tie.le
+          example (x : ℝ) (hx : 0 ≤ x) (L : ℕ → ℝ) :
+              (∃ᶠ n : ℕ in atTop, x ^ n ≤ (0 : ℝ) ^ n * Real.exp (L n)) ↔ x = 0 :=
+            zero_benchmark_iff hx L
+          #print axioms MathEconLibExamples.ReplicationOverhead.pow_le_iff_log_return
+          #print axioms MathEconLibExamples.ReplicationOverhead.log_return_le_of_frequently
+          #print axioms MathEconLibExamples.ReplicationOverhead.frequently_pow_le_iff_of_tendsto
+          #print axioms MathEconLibExamples.ReplicationOverhead.tendsto_log_overhead_div
+          #print axioms MathEconLibExamples.ReplicationOverhead.zero_factor_eventually
+          #print axioms MathEconLibExamples.ReplicationOverhead.zero_benchmark_iff
+          #print axioms MathEconLibExamples.ReplicationOverhead.le_of_frequently_pow_le_log_overhead
+          #print axioms MathEconLibExamples.ReplicationOverhead.frequently_pow_le_exp_add_iff
+          #print axioms MathEconLibExamples.ReplicationOverhead.frequently_pow_le_exp_iff
+          #print axioms MathEconLibExamples.ReplicationOverhead.exponential_overhead_witness
+          #print axioms MathEconLibExamples.ReplicationOverhead.mean_reinvested
+          #print axioms MathEconLibExamples.ReplicationOverhead.mean_le_of_reinvested
+          #print axioms MathEconLibExamples.ReplicationOverhead.shared_shock
+          LEAN
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/Boundary.lean" | tee audit.log
+          python3 - <<'PY'
+          import re
+          reports = re.findall(r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]", open('audit.log').read())
+          assert len(set(name for name, _ in reports)) == 13
+          for name, deps in reports:
+              assert set(map(str.strip, deps.split(','))) <= {'propext','Classical.choice','Quot.sound'}, name
+          PY
+      - name: Replay the entire import closure in a fresh kernel
+        run: lake env leanchecker --fresh -v MathEconLibExamples.AssetPricing.ReplicationOverhead
