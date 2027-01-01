@@ -10,6 +10,8 @@ public import Mathlib.LinearAlgebra.Matrix.Notation
 public import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic
 
+/-! # Binary audit exposure regression cases -/
+
 @[expose] public section
 namespace MathEconLibTest.Econometrics.BinaryAuditExposure
 
