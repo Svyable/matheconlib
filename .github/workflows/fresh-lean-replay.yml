@@ -1,0 +1,34 @@
+name: Fresh kernel replay
+on:
+  push:
+    branches: ['audit/268ea50367']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 268ea50367ee44d17782c86193491975b568b62e
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = "268ea50367ee44d17782c86193491975b568b62e"
+      - name: Install pinned toolchain
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake exe cache get
+      - run: lake build MathEconLib.Decision.PolicyMixing
+      - run: lake env leanchecker --fresh MathEconLib.Decision.PolicyMixing
+      - name: Check named axioms
+        run: |
+          set -eo pipefail
+          cat > Audit.lean <<'EOF'
+          import MathEconLib.Decision.PolicyMixing
+          #print axioms MathEconLib.Decision.PolicyMixing.four_policy_bound
+          #print axioms MathEconLib.Decision.PolicyMixing.menu_improvement_iff
+          EOF
+          lake env lean Audit.lean | tee audit.txt
+          test "$(grep -Fc '[propext, Classical.choice, Quot.sound]' audit.txt)" = "2"
+          rm Audit.lean audit.txt
