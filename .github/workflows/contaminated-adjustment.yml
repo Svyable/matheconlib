@@ -37,4 +37,3 @@ jobs:
           PY
           ulimit -s 65536
           LEAN_NUM_THREADS=1 lake env leanchecker --verbose MathEconLib.Econometrics.Identification.ContaminatedAdjustment
-@@ -0,0 +1,97 
