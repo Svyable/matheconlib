@@ -59,6 +59,7 @@ public import MathEconLib.Competition.Pigou
 public import MathEconLib.Competition.SupportingPrice
 public import MathEconLib.Decision.BlackwellGarbling
 public import MathEconLib.Decision.CertaintyEquivalent
+public import MathEconLib.Decision.Investment
 public import MathEconLib.Decision.LimitedMessages
 public import MathEconLib.Decision.LimitedMessagesPersuasion
 public import MathEconLib.Decision.LimitedMessagesThreeStates
