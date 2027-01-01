@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: 0BSD
+name: Stable least-norm assessment exact proof gate
+on:
+  push:
+    branches: ["research/stable-assessment-helly-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Immutable verifier preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "f1b81dce277f6cdf0506fe5534deaaf6165b09fe"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/stable-assessment-helly-gate.yml"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Probability/StableAssessment.lean')" = 'b046a0d06daab750496b772678c94ae49012ae61'
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact source native and independent replay
+        run: |
+          set -euo pipefail
+          git checkout --detach 'f1b81dce277f6cdf0506fe5534deaaf6165b09fe'
+          test "$(git rev-parse HEAD)" = 'f1b81dce277f6cdf0506fe5534deaaf6165b09fe'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Probability/StableAssessment.lean')" = 'b046a0d06daab750496b772678c94ae49012ae61'
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          lake env lean --version | grep -F 'version 4.36.0,'
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' 'MathEconLibExamples/Probability/StableAssessment.lean'; then exit 1; fi
+          rm -rf .lake/build
+          lake build MathEconLibExamples.Probability.StableAssessment 2>&1 | tee /tmp/stable-assessment-native.log
+          if grep -E 'warning: .*MathEconLibExamples/Probability/StableAssessment\.lean:' /tmp/stable-assessment-native.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLibExamples/Probability/StableAssessment.lean'
+          cat >/tmp/StableAssessmentAudit.lean <<'EOF'
+          import MathEconLibExamples.Probability.StableAssessment
+          #print axioms MathEconLibExamples.StableAssessment.Coordinates
+          #print axioms MathEconLibExamples.StableAssessment.simplex
+          #print axioms MathEconLibExamples.StableAssessment.energy
+          #print axioms MathEconLibExamples.StableAssessment.toLaw
+          #print axioms MathEconLibExamples.StableAssessment.energy_eq_law
+          #print axioms MathEconLibExamples.StableAssessment.no_zero_cell_law
+          #print axioms MathEconLibExamples.StableAssessment.energy_zero_dim
+          #print axioms MathEconLibExamples.StableAssessment.continuous_energy
+          #print axioms MathEconLibExamples.StableAssessment.convex_energy_lt
+          #print axioms MathEconLibExamples.StableAssessment.energy_midpoint_lt
+          #print axioms MathEconLibExamples.StableAssessment.feasible
+          #print axioms MathEconLibExamples.StableAssessment.mem_feasible
+          #print axioms MathEconLibExamples.StableAssessment.feasible_antitone
+          #print axioms MathEconLibExamples.StableAssessment.Least
+          #print axioms MathEconLibExamples.StableAssessment.exists_least
+          #print axioms MathEconLibExamples.StableAssessment.least_unique
+          #print axioms MathEconLibExamples.StableAssessment.exists_determining
+          #print axioms MathEconLibExamples.StableAssessment.least_of_between
+          #print axioms MathEconLibExamples.StableAssessment.First
+          #print axioms MathEconLibExamples.StableAssessment.exists_first
+          #print axioms MathEconLibExamples.StableAssessment.first_stable
+          #print axioms MathEconLibExamples.StableAssessment.first_unique
+          #print axioms MathEconLibExamples.StableAssessment.stable_selection
+          #print axioms MathEconLibExamples.StableAssessment.simplex_compact
+          #print axioms MathEconLibExamples.StableAssessment.simplex_convex
+          #print axioms MathEconLibExamples.StableAssessment.stable_probability_assessment
+          #print axioms MathEconLibExamples.StableAssessment.halfspace_closed
+          #print axioms MathEconLibExamples.StableAssessment.halfspace_convex
+          #print axioms MathEconLibExamples.StableAssessment.quota_least
+          #print axioms MathEconLibExamples.StableAssessment.quota_all_necessary
+          EOF
+          lake env lean -DwarningAsError=true /tmp/StableAssessmentAudit.lean | tee /tmp/stable-assessment-audits.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/stable-assessment-audits.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/StableAssessmentAudit.lean').read_text(), re.M)
+          assert len(names) == 30 and len(set(names)) == 30, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLibExamples.Probability.StableAssessment
+          test "$(git rev-parse HEAD)" = 'f1b81dce277f6cdf0506fe5534deaaf6165b09fe'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'MathEconLibExamples/Probability/StableAssessment.lean')" = 'b046a0d06daab750496b772678c94ae49012ae61'
+          echo "STABLE ASSESSMENT EXACT PASS f1b81dce277f6cdf0506fe5534deaaf6165b09fe b046a0d06daab750496b772678c94ae49012ae61"
