@@ -136,11 +136,13 @@ theorem universal_resampling_decoder :
       · rw [hr x m hm]
     _ = _ := by rw [← Finset.sum_mul, sum_one, one_mul]
 
+omit [DecidableEq α] in
 /-- At the minimum message count, the encoder must be a deterministic relabeling
 of the histogram. Randomization can only split a histogram if extra labels exist. -/
 theorem optimal_encoder_rigid
     (hc : Fintype.card M = (n + Fintype.card α - 1).choose (Fintype.card α - 1)) :
     ∃ e : M ≃ Sym α n, ∀ x, E x = FinDist.pure (e.symm (histogram x)) := by
+  classical
   obtain ⟨read, hr⟩ := exists_histogram_reader E D h
   have hs : Function.Surjective read := by
     intro t
