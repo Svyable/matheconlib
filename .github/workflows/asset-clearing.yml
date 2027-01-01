@@ -44,6 +44,6 @@ jobs:
           print(log)
           for n in names:
               m=re.search("'"+re.escape(n)+r"' depends on axioms:\s*\[([^\]]*)\]",log)
-              assert (m and set(m[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}) or "'"+n+"' does not depend on any axioms" in log,n
+              assert (m and {a.strip() for a in m[1].split(',')} <= {'propext','Classical.choice','Quot.sound'}) or "'"+n+"' does not depend on any axioms" in log,n
           PY
           lake env leanchecker --fresh MathEconLibExamples.Choice.AssetClearing
