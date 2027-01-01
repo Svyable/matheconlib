@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: 0BSD
+name: Fixed-policy Green response exact proof gate
+on:
+  push:
+    branches: ["ci/fixed-policy-green-response-repair"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2a27b552005fb2030a31e14e2ab1cd481b9454e8
+          persist-credentials: false
+          fetch-depth: 4
+      - name: Immutable verifier and exact semantic chain
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2a27b552005fb2030a31e14e2ab1cd481b9454e8'
+          test "$(git rev-parse HEAD^)" = 'b82b6b29a34bbe1ae0e9b6107e706411b09bf4f3'
+          test "$(git rev-parse HEAD^^)" = 'fa0e6c369049ca292d59144c641e2a98db6dee86'
+          test "$(git rev-parse HEAD^^^)" = '830ae6b911fd687c33b2ab08622a62d09da98cd5'
+          test "$(git diff --name-only HEAD^ HEAD)" = 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean'
+          test "$(git diff --name-only HEAD^^ HEAD^)" = 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicy.lean')" = '74f0adf58f325557f2b25714dddb46415b0efcf9'
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean')" = 'ca398b666a720cdc7cdef983e341bc1ece0904ba'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariation.lean')" = 'af527c499c2d5de0aa0013b6b644493583fd2f5a'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'MathEconLib.lean')" = 'f98c0b1df312aece0add7e002a161140e68c817d'
+          test "$(git hash-object --no-filters 'MathEconLibTest.lean')" = 'f4b0fe4b2486408cf7543003ebbbbd9cce5bc379'
+          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/FixedPolicy.lean')" = '5f733991171a4315ef75f52799265529b08bbe88'
+          test "$(git hash-object --no-filters 'docs/held-fixed-policy-evaluation.md')" = '9f69ce99ccd1b2b5a5fa1d900e596bb70d4bd52a'
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Exact native source checkout and dependency pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2a27b552005fb2030a31e14e2ab1cd481b9454e8'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicy.lean')" = '74f0adf58f325557f2b25714dddb46415b0efcf9'
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean')" = 'ca398b666a720cdc7cdef983e341bc1ece0904ba'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariation.lean')" = 'af527c499c2d5de0aa0013b6b644493583fd2f5a'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'MathEconLib.lean')" = 'f98c0b1df312aece0add7e002a161140e68c817d'
+          test "$(git hash-object --no-filters 'MathEconLibTest.lean')" = 'f4b0fe4b2486408cf7543003ebbbbd9cce5bc379'
+          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/FixedPolicy.lean')" = '5f733991171a4315ef75f52799265529b08bbe88'
+          test "$(git hash-object --no-filters 'docs/held-fixed-policy-evaluation.md')" = '9f69ce99ccd1b2b5a5fa1d900e596bb70d4bd52a'
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Algebra/Module/LinearMap/Basic.lean')" = '4d050c054afb53667e1ab700a44e23966102dc19'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Analysis/Normed/Group/Constructions.lean')" = 'ef3202d5e9160cb5153440bfe02c93b6eba36bbb'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Analysis/Normed/Group/Real.lean')" = '46a739ceb7daee85e1497d9df0267dd4e36f00d9'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Topology/MetricSpace/Contracting.lean')" = 'ed463bfd9509f8efe7ceb31ecfb0d3d5b3cedea6'
+          lake env lean --version | grep -F 'version 4.36.0,'
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' 'MathEconLib/DynamicProgramming/FixedPolicy.lean' 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean'; then exit 1; fi
+          rm -rf .lake/build
+      - name: Core native strict source, named audit, independent fresh replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2a27b552005fb2030a31e14e2ab1cd481b9454e8'
+          lake build MathEconLib.DynamicProgramming.FixedPolicy 2>&1 | tee /tmp/green-Core-build.log
+          if grep -E 'warning: .*MathEconLib/DynamicProgramming/FixedPolicy\.lean:' /tmp/green-Core-build.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/DynamicProgramming/FixedPolicy.lean'
+          cat >/tmp/GreenCoreAudit.lean <<'EOF'
+          import MathEconLib.DynamicProgramming.FixedPolicy
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contracts
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.fixed
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.eq_value
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.dist_value_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step_mono
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.step_add_const
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_le_of_step_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.le_value_of_le_step
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_le_add_of_step_le
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.add_le_value_of_le_step
+          EOF
+          lake env lean -DwarningAsError=true /tmp/GreenCoreAudit.lean | tee /tmp/green-Core-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/green-Core-audit.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/GreenCoreAudit.lean').read_text(), re.M)
+          assert len(names) == 12 and len(set(names)) == 12, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.DynamicProgramming.FixedPolicy
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicy.lean')" = '74f0adf58f325557f2b25714dddb46415b0efcf9'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "FIXED POLICY CORE EXACT PASS 2a27b552005fb2030a31e14e2ab1cd481b9454e8 74f0adf58f325557f2b25714dddb46415b0efcf9"
+      - name: Green native strict source, named audit, independent fresh replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2a27b552005fb2030a31e14e2ab1cd481b9454e8'
+          lake build MathEconLib.DynamicProgramming.FixedPolicyGreen 2>&1 | tee /tmp/green-Green-build.log
+          if grep -E 'warning: .*MathEconLib/DynamicProgramming/FixedPolicyGreen\.lean:' /tmp/green-Green-build.log; then exit 1; fi
+          lake env lean -DwarningAsError=true 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean'
+          cat >/tmp/GreenGreenAudit.lean <<'EOF'
+          import MathEconLib.DynamicProgramming.FixedPolicyGreen
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_add
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_smul
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.valueLinear
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_reward_mono
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_const
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.rewardIndicator
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.green
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.green_nonneg
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_green_sum
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.green_sum
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.discountedOccupancy
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.discountedOccupancy_pmf
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_eq_occupancy_expect
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.green_backward
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.expect_rewardIndicator
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.green_forward
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.discountedOccupancy_balance
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_residual_eq_error
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_realized
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.stateRadius
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contrastRadius
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_contrast_sum
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_state_bound
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_state_attains
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contrastCorner
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contrastCorner_abs
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contrastCorner_product
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_contrast_bound
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_contrast_attains
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.residual_contrast_isGreatest
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.contrastRadius_uniform_tv
+          #print axioms MathEconLib.DynamicProgramming.FixedPolicy.value_contrast_of_same_row
+          EOF
+          lake env lean -DwarningAsError=true /tmp/GreenGreenAudit.lean | tee /tmp/green-Green-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('/tmp/green-Green-audit.log').read_text()
+          names = re.findall(r'^#print axioms (.+)$', Path('/tmp/GreenGreenAudit.lean').read_text(), re.M)
+          assert len(names) == 33 and len(set(names)) == 33, names
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", text, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in text, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+          lake env leanchecker --fresh --verbose MathEconLib.DynamicProgramming.FixedPolicyGreen
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean')" = 'ca398b666a720cdc7cdef983e341bc1ece0904ba'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "FIXED POLICY GREEN EXACT PASS 2a27b552005fb2030a31e14e2ab1cd481b9454e8 ca398b666a720cdc7cdef983e341bc1ece0904ba"
+      - name: Final exact source integrity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2a27b552005fb2030a31e14e2ab1cd481b9454e8'
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicy.lean')" = '74f0adf58f325557f2b25714dddb46415b0efcf9'
+          test "$(git hash-object --no-filters 'MathEconLib/DynamicProgramming/FixedPolicyGreen.lean')" = 'ca398b666a720cdc7cdef983e341bc1ece0904ba'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariation.lean')" = 'af527c499c2d5de0aa0013b6b644493583fd2f5a'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = '5ae3a165ab86b3583a4bea978e75c2b74f3325b3'
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = '36bc6d6a90286e559d55967aff466b1f803e8685'
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = '5f21f5e62f7d11f26317d0418c490ac48a95fb88'
+          test "$(git hash-object --no-filters 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object --no-filters 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object --no-filters 'MathEconLib.lean')" = 'f98c0b1df312aece0add7e002a161140e68c817d'
+          test "$(git hash-object --no-filters 'MathEconLibTest.lean')" = 'f4b0fe4b2486408cf7543003ebbbbd9cce5bc379'
+          test "$(git hash-object --no-filters 'MathEconLibTest/DynamicProgramming/FixedPolicy.lean')" = '5f733991171a4315ef75f52799265529b08bbe88'
+          test "$(git hash-object --no-filters 'docs/held-fixed-policy-evaluation.md')" = '9f69ce99ccd1b2b5a5fa1d900e596bb70d4bd52a'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Algebra/Module/LinearMap/Basic.lean')" = '4d050c054afb53667e1ab700a44e23966102dc19'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Analysis/Normed/Group/Constructions.lean')" = 'ef3202d5e9160cb5153440bfe02c93b6eba36bbb'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Analysis/Normed/Group/Real.lean')" = '46a739ceb7daee85e1497d9df0267dd4e36f00d9'
+          test "$(git hash-object --no-filters '.lake/packages/mathlib/Mathlib/Topology/MetricSpace/Contracting.lean')" = 'ed463bfd9509f8efe7ceb31ecfb0d3d5b3cedea6'
+          echo "FIXED POLICY CORE AND GREEN EXACT PASS 2a27b552005fb2030a31e14e2ab1cd481b9454e8"
