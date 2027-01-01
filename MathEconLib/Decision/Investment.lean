@@ -84,4 +84,11 @@ theorem optimal_iff (hq : StrictMono q) (h : Antitone (cutoff L q))
   exact ⟨fun H => ⟨fun m _ => H m, fun m _ => H m⟩,
     fun H m => (le_total n m).elim (H.1 m) (H.2 m)⟩
 
+/-- Every plan is supported at its own upgrade price. In particular, the
+lower endpoint is attainable even on an unbounded menu. -/
+theorem optimal_at_cutoff (hq : StrictMono q) (h : Antitone (cutoff L q)) (n : ℕ) :
+    ∀ m, L n + cutoff L q n * q n ≤ L m + cutoff L q n * q m := by
+  apply (optimal_iff hq h n _).mpr
+  exact ⟨le_rfl, fun i hi => h (show i ≤ n by omega)⟩
+
 end MathEconLib.Investment
