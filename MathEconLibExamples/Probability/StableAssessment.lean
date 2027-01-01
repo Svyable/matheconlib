@@ -69,7 +69,8 @@ def toLaw {d : ℕ} (x : Coordinates d) (hx : x ∈ simplex d) : FinDist (Fin (d
 /-- The objective is exactly the squared norm of the reconstructed full law. -/
 theorem energy_eq_law {d : ℕ} (x : Coordinates d) (hx : x ∈ simplex d) :
     energy x = ∑ i, ((toLaw x hx).pmf i) ^ 2 := by
-  simp [energy, toLaw, Fin.sum_univ_succ]
+  change energy x = ∑ i, (Fin.cons (1 - ∑ j, x j) x i) ^ 2
+  simp only [energy, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ]
 
 /-- There is no normalized law on zero cells. -/
 theorem no_zero_cell_law : IsEmpty (FinDist (Fin 0)) := by
@@ -134,7 +135,11 @@ theorem convex_energy_lt (d : ℕ) (r : ℝ) :
   · have hone : b = 1 := by linarith
     simpa [hzero, hone] using hy
   · have hpos : 0 < a := lt_of_le_of_ne ha (Ne.symm hzero)
-    nlinarith [mul_pos hpos (sub_pos.mpr hx), mul_nonneg hb (sub_nonneg.mpr hy.le)]
+    calc
+      a * energy x + b * energy y < a * r + b * r :=
+        add_lt_add_of_lt_of_le (mul_lt_mul_of_pos_left hx hpos)
+          (mul_le_mul_of_nonneg_left hy.le hb)
+      _ = r := by rw [← add_mul, hab, one_mul]
 
 /-- The midpoint of distinct coordinates has strictly lower energy than the
 average of their energies. The eliminated coordinate adds convex slack. -/
@@ -229,10 +234,10 @@ theorem exists_determining {d : ℕ} {ι : Type*} {C : Set (Coordinates d)}
     | some i => exact hh i (Finset.some_mem_insertNone.mp hi)
   have hbad : ¬ (⋂ i ∈ S.insertNone, F i).Nonempty := by
     rintro ⟨y, hy⟩
-    have hn := Set.mem_biInter.mp hy none Finset.none_mem_insertNone
+    have hn := Set.mem_iInter₂.mp hy none Finset.none_mem_insertNone
     change y ∈ C ∧ energy y < energy x at hn
     have hf : y ∈ feasible C H S := mem_feasible.mpr
-      ⟨hn.1, fun i hi ↦ Set.mem_biInter.mp hy (some i) (Finset.some_mem_insertNone.mpr hi)⟩
+      ⟨hn.1, fun i hi ↦ Set.mem_iInter₂.mp hy (some i) (Finset.some_mem_insertNone.mpr hi)⟩
     exact (not_lt_of_ge (hx.2 y hf)) hn.2
   have hs : ∃ J ⊆ S.insertNone, J.card ≤ d + 1 ∧ ¬ (⋂ i ∈ J, F i).Nonempty := by
     by_contra! h
@@ -244,7 +249,7 @@ theorem exists_determining {d : ℕ} {ι : Type*} {C : Set (Coordinates d)}
   have hnone : none ∈ J := by
     by_contra hn
     apply hje
-    refine ⟨x, Set.mem_biInter.mpr ?_⟩
+    refine ⟨x, Set.mem_iInter₂.mpr ?_⟩
     intro i hi
     cases i with
     | none => exact (hn hi).elim
@@ -258,7 +263,7 @@ theorem exists_determining {d : ℕ} {ι : Type*} {C : Set (Coordinates d)}
   · intro y hy
     by_contra! hlt
     apply hje
-    refine ⟨y, Set.mem_biInter.mpr ?_⟩
+    refine ⟨y, Set.mem_iInter₂.mpr ?_⟩
     intro i hi
     cases i with
     | none => exact ⟨(mem_feasible.mp hy).1, hlt⟩
@@ -390,7 +395,10 @@ theorem halfspace_convex {d : ℕ} (a : Coordinates d →L[ℝ] ℝ) (b : ℝ) :
   change a y ≤ b at hy
   change a (u • x + v • y) ≤ b
   rw [map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul]
-  nlinarith [mul_nonneg hu (sub_nonneg.mpr hx), mul_nonneg hv (sub_nonneg.mpr hy)]
+  calc
+    u * a x + v * a y ≤ u * b + v * b :=
+      add_le_add (mul_le_mul_of_nonneg_left hx hu) (mul_le_mul_of_nonneg_left hy hv)
+    _ = b := by rw [← add_mul, huv, one_mul]
 
 /-- Energy of the constant free-coordinate schedule. -/
 private theorem const_energy {d : ℕ} (q : ℝ) :
@@ -402,7 +410,7 @@ law when the residual cell is smaller than each constrained cell. -/
 theorem quota_least {d : ℕ} (q : ℝ) (hq : 0 ≤ q)
     (hres : 0 ≤ 1 - (d : ℝ) * q) (hstrict : 1 - (d : ℝ) * q < q) :
     Least (simplex d) (fun i : Fin d ↦ {x | q ≤ x i}) Finset.univ (fun _ ↦ q) := by
-  refine ⟨mem_feasible.mpr ⟨⟨fun _ ↦ hq, ?_⟩, fun _ _ ↦ le_rfl⟩, ?_⟩
+  refine ⟨mem_feasible.mpr ⟨⟨fun _ ↦ hq, ?_⟩, fun _ _ ↦ by change q ≤ q; exact le_rfl⟩, ?_⟩
   · simpa [nsmul_eq_mul] using (sub_nonneg.mp hres)
   · intro x hx
     have hi : ∀ i, q ≤ x i := fun i ↦ (mem_feasible.mp hx).2 i (Finset.mem_univ i)
