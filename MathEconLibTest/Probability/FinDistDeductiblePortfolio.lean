@@ -39,7 +39,7 @@ private theorem square_monotone :
 the least universal loss bound is exactly three halves. -/
 theorem quadratic_budget_exact {W : ℝ} :
     (∀ a b : Fin 2 → ℝ, (∀ i, 0 ≤ a i ∧ a i ≤ b i ∧ b i ≤ 1) →
-      (∑ i, b i - a i) ≤ 1 → (∑ i, b i ^ 2 - a i ^ 2) ≤ W) ↔ 3 / 2 ≤ W := by
+      (∑ i, (b i - a i)) ≤ 1 → (∑ i, (b i ^ 2 - a i ^ 2)) ≤ W) ↔ 3 / 2 ≤ W := by
   have h := MathEconLib.budgeted_endpoint_increment_iff
     (ι := Fin 2) (F := fun _ x ↦ x ^ 2) (G := fun _ ↦ 1)
     (w := fun _ ↦ 1) (c := fun _ ↦ 1) (D := 1) (W := W)
