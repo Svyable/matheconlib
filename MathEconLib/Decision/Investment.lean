@@ -5,7 +5,7 @@ Authors: Sven Hardy Benson (with AI assistance)
 -/
 module
 
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 import Mathlib.Tactic.Linarith
 import Mathlib.Algebra.Order.Field.Basic
 
