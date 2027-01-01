@@ -1,0 +1,219 @@
+name: Native MEL applied consumer verification
+on:
+  push:
+    branches: ['ci/applied-consumer-trio']
+    paths: ['.github/workflows/applied-consumer-trio.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f35b8e24bd7525735793ec68d37c5e4a9a4e6f43
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Exact source and immutable dependencies
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "f35b8e24bd7525735793ec68d37c5e4a9a4e6f43"
+          test "$(git rev-parse HEAD^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git hash-object MathEconLibExamples/Econometrics/BinaryAuditExposure.lean)" = "1ffe775c9cbeefb0cf6a963e5db95e2c8e8e1e56"
+          test "$(git hash-object MathEconLibTest/Econometrics/BinaryAuditExposure.lean)" = "c45b4bcbed21c8906f9cb6f18f540474b5b345bc"
+          test "$(git hash-object MathEconLibExamples/Energy/CorridorActivation.lean)" = "9b8a8c10ffa9e878bbf2fc403dc4145376b97ad5"
+          test "$(git hash-object MathEconLibTest/Energy/CorridorActivation.lean)" = "fa3e610490ba28efaefc244e80772e4149153bc0"
+          test "$(git hash-object MathEconLibExamples/Choice/FertilizerAllocation.lean)" = "8a9b749b98cae1b1882661a9bebe23453a60307f"
+          test "$(git hash-object MathEconLibTest/Choice/FertilizerAllocation.lean)" = "42a7940111204154911fcad2c3b45d9f37dea432"
+          test "$(git hash-object MathEconLib/Econometrics/Identification.lean)" = "a2684c8badb39067f368398e1dba7fa4fecdf9e4"
+          test "$(git hash-object MathEconLib/Optimization/Basic.lean)" = "6e7b1d70323f36d4213b04e4cd93cbe5722d7354"
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          git diff --check HEAD^ HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/Econometrics/BinaryAuditExposure.lean","MathEconLibTest/Econometrics/BinaryAuditExposure.lean","MathEconLibExamples/Energy/CorridorActivation.lean","MathEconLibTest/Energy/CorridorActivation.lean","MathEconLibExamples/Choice/FertilizerAllocation.lean","MathEconLibTest/Choice/FertilizerAllocation.lean"]:
+              for i,line in enumerate(Path(p).read_text().splitlines(),1):
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s',line),(p,i)
+          PY
+      - name: WAVE native source, fixtures, audits and fresh replay
+        id: wave
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.Econometrics.BinaryAuditExposure +MathEconLibTest.Econometrics.BinaryAuditExposure 2>&1 | tee /tmp/wave-build.log
+          for source in MathEconLibExamples/Econometrics/BinaryAuditExposure.lean MathEconLibTest/Econometrics/BinaryAuditExposure.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$source"
+          done
+          if grep -E 'warning: (MathEconLibExamples/Econometrics/BinaryAuditExposure\\.lean|MathEconLibTest/Econometrics/BinaryAuditExposure\\.lean):' /tmp/wave-build.log; then exit 1; fi
+          cat >/tmp/wave-audit.lean <<'LEAN'
+          import MathEconLibExamples.Econometrics.BinaryAuditExposure
+          import MathEconLibTest.Econometrics.BinaryAuditExposure
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.models
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.flip
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.flipGain
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposureSet
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.hamming_flip
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.flip_disagreement
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_flip
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.mem_exposureSet_iff
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.feasibleMasks
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.mem_feasibleMasks
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_extrema
+          #print axioms MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_point_iff
+          #print axioms MathEconLibTest.Econometrics.BinaryAuditExposure.hole_in_identified_set
+          #print axioms MathEconLibTest.Econometrics.BinaryAuditExposure.shared_budget_sharp
+          #print axioms MathEconLibTest.Econometrics.BinaryAuditExposure.zero_increment_identified
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/wave-audit.lean | tee /tmp/wave-audit.log
+          python3 - <<'PY'
+          import re
+          names=["MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure","MathEconLib.Examples.Econometrics.BinaryAuditExposure.models","MathEconLib.Examples.Econometrics.BinaryAuditExposure.flip","MathEconLib.Examples.Econometrics.BinaryAuditExposure.flipGain","MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposureSet","MathEconLib.Examples.Econometrics.BinaryAuditExposure.hamming_flip","MathEconLib.Examples.Econometrics.BinaryAuditExposure.flip_disagreement","MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_flip","MathEconLib.Examples.Econometrics.BinaryAuditExposure.mem_exposureSet_iff","MathEconLib.Examples.Econometrics.BinaryAuditExposure.feasibleMasks","MathEconLib.Examples.Econometrics.BinaryAuditExposure.mem_feasibleMasks","MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_extrema","MathEconLib.Examples.Econometrics.BinaryAuditExposure.exposure_point_iff","MathEconLibTest.Econometrics.BinaryAuditExposure.hole_in_identified_set","MathEconLibTest.Econometrics.BinaryAuditExposure.shared_budget_sharp","MathEconLibTest.Econometrics.BinaryAuditExposure.zero_increment_identified"]
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",open('/tmp/wave-audit.log').read())
+          assert len(rows)==len(names),(len(rows),len(names))
+          for name in names:
+              found=[r for r in rows if r[0]==name]
+              assert len(found)==1,(name,found)
+              assert {a.strip() for a in found[0][2].split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'},(name,found)
+          print(f'{len(names)} named standard-only audits passed')
+          PY
+          for module in MathEconLibExamples.Econometrics.BinaryAuditExposure MathEconLibTest.Econometrics.BinaryAuditExposure; do
+            timeout 25m lake env leanchecker --fresh --verbose "$module"
+          done
+          git diff --exit-code
+          echo "MEL-WAVE VERIFIED 16 NAMED"
+      - name: ENERGY native source, fixtures, audits and fresh replay
+        id: energy
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.Energy.CorridorActivation +MathEconLibTest.Energy.CorridorActivation 2>&1 | tee /tmp/energy-build.log
+          for source in MathEconLibExamples/Energy/CorridorActivation.lean MathEconLibTest/Energy/CorridorActivation.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$source"
+          done
+          if grep -E 'warning: (MathEconLibExamples/Energy/CorridorActivation\\.lean|MathEconLibTest/Energy/CorridorActivation\\.lean):' /tmp/energy-build.log; then exit 1; fi
+          cat >/tmp/energy-audit.lean <<'LEAN'
+          import MathEconLibExamples.Energy.CorridorActivation
+          import MathEconLibTest.Energy.CorridorActivation
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.baseline
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.useful
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.cost
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.program
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.mem_feasible_iff
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.saving
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.minimumCost
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.selected
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.reduction_bounds
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.minimum_lower
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.useful_nonneg
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.selected_feasible
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.selected_cost
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.selected_solution
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.budget_iff
+          #print axioms MathEconLib.Examples.Energy.CorridorActivation.strict_upgrade_iff
+          #print axioms MathEconLibTest.CorridorActivation.useful_one
+          #print axioms MathEconLibTest.CorridorActivation.active_control
+          #print axioms MathEconLibTest.CorridorActivation.exact_budget
+          #print axioms MathEconLibTest.CorridorActivation.tie_control
+          #print axioms MathEconLibTest.CorridorActivation.high_fee_control
+          #print axioms MathEconLibTest.CorridorActivation.oversizing_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/energy-audit.lean | tee /tmp/energy-audit.log
+          python3 - <<'PY'
+          import re
+          names=["MathEconLib.Examples.Energy.CorridorActivation.baseline","MathEconLib.Examples.Energy.CorridorActivation.useful","MathEconLib.Examples.Energy.CorridorActivation.cost","MathEconLib.Examples.Energy.CorridorActivation.program","MathEconLib.Examples.Energy.CorridorActivation.mem_feasible_iff","MathEconLib.Examples.Energy.CorridorActivation.saving","MathEconLib.Examples.Energy.CorridorActivation.minimumCost","MathEconLib.Examples.Energy.CorridorActivation.selected","MathEconLib.Examples.Energy.CorridorActivation.reduction_bounds","MathEconLib.Examples.Energy.CorridorActivation.minimum_lower","MathEconLib.Examples.Energy.CorridorActivation.useful_nonneg","MathEconLib.Examples.Energy.CorridorActivation.selected_feasible","MathEconLib.Examples.Energy.CorridorActivation.selected_cost","MathEconLib.Examples.Energy.CorridorActivation.selected_solution","MathEconLib.Examples.Energy.CorridorActivation.budget_iff","MathEconLib.Examples.Energy.CorridorActivation.strict_upgrade_iff","MathEconLibTest.CorridorActivation.useful_one","MathEconLibTest.CorridorActivation.active_control","MathEconLibTest.CorridorActivation.exact_budget","MathEconLibTest.CorridorActivation.tie_control","MathEconLibTest.CorridorActivation.high_fee_control","MathEconLibTest.CorridorActivation.oversizing_control"]
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",open('/tmp/energy-audit.log').read())
+          assert len(rows)==len(names),(len(rows),len(names))
+          for name in names:
+              found=[r for r in rows if r[0]==name]
+              assert len(found)==1,(name,found)
+              assert {a.strip() for a in found[0][2].split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'},(name,found)
+          print(f'{len(names)} named standard-only audits passed')
+          PY
+          for module in MathEconLibExamples.Energy.CorridorActivation MathEconLibTest.Energy.CorridorActivation; do
+            timeout 25m lake env leanchecker --fresh --verbose "$module"
+          done
+          git diff --exit-code
+          echo "MEL-ENERGY VERIFIED 22 NAMED"
+      - name: AGRI native source, fixtures, audits and fresh replay
+        id: agri
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.Choice.FertilizerAllocation +MathEconLibTest.Choice.FertilizerAllocation 2>&1 | tee /tmp/agri-build.log
+          for source in MathEconLibExamples/Choice/FertilizerAllocation.lean MathEconLibTest/Choice/FertilizerAllocation.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$source"
+          done
+          if grep -E 'warning: (MathEconLibExamples/Choice/FertilizerAllocation\\.lean|MathEconLibTest/Choice/FertilizerAllocation\\.lean):' /tmp/agri-build.log; then exit 1; fi
+          cat >/tmp/agri-audit.lean <<'LEAN'
+          import MathEconLibExamples.Choice.FertilizerAllocation
+          import MathEconLibTest.Choice.FertilizerAllocation
+          #print axioms MathEconLibExamples.FertilizerAllocation.benefit
+          #print axioms MathEconLibExamples.FertilizerAllocation.marginal
+          #print axioms MathEconLibExamples.FertilizerAllocation.curvature
+          #print axioms MathEconLibExamples.FertilizerAllocation.benefit_gap
+          #print axioms MathEconLibExamples.FertilizerAllocation.curvature_nonneg
+          #print axioms MathEconLibExamples.FertilizerAllocation.curvature_pos
+          #print axioms MathEconLibExamples.FertilizerAllocation.value
+          #print axioms MathEconLibExamples.FertilizerAllocation.spend
+          #print axioms MathEconLibExamples.FertilizerAllocation.Feasible
+          #print axioms MathEconLibExamples.FertilizerAllocation.Priced
+          #print axioms MathEconLibExamples.FertilizerAllocation.local_margin_iff
+          #print axioms MathEconLibExamples.FertilizerAllocation.priced_of_margins
+          #print axioms MathEconLibExamples.FertilizerAllocation.price_gap
+          #print axioms MathEconLibExamples.FertilizerAllocation.regret_lower
+          #print axioms MathEconLibExamples.FertilizerAllocation.certified_maximizer
+          #print axioms MathEconLibExamples.FertilizerAllocation.certified_unique
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/agri-audit.lean | tee /tmp/agri-audit.log
+          python3 - <<'PY'
+          import re
+          names=["MathEconLibExamples.FertilizerAllocation.benefit","MathEconLibExamples.FertilizerAllocation.marginal","MathEconLibExamples.FertilizerAllocation.curvature","MathEconLibExamples.FertilizerAllocation.benefit_gap","MathEconLibExamples.FertilizerAllocation.curvature_nonneg","MathEconLibExamples.FertilizerAllocation.curvature_pos","MathEconLibExamples.FertilizerAllocation.value","MathEconLibExamples.FertilizerAllocation.spend","MathEconLibExamples.FertilizerAllocation.Feasible","MathEconLibExamples.FertilizerAllocation.Priced","MathEconLibExamples.FertilizerAllocation.local_margin_iff","MathEconLibExamples.FertilizerAllocation.priced_of_margins","MathEconLibExamples.FertilizerAllocation.price_gap","MathEconLibExamples.FertilizerAllocation.regret_lower","MathEconLibExamples.FertilizerAllocation.certified_maximizer","MathEconLibExamples.FertilizerAllocation.certified_unique"]
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])",open('/tmp/agri-audit.log').read())
+          assert len(rows)==len(names),(len(rows),len(names))
+          for name in names:
+              found=[r for r in rows if r[0]==name]
+              assert len(found)==1,(name,found)
+              assert {a.strip() for a in found[0][2].split(',') if a.strip()} <= {'propext','Classical.choice','Quot.sound'},(name,found)
+          print(f'{len(names)} named standard-only audits passed')
+          PY
+          for module in MathEconLibExamples.Choice.FertilizerAllocation MathEconLibTest.Choice.FertilizerAllocation; do
+            timeout 25m lake env leanchecker --fresh --verbose "$module"
+          done
+          git diff --exit-code
+          echo "MEL-AGRI VERIFIED 16 NAMED"
+      - name: All exact family outcomes
+        if: always()
+        run: |
+          set -euxo pipefail
+          echo "Wave ${{ steps.wave.outcome }}, Energy ${{ steps.energy.outcome }}, Agri ${{ steps.agri.outcome }}"
+          test "${{ steps.wave.outcome }}" = success
+          test "${{ steps.energy.outcome }}" = success
+          test "${{ steps.agri.outcome }}" = success
+          test "$(git rev-parse HEAD)" = "f35b8e24bd7525735793ec68d37c5e4a9a4e6f43"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/Econometrics/BinaryAuditExposure.lean)" = "1ffe775c9cbeefb0cf6a963e5db95e2c8e8e1e56"
+          test "$(git hash-object MathEconLibTest/Econometrics/BinaryAuditExposure.lean)" = "c45b4bcbed21c8906f9cb6f18f540474b5b345bc"
+          test "$(git hash-object MathEconLibExamples/Energy/CorridorActivation.lean)" = "9b8a8c10ffa9e878bbf2fc403dc4145376b97ad5"
+          test "$(git hash-object MathEconLibTest/Energy/CorridorActivation.lean)" = "fa3e610490ba28efaefc244e80772e4149153bc0"
+          test "$(git hash-object MathEconLibExamples/Choice/FertilizerAllocation.lean)" = "8a9b749b98cae1b1882661a9bebe23453a60307f"
+          test "$(git hash-object MathEconLibTest/Choice/FertilizerAllocation.lean)" = "42a7940111204154911fcad2c3b45d9f37dea432"
+          test "$(git hash-object MathEconLib/Econometrics/Identification.lean)" = "a2684c8badb39067f368398e1dba7fa4fecdf9e4"
+          test "$(git hash-object MathEconLib/Optimization/Basic.lean)" = "6e7b1d70323f36d4213b04e4cd93cbe5722d7354"
+          test "$(git hash-object MathEconLib/Choice/Maximizers.lean)" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
