@@ -113,15 +113,15 @@ theorem atm_has_limit (L : ℝ) :
   have h : Tendsto (shape L 0) (𝓝[>] (0 : ℝ)) (𝓝 (shape L 0 0)) :=
     hc.continuousAt.continuousWithinAt
   have he : shape L 0 0 = L := by simp [shape, coordinate]
-  exact he ▸ h
+  rw [he] at h
+  exact h
 
 theorem shape_least_bound {L a M : ℝ} (hL : 0 < L) (ha : 0 ≤ a)
     (hM : ∀ v : ℝ, 0 < v → shape L a v ≤ M) : L ≤ M := by
   rcases eq_or_lt_of_le ha with h | h
   · subst a
-    exact le_of_tendsto (atm_has_limit L)
-      ((self_mem_nhdsWithin : ∀ᶠ v : ℝ in 𝓝[>] 0, v ∈ Ioi 0).mono
-        (fun v hv => hM v hv))
+    have hpos : ∀ᶠ v : ℝ in 𝓝[>] 0, 0 < v := self_mem_nhdsWithin
+    exact le_of_tendsto (atm_has_limit L) (Filter.Eventually.mono hpos fun v hv => hM v hv)
   · obtain ⟨v, hv, _⟩ := non_atm_attainment hL h
     exact hv.2 ▸ hM v hv.1
 
@@ -225,8 +225,9 @@ theorem price_global_lipschitz_sharp {C : ℝ → ℝ} {L a M : ℝ}
     (hlip : ∀ v w : ℝ, 0 < v → 0 < w → |C w - C v| ≤ M * |w - v|) : L ≤ M := by
   apply shape_least_bound hL ha
   intro v hv
+  have hpos : ∀ᶠ w : ℝ in 𝓝 v, 0 < w := Ioi_mem_nhds hv
   have hh : ∀ᶠ w in 𝓝 v, ‖C w - C v‖ ≤ M * ‖w - v‖ :=
-    (Ioi_mem_nhds hv).mono fun w hw => by
+    Filter.Eventually.mono hpos fun w hw => by
       simpa only [Real.norm_eq_abs] using hlip v w hv hw
   have hn := (hC v hv).le_of_lip' hM hh
   simpa only [Real.norm_eq_abs, abs_of_pos (shape_pos (a := a) (v := v) hL)] using hn
