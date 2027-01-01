@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d6b5e2b3ab4f974ad2d024922e770bc48bedd827
-          fetch-depth: 3
+          ref: 33320c02d893c6a86bc7df8575098da28287fb5d
+          fetch-depth: 4
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -24,12 +24,13 @@ jobs:
       - name: Exact source and dependency pins
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "d6b5e2b3ab4f974ad2d024922e770bc48bedd827"
-          test "$(git rev-parse HEAD^)" = "e39d65cd75484ce4eac25cc4276d176426641e7d"
-          test "$(git rev-parse HEAD^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(git rev-parse HEAD)" = "33320c02d893c6a86bc7df8575098da28287fb5d"
+          test "$(git rev-parse HEAD^)" = "d6b5e2b3ab4f974ad2d024922e770bc48bedd827"
+          test "$(git rev-parse HEAD^^)" = "e39d65cd75484ce4eac25cc4276d176426641e7d"
+          test "$(git rev-parse HEAD^^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
           test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
           test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
-          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "1b026772399767822811877eaf736e2788e41c0d"
+          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "162409d3eda507c1bb166a44f50997ee0235cbdc"
           test "$(git hash-object MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean)" = "e49530b15da425a9cf6fc55265b02f1d73a29277"
           test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
           test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
@@ -101,8 +102,8 @@ jobs:
           timeout 30m lake env leanchecker --fresh --verbose MathEconLib.Probability.FinDist.CountTilt
           timeout 20m lake env leanchecker --fresh --verbose MathEconLibExamples.AssetPricing.CountTiltRiskSensitivity
           git diff --exit-code
-          test "$(git rev-parse HEAD)" = "d6b5e2b3ab4f974ad2d024922e770bc48bedd827"
-          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "1b026772399767822811877eaf736e2788e41c0d"
+          test "$(git rev-parse HEAD)" = "33320c02d893c6a86bc7df8575098da28287fb5d"
+          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "162409d3eda507c1bb166a44f50997ee0235cbdc"
           test "$(git hash-object MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean)" = "e49530b15da425a9cf6fc55265b02f1d73a29277"
           test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
           test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
