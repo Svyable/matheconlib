@@ -98,6 +98,7 @@ public import MathEconLib.ForMathlib.Order.PosetPolytopeEdges
 public import MathEconLib.ForMathlib.Order.PosetPolytopeFaces
 public import MathEconLib.ForMathlib.Order.PosetPolytopes
 public import MathEconLib.ForMathlib.Order.Refinement
+public import MathEconLib.ForMathlib.Order.RobustRecovery
 public import MathEconLib.ForMathlib.Order.StrongSetOrder
 public import MathEconLib.ForMathlib.Order.ThinChains
 public import MathEconLib.ForMathlib.ProbabilityMeasure

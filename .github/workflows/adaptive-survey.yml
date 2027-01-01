@@ -1,0 +1,58 @@
+name: Adaptive survey bounds and kernel replay
+on:
+  push:
+    branches: ['research/adaptive-survey']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Svyable/matheconlib'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify revision and prepare Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build pinned modules
+        run: |
+          set -euo pipefail
+          lean --version
+          lake exe cache get Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Algebra.Order.Field.Basic Mathlib.Data.Finset.Card Mathlib.Data.Fintype.Basic Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+          lake build +MathEconLibExamples.Econometrics.AdaptiveSurvey
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/Order/RobustRecovery.lean
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/AdaptiveSurvey.lean
+          git diff --exit-code -- lean-toolchain lake-manifest.json
+      - name: Check every public theorem and its axioms
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess
+          modules = ["MathEconLib.ForMathlib.Order.RobustRecovery", "MathEconLibExamples.Econometrics.AdaptiveSurvey"]
+          names = []
+          for m in modules:
+              s = Path(m.replace('.', '/') + '.lean').read_text()
+              assert not re.search(r'\b(sorry|admit|axiom|native_decide)\b', s)
+              ns = re.search(r'^namespace (\S+)', s, re.M)[1]
+              names += [ns + '.' + n for n in re.findall(r'^(?:theorem|lemma) ([^ (]+)', s, re.M)]
+          assert len(names) == 11
+          Path('/tmp/Audit.lean').write_text(''.join('import ' + m + '\n' for m in modules)
+              + ''.join('#print axioms ' + n + '\n' for n in names))
+          out = subprocess.check_output(['lake','env','lean','/tmp/Audit.lean'], text=True)
+          print(out)
+          rows = re.findall(r'depends on axioms: \[([^\]]*)\]|does not depend on any axioms', out)
+          assert len(rows) == len(names)
+          for row in rows:
+              assert set(row.replace(',', ' ').split()) <= {'propext','Classical.choice','Quot.sound'}
+          PY
+      - name: Replay both modules and their joint closure
+        run: |
+          set -euo pipefail
+          lake env leanchecker --verbose MathEconLib.ForMathlib.Order.RobustRecovery
+          lake env leanchecker --verbose MathEconLibExamples.Econometrics.AdaptiveSurvey
+          lake env leanchecker --verbose --fresh MathEconLibExamples.Econometrics.AdaptiveSurvey

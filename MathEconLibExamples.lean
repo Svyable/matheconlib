@@ -26,6 +26,7 @@ public import MathEconLibExamples.Decision.RiskAversion
 public import MathEconLibExamples.DynamicProgramming.EquipmentReplacement
 public import MathEconLibExamples.DynamicProgramming.ShapleyMatchingPennies
 public import MathEconLibExamples.DynamicProgramming.StochasticEquipmentReplacement
+public import MathEconLibExamples.Econometrics.AdaptiveSurvey
 public import MathEconLibExamples.Econometrics.BoundedExclusion
 public import MathEconLibExamples.Econometrics.CounterfactualDemand
 public import MathEconLibExamples.Econometrics.TwoViolationIV
