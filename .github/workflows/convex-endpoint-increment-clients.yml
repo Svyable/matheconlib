@@ -138,7 +138,7 @@ jobs:
           test "$(git hash-object MathEconLib/Probability/FinDist/LorenzIncrement.lean)" = e706a19655dedbebbf933eebac7672b9f7e0a85d
           test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = cd04b5626688fb47ccc8493f3004145d3aa81c76
           test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = bfeb97fa77ead7a71c4c616a4097887ac7f17449
-          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = f20dccd5f67b7c49a8ca57dacafeeefee5488f1b
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = 0840e8e2a2a98a3998ea91f39919691a2bc456e9
           test "$(git hash-object MathEconLib.lean)" = d0a2ad7d251e863e7bb5a4d1732b2ecdfdcb2cf7
           test "$(git hash-object MathEconLibTest.lean)" = 0b519ceb751426f6be7ecc6a81c0a41982b4cb8c
           test "$(git hash-object MathEconLib/Probability/FinDist/Lorenz.lean)" = 957ee000f399acec28c4449fb37228099dfa52b7
