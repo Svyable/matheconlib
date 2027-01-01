@@ -1,0 +1,111 @@
+name: Held potential review focused gate
+
+on:
+  push:
+    branches: [audit/potentials-6f1a2c-review]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Check immutable semantic source and exact reviewer blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6f1a2c9759bb8dc7e3eb6c35d1cabc0fd178ca57
+          test "$(git rev-parse HEAD^^)" = 73454d9bf66df12df68670a38251322f1f6ebce1
+          test "$(git diff HEAD^ HEAD --name-only)" = .github/workflows/check-potentials-review.yml
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Combinatorics/Quiver/Path/Potential.lean)" = 6b2bfec207608050a117faff665c967e1f9f5095
+          test "$(git rev-parse HEAD:MathEconLib/Econometrics/Identification/DirectedEstimator.lean)" = da137b44525f35e2541f9e597ff6dca16e69316c
+          test "$(git rev-parse HEAD:MathEconLibTest/ForMathlib/Combinatorics/Quiver/Path/Potential.lean)" = f5bb5942aaa1ca16e067d594963512f976fa5efb
+          test "$(git rev-parse HEAD:MathEconLibTest/Econometrics/DirectedEstimator.lean)" = 65601a208d9fc13b00df1ac39989804412264b61
+          git diff HEAD^^ HEAD^ --stat
+      - name: Install native toolchain and retrieve pinned mathlib cache
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Retrieve dependencies
+        run: |
+          lake exe cache get
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+      - name: Native focused production and regression targets
+        run: |
+          lake build MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential MathEconLib.Econometrics.Identification.DirectedEstimator MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential MathEconLibTest.Econometrics.DirectedEstimator
+      - name: Warning-fatal direct compilation of both public and both test modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/ForMathlib/Combinatorics/Quiver/Path/Potential.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Econometrics/Identification/DirectedEstimator.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/ForMathlib/Combinatorics/Quiver/Path/Potential.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/Econometrics/DirectedEstimator.lean
+      - name: Named standard-only declarations and reviewer regression fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > HeldPotentialReviewAudit.lean <<'LEAN'
+          module
+          import MathEconLib.Econometrics.Identification.DirectedEstimator
+          import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
+          import all MathEconLibTest.Econometrics.DirectedEstimator
+
+          #print axioms Quiver.upperPotential
+          #print axioms Quiver.lowerPotential
+          #print axioms Quiver.isGreatest_upperPotential
+          #print axioms Quiver.isLeast_lowerPotential
+          #print axioms Quiver.exists_potential_bounds_iff
+          #print axioms Quiver.image_potential_bounds
+          #print axioms Quiver.upperPotential_unit
+          #print axioms Quiver.upperPotential_eq
+          #print axioms Quiver.lowerPotential_eq
+          #print axioms Quiver.Complete.le_addWeight
+          #print axioms Quiver.Complete.exists_mem_Icc_iff
+          #print axioms MathEconLib.Identification.exists_directed_estimator_iff
+          #print axioms MathEconLib.Identification.exists_directed_estimator_iff_identifiedSet
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.not_isStronglyConnected_edge
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.edgeValues
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.edgeValues_sub_le
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.edge_reachable
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.edge_coreachable
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.upperPotential_edge
+          #print axioms MathEconLibTest.ForMathlib.Quiver.Potential.lowerPotential_edge
+          #print axioms cap
+          #print axioms target
+          #print axioms cap_triangle
+          LEAN
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false HeldPotentialReviewAudit.lean 2>&1 | tee "$RUNNER_TEMP/potentials-axioms.log"
+          python3 - "$RUNNER_TEMP/potentials-axioms.log" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1], encoding="utf-8").read()
+          expected = ["Quiver.upperPotential","Quiver.lowerPotential","Quiver.isGreatest_upperPotential","Quiver.isLeast_lowerPotential","Quiver.exists_potential_bounds_iff","Quiver.image_potential_bounds","Quiver.upperPotential_unit","Quiver.upperPotential_eq","Quiver.lowerPotential_eq","Quiver.Complete.le_addWeight","Quiver.Complete.exists_mem_Icc_iff","MathEconLib.Identification.exists_directed_estimator_iff","MathEconLib.Identification.exists_directed_estimator_iff_identifiedSet","MathEconLibTest.ForMathlib.Quiver.Potential.not_isStronglyConnected_edge","MathEconLibTest.ForMathlib.Quiver.Potential.edgeValues","MathEconLibTest.ForMathlib.Quiver.Potential.edgeValues_sub_le","MathEconLibTest.ForMathlib.Quiver.Potential.edge_reachable","MathEconLibTest.ForMathlib.Quiver.Potential.edge_coreachable","MathEconLibTest.ForMathlib.Quiver.Potential.upperPotential_edge","MathEconLibTest.ForMathlib.Quiver.Potential.lowerPotential_edge","cap","target","cap_triangle"]
+          records = re.findall(r"'([^']+)'\s+(?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", lines)
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          assert len(records) == len(expected), records
+          for name, (actual, axioms) in zip(expected, records):
+              assert actual == name or (actual.startswith("_private.") and actual.endswith("." + name)), (name, actual)
+              assert set(filter(None, (s.strip() for s in axioms.split(",")))) <= allowed, (name, axioms)
+          print(f"{len(expected)}/{len(expected)} named declarations: only standard axioms")
+          PY
+          rm HeldPotentialReviewAudit.lean
+      - name: Independently replay both sources and both regression modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential
+          lake env leanchecker --fresh MathEconLib.Econometrics.Identification.DirectedEstimator
+          lake env leanchecker --fresh MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
+          lake env leanchecker --fresh MathEconLibTest.Econometrics.DirectedEstimator
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json MathEconLib MathEconLibTest
