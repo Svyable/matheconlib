@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: 0BSD
+name: Finite-sublevel invariant measure client
+on:
+  push:
+    branches: ["research/client1-finite-sublevel-gate"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Exact receiving pin, source, and focused native build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "85a0aa05ccab4b8f02141b0f7a3b6c43f211ee29"
+          test "$(git rev-parse HEAD^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/InvariantDistribution.lean)" = "46d015eb870696dd087fe6f959cd3b372b7bde52"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "f6ac91e08bfff200e6bfac2a804465c22752196b"
+          test "$(git rev-parse HEAD:MathEconLibTest/ForMathlib/InvariantDistribution.lean)" = "18e3839637fcad45a2d517e53d899e7bf3a145b0"
+          test "$(git rev-parse HEAD:MathEconLibTest.lean)" = "194cf38e638a461c8fb3c4611741a9ddf01cff36"
+          test "$(git rev-parse HEAD:MathEconLib/ForMathlib/Schauder.lean)" = "4f37f95d7320a5846c4d5e0b76f5ec9fcf40031d"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          bash scripts/check-headers.sh
+          bash scripts/update-imports.sh --check
+          lake build MathEconLib.ForMathlib.InvariantDistribution MathEconLibTest.ForMathlib.InvariantDistribution
+          lake env lean -DwarningAsError=true MathEconLib/ForMathlib/InvariantDistribution.lean
+          lake env lean -DwarningAsError=true MathEconLibTest/ForMathlib/InvariantDistribution.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/InvariantDistributionAudit.lean <<'EOF'
+          import MathEconLib.ForMathlib.InvariantDistribution
+          import MathEconLibTest.ForMathlib.InvariantDistribution
+          #print axioms ProbabilityTheory.Kernel.bindProbabilityMeasure
+          #print axioms ProbabilityTheory.Kernel.coe_bindProbabilityMeasure
+          #print axioms ProbabilityTheory.Kernel.integral_bindProbabilityMeasure
+          #print axioms ProbabilityTheory.Kernel.continuous_bindProbabilityMeasure
+          #print axioms MeasureTheory.ProbabilityMeasure.driftCarrier
+          #print axioms MeasureTheory.ProbabilityMeasure.evalEmbedding
+          #print axioms MeasureTheory.ProbabilityMeasure.continuous_evalEmbedding
+          #print axioms MeasureTheory.ProbabilityMeasure.injective_evalEmbedding
+          #print axioms MeasureTheory.ProbabilityMeasure.isTightMeasureSet_driftCarrier
+          #print axioms MeasureTheory.ProbabilityMeasure.exists_invariant_of_feller_drift
+          #print axioms MathEconLibTest.InvariantDistribution.real_abs_finite_sublevels
+          #print axioms MathEconLibTest.InvariantDistribution.real_abs_infinite_sublevel_not_compact
+          EOF
+          lake env lean -DwarningAsError=true /tmp/InvariantDistributionAudit.lean | tee /tmp/invariant-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/invariant-audits.txt').read()
+          names = ["ProbabilityTheory.Kernel.bindProbabilityMeasure","ProbabilityTheory.Kernel.coe_bindProbabilityMeasure","ProbabilityTheory.Kernel.integral_bindProbabilityMeasure","ProbabilityTheory.Kernel.continuous_bindProbabilityMeasure","MeasureTheory.ProbabilityMeasure.driftCarrier","MeasureTheory.ProbabilityMeasure.evalEmbedding","MeasureTheory.ProbabilityMeasure.continuous_evalEmbedding","MeasureTheory.ProbabilityMeasure.injective_evalEmbedding","MeasureTheory.ProbabilityMeasure.isTightMeasureSet_driftCarrier","MeasureTheory.ProbabilityMeasure.exists_invariant_of_feller_drift","MathEconLibTest.InvariantDistribution.real_abs_finite_sublevels","MathEconLibTest.InvariantDistribution.real_abs_infinite_sublevel_not_compact"]
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only axiom checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.ForMathlib.InvariantDistribution
+          lake env leanchecker --fresh MathEconLibTest.ForMathlib.InvariantDistribution
