@@ -27,6 +27,12 @@ one of `q` bins contains at least `d + 1` rows. Deleting the other rows costs at
 
 For example, with one possible outlier the optimum falls from `6r` at four reports
 to `4r` at five and `2r` at six. Replicating just the endpoints attains the last bound.
+
+## Related work
+
+See [Experiment design for bounded-error models](https://doi.org/10.1016/0378-4754(90)90013-9)
+and [Robustness to outliers and experiment design](https://doi.org/10.1016/S1474-6670(17)52502-1).
+The objective here is worst-case absolute error of the slope, with no error distribution.
 -/
 
 public section
@@ -96,13 +102,43 @@ private theorem separated_after_deletions (hd : 0 < d) (hsize : n = 2 * f + d + 
   · exact ⟨i, hi', j, hj', h⟩
   · exact ⟨j, hj', i, hi', h⟩
 
+/-- Too few reports preclude any finite error bound, even with noiseless reliable
+rows and unconstrained choices of first stages. -/
+theorem sample_size_of_decoder {x : Fin n → ℝ} {e : Fin n → ℝ}
+    (he : ∀ i, 0 ≤ e i) (hR : 0 ≤ R)
+    (h : ∃ δ : (Fin n → ℝ) → ℝ, ∀ (y : Fin n → ℝ) (a b : ℝ), ∀ B : Finset (Fin n),
+      B.card ≤ f → (∀ i ∉ B, |y i - (a + b * x i)| ≤ e i) → |δ y - b| ≤ R) :
+    2 * f + 2 ≤ n := by
+  have hsize : min (2 * f) n ≤ (Finset.univ : Finset (Fin n)).card := by
+    rw [Finset.card_univ, Fintype.card_fin]
+    exact min_le_right _ _
+  obtain ⟨B, -, hc⟩ := Finset.exists_subset_card_eq hsize
+  obtain ⟨i, hi, j, hj, hij, -⟩ := (exists_decoder_with_outliers_iff (x := x) he hR f).mp
+    h B (hc.le.trans (min_le_left _ _))
+  have htwo : ¬ (Finset.univ \ B).card ≤ 1 := by
+    intro hle
+    have heq := Finset.card_le_one.mp hle i (Finset.mem_sdiff.mpr ⟨Finset.mem_univ i, hi⟩)
+      j (Finset.mem_sdiff.mpr ⟨Finset.mem_univ j, hj⟩)
+    exact hij.ne (congrArg x heq)
+  rw [Finset.card_sdiff_of_subset (Finset.subset_univ _), Finset.card_univ,
+    Fintype.card_fin, hc] at htwo
+  omega
+
 /-- The exact cost of designing the first stages as well as the estimator. Natural
 division in the bound gives the finite-sample jumps. Repeated first stages are allowed. -/
-theorem exists_unit_design_iff (hr : 0 ≤ r) (hR : 0 ≤ R) (hn : 2 * f + 2 ≤ n) :
+theorem exists_unit_design_iff (hr : 0 ≤ r) (hR : 0 ≤ R) :
     (∃ x : Fin n → ℝ, (∀ i, 0 ≤ x i ∧ x i ≤ 1) ∧
       ∃ δ : (Fin n → ℝ) → ℝ, ∀ (y : Fin n → ℝ) (a b : ℝ), ∀ B : Finset (Fin n),
         B.card ≤ f → (∀ i ∉ B, |y i - (a + b * x i)| ≤ r) → |δ y - b| ≤ R) ↔
-    2 * r * (((n - 1) / (n - 2 * f - 1) : ℕ) : ℝ) ≤ R := by
+    2 * f + 2 ≤ n ∧ 2 * r * (((n - 1) / (n - 2 * f - 1) : ℕ) : ℝ) ≤ R := by
+  by_cases hn : 2 * f + 2 ≤ n
+  case neg =>
+    constructor
+    · rintro ⟨x, -, h⟩
+      exact (hn (sample_size_of_decoder (x := x) (e := fun _ ↦ r) (fun _ ↦ hr) hR h)).elim
+    · rintro ⟨hc, -⟩
+      exact (hn hc).elim
+  rw [and_iff_right hn]
   let d := n - 2 * f - 1
   let q := (n - 1) / d
   have hd : 0 < d := by unfold d; omega
@@ -114,11 +150,7 @@ theorem exists_unit_design_iff (hr : 0 ≤ r) (hR : 0 ≤ R) (hn : 2 * f + 2 ≤
     rw [Nat.mul_comm]
     have h : n - 1 < d * (q + 1) := Nat.lt_mul_div_succ (n - 1) hd
     omega
-  have hq : 0 < q := by
-    by_contra h
-    have hz : q = 0 := by omega
-    rw [hz, zero_add, one_mul] at ht
-    omega
+  have hq : 0 < q := Nat.div_pos (show d ≤ n - 1 by omega) hd
   have hq' : (0 : ℝ) < q := by exact_mod_cast hq
   change _ ↔ 2 * r * (q : ℝ) ≤ R
   constructor
