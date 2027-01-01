@@ -7,6 +7,7 @@ module
 
 public import MathEconLibExamples.Econometrics.AffineSlopeRecovery
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Data.Finset.Card
 import Mathlib.Data.Set.Finite.Basic
 import Mathlib.Tactic.Linarith
 
@@ -47,16 +48,16 @@ theorem exists_conflicting_reports [Finite ι] (hr : ∀ i, 0 ≤ r i) (hR : 0 �
             else -(a + t * x i), a, t, ht, ?_, ?_⟩
   · intro i hi
     by_cases hj : i ∈ T
-    · rw [if_pos hi, if_pos hj, zero_sub, abs_neg]
+    · simp only [ite_eq_left hi, ite_eq_left hj, zero_sub, abs_neg]
       exact hfit ⟨i, hi, hj⟩
-    · rw [if_pos hi, if_neg hj, sub_self, abs_zero]
+    · simp only [ite_eq_left hi, ite_eq_right hj, sub_self, abs_zero]
       exact hr i
   · intro i hj
     rw [show -a + -t * x i = -(a + t * x i) by linarith]
     by_cases hi : i ∈ S
-    · rw [if_pos hi, if_pos hj, zero_sub, neg_neg]
+    · simp only [ite_eq_left hi, ite_eq_left hj, zero_sub, neg_neg]
       exact hfit ⟨i, hi, hj⟩
-    · rw [if_neg hi, sub_self, abs_zero]
+    · simp only [ite_eq_right hi, sub_self, abs_zero]
       exact hr i
 
 /-- Exact minimax test for arbitrary families of possible reliable rows. The same
@@ -88,5 +89,45 @@ theorem exists_robust_decoder_iff [Finite ι] (hr : ∀ i, 0 ≤ r i) (hR : 0 �
     have hlo := le_csSup (show BddAbove (lower d) from ⟨_, hub⟩) hmem
     have hhi : sSup (lower d) ≤ b + R := csSup_le ⟨_, hmem⟩ hub
     exact abs_le.mpr ⟨by linarith only [hlo], by linarith only [hhi]⟩
+
+/-- With up to `f` arbitrary reports of unknown location, check the design after deleting
+up to `2 * f` rows. The factor two is exact because two explanations of the same report
+may disagree about every unreliable row. -/
+theorem exists_decoder_with_outliers_iff [Finite ι] (hr : ∀ i, 0 ≤ r i) (hR : 0 ≤ R) (f : ℕ) :
+    (∃ δ : (ι → ℝ) → ℝ, ∀ (d : ι → ℝ) (a b : ℝ), ∀ B : Finset ι, B.card ≤ f →
+      (∀ i ∉ B, |d i - (a + b * x i)| ≤ r i) → |δ d - b| ≤ R) ↔
+    ∀ B : Finset ι, B.card ≤ 2 * f → ∃ i ∉ B, ∃ j ∉ B,
+      x i < x j ∧ r i + r j ≤ R * (x j - x i) := by
+  classical
+  let good (B : Finset ι) : Set ι := {i | i ∉ B}
+  let sets : Set (Set ι) := {S | ∃ B : Finset ι, B.card ≤ f ∧ S = good B}
+  have mem (B : Finset ι) (hB : B.card ≤ f) : good B ∈ sets := ⟨B, hB, rfl⟩
+  have test := exists_robust_decoder_iff (𝒮 := sets) (x := x) hr hR
+  constructor
+  · rintro ⟨δ, hδ⟩ B hB
+    have hp := test.mp ⟨δ, by
+      rintro d a b _ ⟨C, hC, rfl⟩
+      exact hδ d a b C hC⟩
+    obtain ⟨C, hCB, hc⟩ := Finset.le_card_iff_exists_subset_card.mp (min_le_right f B.card)
+    have h₁ : C.card ≤ f := hc.le.trans (min_le_left _ _)
+    have h₂ : (B \ C).card ≤ f := by
+      rw [Finset.card_sdiff_of_subset hCB, hc]
+      omega
+    obtain ⟨i, hi, j, hj, pair⟩ := hp _ (mem C h₁) _ (mem (B \ C) h₂)
+    have outside (k : ι) (hk : k ∈ good C ∩ good (B \ C)) : k ∉ B :=
+      fun h ↦ hk.2 (Finset.mem_sdiff.mpr ⟨h, hk.1⟩)
+    exact ⟨i, outside i hi, j, outside j hj, pair⟩
+  · intro h
+    have hp : ∀ S ∈ sets, ∀ T ∈ sets, ∃ i ∈ S ∩ T, ∃ j ∈ S ∩ T,
+        x i < x j ∧ r i + r j ≤ R * (x j - x i) := by
+      rintro _ ⟨B, hB, rfl⟩ _ ⟨C, hC, rfl⟩
+      have hcard : (B ∪ C).card ≤ 2 * f := (Finset.card_union_le _ _).trans (by omega)
+      obtain ⟨i, hi, j, hj, pair⟩ := h _ hcard
+      have common (k : ι) (hk : k ∉ B ∪ C) : k ∈ good B ∩ good C :=
+        ⟨fun h' ↦ hk (Finset.mem_union.mpr (.inl h')),
+          fun h' ↦ hk (Finset.mem_union.mpr (.inr h'))⟩
+      exact ⟨i, common i hi, j, common j hj, pair⟩
+    obtain ⟨δ, hδ⟩ := test.mpr hp
+    exact ⟨δ, fun d a b B hB ↦ hδ d a b _ (mem B hB)⟩
 
 end MathEconLib.Examples.Econometrics.AffineSlopeRecovery
