@@ -1,7 +1,7 @@
 name: Verify AssetClearing
 on:
-  push:
-    branches: ['research/asset-clearing']
+  pull_request:
+    paths: ['MathEconLibExamples/Choice/AssetClearing.lean', '.github/workflows/asset-clearing.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,12 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Check source and install pinned Lean
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "EXACT_HEAD=$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "EXACT_HEAD=${{ github.event.pull_request.head.sha || github.sha }}"
           cat lean-toolchain
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
