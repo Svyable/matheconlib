@@ -1,0 +1,41 @@
+name: Bounded potentials verification
+on:
+  push:
+    branches: ['audit/potentials-11d5d48e']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 11d5d48ef06a4d3ee50e84b84d4777c3f9e3bff8
+          persist-credentials: false
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake exe cache get
+      - run: lake build MathEconLibTest.Econometrics.DirectedEstimator
+      - run: |
+          lake env leanchecker MathEconLib.ForMathlib.Combinatorics.Quiver.Path.Potential
+          lake env leanchecker MathEconLib.Econometrics.Identification.DirectedEstimator
+          cat > Audit.lean <<'EOF'
+          import MathEconLib.Econometrics.Identification.DirectedEstimator
+          open Quiver MathEconLib.Identification
+          #print axioms isGreatest_upperPotential
+          #print axioms isLeast_lowerPotential
+          #print axioms exists_potential_bounds_iff
+          #print axioms image_potential_bounds
+          #print axioms upperPotential_unit
+          #print axioms upperPotential_eq
+          #print axioms lowerPotential_eq
+          #print axioms Quiver.Complete.le_addWeight
+          #print axioms Quiver.Complete.exists_mem_Icc_iff
+          #print axioms exists_directed_estimator_iff
+          #print axioms exists_directed_estimator_iff_identifiedSet
+          EOF
+          lake env lean Audit.lean | tee raw.txt
+          sed ':a; /,$/{N;s/\n */ /;ba;}' raw.txt > axioms.txt
+          test "$(grep -c 'depends on axioms: ' axioms.txt)" = 11
+          ! grep 'depends on axioms:' axioms.txt | sed 's/.*axioms: //' | grep -Ev '^\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]$'
