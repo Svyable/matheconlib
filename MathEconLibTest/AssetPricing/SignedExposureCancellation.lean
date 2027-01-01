@@ -27,7 +27,8 @@ theorem sharp_residual :
     (μ.expect fun ω ↦ residual Finset.univ (x ω)) ^ 2 =
       (2 : ℝ) * (μ.expect fun ω ↦ gross Finset.univ (x ω)) *
         (μ.expect fun ω ↦ net (x ω) ^ 2) := by
-  norm_num [FinDist.expect_pure, residual, gross, net, Fin.sum_univ_two]
+  norm_num [FinDist.expect_pure, MathEconLibExamples.SignedExposure.residual,
+    gross, net, Fin.sum_univ_two]
 
 /-- Arbitrarily large gross risk can be hidden by perfectly offsetting positions. -/
 theorem opposite_positions (a : ℝ) :
@@ -37,7 +38,7 @@ theorem opposite_positions (a : ℝ) :
   intro x
   have hn : net x = 0 := by simp [net, x, Fin.sum_univ_two]
   have hg : gross Finset.univ x = 2 * a ^ 2 := by
-    simp [gross, x, Fin.sum_univ_two, two_mul]
+    simp [gross, x, two_mul]
   have h := net_sq_eq_gross_add_cross x
   rw [hn, hg] at h
   exact ⟨hn, hg, by linarith⟩
