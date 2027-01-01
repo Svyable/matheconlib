@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: af460e037d3cf74e8762a9fa1606f253a9c583ef
-          fetch-depth: 2
+          ref: 677cd323a86b08b55ab3877137d78546888d3294
+          fetch-depth: 3
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -25,11 +25,12 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = af460e037d3cf74e8762a9fa1606f253a9c583ef
-          test "$(git rev-parse HEAD^)" = 6ebf4c60115d6ff12e0710f66ab1b786b4d6dddb
+          test "$(git rev-parse HEAD)" = 677cd323a86b08b55ab3877137d78546888d3294
+          test "$(git rev-parse HEAD^)" = af460e037d3cf74e8762a9fa1606f253a9c583ef
+          test "$(git rev-parse HEAD^^)" = 6ebf4c60115d6ff12e0710f66ab1b786b4d6dddb
           test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
           lake env lean --version | grep -F 'version 4.36.0,'
-          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 5a51833d5b938ef0cbf4e651b16b8446dc5ff1c8
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 343baef4bbd47d8c88ce1a1a1a999656ac914c73
           test "$(git hash-object MathEconLib/Probability/FinDist/DeductiblePortfolio.lean)" = dae157fad53c30b3dadd15cb9678ed63431b320c
           test "$(git hash-object MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean)" = 0cd5fc2c98f10ad98488a935c12ff4f470bf533f
           test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
@@ -118,9 +119,9 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = af460e037d3cf74e8762a9fa1606f253a9c583ef
+          test "$(git rev-parse HEAD)" = 677cd323a86b08b55ab3877137d78546888d3294
           git diff --exit-code
-          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 5a51833d5b938ef0cbf4e651b16b8446dc5ff1c8
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 343baef4bbd47d8c88ce1a1a1a999656ac914c73
           test "$(git hash-object MathEconLib/Probability/FinDist/DeductiblePortfolio.lean)" = dae157fad53c30b3dadd15cb9678ed63431b320c
           test "$(git hash-object MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean)" = 0cd5fc2c98f10ad98488a935c12ff4f470bf533f
           test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
