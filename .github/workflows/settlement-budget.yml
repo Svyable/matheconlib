@@ -1,0 +1,75 @@
+name: Settlement budget integration
+on:
+  pull_request:
+    paths: ['Integration/SettlementBudget.lean', '.github/workflows/settlement-budget.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify checkout and install Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          cat lean-toolchain
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned sources into the temporary checkout only
+        run: |
+          set -euo pipefail
+          fetch() {
+            local repo="$1" rev="$2" src
+            shift 2
+            for src in "$@"; do
+              mkdir -p "$(dirname "$src")"
+              curl --retry 3 -fsSL "https://raw.githubusercontent.com/Svyable/$repo/$rev/$src.lean" -o "$src.lean"
+              sha256sum "$src.lean"
+            done
+          }
+          fetch WaveLib dd19cbdffc66f9c42612ad6f4d2d7fa786243d3d WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift
+          fetch EnergyLib a02cc71d8ab25b0768fc553e304362c933bdcfd9 EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate
+          fetch AgriLib 2ec8f6b86c8fa4f6384846e8b854c69f5e20634e AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation
+      - name: Build the exact modules against one mathlib
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake build MathEconLibExamples.Choice.AssetClearing
+          lake env bash -eu <<'SH'
+          export LEAN_PATH="$PWD:$LEAN_PATH"
+          for mod in WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation; do
+            lean -o "$mod.olean" "$mod.lean"
+          done
+          lean -DautoImplicit=false -DwarningAsError=true -o Integration/SettlementBudget.olean Integration/SettlementBudget.lean
+          echo 'import Integration.SettlementBudget' > AuditJoint.lean
+          echo '#print axioms MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff' >> AuditJoint.lean
+          lean AuditJoint.lean > audit.log
+          cat audit.log
+          grep -F 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log
+          leanchecker --fresh Integration.SettlementBudget
+          SH
+      - name: Hide each donor independently and require failure at the client
+        run: |
+          lake env bash -eu <<'SH'
+          export LEAN_PATH="$PWD:$LEAN_PATH"
+          for pair in WaveLib/Seed/PanelDrift:panel_radius_iff EnergyLib/Reliability/ExpansionRate:schedule_cost_iff AgriLib/CappedIrrigation:capped_deficit_iff MathEconLibExamples/Choice/AssetClearing:asset_clearing; do
+            f=${pair%:*}
+            n=${pair#*:}
+            mkdir -p "negative/$(dirname "$f")"
+            sed "s/^theorem $n /private theorem $n /" "$f.lean" > "negative/$f.lean"
+            cp "$f.lean" original.lean
+            cp "negative/$f.lean" "$f.lean"
+            lean -o "$f.olean" "$f.lean"
+            if lean Integration/SettlementBudget.lean > failed.log 2>&1; then exit 1; fi
+            grep -i "unknown.*$n" failed.log
+            mv original.lean "$f.lean"
+            lean -o "$f.olean" "$f.lean"
+          done
+          lean Integration/SettlementBudget.lean
+          SH
