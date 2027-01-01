@@ -30,6 +30,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "3090723cc87d1dce0be4a1f7f6040ff9ae20ad98"
           git rev-parse HEAD
+          lake env lean --version
           modules=(
             MathEconLib.GameTheory.Approachability.SampledCone
             MathEconLibTest.GameTheory.SampledCone
