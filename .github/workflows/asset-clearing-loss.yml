@@ -1,0 +1,53 @@
+name: Replay AssetClearing
+on:
+  pull_request:
+    paths: ['MathEconLibExamples/Choice/AssetClearing.lean', '.github/workflows/asset-clearing-loss.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Install pinned Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile consumer
+        run: |
+          lake exe cache get
+          lake build +MathEconLibExamples.Choice.AssetClearing
+      - name: Check proof terms and axioms
+        run: |
+          set -euo pipefail
+          cp MathEconLibExamples/Choice/AssetClearing.lean /tmp/Receipt.lean
+          cat >> /tmp/Receipt.lean <<'EOF'
+          
+          set_option pp.proofs true
+          set_option pp.fullNames true
+          #print axioms MathEconLib.Examples.Choice.InterbankClearing.asset_settlement
+          #print MathEconLib.Examples.Choice.InterbankClearing.asset_settlement
+          #print axioms MathEconLib.Examples.Choice.InterbankClearing.asset_injection_bound
+          #print MathEconLib.Examples.Choice.InterbankClearing.asset_injection_bound
+          EOF
+          lake env lean /tmp/Receipt.lean > /tmp/proofs
+          python3 - <<'PY'
+          import re
+          s = open('/tmp/proofs').read()
+          rows = re.findall(r'depends on axioms: \[([^\]]*)\]', s)
+          assert len(rows) == 2, s[:500]
+          for row in rows:
+              print(row)
+              assert set(row.replace(',', ' ').split()) <= {'propext', 'Classical.choice', 'Quot.sound'}
+          for donor in ["extremal","unique","receipts_change","total_receipts"]:
+              assert donor in s, donor
+              print("Proof reference:", donor)
+          PY
+      - name: Fresh kernel replay
+        run: lake env leanchecker --fresh MathEconLibExamples.Choice.AssetClearing
