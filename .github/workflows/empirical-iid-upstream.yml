@@ -29,6 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "017f235005c3f3311a9d1aa29eef10f5f7b094dc"
+          git log -1 --oneline
           git rev-parse HEAD
           modules=(
             MathEconLib.Probability.FinDist.Empirical
