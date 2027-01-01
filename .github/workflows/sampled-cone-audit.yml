@@ -1,0 +1,74 @@
+name: Sampled cone replay
+on:
+  push:
+    branches: ['audit/sampled-cone-3090723c']
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 3090723cc87d1dce0be4a1f7f6040ff9ae20ad98
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+          mk_all-check: false
+      - name: Check exact commit and compile the new modules with warnings fatal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "3090723cc87d1dce0be4a1f7f6040ff9ae20ad98"
+          git rev-parse HEAD
+          modules=(
+            MathEconLib.GameTheory.Approachability.SampledCone
+            MathEconLibTest.GameTheory.SampledCone
+          )
+          lake build "${modules[-1]}"
+          for mod in "${modules[@]}"; do
+            file="${mod//.//}.lean"
+            if grep -En '\b(sorry|admit|native_decide|sorryAx|axiom)\b' "$file"; then exit 1; fi
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false \
+              -Dlinter.mathlibStandardSet=true -Dlinter.style.longLine=true "$file"
+            lake env leanchecker -v "$mod"
+          done
+      - name: Audit public declarations and replay the entire closure from an empty environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          core=MathEconLib.GameTheory.Approachability
+          tests=MathEconLibTest.GameTheory.SampledCone
+          names=(
+            "$core".{coneEnergy,sampled_step,exists_sampled_strategy,sampled_tail,exists_sampled_path}
+            MathEconLibTest.SampledCone.{score,fair}
+          )
+          {
+            echo "import $tests"
+            printf '#print axioms %s\n' "${names[@]}"
+          } > "$RUNNER_TEMP/SampledAudit.lean"
+          lake env lean -DwarningAsError=true "$RUNNER_TEMP/SampledAudit.lean" | tee audit.log
+          python3 - "${names[@]}" <<'PY'
+          import re, sys
+          log = open("audit.log").read()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for name in sys.argv[1:]:
+              pattern = "'" + re.escape(name) + "' "
+              if re.search(pattern + "does not depend on any axioms", log):
+                  continue
+              match = re.search(pattern + r"depends on axioms:\s*\[([^\]]*)\]", log)
+              if not match or not set(map(str.strip, match[1].split(","))) <= allowed:
+                  raise SystemExit("Missing or unexpected axiom dependency for " + name)
+          print("Standard-only declarations checked", len(sys.argv) - 1)
+          PY
+          lake env leanchecker --fresh -v "$tests"
+          echo "Fresh replay passed at 3090723cc87d1dce0be4a1f7f6040ff9ae20ad98"
