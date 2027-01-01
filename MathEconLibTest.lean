@@ -58,6 +58,8 @@ import MathEconLibTest.ForMathlib.Combinatorics.Quiver.Path.Potential
 import MathEconLibTest.ForMathlib.Data.List.BoundedChunks
 import MathEconLibTest.ForMathlib.KuratowskiRyllNardzewski
 import MathEconLibTest.ForMathlib.KuratowskiRyllNardzewskiAxioms
+import MathEconLibTest.ForMathlib.MeasureTheory.Cantelli
+import MathEconLibTest.ForMathlib.MeasureTheory.CantelliAxioms
 import MathEconLibTest.ForMathlib.MeasureTheory.StochasticDominance
 import MathEconLibTest.ForMathlib.Order.PosetPolytopeEdges
 import MathEconLibTest.ForMathlib.Order.PosetPolytopeFaces
