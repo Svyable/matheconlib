@@ -105,6 +105,7 @@ theorem green_nonneg (i s : S) : 0 ≤ green K β hβ i s := by
     simp only [rewardIndicator]
     split <;> norm_num
   have hh := value_reward_mono K β hβ h i
+  change value (fun _ : S ↦ (0 : ℝ)) K β hβ i ≤ value (rewardIndicator s) K β hβ i at hh
   rw [value_const K β hβ 0] at hh
   simpa only [zero_div, green] using hh
 
@@ -114,7 +115,7 @@ theorem value_green_sum (R : S → ℝ) (i : S) :
   classical
   have hR : (∑ s : S, R s • rewardIndicator s) = R := by
     funext t
-    simp [Finset.sum_apply, rewardIndicator, Pi.smul_apply, smul_eq_mul, mul_ite, eq_comm]
+    simp [Finset.sum_apply, rewardIndicator, Pi.smul_apply, smul_eq_mul, mul_ite]
   calc
     value R K β hβ i = valueLinear K β hβ (∑ s, R s • rewardIndicator s) i := by
       change value R K β hβ i = value (∑ s, R s • rewardIndicator s) K β hβ i
@@ -209,7 +210,11 @@ theorem value_residual_eq_error (R v : S → ℝ) :
   funext i
   have h := congrFun (fixed R K β hβ) i
   simp only [step] at h
-  simp only [residual, step, Pi.sub_apply, FinDist.expect_sub]
+  simp only [residual, step, Pi.sub_apply]
+  have he : (K i).expect (value R K β hβ - v) =
+      (K i).expect (value R K β hβ) - (K i).expect v :=
+    FinDist.expect_sub (K i) (value R K β hβ) v
+  rw [he]
   linear_combination h
 
 /-- Every residual vector can be realized by a trial table for the same fixed
@@ -346,7 +351,6 @@ theorem contrastRadius_uniform_tv (ε : ℝ) (i j : S) :
   simp only [discountedOccupancy_pmf, ← mul_sub, abs_mul, abs_of_pos hp,
     ← Finset.mul_sum, ← Finset.sum_mul]
   field_simp [hp.ne']
-  ring
 
 /-- When two current states have the same row, their continuation contributions cancel
 exactly. This does not assert equality of their immediate rewards. -/
