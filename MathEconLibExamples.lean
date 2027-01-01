@@ -16,6 +16,8 @@ public import MathEconLibExamples.Choice.CommittedClearing
 public import MathEconLibExamples.Choice.ExactPaymentTargets
 public import MathEconLibExamples.Choice.InterbankClearing
 public import MathEconLibExamples.Choice.Optimality
+public import MathEconLibExamples.Choice.RescueCover
+public import MathEconLibExamples.Choice.RescueReportThreshold
 public import MathEconLibExamples.Choice.RetailerSubstitution
 public import MathEconLibExamples.Choice.SubstituteEnvelope
 public import MathEconLibExamples.Choice.BudgetProject

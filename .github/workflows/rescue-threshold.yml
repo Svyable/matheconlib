@@ -1,0 +1,43 @@
+name: Verify simultaneous rescue threshold
+on:
+  pull_request:
+    paths:
+      - 'MathEconLibExamples/Choice/RescueCover.lean'
+      - 'MathEconLibExamples/Choice/RescueReportThreshold.lean'
+      - 'MathEconLibExamples/Choice/CommittedClearing.lean'
+      - 'scripts/check_rescue_threshold.py'
+      - '.github/workflows/rescue-threshold.yml'
+      - 'MathEconLibExamples/Choice/ExactPaymentTargets.lean'
+      - 'scripts/check_exact_targets.py'
+      - '.github/workflows/exact-payment-targets.yml'
+      - 'MathEconLibExamples/Choice/InterbankClearing.lean'
+      - 'MathEconLibExamples/Choice/AssetClearing.lean'
+      - 'lean-toolchain'
+      - 'lakefile.toml'
+      - 'lake-manifest.json'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check exact inputs
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          git hash-object MathEconLibExamples/Choice/{RescueCover,RescueReportThreshold}.lean
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build dependencies
+        run: |
+          set -euo pipefail
+          if [ ! -f lake-manifest.json ]; then lake update; fi
+          lake exe cache get
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+      - name: Strict compilation, axiom audit, removal control and fresh replay
+        run: lake env python3 -u scripts/check_rescue_threshold.py
