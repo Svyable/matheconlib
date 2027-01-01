@@ -1,0 +1,88 @@
+name: Settlement budget integration
+on:
+  pull_request:
+    paths: ['Integration/SettlementBudget.lean.in', 'MathEconLibExamples/Choice/FundingMargin.lean', '.github/workflows/settlement-budget.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify checkout and install Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          cat lean-toolchain
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned sources into the temporary checkout only
+        run: |
+          set -euo pipefail
+          fetch() {
+            local repo="$1" rev="$2" src
+            shift 2
+            for src in "$@"; do
+              mkdir -p "$(dirname "$src")"
+              curl --retry 3 -fsSL "https://raw.githubusercontent.com/Svyable/$repo/$rev/$src.lean" -o "$src.lean"
+              sha256sum "$src.lean"
+            done
+          }
+          fetch WaveLib dd19cbdffc66f9c42612ad6f4d2d7fa786243d3d WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift
+          fetch EnergyLib 13592258e6b6645343fdbfc54ac1c5940536cce8 EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate
+          fetch AgriLib 2ec8f6b86c8fa4f6384846e8b854c69f5e20634e AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation
+      - name: Build the exact modules against one mathlib
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          cp Integration/SettlementBudget.lean.in Integration/SettlementBudget.lean
+          for lib in Integration EnergyLib WaveLib AgriLib; do
+            printf '\n[[lean_lib]]\nname = "%s"\n' "$lib" >> lakefile.toml
+          done
+          lake build Integration.SettlementBudget MathEconLibExamples.Choice.FundingMargin
+          lake env bash -eu <<'SH'
+          lean -DautoImplicit=false -DwarningAsError=true -o Integration/SettlementBudget.olean Integration/SettlementBudget.lean
+          echo 'import Integration.SettlementBudget' > AuditJoint.lean
+          echo 'import MathEconLibExamples.Choice.FundingMargin' >> AuditJoint.lean
+          for n in MathEconLib.Examples.Choice.InterbankClearing.funding_margin MathEconLib.Examples.Choice.InterbankClearing.asset_clearing WaveLib.Metrics.Drift.panel_radius_iff EnergyLib.Grid.schedule_cost_iff AgriLib.WaterIrrigation.capped_deficit_iff MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff; do
+            echo "#print axioms $n" >> AuditJoint.lean
+          done
+          lean AuditJoint.lean > audit.log || { cat audit.log; exit 1; }
+          cat audit.log
+          python3 - <<'PY'
+          import pathlib, re
+          names = re.findall(r'^#print axioms (\S+)', pathlib.Path('AuditJoint.lean').read_text(), re.M)
+          log = pathlib.Path('audit.log').read_text()
+          assert len(names) == 6
+          for n in names:
+              m = re.search(re.escape("'"+n+"' depends on axioms:") + r'\s*\[([^\]]*)\]', log)
+              assert m and {a.strip() for a in m[1].split(',')} <= {'propext','Classical.choice','Quot.sound'}, n
+          PY
+
+          SH
+      - name: Hide each donor independently and require failure at the client
+        run: |
+          lake env bash -eu <<'SH'
+          export LEAN_PATH="$PWD/.lake/build/lib/lean:$LEAN_PATH"
+          for pair in WaveLib/Seed/PanelDrift:panel_radius_iff EnergyLib/Reliability/ExpansionRate:schedule_cost_iff AgriLib/CappedIrrigation:capped_deficit_iff MathEconLibExamples/Choice/AssetClearing:asset_clearing; do
+            f=${pair%:*}
+            n=${pair#*:}
+            mkdir -p "negative/$(dirname "$f")"
+            sed "s/^theorem $n /private theorem $n /" "$f.lean" > "negative/$f.lean"
+            cp "$f.lean" original.lean
+            cp "negative/$f.lean" "$f.lean"
+            lean -o ".lake/build/lib/lean/$f.olean" "$f.lean"
+            if lean Integration/SettlementBudget.lean > failed.log 2>&1; then exit 1; fi
+            grep -i "unknown.*$n" failed.log
+            mv original.lean "$f.lean"
+            lean -o ".lake/build/lib/lean/$f.olean" "$f.lean"
+          done
+          lean Integration/SettlementBudget.lean
+          SH
+      - name: Fresh kernel replay
+        run: lake env leanchecker --fresh -v Integration.SettlementBudget
