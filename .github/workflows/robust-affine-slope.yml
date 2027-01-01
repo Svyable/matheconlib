@@ -23,15 +23,15 @@ jobs:
         run: |
           set -euo pipefail
           lean --version
-          lake exe cache get Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Basic.Finite.Prod Mathlib.Data.Fintype.Option Mathlib.Tactic.NormNum Mathlib.Data.Set.Finite.Lemmas Mathlib.Algebra.Order.Field.Basic Mathlib.Tactic.Linarith
-          lake build +MathEconLibExamples.Econometrics.AffineSlopeRecovery +MathEconLibExamples.Econometrics.ContaminatedSlopeRecovery +MathEconLibTest.Econometrics.AffineSlopeRecovery
+          lake exe cache get Mathlib.Combinatorics.Pigeonhole Mathlib.Algebra.Order.Floor.Semiring Mathlib.Data.Fintype.Card Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Basic.Finite.Prod Mathlib.Data.Fintype.Option Mathlib.Tactic.NormNum Mathlib.Data.Set.Finite.Lemmas Mathlib.Algebra.Order.Field.Basic Mathlib.Tactic.Linarith
+          lake build +MathEconLibExamples.Econometrics.AffineSlopeRecovery +MathEconLibExamples.Econometrics.ContaminatedSlopeRecovery +MathEconLibExamples.Econometrics.OptimalSlopeDesign +MathEconLibTest.Econometrics.AffineSlopeRecovery
           git diff --exit-code -- lean-toolchain lake-manifest.json
       - name: Check every public theorem and its axioms
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re, subprocess
-          modules = ["MathEconLibExamples.Econometrics.AffineSlopeRecovery","MathEconLibExamples.Econometrics.ContaminatedSlopeRecovery"]
+          modules = ["MathEconLibExamples.Econometrics.AffineSlopeRecovery","MathEconLibExamples.Econometrics.ContaminatedSlopeRecovery","MathEconLibExamples.Econometrics.OptimalSlopeDesign"]
           names = []
           for m in modules:
               s = Path(m.replace('.', '/') + '.lean').read_text()
@@ -48,8 +48,7 @@ jobs:
           for row in rows:
               assert set(row.replace(',', ' ').split()) <= {'propext','Classical.choice','Quot.sound'}
           PY
-      - name: Fresh kernel replay
+      - name: Fresh kernel replay of the design and both imported recovery modules
         run: |
           set -euo pipefail
-          lake env leanchecker --fresh MathEconLibExamples.Econometrics.AffineSlopeRecovery
-          lake env leanchecker --fresh MathEconLibExamples.Econometrics.ContaminatedSlopeRecovery
+          lake env leanchecker --fresh MathEconLibExamples.Econometrics.OptimalSlopeDesign
