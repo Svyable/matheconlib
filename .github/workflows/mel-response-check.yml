@@ -1,0 +1,64 @@
+name: Check PersistentResponse
+on:
+  push:
+    branches: ["research/persistent-response-check"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check source parent
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/mel-response-check.yml"
+          git log -2 --format='%H %s'
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Build the module and check warnings
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.Econometrics.PersistentResponse
+          lake env lean -DwarningAsError=true MathEconLibExamples/Econometrics/PersistentResponse.lean
+      - name: Inspect named axiom dependencies
+        run: |
+          set -euo pipefail
+          cat >/tmp/CheckAxioms.lean <<'EOF'
+          import MathEconLibExamples.Econometrics.PersistentResponse
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.temporary
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.admissible
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.observations
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.mem_iff
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.identifiedSet_eq_Icc
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.two_components_suffice
+          #print axioms MathEconLib.Examples.Econometrics.PersistentResponse.earnings_example
+          EOF
+          lake env lean /tmp/CheckAxioms.lean | tee /tmp/axioms.txt
+          python3 - <<'PY'
+          import re
+          report = open('/tmp/axioms.txt').read()
+          for line in open('/tmp/CheckAxioms.lean'):
+              if not line.startswith('#print axioms '):
+                  continue
+              name = line.split()[2]
+              if f"'{name}' does not depend on any axioms" in report:
+                  continue
+              m = re.search(re.escape(f"'{name}' depends on axioms: ") + r"\[([^\]]*)\]", report, re.S)
+              assert m and {a.strip() for a in m[1].split(',')} <= {'propext','Classical.choice','Quot.sound'}, name
+          PY
+      - name: Fresh kernel replay
+        run: lake env leanchecker --fresh --verbose MathEconLibExamples.Econometrics.PersistentResponse
+      - name: Scoped library lint
+        run: |
+          echo 'MathEconLibExamples.Econometrics.PersistentResponse' >/tmp/modules.txt
+          lake exe batteries/runLinter MathEconLibExamples.Econometrics.PersistentResponse --no-build --only-modules=/tmp/modules.txt
