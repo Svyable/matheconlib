@@ -48,11 +48,14 @@ jobs:
           done
           lean -DautoImplicit=false -DwarningAsError=true -o Integration/SettlementBudget.olean Integration/SettlementBudget.lean
           echo 'import Integration.SettlementBudget' > AuditJoint.lean
-          echo '#print axioms MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff' >> AuditJoint.lean
+          echo 'set_option pp.width 1000' >> AuditJoint.lean
+          for n in MathEconLib.Examples.Choice.InterbankClearing.asset_clearing WaveLib.Metrics.Drift.panel_radius_iff EnergyLib.Grid.schedule_cost_iff AgriLib.WaterIrrigation.capped_deficit_iff MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff; do
+            echo "#print axioms $n" >> AuditJoint.lean
+          done
           lean AuditJoint.lean > audit.log
           cat audit.log
-          grep -F 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log
-          leanchecker --fresh Integration.SettlementBudget
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log)" = 5
+          leanchecker --fresh -v Integration.SettlementBudget
           SH
       - name: Hide each donor independently and require failure at the client
         run: |
