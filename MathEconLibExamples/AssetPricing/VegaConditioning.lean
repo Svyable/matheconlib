@@ -40,13 +40,13 @@ namespace MathEconLibExamples.AssetPricing.VegaConditioning
 def coordinate (a v : ℝ) : ℝ := v / 2 - a / v
 
 /-- Normalized scalar vega profile. -/
-def shape (L a v : ℝ) : ℝ := L * Real.exp (-(coordinate a v)^2 / 2)
+def shape (L a v : ℝ) : ℝ := L * Real.exp (-(coordinate a v) ^ 2 / 2)
 
 theorem shape_pos {L a v : ℝ} (hL : 0 < L) : 0 < shape L a v :=
   mul_pos hL (Real.exp_pos _)
 
 theorem shape_le {L a v : ℝ} (hL : 0 ≤ L) : shape L a v ≤ L := by
-  have he : Real.exp (-(coordinate a v)^2 / 2) ≤ 1 := by
+  have he : Real.exp (-(coordinate a v) ^ 2 / 2) ≤ 1 := by
     rw [← Real.exp_zero]
     exact Real.exp_le_exp.mpr (by nlinarith [sq_nonneg (coordinate a v)])
   calc
@@ -54,7 +54,7 @@ theorem shape_le {L a v : ℝ} (hL : 0 ≤ L) : shape L a v ≤ L := by
     _ = L := mul_one L
 
 theorem coordinate_zero_iff {a v : ℝ} (hv : 0 < v) :
-    coordinate a v = 0 ↔ v^2 = 2*a := by
+    coordinate a v = 0 ↔ v ^ 2 = 2 * a := by
   unfold coordinate
   constructor
   · intro h
@@ -67,17 +67,17 @@ theorem coordinate_zero_iff {a v : ℝ} (hv : 0 < v) :
     nlinarith
 
 theorem shape_eq_peak_iff {L a v : ℝ} (hL : 0 < L) (hv : 0 < v) :
-    shape L a v = L ↔ v^2 = 2*a := by
+    shape L a v = L ↔ v ^ 2 = 2 * a := by
   rw [← coordinate_zero_iff hv]
   constructor
   · intro h
     by_contra hn
     have hs := sq_pos_of_ne_zero hn
-    have he : Real.exp (-(coordinate a v)^2 / 2) < 1 := by
+    have he : Real.exp (-(coordinate a v) ^ 2 / 2) < 1 := by
       rw [← Real.exp_zero]
       exact Real.exp_lt_exp.mpr (by linarith)
     have hh := mul_lt_mul_of_pos_left he hL
-    change L * Real.exp (-(coordinate a v)^2 / 2) = L at h
+    change L * Real.exp (-(coordinate a v) ^ 2 / 2) = L at h
     rw [mul_one, h] at hh
     exact (lt_irrefl _ hh)
   · intro h
@@ -85,12 +85,12 @@ theorem shape_eq_peak_iff {L a v : ℝ} (hL : 0 < L) (hv : 0 < v) :
 
 theorem non_atm_attainment {L a : ℝ} (hL : 0 < L) (ha : 0 < a) :
     ∃! v : ℝ, 0 < v ∧ shape L a v = L := by
-  have hs : 0 < Real.sqrt (2*a) := Real.sqrt_pos.2 (by linarith)
-  have hsq : (Real.sqrt (2*a))^2 = 2*a := Real.sq_sqrt (by linarith)
-  refine ⟨Real.sqrt (2*a), ⟨hs, (shape_eq_peak_iff hL hs).2 hsq⟩, ?_⟩
+  have hs : 0 < Real.sqrt (2 * a) := Real.sqrt_pos.2 (by linarith)
+  have hsq : (Real.sqrt (2 * a)) ^ 2 = 2 * a := Real.sq_sqrt (by linarith)
+  refine ⟨Real.sqrt (2 * a), ⟨hs, (shape_eq_peak_iff hL hs).2 hsq⟩, ?_⟩
   intro y hy
   have hy' := (shape_eq_peak_iff hL hy.1).1 hy.2
-  rcases lt_trichotomy y (Real.sqrt (2*a)) with h | h | h
+  rcases lt_trichotomy y (Real.sqrt (2 * a)) with h | h | h
   · nlinarith [mul_pos (sub_pos.mpr h) (add_pos hy.1 hs)]
   · exact h
   · nlinarith [mul_pos (sub_pos.mpr h) (add_pos hy.1 hs)]
@@ -105,7 +105,7 @@ theorem atm_strict_bound {L v : ℝ} (hL : 0 < L) (hv : 0 < v) :
 theorem atm_has_limit (L : ℝ) :
     Tendsto (shape L 0) (𝓝[>] (0 : ℝ)) (𝓝 L) := by
   have hc : Continuous (shape L 0) := by
-    have he : shape L 0 = fun v : ℝ => L * Real.exp (-(v / 2)^2 / 2) := by
+    have he : shape L 0 = fun v : ℝ => L * Real.exp (-(v / 2) ^ 2 / 2) := by
       funext v
       simp [shape, coordinate]
     rw [he]
@@ -134,7 +134,7 @@ theorem coordinate_strict {a v w : ℝ} (ha : 0 ≤ a) (hv : 0 < v) (hvw : v < w
   linarith
 
 theorem shape_antitone_sq {L a v w : ℝ} (hL : 0 ≤ L)
-    (h : (coordinate a w)^2 ≤ (coordinate a v)^2) :
+    (h : (coordinate a w) ^ 2 ≤ (coordinate a v) ^ 2) :
     shape L a v ≤ shape L a w :=
   mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith)) hL
 
@@ -142,7 +142,7 @@ theorem increasing_before_peak {L a v w : ℝ} (hL : 0 < L) (ha : 0 ≤ a)
     (hv : 0 < v) (hvw : v < w) (hw : coordinate a w ≤ 0) :
     shape L a v < shape L a w := by
   have hc := coordinate_strict ha hv hvw
-  have hs : (coordinate a w)^2 < (coordinate a v)^2 := by
+  have hs : (coordinate a w) ^ 2 < (coordinate a v) ^ 2 := by
     nlinarith [mul_pos_of_neg_of_neg (sub_neg.mpr hc)
       (show coordinate a v + coordinate a w < 0 by linarith)]
   exact mul_lt_mul_of_pos_left (Real.exp_lt_exp.mpr (by linarith)) hL
@@ -151,7 +151,7 @@ theorem decreasing_after_peak {L a v w : ℝ} (hL : 0 < L) (ha : 0 ≤ a)
     (hv : 0 < v) (hvw : v < w) (hx : 0 ≤ coordinate a v) :
     shape L a w < shape L a v := by
   have hc := coordinate_strict ha hv hvw
-  have hs : (coordinate a v)^2 < (coordinate a w)^2 := by
+  have hs : (coordinate a v) ^ 2 < (coordinate a w) ^ 2 := by
     nlinarith [mul_pos (sub_pos.mpr hc)
       (show 0 < coordinate a v + coordinate a w by linarith)]
   exact mul_lt_mul_of_pos_left (Real.exp_lt_exp.mpr (by linarith)) hL
@@ -167,11 +167,11 @@ theorem bracket_min {L a l u v : ℝ} (hL : 0 ≤ L) (ha : 0 ≤ a) (hl : 0 < l)
     · rw [he]
     · exact (coordinate_strict ha (hl.trans_le hv.1) he).le
   by_cases hs : 0 ≤ coordinate a v
-  · have hs' : (coordinate a v)^2 ≤ (coordinate a u)^2 := by
+  · have hs' : (coordinate a v) ^ 2 ≤ (coordinate a u) ^ 2 := by
       nlinarith [mul_nonneg (sub_nonneg.mpr hvu)
         (show 0 ≤ coordinate a u + coordinate a v by linarith)]
     exact (min_le_right _ _).trans (shape_antitone_sq hL hs')
-  · have hs' : (coordinate a v)^2 ≤ (coordinate a l)^2 := by
+  · have hs' : (coordinate a v) ^ 2 ≤ (coordinate a l) ^ 2 := by
       nlinarith [mul_nonneg
         (show 0 ≤ coordinate a v - coordinate a l by linarith)
         (show 0 ≤ -(coordinate a l + coordinate a v) by linarith)]
@@ -192,7 +192,7 @@ def HasVegaShape (C : ℝ → ℝ) (L a : ℝ) : Prop :=
 
 theorem price_secant {C : ℝ → ℝ} {L a v w : ℝ} (hC : HasVegaShape C L a)
     (hv : 0 < v) (hvw : v < w) :
-    ∃ t ∈ Ioo v w, C w - C v = shape L a t * (w-v) := by
+    ∃ t ∈ Ioo v w, C w - C v = shape L a t * (w - v) := by
   obtain ⟨t, ht, hs⟩ := exists_hasDerivAt_eq_slope C (shape L a) hvw
     (fun x hx => (hC x (hv.trans_le hx.1)).continuousAt.continuousWithinAt)
     (fun x hx => hC x (hv.trans hx.1))
@@ -206,8 +206,8 @@ theorem price_strict {C : ℝ → ℝ} {L a v w : ℝ} (hC : HasVegaShape C L a)
 
 theorem price_global_lipschitz {C : ℝ → ℝ} {L a v w : ℝ}
     (hC : HasVegaShape C L a) (hL : 0 < L) (hv : 0 < v) (hw : 0 < w) :
-    |C w - C v| ≤ L * |w-v| := by
-  have H : ∀ x y : ℝ, 0 < x → x < y → C y - C x ≤ L * (y-x) := by
+    |C w - C v| ≤ L * |w - v| := by
+  have H : ∀ x y : ℝ, 0 < x → x < y → C y - C x ≤ L * (y - x) := by
     intro x y hx hxy
     obtain ⟨t, _, hs⟩ := price_secant hC hx hxy
     rw [hs]
@@ -222,10 +222,10 @@ theorem price_global_lipschitz {C : ℝ → ℝ} {L a v w : ℝ}
 
 theorem price_global_lipschitz_sharp {C : ℝ → ℝ} {L a M : ℝ}
     (hC : HasVegaShape C L a) (hL : 0 < L) (ha : 0 ≤ a) (hM : 0 ≤ M)
-    (hlip : ∀ v w : ℝ, 0 < v → 0 < w → |C w-C v| ≤ M * |w-v|) : L ≤ M := by
+    (hlip : ∀ v w : ℝ, 0 < v → 0 < w → |C w - C v| ≤ M * |w - v|) : L ≤ M := by
   apply shape_least_bound hL ha
   intro v hv
-  have hh : ∀ᶠ w in 𝓝 v, ‖C w - C v‖ ≤ M * ‖w-v‖ :=
+  have hh : ∀ᶠ w in 𝓝 v, ‖C w - C v‖ ≤ M * ‖w - v‖ :=
     (Ioi_mem_nhds hv).mono fun w hw => by
       simpa only [Real.norm_eq_abs] using hlip v w hv hw
   have hn := (hC v hv).le_of_lip' hM hh
@@ -233,22 +233,22 @@ theorem price_global_lipschitz_sharp {C : ℝ → ℝ} {L a M : ℝ}
 
 theorem inverse_lower {C : ℝ → ℝ} {L a v w : ℝ} (hC : HasVegaShape C L a)
     (hL : 0 < L) (hv : 0 < v) (hw : 0 < w) :
-    |C w-C v|/L ≤ |w-v| := (div_le_iff₀ hL).2 (by
+    |C w - C v| / L ≤ |w - v| := (div_le_iff₀ hL).2 (by
       rw [mul_comm]
       exact price_global_lipschitz hC hL hv hw)
 
 theorem inverse_bracket_upper {C : ℝ → ℝ} {L a l u v w : ℝ}
     (hC : HasVegaShape C L a) (hL : 0 < L) (ha : 0 ≤ a) (hl : 0 < l)
     (hv : v ∈ Icc l u) (hw : w ∈ Icc l u) :
-    |w-v| ≤ |C w-C v| / min (shape L a l) (shape L a u) := by
+    |w - v| ≤ |C w - C v| / min (shape L a l) (shape L a u) := by
   have hm : 0 < min (shape L a l) (shape L a u) :=
     lt_min (shape_pos hL) (shape_pos hL)
   apply (le_div_iff₀ hm).2
   have H : ∀ x y : ℝ, x ∈ Icc l u → y ∈ Icc l u → x < y →
-      (y-x) * min (shape L a l) (shape L a u) ≤ C y-C x := by
+      (y - x) * min (shape L a l) (shape L a u) ≤ C y - C x := by
     intro x y hx hy hxy
     obtain ⟨t, ht, hs⟩ := price_secant hC (hl.trans_le hx.1) hxy
-    rw [hs, mul_comm (y-x)]
+    rw [hs, mul_comm (y - x)]
     exact mul_le_mul_of_nonneg_right
       (bracket_min hL.le ha hl ⟨hx.1.trans ht.1.le, ht.2.le.trans hy.2⟩)
       (sub_nonneg.mpr hxy.le)
@@ -264,26 +264,26 @@ theorem inverse_bracket_upper {C : ℝ → ℝ} {L a l u v w : ℝ}
 
 /-- Algebraic density cancellation, before multiplication by the common normalizing factor. -/
 theorem density_cancel {S k v : ℝ} (hS : 0 < S) (hk : 0 < k) (hv : 0 < v) :
-    S * Real.exp (-((Real.log (S/k))/v + v/2)^2/2) =
-      k * Real.exp (-((Real.log (S/k))/v - v/2)^2/2) := by
-  let z := Real.log (S/k)
+    S * Real.exp (-((Real.log (S / k)) / v + v / 2) ^ 2 / 2) =
+      k * Real.exp (-((Real.log (S / k)) / v - v / 2) ^ 2 / 2) := by
+  let z := Real.log (S / k)
   have hz : k * Real.exp z = S := by
     dsimp [z]
     rw [Real.exp_log (div_pos hS hk)]
     field_simp
-  have he : z + -((z/v + v/2)^2)/2 = -((z/v - v/2)^2)/2 := by
+  have he : z + -((z / v + v / 2) ^ 2) / 2 = -((z / v - v / 2) ^ 2) / 2 := by
     field_simp [hv.ne']; ring
-  change S * Real.exp (-((z/v + v/2)^2)/2) =
-    k * Real.exp (-((z/v - v/2)^2)/2)
+  change S * Real.exp (-((z / v + v / 2) ^ 2) / 2) =
+    k * Real.exp (-((z / v - v / 2) ^ 2) / 2)
   rw [← hz, mul_assoc, ← Real.exp_add, he]
 
 theorem bs_vega_shape {S k v : ℝ} (hS : 0 < S) (hk : 0 < k) (hv : 0 < v) :
-    S * Real.exp (-((Real.log (S/k))/v + v/2)^2/2) / Real.sqrt (2 * Real.pi) =
-      shape (min S k / Real.sqrt (2 * Real.pi)) |Real.log (S/k)| v := by
+    S * Real.exp (-((Real.log (S / k)) / v + v / 2) ^ 2 / 2) / Real.sqrt (2 * Real.pi) =
+      shape (min S k / Real.sqrt (2 * Real.pi)) |Real.log (S / k)| v := by
   by_cases h : S ≤ k
   · have hz := Real.log_nonpos (div_nonneg hS.le hk.le) ((div_le_one hk).2 h)
     rw [min_eq_left h, abs_of_nonpos hz]
-    have he : coordinate (-Real.log (S/k)) v = Real.log (S/k)/v + v/2 := by
+    have he : coordinate (-Real.log (S / k)) v = Real.log (S / k) / v + v / 2 := by
       unfold coordinate
       ring
     unfold shape
@@ -293,7 +293,7 @@ theorem bs_vega_shape {S k v : ℝ} (hS : 0 < S) (hk : 0 < k) (hv : 0 < v) :
     have hz := Real.log_nonneg ((one_le_div hk).2 h')
     rw [density_cancel hS hk hv, min_eq_right h', abs_of_nonneg hz]
     unfold shape coordinate
-    have he : (Real.log (S/k)/v - v/2)^2 = (v/2 - Real.log (S/k)/v)^2 := by ring
+    have he : (Real.log (S / k) / v - v / 2) ^ 2 = (v / 2 - Real.log (S / k) / v) ^ 2 := by ring
     rw [he]
     ring
 
