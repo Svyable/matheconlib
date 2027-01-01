@@ -43,7 +43,7 @@ jobs:
           lake build MathEconLibExamples.Choice.AssetClearing
           lake env bash -eu <<'SH'
           export LEAN_PATH="$PWD:$LEAN_PATH"
-          for mod in WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation; do
+          for mod in MathEconLibExamples/Choice/InterbankClearing MathEconLibExamples/Choice/AssetClearing WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation; do
             lean -o "$mod.olean" "$mod.lean"
           done
           lean -DautoImplicit=false -DwarningAsError=true -o Integration/SettlementBudget.olean Integration/SettlementBudget.lean
