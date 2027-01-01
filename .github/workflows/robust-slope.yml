@@ -1,0 +1,49 @@
+name: Robust slope and two-film calibration
+on:
+  pull_request:
+    paths:
+      - 'research/robust-slope/**'
+      - 'MathEconLibExamples/RobustSlope/**'
+      - '.github/workflows/robust-slope.yml'
+permissions:
+  contents: read
+concurrency:
+  group: robust-slope-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    name: Replay ${{ matrix.case }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: econ
+            source: matheconlib/matheconlib
+            revision: 830ae6b911fd687c33b2ab08622a62d09da98cd5
+          - case: chem
+            source: FormalChem/FormalChem
+            revision: 0f47d9e3f78fde66016814cc2162f1d185449d44
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ matrix.source }}
+          ref: ${{ matrix.revision }}
+          path: upstream
+          persist-credentials: false
+      - name: Compile, inspect named axioms and replay
+        env:
+          REV: ${{ github.event.pull_request.head.sha }}
+          CLIENT: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REV"
+          git rev-parse HEAD
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          bash research/robust-slope/replay.sh "$CLIENT" upstream
