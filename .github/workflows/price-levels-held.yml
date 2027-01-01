@@ -1,0 +1,88 @@
+name: Held finite price-level verification
+on:
+  push:
+    branches: [audit/price-levels-899add98]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Pin source, base and exact dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 899add9883258e642e39242abeb73c7c8af05c19
+          test "$(git rev-parse HEAD^^)" = 830ae6b911fd687c33b2ab08622a62d09da98cd5
+          test "$(git diff HEAD^ HEAD --name-only)" = .github/workflows/price-levels-held.yml
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = 37195a4d5bcaf49e33e24d692c085954f8c14f33
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/Basic.lean)" = fe669559c7fdcd35009e33118b4bf39093db0d3c
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/LogSurplus.lean)" = 3304d97bc37f1cb77bad880ed1b7fb5d1a445660
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/LogUniqueness.lean)" = 94fb40eccbb71448ad3f9188bc10316b86c84099
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/PowerMean.lean)" = 66a95a7a8b0c23573c47ef8e5acd90e0f1ad08ac
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/SellerProfit.lean)" = d6f86c34414803c742df750d77caa99a3833618d
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PriceLevels/Surplus.lean)" = edba488af9e2fe747603fe34740b6a0a43fd586b
+          test "$(git rev-parse HEAD:MathEconLibTest.lean)" = a81f1afb4bb7ceec03caba3232258dce2118ca3d
+          test "$(git rev-parse HEAD:MathEconLibTest/Pricing/ValueDistribution/PriceLevels.lean)" = 4c2d029b8d01c522023219476c0f17acb8fc87d4
+          test "$(git rev-parse HEAD:lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git rev-parse HEAD:lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git rev-parse HEAD:lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git rev-parse HEAD:MathEconLib/Pricing/ValueDistribution/PostedPrice.lean)" = 5c2af350d3568857ddb60bd90c6ba2c9c260cedc
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Measure.lean)" = b5f787655e5a9c03c54c8731f5b601da9ae1da39
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+      - name: Install native toolchain
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Restore pinned Mathlib and check imports
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          bash scripts/update-imports.sh --check
+      - name: Native build and strict direct compilation
+        run: |
+          set -euo pipefail
+          lake build MathEconLibTest.Pricing.ValueDistribution.PriceLevels
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/Basic.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/LogSurplus.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/LogUniqueness.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/PowerMean.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/SellerProfit.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Pricing/ValueDistribution/PriceLevels/Surplus.lean
+          lake env lean -j 1 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/Pricing/ValueDistribution/PriceLevels.lean
+      - name: Audit the 79 named source declarations
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, subprocess, re
+          names = ["MathEconLib.PriceLevels.postedRevenue","MathEconLib.PriceLevels.sum_mul_le_of_backward","MathEconLib.PriceLevels.valueMass","MathEconLib.PriceLevels.valueMass_pos","MathEconLib.PriceLevels.sum_valueMass","MathEconLib.PriceLevels.support_image_nonempty","MathEconLib.PriceLevels.expect_eq_sum_valueMass","MathEconLib.PriceLevels.postedRevenue_eq_sum_valueMass","MathEconLib.PriceLevels.expect_le_of_backward","MathEconLib.PriceLevels.exists_best_level","MathEconLib.PriceLevels.levelValue","MathEconLib.PriceLevels.levelMass","MathEconLib.PriceLevels.levelValue_level_zero","MathEconLib.PriceLevels.levelValue_zero","MathEconLib.PriceLevels.levelValue_succ","MathEconLib.PriceLevels.levelMass_level_zero","MathEconLib.PriceLevels.levelMass_zero","MathEconLib.PriceLevels.levelMass_succ","MathEconLib.PriceLevels.one_le_levelValue","MathEconLib.PriceLevels.levelValue_pos","MathEconLib.PriceLevels.levelValue_strictMono","MathEconLib.PriceLevels.levelMass_pos","MathEconLib.PriceLevels.sum_levelMass","MathEconLib.PriceLevels.levelDist","MathEconLib.PriceLevels.levelDist_pmf","MathEconLib.PriceLevels.expect_levelDist_succ","MathEconLib.PriceLevels.expect_levelDist_zero","MathEconLib.PriceLevels.postedRevenue_levelDist_le_one","MathEconLib.PriceLevels.postedRevenue_levelDist_levelValue","MathEconLib.PriceLevels.logGap","MathEconLib.PriceLevels.logGap_zero","MathEconLib.PriceLevels.logGap_succ","MathEconLib.PriceLevels.logGap_eq_iterate","MathEconLib.PriceLevels.logGap_nonneg","MathEconLib.PriceLevels.logGap_lt_one","MathEconLib.PriceLevels.mul_log_le_base","MathEconLib.PriceLevels.mul_log_add_le_step","MathEconLib.PriceLevels.expect_log_le","MathEconLib.PriceLevels.exists_price_ge_geometric_mean","MathEconLib.PriceLevels.logRatio","MathEconLib.PriceLevels.one_lt_logRatio","MathEconLib.PriceLevels.expect_log_levelDist","MathEconLib.PriceLevels.isGreatest_logGap","MathEconLib.PriceLevels.one_sub_logGap_mem_Icc","MathEconLib.PriceLevels.exists_price_ge_exp_neg_one_add_inv","MathEconLib.PriceLevels.tendsto_logGap","MathEconLib.PriceLevels.tendsto_mul_one_sub_logGap","MathEconLib.PriceLevels.logGap_strictMono","MathEconLib.PriceLevels.support_eq_of_expect_log_eq","MathEconLib.PriceLevels.valueMass_eq_of_expect_log_eq","MathEconLib.PriceLevels.expect_log_lt_of_card_le","MathEconLib.PriceLevels.powerGap","MathEconLib.PriceLevels.powerGap_zero","MathEconLib.PriceLevels.powerGap_succ","MathEconLib.PriceLevels.one_le_powerGap","MathEconLib.PriceLevels.powerGap_pos","MathEconLib.PriceLevels.one_sub_mul_powerGap_lt_one","MathEconLib.PriceLevels.powerGap_half_succ","MathEconLib.PriceLevels.expect_rpow_le","MathEconLib.PriceLevels.powerRatio","MathEconLib.PriceLevels.one_lt_powerRatio","MathEconLib.PriceLevels.expect_rpow_levelDist","MathEconLib.PriceLevels.isGreatest_powerGap","MathEconLib.PriceLevels.powerGap_monotone","MathEconLib.PriceLevels.tendsto_powerGap","MathEconLib.PriceLevels.finValueDistribution","MathEconLib.PriceLevels.probAtLeast_finValueDistribution","MathEconLib.PriceLevels.sellerProfit_postedPriceProblem_eq_postedRevenue","MathEconLib.PriceLevels.exists_sellerProfit_ge_geometric_mean","MathEconLib.PriceLevels.surplusExcess","MathEconLib.PriceLevels.surplusExcess_nonneg","MathEconLib.PriceLevels.surplusExcess_anti","MathEconLib.PriceLevels.one_sub_add_surplusExcess_le","MathEconLib.PriceLevels.expect_le_surplus","MathEconLib.PriceLevels.levelValue_const","MathEconLib.PriceLevels.expect_levelDist_const","MathEconLib.PriceLevels.isGreatest_surplus","MathEconLib.PriceLevels.surplusExcess_le_neg_log","MathEconLib.PriceLevels.tendsto_surplusExcess"]
+          path = pathlib.Path('/tmp/PriceLevelsAudit.lean')
+          path.write_text("".join("import " + mod + "\n" for mod in ["MathEconLib.Pricing.ValueDistribution.PriceLevels.Basic","MathEconLib.Pricing.ValueDistribution.PriceLevels.LogSurplus","MathEconLib.Pricing.ValueDistribution.PriceLevels.LogUniqueness","MathEconLib.Pricing.ValueDistribution.PriceLevels.PowerMean","MathEconLib.Pricing.ValueDistribution.PriceLevels.SellerProfit","MathEconLib.Pricing.ValueDistribution.PriceLevels.Surplus"]) +
+                          "".join("#print axioms " + name + "\n" for name in names))
+          log = subprocess.check_output(["lake", "env", "lean", "-DwarningAsError=true", str(path)], text=True)
+          print(log)
+          records = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", log)
+          assert len(records) == len(names) and {n for n, _ in records} == set(names), records
+          allowed = {"propext","Classical.choice","Quot.sound"}
+          for name, axioms in records:
+              assert set(filter(None, (s.strip() for s in axioms.split(",")))) <= allowed, (name, axioms)
+          print(f"{len(records)}/{len(names)} named declarations: standard axioms only")
+          PY
+      - name: Independently replay all seven new modules
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.Basic
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.LogSurplus
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.LogUniqueness
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.PowerMean
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.SellerProfit
+          lake env leanchecker --fresh MathEconLib.Pricing.ValueDistribution.PriceLevels.Surplus
+          lake env leanchecker --fresh MathEconLibTest.Pricing.ValueDistribution.PriceLevels
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json MathEconLib MathEconLibTest MathEconLib.lean MathEconLibTest.lean
