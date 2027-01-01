@@ -6,7 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import MathEconLib.Choice.Maximizers
-public import Mathlib.Data.Real.Basic
+public import Mathlib.Basic.Real.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
@@ -50,7 +50,7 @@ theorem benefit_gap (p k x y : ℝ) (hk : 0 < k) (hx : 0 ≤ x) (hy : 0 ≤ y) :
   have h₂ : k + y ≠ 0 := by linarith
   unfold benefit marginal curvature
   field_simp [h₁, h₂]
-  <;> ring
+  ring
 
 theorem curvature_nonneg (p k x y : ℝ) (hp : 0 ≤ p) (hk : 0 < k)
     (hx : 0 ≤ x) (hy : 0 ≤ y) : 0 ≤ curvature p k x y := by
@@ -81,10 +81,10 @@ def Feasible (c u : I → ℝ) (B : ℝ) (x : I → ℝ) : Prop :=
 /-- A nonnegative budget rent and fieldwise marginal inequalities on the
 whole local feasible interval. At lower and upper active bounds these are
 one-sided, not equality requirements. -/
-def Priced (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (λ : ℝ) : Prop :=
-  0 ≤ λ ∧ λ * (B - spend c x) = 0 ∧
+def Priced (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (price : ℝ) : Prop :=
+  0 ≤ price ∧ price * (B - spend c x) = 0 ∧
     ∀ i t, 0 ≤ t → t ≤ u i →
-      (marginal (p i) (k i) (x i) - λ * c i) * (t - x i) ≤ 0
+      (marginal (p i) (k i) (x i) - price * c i) * (t - x i) ≤ 0
 
 /-- The local certificate reduces to two active-bound margin tests.
 When the cap is zero neither directional test is required. -/
@@ -109,25 +109,25 @@ theorem local_margin_iff {m x u : ℝ} (hx : 0 ≤ x) (hu : x ≤ u) :
     · exact mul_nonpos_of_nonpos_of_nonneg (hh (hgt.trans_le ht')) (sub_nonneg.mpr hgt.le)
 
 /-- The two scalar boundary tests on each field certify its local price. -/
-theorem priced_of_margins (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (λ : ℝ)
-    (hx : Feasible c u B x) (hλ : 0 ≤ λ) (hslack : λ * (B - spend c x) = 0)
-    (hl : ∀ i, 0 < x i → λ * c i ≤ marginal (p i) (k i) (x i))
-    (hu : ∀ i, x i < u i → marginal (p i) (k i) (x i) ≤ λ * c i) :
-    Priced p k c u B x λ :=
-  ⟨hλ, hslack, fun i => (local_margin_iff (hx.1 i).1 (hx.1 i).2).mpr
+theorem priced_of_margins (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (price : ℝ)
+    (hx : Feasible c u B x) (hprice : 0 ≤ price) (hslack : price * (B - spend c x) = 0)
+    (hl : ∀ i, 0 < x i → price * c i ≤ marginal (p i) (k i) (x i))
+    (hu : ∀ i, x i < u i → marginal (p i) (k i) (x i) ≤ price * c i) :
+    Priced p k c u B x price :=
+  ⟨hprice, hslack, fun i => (local_margin_iff (hx.1 i).1 (hx.1 i).2).mpr
     ⟨fun hi => sub_nonneg.mpr (hl i hi), fun hi => sub_nonpos.mpr (hu i hi)⟩⟩
 
 /-- Exact price accounting for every competing feasible dose vector:
 budget slack, priced local displacement and nonlinear curvature. -/
-theorem price_gap (p k c x y : I → ℝ) (λ : ℝ)
+theorem price_gap (p k c x y : I → ℝ) (price : ℝ)
     (hk : ∀ i, 0 < k i) (hx : ∀ i, 0 ≤ x i) (hy : ∀ i, 0 ≤ y i) :
     value p k x - value p k y =
-      λ * (spend c x - spend c y) +
-      (∑ i, (λ * c i - marginal (p i) (k i) (x i)) * (y i - x i)) +
+      price * (spend c x - spend c y) +
+      (∑ i, (price * c i - marginal (p i) (k i) (x i)) * (y i - x i)) +
       ∑ i, curvature (p i) (k i) (x i) (y i) := by
   have hsum : (∑ i, benefit (p i) (k i) (x i) - benefit (p i) (k i) (y i)) =
-      ∑ i, (λ * (c i * x i - c i * y i) +
-        (λ * c i - marginal (p i) (k i) (x i)) * (y i - x i) +
+      ∑ i, (price * (c i * x i - c i * y i) +
+        (price * c i - marginal (p i) (k i) (x i)) * (y i - x i) +
         curvature (p i) (k i) (x i) (y i)) := by
     refine Finset.sum_congr rfl fun i _ => ?_
     rw [benefit_gap _ _ _ _ (hk i) (hx i) (hy i)]
@@ -138,15 +138,15 @@ theorem price_gap (p k c x y : I → ℝ) (λ : ℝ)
 
 /-- A certificate prices the loss of every feasible competitor at no less
 than its exact sum of curvature remainders. -/
-theorem regret_lower (p k c u : I → ℝ) (B : ℝ) (x y : I → ℝ) (λ : ℝ)
+theorem regret_lower (p k c u : I → ℝ) (B : ℝ) (x y : I → ℝ) (price : ℝ)
     (hk : ∀ i, 0 < k i) (hx : Feasible c u B x) (hy : Feasible c u B y)
-    (h : Priced p k c u B x λ) :
+    (h : Priced p k c u B x price) :
     (∑ i, curvature (p i) (k i) (x i) (y i)) ≤ value p k x - value p k y := by
-  rw [price_gap p k c x y λ hk (fun i => (hx.1 i).1) (fun i => (hy.1 i).1)]
-  have hb : 0 ≤ λ * (spend c x - spend c y) := by
+  rw [price_gap p k c x y price hk (fun i => (hx.1 i).1) (fun i => (hy.1 i).1)]
+  have hb : 0 ≤ price * (spend c x - spend c y) := by
     have hh := mul_nonneg h.1 (sub_nonneg.mpr hy.2)
     nlinarith only [hh, h.2.1]
-  have hs : 0 ≤ ∑ i, (λ * c i - marginal (p i) (k i) (x i)) * (y i - x i) :=
+  have hs : 0 ≤ ∑ i, (price * c i - marginal (p i) (k i) (x i)) * (y i - x i) :=
     Finset.sum_nonneg fun i _ => by
       have hi := h.2.2 i (y i) (hy.1 i).1 (hy.1 i).2
       nlinarith only [hi]
@@ -154,25 +154,25 @@ theorem regret_lower (p k c u : I → ℝ) (B : ℝ) (x y : I → ℝ) (λ : ℝ
 
 /-- Direct consumer of MEL's utility-based choice operator: the supplied
 priced feasible allocation maximizes benefit on the actual budget set. -/
-theorem certified_maximizer (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (λ : ℝ)
+theorem certified_maximizer (p k c u : I → ℝ) (B : ℝ) (x : I → ℝ) (price : ℝ)
     (hp : ∀ i, 0 ≤ p i) (hk : ∀ i, 0 < k i)
-    (hx : Feasible c u B x) (h : Priced p k c u B x λ) :
+    (hx : Feasible c u B x) (h : Priced p k c u B x price) :
     x ∈ Choice.maximizers (Preference.ofUtility (value p k)) {z | Feasible c u B z} := by
   refine (Choice.mem_maximizers_ofUtility _).2 ⟨hx, ?_⟩
   intro y hy
   have hnon : 0 ≤ ∑ i, curvature (p i) (k i) (x i) (y i) :=
     Finset.sum_nonneg fun i _ => curvature_nonneg _ _ _ _ (hp i) (hk i)
       (hx.1 i).1 (hy.1 i).1
-  exact sub_nonneg.mp (hnon.trans (regret_lower p k c u B x y λ hk hx hy h))
+  exact sub_nonneg.mp (hnon.trans (regret_lower p k c u B x y price hk hx hy h))
 
 /-- If every potential benefit is positive, no different feasible competitor
 has equal value. This includes optima at box boundaries. -/
-theorem certified_unique (p k c u : I → ℝ) (B : ℝ) (x y : I → ℝ) (λ : ℝ)
+theorem certified_unique (p k c u : I → ℝ) (B : ℝ) (x y : I → ℝ) (price : ℝ)
     (hp : ∀ i, 0 < p i) (hk : ∀ i, 0 < k i)
     (hx : Feasible c u B x) (hy : Feasible c u B y)
-    (h : Priced p k c u B x λ) (he : value p k x ≤ value p k y) :
+    (h : Priced p k c u B x price) (he : value p k x ≤ value p k y) :
     x = y := by
-  have hb := regret_lower p k c u B x y λ hk hx hy h
+  have hb := regret_lower p k c u B x y price hk hx hy h
   funext i
   by_contra hne
   have hp' := curvature_pos _ _ _ _ (hp i) (hk i) (hx.1 i).1 (hy.1 i).1 hne

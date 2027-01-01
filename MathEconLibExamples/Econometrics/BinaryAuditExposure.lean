@@ -172,7 +172,8 @@ theorem exposure_point_iff (cost : I → ℝ) (k : ℕ) (received : I → Bool) 
       rw [ht, Set.mem_singleton_iff] at hbase
       intro i
       have hg : exposure cost received + flipGain cost received i ∈ exposureSet cost k received :=
-        (mem_exposureSet_iff cost k received _).mpr ⟨{i}, by simpa using (show 1 ≤ k from by omega), by simp⟩
+        (mem_exposureSet_iff cost k received _).mpr
+          ⟨{i}, by simpa using (show 1 ≤ k from by omega), by simp⟩
       rw [ht, Set.mem_singleton_iff] at hg
       have hz : flipGain cost received i = 0 := by linarith
       cases e : received i <;> simpa [flipGain, e] using hz

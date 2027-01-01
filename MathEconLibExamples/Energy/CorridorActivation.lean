@@ -116,10 +116,10 @@ theorem minimum_lower {U M X p c F : ℝ} (hp : 0 ≤ p) (hc : 0 ≤ c) (hF : 0 
   · have hQ : baseline U M ≤ z.2 := by linarith
     have hpay := mul_le_mul_of_nonneg_left hQ hp
     unfold minimumCost cost
-    rw [if_pos hz0, hz0, mul_zero, add_zero, add_zero]
+    rw [ite_eq_left hz0, hz0, mul_zero, add_zero, add_zero]
     linarith
   · unfold minimumCost cost
-    rw [if_neg hz0]
+    rw [ite_eq_right hz0]
     by_cases hpc : p ≤ c
     · have hr := mul_le_mul_of_nonneg_left hrx hp
       have hcx := mul_le_mul_of_nonneg_right hpc hx
@@ -140,10 +140,10 @@ theorem selected_feasible {U M X p c F : ℝ} (hX : 0 ≤ X) :
     selected U M X p c F ∈ (program U M X p c F).feasible := by
   apply (mem_feasible_iff U M X p c F _).mpr
   by_cases h : F < (p - c) * useful U M X
-  · rw [selected, if_pos h]
+  · rw [selected, ite_eq_left h]
     refine ⟨useful_nonneg U M hX, min_le_left _ _, ?_, ?_⟩
     · change U ≤ baseline U M - useful U M X
-      have hu := min_le_right X (max 0 (M - U))
+      have hu : useful U M X ≤ max 0 (M - U) := min_le_right X _
       unfold baseline
       rcases le_total M U with h' | h'
       · rw [max_eq_left h']
@@ -154,7 +154,7 @@ theorem selected_feasible {U M X p c F : ℝ} (hX : 0 ≤ X) :
         linarith
     · change M - useful U M X ≤ baseline U M - useful U M X
       exact sub_le_sub_right (le_max_right _ _) _
-  · rw [selected, if_neg h]
+  · rw [selected, ite_eq_right h]
     exact ⟨le_rfl, hX, le_max_left _ _, by simp [baseline]⟩
 
 theorem selected_cost {U M X p c F : ℝ} (hF : 0 ≤ F) :
@@ -165,12 +165,12 @@ theorem selected_cost {U M X p c F : ℝ} (hF : 0 ≤ F) :
       intro he
       rw [he, mul_zero] at h
       linarith
-    rw [selected, if_pos h]
+    rw [selected, ite_eq_left h]
     unfold cost minimumCost saving
-    simp only [if_neg hne, max_eq_right hp.le]
+    simp only [ite_eq_right hne, max_eq_right hp.le]
     ring
   · have hnonpos : (p - c) * useful U M X - F ≤ 0 := sub_nonpos.mpr (le_of_not_gt h)
-    rw [selected, if_neg h]
+    rw [selected, ite_eq_right h]
     simp [cost, minimumCost, saving, max_eq_left hnonpos]
 
 /-- An explicit feasible native constrained-program maximizer. -/
