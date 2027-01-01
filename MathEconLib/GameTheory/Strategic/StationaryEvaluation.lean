@@ -18,8 +18,10 @@ import Mathlib.Tactic.LinearCombination
 This file works with any finite set of players, finite states, and state-dependent finite
 action sets. A stationary independent mixed profile induces a successor-state law at each
 state. One period of play followed by a continuation table is a `β`-contraction in the
-sup norm when `0 ≤ β < 1`. Its fixed point is the discounted payoff of the profile for one
-reward function, and any trial table is within its one-step residual divided by `1 - β`.
+sup norm when `0 ≤ β < 1`. Its unique fixed point `value` is the unnormalized discounted
+payoff of the profile for one reward function, and any trial table is within its one-step
+residual divided by `1 - β`. This is the fixed-profile recursion of Shapley (1953), pp.
+1098–1099. For equality with the behavioral payoff of the stochastic-game model, see #1052.
 
 The same operator compares two stationary profiles. If one period under a profile `τ`,
 followed by the value table of `σ`, gains at most `ε` over that table at every state, then
@@ -130,11 +132,7 @@ theorem value_le_of_step_le (hβ : β < 1) {w : S → ℝ} (h : step P σ r β w
   have ht := (step_contractingWith P σ r β hβ).tendsto_iterate_fixedPoint w
   apply le_of_tendsto ht
   filter_upwards with n
-  induction n with
-  | zero => exact le_rfl
-  | succ n ih =>
-    rw [Function.iterate_succ_apply']
-    exact (step_mono P σ r β ih).trans h
+  exact (step_mono P σ r β).antitone_iterate_of_map_le w h (Nat.zero_le n)
 
 /-- If one period under `τ`, followed by the value table of `σ`, gains at most `ε` at every
 state, then the value of `τ` exceeds the value of `σ` by at most `ε / (1 - β)`. -/
@@ -158,9 +156,7 @@ theorem value_le_add_of_step_le (hβ : β < 1) (τ : ∀ s, FiniteMixedStrategy 
 then switching to `τ` for good gains nothing. -/
 theorem value_le_of_step_le_value (hβ : β < 1) (τ : ∀ s, FiniteMixedStrategy (A s))
     (h : ∀ s, step P τ r β (value P σ r β hβ) s ≤ value P σ r β hβ s) :
-    value P τ r β hβ ≤ value P σ r β hβ := by
-  intro s
-  have := value_le_add_of_step_le P σ r β hβ τ (ε := 0) (fun t ↦ by linarith [h t]) s
-  simpa using this
+    value P τ r β hβ ≤ value P σ r β hβ :=
+  value_le_of_step_le P τ r β hβ h
 
 end MathEconLib.GameTheory.StrategicGame.StationaryEvaluation
