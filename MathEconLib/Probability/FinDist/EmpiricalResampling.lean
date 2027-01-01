@@ -7,6 +7,7 @@ module
 
 public import MathEconLib.Probability.FinDist.EmpiricalSharp
 public import MathEconLib.Probability.FinDist.FibreResampling
+import Mathlib.Data.Fintype.EquivFin
 
 /-!
 # When can anonymization replace a statistical decoder?
@@ -18,6 +19,8 @@ that assign zero probability to some words. No prior is needed to choose the dec
 
 For the histogram report itself, a randomized downstream disclosure survives this
 operation under every input law exactly when it ignores the order of observations.
+At minimum size, even a randomized lossless encoder must report the histogram up to
+relabeling. With more messages, it can still implement the same resampling channel.
 -/
 
 @[expose] public section
@@ -100,5 +103,63 @@ theorem iid_decoder_iff :
     refine ⟨reportDecoder r, fun p _ ↦ ?_⟩
     rw [reportDecoder_law]
     exact resample_exchangeable r hr _ (iid_comp_perm p)
+
+section Randomized
+
+variable [DecidableEq α] (E : (Fin n → α) → FinDist M)
+  (D : M → FinDist (Fin n → α))
+  (h : ∀ p : FinDist α, (∀ a, 0 < p.pmf a) →
+    finMixture (finMixture (iid n p) E) D = iid n p)
+
+include h
+
+omit [DecidableEq M] in
+/-- Every randomized encoder admitting exact recovery for all full-support IID laws
+also admits a decoder implementing histogram resampling on every input law. -/
+theorem universal_resampling_decoder :
+    ∃ read : M → Sym α n, ∀ d : FinDist (Fin n → α),
+      finMixture (finMixture d E) (fun m ↦ reconstruct (read m)) =
+        finMixture d (kernel histogram) := by
+  obtain ⟨read, hr⟩ := exists_histogram_reader E D h
+  refine ⟨read, fun d ↦ ?_⟩
+  rw [finMixture_assoc]
+  refine congrArg (finMixture d) (funext fun x ↦ ?_)
+  rw [← reconstruct_eq_kernel]
+  apply FinDist.ext
+  intro y
+  rw [finMixture_pmf]
+  calc
+    _ = ∑ m, (E x).pmf m * (reconstruct (histogram x)).pmf y := by
+      refine Finset.sum_congr rfl fun m _ ↦ ?_
+      rcases ((E x).nonneg m).eq_or_lt with hm | hm
+      · rw [← hm, zero_mul, zero_mul]
+      · rw [hr x m hm]
+    _ = _ := by rw [← Finset.sum_mul, sum_one, one_mul]
+
+/-- At the minimum message count, the encoder must be a deterministic relabeling
+of the histogram. Randomization can only split a histogram if extra labels exist. -/
+theorem optimal_encoder_rigid
+    (hc : Fintype.card M = (n + Fintype.card α - 1).choose (Fintype.card α - 1)) :
+    ∃ e : M ≃ Sym α n, ∀ x, E x = FinDist.pure (e.symm (histogram x)) := by
+  obtain ⟨read, hr⟩ := exists_histogram_reader E D h
+  have hs : Function.Surjective read := by
+    intro t
+    obtain ⟨x, rfl⟩ := histogram_surjective α n t
+    obtain ⟨m, hm⟩ := (E x).exists_pmf_pos
+    exact ⟨m, hr x m hm⟩
+  have hb : Function.Bijective read :=
+    (Fintype.bijective_iff_surjective_and_card read).mpr
+      ⟨hs, hc.trans (card_histogram α n).symm⟩
+  let e := Equiv.ofBijective read hb
+  refine ⟨e, fun x ↦ eq_pure_of_pmf_eq_one ?_⟩
+  calc
+    _ = ∑ m, (E x).pmf m := by
+      symm
+      refine Finset.sum_eq_single_of_mem _ (Finset.mem_univ _) fun m _ hne ↦ ?_
+      refine le_antisymm (le_of_not_gt fun hp ↦ hne ?_) ((E x).nonneg m)
+      exact e.injective ((hr x m hp).trans (e.apply_symm_apply (histogram x)).symm)
+    _ = 1 := (E x).sum_one
+
+end Randomized
 
 end MathEconLib.Probability.FinDist.Empirical
