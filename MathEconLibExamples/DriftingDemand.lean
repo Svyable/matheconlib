@@ -1,11 +1,17 @@
+/-
+Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Sven Hardy Benson
+-/
 module
 
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Fintype.Prod
-public import Mathlib.Tactic.Linarith
-public import Mathlib.Tactic.FieldSimp
-public import Mathlib.Tactic.Choose
+import Mathlib.Data.Fintype.EquivFin
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Choose
 
 /-!
 # A best pair suffices for demand with a drifting intercept
@@ -54,7 +60,7 @@ theorem pair_bound {i j : ι} (h : p i < p j) :
   apply abs_le.mpr
   constructor <;> field_simp <;> linarith [hb i j]
 
-variable [Fintype ι] [Nonempty ι]
+variable [Finite ι] [Nonempty ι]
 
 /-- A simultaneous least-favourable baseline. The lower envelope of the
 upper bounds is feasible precisely when the pair inequalities allow it. -/
@@ -62,6 +68,7 @@ theorem zero_fits {t : ℝ}
     (ht : ∀ i j, t * (p j - p i) ≤ e i + e j + D.cost i j) :
     Fits D p e t (fun _ => 0) := by
   classical
+  letI := Fintype.ofFinite ι
   let u (i j : ι) := e j - t * p j + D.cost i j
   have hex (i : ι) : ∃ j, ∀ k, u i j ≤ u i k := by
     obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ (u i) Finset.univ_nonempty
@@ -98,6 +105,7 @@ theorem best_pair (he : ∀ i, 0 ≤ e i) (hp : ∃ i j, p i < p j) :
     ∃ i j, p i < p j ∧
       IsLeast (budgets D p e) ((e i + e j + D.cost i j) / (p j - p i)) := by
   classical
+  letI := Fintype.ofFinite ι
   let S := Finset.univ.filter (fun z : ι × ι => p z.1 < p z.2)
   let q (z : ι × ι) := (e z.1 + e z.2 + D.cost z.1 z.2) / (p z.2 - p z.1)
   obtain ⟨a, b, hab⟩ := hp
