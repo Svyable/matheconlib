@@ -1,0 +1,121 @@
+name: Held general PO5 assignment estimation
+on:
+  push:
+    branches: ['ci/assignment-estimation']
+    paths: ['.github/workflows/assignment-estimation.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 18b408ed2dc251ba33d5d4d7ffc4208c6b75c098
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "18b408ed2dc251ba33d5d4d7ffc4208c6b75c098"
+          test "$(git rev-parse HEAD^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLib/Econometrics/CausalInference/AssignmentEstimation.lean)" = eca0487c3ed86014a47f6cb815cd9b5bfadec5c7
+          test "$(git hash-object MathEconLibTest/Econometrics/CausalInference/AssignmentEstimation.lean)" = f40df9edc890669b86d8205036eca86092f04915
+          test "$(git hash-object MathEconLib/Econometrics/CausalInference/PotentialResponse.lean)" = 9e89b1fec181c532caee3a9b63953d5e0982723e
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalExpect.lean)" = 9d65bbb37a95d05962cf8ef886cd5ef2d73d44a6
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = 704064cd389b0247b556a60b681610798ae7fcbe
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Simplex.lean)" = b75f090267d47a20cc15c05a3ffc42dfa660c774
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 830ae6b911fd687c33b2ab08622a62d09da98cd5 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLib/Econometrics/CausalInference/AssignmentEstimation.lean","MathEconLibTest/Econometrics/CausalInference/AssignmentEstimation.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal direct checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.Econometrics.CausalInference.AssignmentEstimation +MathEconLibTest.Econometrics.CausalInference.AssignmentEstimation 2>&1 | tee /tmp/assignment-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Econometrics/CausalInference/AssignmentEstimation.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/Econometrics/CausalInference/AssignmentEstimation.lean
+          if grep -E 'warning: (MathEconLib/Econometrics/CausalInference/AssignmentEstimation\.lean|MathEconLibTest/Econometrics/CausalInference/AssignmentEstimation\.lean):' /tmp/assignment-build.log; then exit 1; fi
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/AssignmentEstimationAudit.lean <<'LEAN'
+          import MathEconLibTest.Econometrics.CausalInference.AssignmentEstimation
+          #print axioms MathEconLib.CausalInference.AssignmentEstimation.eventHT
+          #print axioms MathEconLib.CausalInference.AssignmentEstimation.expect_eventHT
+          #print axioms MathEconLib.CausalInference.AssignmentEstimation.expect_eventHT_fixed
+          #print axioms MathEconLib.CausalInference.AssignmentEstimation.expect_exposureHT
+          #print axioms MathEconLib.CausalInference.AssignmentEstimation.expect_exposureHT_fixed
+          #print axioms MathEconLibTest.AssignmentEstimation.exposure
+          #print axioms MathEconLibTest.AssignmentEstimation.paired
+          #print axioms MathEconLibTest.AssignmentEstimation.varying
+          #print axioms MathEconLibTest.AssignmentEstimation.paired_uniform
+          #print axioms MathEconLibTest.AssignmentEstimation.design_dependence
+          #print axioms MathEconLibTest.AssignmentEstimation.exposure_not_sufficient
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/AssignmentEstimationAudit.lean | tee /tmp/assignment-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLib.CausalInference.AssignmentEstimation.eventHT","MathEconLib.CausalInference.AssignmentEstimation.expect_eventHT","MathEconLib.CausalInference.AssignmentEstimation.expect_eventHT_fixed","MathEconLib.CausalInference.AssignmentEstimation.expect_exposureHT","MathEconLib.CausalInference.AssignmentEstimation.expect_exposureHT_fixed","MathEconLibTest.AssignmentEstimation.exposure","MathEconLibTest.AssignmentEstimation.paired","MathEconLibTest.AssignmentEstimation.varying","MathEconLibTest.AssignmentEstimation.paired_uniform","MathEconLibTest.AssignmentEstimation.design_dependence","MathEconLibTest.AssignmentEstimation.exposure_not_sufficient"]
+          raw = open('/tmp/assignment-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 11
+          assert len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLib.Econometrics.CausalInference.AssignmentEstimation MathEconLibTest.Econometrics.CausalInference.AssignmentEstimation; do
+            timeout 30m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Exact source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "18b408ed2dc251ba33d5d4d7ffc4208c6b75c098"
+          git diff --exit-code
+          test "$(git hash-object MathEconLib/Econometrics/CausalInference/AssignmentEstimation.lean)" = eca0487c3ed86014a47f6cb815cd9b5bfadec5c7
+          test "$(git hash-object MathEconLibTest/Econometrics/CausalInference/AssignmentEstimation.lean)" = f40df9edc890669b86d8205036eca86092f04915
