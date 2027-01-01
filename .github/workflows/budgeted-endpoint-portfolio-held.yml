@@ -1,0 +1,137 @@
+name: Held shared-budget convex endpoint and deductible portfolio
+on:
+  push:
+    branches: ['ci/budgeted-endpoint-portfolio-held']
+    paths: ['.github/workflows/budgeted-endpoint-portfolio-held.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: af460e037d3cf74e8762a9fa1606f253a9c583ef
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = af460e037d3cf74e8762a9fa1606f253a9c583ef
+          test "$(git rev-parse HEAD^)" = 6ebf4c60115d6ff12e0710f66ab1b786b4d6dddb
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.36.0
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 5a51833d5b938ef0cbf4e651b16b8446dc5ff1c8
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductiblePortfolio.lean)" = dae157fad53c30b3dadd15cb9678ed63431b320c
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean)" = 0cd5fc2c98f10ad98488a935c12ff4f470bf533f
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = bfeb97fa77ead7a71c4c616a4097887ac7f17449
+          test "$(git hash-object MathEconLib/Probability/FinDist/LorenzIncrement.lean)" = e706a19655dedbebbf933eebac7672b9f7e0a85d
+          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = cd04b5626688fb47ccc8493f3004145d3aa81c76
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = 0840e8e2a2a98a3998ea91f39919691a2bc456e9
+          test "$(git hash-object MathEconLib.lean)" = 25c12d1ce5a89f0ce8abdb3731be5fee56e10487
+          test "$(git hash-object MathEconLibTest.lean)" = d674032148e14609617cf857d99b60a05a3c4ed9
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 6ebf4c60115d6ff12e0710f66ab1b786b4d6dddb HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          paths = ["MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean","MathEconLib/Probability/FinDist/DeductiblePortfolio.lean","MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean"]
+          for p in paths:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal direct checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.ForMathlib.Analysis.Convex.BudgetedEndpointIncrement +MathEconLib.Probability.FinDist.DeductiblePortfolio +MathEconLibTest.Probability.FinDistDeductiblePortfolio 2>&1 | tee /tmp/budget-build.log
+          for p in MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean MathEconLib/Probability/FinDist/DeductiblePortfolio.lean MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean; do
+            lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$p"
+            if grep -F "warning: $p:" /tmp/budget-build.log; then exit 1; fi
+          done
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/BudgetEndpointAudit.lean <<'LEAN'
+          import MathEconLib.ForMathlib.Analysis.Convex.BudgetedEndpointIncrement
+          import MathEconLib.Probability.FinDist.DeductiblePortfolio
+          import MathEconLibTest.Probability.FinDistDeductiblePortfolio
+          #print axioms MathEconLib.concaveOn_endpointBenefit
+          #print axioms MathEconLib.monotoneOn_endpointBenefit
+          #print axioms MathEconLib.budgeted_endpoint_increment_iff
+          #print axioms MathEconLib.Probability.FinDist.expectedDeductiblePortfolio_budget_iff
+          #print axioms MathEconLibTest.BudgetedEndpoint.quadratic_budget_exact
+          #print axioms MathEconLibTest.BudgetedEndpoint.quadratic_concentrated_strict
+          #print axioms MathEconLibTest.BudgetedEndpoint.negative_weight_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/BudgetEndpointAudit.lean | tee /tmp/budget-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLib.concaveOn_endpointBenefit","MathEconLib.monotoneOn_endpointBenefit","MathEconLib.budgeted_endpoint_increment_iff","MathEconLib.Probability.FinDist.expectedDeductiblePortfolio_budget_iff","MathEconLibTest.BudgetedEndpoint.quadratic_budget_exact","MathEconLibTest.BudgetedEndpoint.quadratic_concentrated_strict","MathEconLibTest.BudgetedEndpoint.negative_weight_control"]
+          raw = open('/tmp/budget-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 7 and len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replays
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for m in MathEconLib.ForMathlib.Analysis.Convex.BudgetedEndpointIncrement MathEconLib.Probability.FinDist.DeductiblePortfolio MathEconLibTest.Probability.FinDistDeductiblePortfolio; do
+            timeout 30m lake env leanchecker --fresh --verbose "$m"
+            result=$?
+            echo "$m fresh_rc=$result"
+            if [ "$result" -ne 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Exact source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = af460e037d3cf74e8762a9fa1606f253a9c583ef
+          git diff --exit-code
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/BudgetedEndpointIncrement.lean)" = 5a51833d5b938ef0cbf4e651b16b8446dc5ff1c8
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductiblePortfolio.lean)" = dae157fad53c30b3dadd15cb9678ed63431b320c
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductiblePortfolio.lean)" = 0cd5fc2c98f10ad98488a935c12ff4f470bf533f
+          test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = bfeb97fa77ead7a71c4c616a4097887ac7f17449
+          test "$(git hash-object MathEconLib/Probability/FinDist/LorenzIncrement.lean)" = e706a19655dedbebbf933eebac7672b9f7e0a85d
+          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = cd04b5626688fb47ccc8493f3004145d3aa81c76
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = 0840e8e2a2a98a3998ea91f39919691a2bc456e9
+          test "$(git hash-object MathEconLib.lean)" = 25c12d1ce5a89f0ce8abdb3731be5fee56e10487
+          test "$(git hash-object MathEconLibTest.lean)" = d674032148e14609617cf857d99b60a05a3c4ed9
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
