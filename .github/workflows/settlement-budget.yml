@@ -1,7 +1,7 @@
 name: Settlement budget integration
 on:
   pull_request:
-    paths: ['Integration/SettlementBudget.lean', '.github/workflows/settlement-budget.yml']
+    paths: ['Integration/SettlementBudget.lean.in', 'MathEconLibExamples/Choice/FundingMargin.lean', '.github/workflows/settlement-budget.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,27 +40,28 @@ jobs:
         run: |
           set -euo pipefail
           lake exe cache get
-          lake build MathEconLibExamples.Choice.AssetClearing
-          lake env bash -eu <<'SH'
-          export LEAN_PATH="$PWD:$LEAN_PATH"
-          for mod in MathEconLibExamples/Choice/InterbankClearing MathEconLibExamples/Choice/AssetClearing WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation; do
-            lean -o "$mod.olean" "$mod.lean"
+          cp Integration/SettlementBudget.lean.in Integration/SettlementBudget.lean
+          for lib in Integration EnergyLib WaveLib AgriLib; do
+            printf '\n[[lean_lib]]\nname = "%s"\n' "$lib" >> lakefile.toml
           done
+          lake build Integration.SettlementBudget MathEconLibExamples.Choice.FundingMargin
+          lake env bash -eu <<'SH'
           lean -DautoImplicit=false -DwarningAsError=true -o Integration/SettlementBudget.olean Integration/SettlementBudget.lean
           echo 'import Integration.SettlementBudget' > AuditJoint.lean
+          echo 'import MathEconLibExamples.Choice.FundingMargin' >> AuditJoint.lean
           echo 'set_option pp.width 1000' >> AuditJoint.lean
-          for n in MathEconLib.Examples.Choice.InterbankClearing.asset_clearing WaveLib.Metrics.Drift.panel_radius_iff EnergyLib.Grid.schedule_cost_iff AgriLib.WaterIrrigation.capped_deficit_iff MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff; do
+          for n in MathEconLib.Examples.Choice.InterbankClearing.funding_margin MathEconLib.Examples.Choice.InterbankClearing.asset_clearing WaveLib.Metrics.Drift.panel_radius_iff EnergyLib.Grid.schedule_cost_iff AgriLib.WaterIrrigation.capped_deficit_iff MathEconLib.Examples.Choice.SettlementBudget.settlement_budget_iff; do
             echo "#print axioms $n" >> AuditJoint.lean
           done
           lean AuditJoint.lean > audit.log
           cat audit.log
-          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log)" = 5
-          leanchecker --fresh -v Integration.SettlementBudget
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log)" = 6
+
           SH
       - name: Hide each donor independently and require failure at the client
         run: |
           lake env bash -eu <<'SH'
-          export LEAN_PATH="$PWD:$LEAN_PATH"
+          export LEAN_PATH="$PWD/.lake/build/lib/lean:$LEAN_PATH"
           for pair in WaveLib/Seed/PanelDrift:panel_radius_iff EnergyLib/Reliability/ExpansionRate:schedule_cost_iff AgriLib/CappedIrrigation:capped_deficit_iff MathEconLibExamples/Choice/AssetClearing:asset_clearing; do
             f=${pair%:*}
             n=${pair#*:}
@@ -68,11 +69,13 @@ jobs:
             sed "s/^theorem $n /private theorem $n /" "$f.lean" > "negative/$f.lean"
             cp "$f.lean" original.lean
             cp "negative/$f.lean" "$f.lean"
-            lean -o "$f.olean" "$f.lean"
+            lean -o ".lake/build/lib/lean/$f.olean" "$f.lean"
             if lean Integration/SettlementBudget.lean > failed.log 2>&1; then exit 1; fi
             grep -i "unknown.*$n" failed.log
             mv original.lean "$f.lean"
-            lean -o "$f.olean" "$f.lean"
+            lean -o ".lake/build/lib/lean/$f.olean" "$f.lean"
           done
           lean Integration/SettlementBudget.lean
           SH
+      - name: Fresh kernel replay
+        run: lake env leanchecker --fresh -v Integration.SettlementBudget
