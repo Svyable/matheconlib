@@ -79,14 +79,14 @@ theorem call_last {n : ℕ} {K : ℕ → ℝ} (hK : Grid n K)
 
 /-- All survival mass is included at index zero. -/
 theorem tail_zero {n : ℕ} (p : FinDist (Fin (n + 1))) : tail p 0 = 1 := by
-  simp [tail, p.sum_one]
+  simp [tail]
 
 /-- Beyond the grid there is no survival mass. -/
 theorem tail_after {n : ℕ} (p : FinDist (Fin (n + 1))) : tail p (n + 1) = 0 := by
   unfold tail
   apply Finset.sum_eq_zero
   intro j _
-  exact if_neg (not_le.mpr j.isLt)
+  exact ite_eq_right (not_le.mpr j.isLt)
 
 /-- Survival probabilities lie between zero and one. -/
 theorem tail_bounds {n : ℕ} (p : FinDist (Fin (n + 1))) (i : ℕ) :
@@ -113,8 +113,8 @@ theorem tail_antitone {n : ℕ} (p : FinDist (Fin (n + 1))) :
   apply Finset.sum_le_sum
   intro j _
   by_cases hk : k ≤ j.val
-  · rw [if_pos hk, if_pos (hik.trans hk)]
-  · rw [if_neg hk]
+  · rw [ite_eq_left hk, ite_eq_left (hik.trans hk)]
+  · rw [ite_eq_right hk]
     split
     · exact p.nonneg j
     · exact le_rfl
@@ -153,12 +153,12 @@ theorem call_drop {n : ℕ} {K : ℕ → ℝ} (hK : Grid n K)
   by_cases h : i + 1 ≤ j.val
   · have h₁ := grid_le hK h hj
     have h₂ := grid_le hK (show i ≤ j.val by omega) hj
-    rw [if_pos h, max_eq_right (sub_nonneg.mpr h₁), max_eq_right (sub_nonneg.mpr h₂)]
+    rw [ite_eq_left h, max_eq_right (sub_nonneg.mpr h₁), max_eq_right (sub_nonneg.mpr h₂)]
     ring
   · have hle : j.val ≤ i := by omega
     have h₁ := grid_le hK hle hi.le
     have h₂ := grid_le hK (show j.val ≤ i + 1 by omega) (by omega)
-    rw [if_neg h, max_eq_left (sub_nonpos.mpr h₁), max_eq_left (sub_nonpos.mpr h₂)]
+    rw [ite_eq_right h, max_eq_left (sub_nonpos.mpr h₁), max_eq_left (sub_nonpos.mpr h₂)]
     ring
 
 /-- Observed consecutive call secants exactly equal the law's survival masses. -/
