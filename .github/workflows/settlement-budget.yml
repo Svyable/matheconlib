@@ -34,7 +34,7 @@ jobs:
             done
           }
           fetch WaveLib dd19cbdffc66f9c42612ad6f4d2d7fa786243d3d WaveLib/Seed/Sampling WaveLib/Seed/Waveforms WaveLib/Seed/DriftRecovery WaveLib/Seed/PanelDrift
-          fetch EnergyLib a02cc71d8ab25b0768fc553e304362c933bdcfd9 EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate
+          fetch EnergyLib 13592258e6b6645343fdbfc54ac1c5940536cce8 EnergyLib/Foundations/Transmission EnergyLib/Grid/ParallelRating EnergyLib/Reliability/ExpansionRate
           fetch AgriLib 2ec8f6b86c8fa4f6384846e8b854c69f5e20634e AgriLib/WaterIrrigation AgriLib/WaterDistribution AgriLib/CappedIrrigation
       - name: Build the exact modules against one mathlib
         run: |
