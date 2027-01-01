@@ -1,0 +1,126 @@
+name: Held sharp call moment bounds
+on:
+  push:
+    branches: ['ci/call-moment-bound']
+    paths: ['.github/workflows/call-moment-bound.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 66415d8e3fec5dc5e3dfeef0464a4f8a4ac42726
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "66415d8e3fec5dc5e3dfeef0464a4f8a4ac42726"
+          test "$(git rev-parse HEAD^)" = "6de372197c0c99f775a04d2fc9ad72116a95050d"
+          test "$(git rev-parse HEAD^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 7f651b799480a34b51052f1336250ed5e7756012
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 830ae6b911fd687c33b2ab08622a62d09da98cd5 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/AssetPricing/CallMomentBound.lean","MathEconLibTest/AssetPricing/CallMomentBound.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal direct checks
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.AssetPricing.CallMomentBound +MathEconLibTest.AssetPricing.CallMomentBound 2>&1 | tee /tmp/call-moment-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/AssetPricing/CallMomentBound.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibTest/AssetPricing/CallMomentBound.lean
+          if grep -E 'warning: (MathEconLibExamples/AssetPricing/CallMomentBound\.lean|MathEconLibTest/AssetPricing/CallMomentBound\.lean):' /tmp/call-moment-build.log; then exit 1; fi
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/CallMomentAudit.lean <<'LEAN'
+          import MathEconLibTest.AssetPricing.CallMomentBound
+          #print axioms MathEconLibExamples.CallMomentBound.payoff
+          #print axioms MathEconLibExamples.CallMomentBound.symmetric_majorant
+          #print axioms MathEconLibExamples.CallMomentBound.support_majorant
+          #print axioms MathEconLibExamples.CallMomentBound.symmetric_upper
+          #print axioms MathEconLibExamples.CallMomentBound.support_upper
+          #print axioms MathEconLibExamples.CallMomentBound.zero_radius
+          #print axioms MathEconLibExamples.CallMomentBound.twoAtom
+          #print axioms MathEconLibExamples.CallMomentBound.expect_twoAtom
+          #print axioms MathEconLibExamples.CallMomentBound.symmetric_attains
+          #print axioms MathEconLibExamples.CallMomentBound.support_attains
+          #print axioms MathEconLibExamples.CallMomentBound.zero_radius_attains
+          #print axioms MathEconLibExamples.CallMomentBound.boundary_agreement
+          #print axioms MathEconLibExamples.CallMomentBound.low_branch
+          #print axioms MathEconLibExamples.CallMomentBound.high_branch
+          #print axioms MathEconLibTest.CallMomentBound.same_moments_distinct_calls
+          #print axioms MathEconLibTest.CallMomentBound.support_is_load_bearing
+          #print axioms MathEconLibTest.CallMomentBound.support_branch_witness
+          #print axioms MathEconLibTest.CallMomentBound.degenerate_control
+          #print axioms MathEconLibTest.CallMomentBound.boundary_control
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/CallMomentAudit.lean | tee /tmp/call-moment-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLibExamples.CallMomentBound.payoff","MathEconLibExamples.CallMomentBound.symmetric_majorant","MathEconLibExamples.CallMomentBound.support_majorant","MathEconLibExamples.CallMomentBound.symmetric_upper","MathEconLibExamples.CallMomentBound.support_upper","MathEconLibExamples.CallMomentBound.zero_radius","MathEconLibExamples.CallMomentBound.twoAtom","MathEconLibExamples.CallMomentBound.expect_twoAtom","MathEconLibExamples.CallMomentBound.symmetric_attains","MathEconLibExamples.CallMomentBound.support_attains","MathEconLibExamples.CallMomentBound.zero_radius_attains","MathEconLibExamples.CallMomentBound.boundary_agreement","MathEconLibExamples.CallMomentBound.low_branch","MathEconLibExamples.CallMomentBound.high_branch","MathEconLibTest.CallMomentBound.same_moments_distinct_calls","MathEconLibTest.CallMomentBound.support_is_load_bearing","MathEconLibTest.CallMomentBound.support_branch_witness","MathEconLibTest.CallMomentBound.degenerate_control","MathEconLibTest.CallMomentBound.boundary_control"]
+          raw = open('/tmp/call-moment-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 19
+          assert len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          rc=0
+          for module in MathEconLibExamples.AssetPricing.CallMomentBound MathEconLibTest.AssetPricing.CallMomentBound; do
+            timeout 30m lake env leanchecker --fresh --verbose "$module"
+            result=$?
+            echo "$module fresh_rc=$result"
+            if [ "$result" != 0 ]; then rc=1; fi
+          done
+          exit "$rc"
+      - name: Source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "66415d8e3fec5dc5e3dfeef0464a4f8a4ac42726"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 7f651b799480a34b51052f1336250ed5e7756012
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
