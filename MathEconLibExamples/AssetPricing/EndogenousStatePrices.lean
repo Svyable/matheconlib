@@ -203,4 +203,45 @@ theorem endogenous_clearing {I : Type*} [Fintype I] [Nonempty I]
       exact mul_inv_cancel₀ hT.ne'
     rw [he, one_smul]
 
+/-- A linear asset book can have redundant securities or incomplete span.
+Allocate the actual supply vector by risk tolerance. Even against all
+zero-price payoff deviations, each financed holding is optimal. No
+positivity of the price functional or uniqueness of holdings is asserted. -/
+theorem finite_asset_clearing {I A : Type*} [Fintype I] [Nonempty I]
+    (γ : I → ℝ) (hγ : ∀ i, 0 < γ i)
+    (book : (A → ℝ) →ₗ[ℝ] (Ω → ℝ)) (supply : A → ℝ) :
+    let T := ∑ i, (γ i)⁻¹
+    let M := book supply
+    let S := (equilibriumPrice π T M).ker
+    ∃ q : I → A → ℝ, (∑ i, q i) = supply ∧
+      ∀ i, financed π T M (book (q i)) ∈ Choice.maximizers
+        (Preference.ofUtility (score π (γ i))) (S : Set (Ω → ℝ)) := by
+  let T : ℝ := ∑ i, (γ i)⁻¹
+  let M := book supply
+  let S := (equilibriumPrice π T M).ker
+  let m := financed π T M M
+  have hT : 0 < T := Finset.sum_pos (fun i _ ↦ inv_pos.mpr (hγ i)) Finset.univ_nonempty
+  have hm : m ∈ S := financed_price_zero π T M M
+  have hM (d : Ω → ℝ) (hd : d ∈ S) : T * mean π d = cov π M d := by
+    have h : mean π d - T⁻¹ * cov π M d = 0 := hd
+    rw [sub_eq_zero] at h
+    rw [h, ← mul_assoc, mul_inv_cancel₀ hT.ne', one_mul]
+  have scale (c : ℝ) : financed π T M (book (c • supply)) = c • m := by
+    rw [map_smul]
+    change financed π T M (c • M) = c • financed π T M M
+    unfold financed
+    rw [map_smul, smul_sub]
+    rfl
+  refine ⟨fun i ↦ ((γ i)⁻¹ / T) • supply, ?_, fun i ↦ ?_⟩
+  · rw [← Finset.sum_smul]
+    have he : (∑ i, (γ i)⁻¹ / T) = 1 := by
+      simp only [div_eq_mul_inv, ← Finset.sum_mul]
+      exact mul_inv_cancel₀ hT.ne'
+    rw [he, one_smul]
+  · rw [scale]
+    refine (demand_iff π S (hγ i).le _).2 ⟨S.smul_mem _ hm, fun d hd ↦ ?_⟩
+    rw [cov_comm π _ d, map_smul, smul_eq_mul, cov_comm π d m,
+      show cov π m d = cov π M d from cov_financed_left π T M M d, ← hM d hd]
+    field_simp [hT.ne', (hγ i).ne']
+
 end MathEconLibExamples.PortfolioAllocation
