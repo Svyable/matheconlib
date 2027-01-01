@@ -12,8 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 258dc15c21ab2d992f58a1a467053dd0a666f887
-          fetch-depth: 3
+          ref: 0f7b4fd7583fd1ba3919d22f281f1ebb59d1843a
+          fetch-depth: 4
           persist-credentials: false
       - uses: leanprover/lean-action@v1
         with:
@@ -25,16 +25,17 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "258dc15c21ab2d992f58a1a467053dd0a666f887"
-          test "$(git rev-parse HEAD^)" = 661657f932182d17cd8369f02cd929234b552f0b
-          test "$(git rev-parse HEAD^^)" = 830ae6b911fd687c33b2ab08622a62d09da98cd5
+          test "$(git rev-parse HEAD)" = "0f7b4fd7583fd1ba3919d22f281f1ebb59d1843a"
+          test "$(git rev-parse HEAD^)" = 258dc15c21ab2d992f58a1a467053dd0a666f887
+          test "$(git rev-parse HEAD^^)" = 661657f932182d17cd8369f02cd929234b552f0b
+          test "$(git rev-parse HEAD^^^)" = 830ae6b911fd687c33b2ab08622a62d09da98cd5
           test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
           lake env lean --version | grep -F 'version 4.36.0,'
           test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
           test "$(git hash-object MathEconLib/Probability/FinDist/LorenzIncrement.lean)" = e706a19655dedbebbf933eebac7672b9f7e0a85d
-          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = ce0552b5a78a70be5af92b9a126636fee8eac1c8
-          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = 03e3f64e1359dabcb0529981d31eb01fcdf8a716
-          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = 7425bc3b2c4057a851608aea4234443c8b4d16e3
+          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = cd04b5626688fb47ccc8493f3004145d3aa81c76
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = bfeb97fa77ead7a71c4c616a4097887ac7f17449
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = f20dccd5f67b7c49a8ca57dacafeeefee5488f1b
           test "$(git hash-object MathEconLib.lean)" = d0a2ad7d251e863e7bb5a4d1732b2ecdfdcb2cf7
           test "$(git hash-object MathEconLibTest.lean)" = 0b519ceb751426f6be7ecc6a81c0a41982b4cb8c
           test "$(git hash-object MathEconLib/Probability/FinDist/Lorenz.lean)" = 957ee000f399acec28c4449fb37228099dfa52b7
@@ -80,6 +81,8 @@ jobs:
           import MathEconLib.ForMathlib.Analysis.Convex.EndpointIncrement
           import MathEconLib.Probability.FinDist.LorenzIncrement
           import MathEconLib.Probability.FinDist.DeductibleSeverity
+          import MathEconLibTest.Probability.FinDistLorenzIncrement
+          import MathEconLibTest.Probability.FinDistDeductibleSeverity
           #print axioms ConvexOn.sub_le_endpoint_increment
           #print axioms ConvexOn.endpoint_increment_le_iff
           #print axioms MathEconLib.Probability.FinDist.bottomMass_sub_le_endpoint_increment
@@ -89,25 +92,13 @@ jobs:
           #print axioms MathEconLib.Probability.FinDist.convexOn_expectedDeductibleClaim
           #print axioms MathEconLib.Probability.FinDist.expectedDeductibleClaim_sub_le_endpoint
           #print axioms MathEconLib.Probability.FinDist.expectedDeductibleClaim_premium_iff
-          LEAN
-          lake env lean -DwarningAsError=true /tmp/EndpointIncrementAudit.lean | tee /tmp/endpoint-audit.log
-          # Test declarations live in test modules; append audit commands to
-          # byte-identical temporary copies, not to the repository source.
-          cp MathEconLibTest/Probability/FinDistLorenzIncrement.lean /tmp/EndpointTestAudit0.lean
-          cat >> /tmp/EndpointTestAudit0.lean <<'LEAN'
-
           #print axioms MathEconLibTest.LorenzIncrement.monotone_counterexample
           #print axioms MathEconLibTest.LorenzIncrement.sure_premium
-          LEAN
-          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false /tmp/EndpointTestAudit0.lean | tee -a /tmp/endpoint-audit.log
-          cp MathEconLibTest/Probability/FinDistDeductibleSeverity.lean /tmp/EndpointTestAudit1.lean
-          cat >> /tmp/EndpointTestAudit1.lean <<'LEAN'
-
           #print axioms MathEconLibTest.DeductibleSeverity.activation_increment
           #print axioms MathEconLibTest.DeductibleSeverity.frozen_active_understates
           #print axioms MathEconLibTest.DeductibleSeverity.premium_exact
           LEAN
-          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false /tmp/EndpointTestAudit1.lean | tee -a /tmp/endpoint-audit.log
+          lake env lean -DwarningAsError=true /tmp/EndpointIncrementAudit.lean | tee /tmp/endpoint-audit.log
           python3 - <<'PY'
           import re
           names = ["ConvexOn.sub_le_endpoint_increment","ConvexOn.endpoint_increment_le_iff","MathEconLib.Probability.FinDist.bottomMass_sub_le_endpoint_increment","MathEconLib.Probability.FinDist.bottomMass_report_premium_iff","MathEconLib.Probability.FinDist.expectedDeductibleClaim","MathEconLib.Probability.FinDist.monotone_expectedDeductibleClaim","MathEconLib.Probability.FinDist.convexOn_expectedDeductibleClaim","MathEconLib.Probability.FinDist.expectedDeductibleClaim_sub_le_endpoint","MathEconLib.Probability.FinDist.expectedDeductibleClaim_premium_iff","MathEconLibTest.LorenzIncrement.monotone_counterexample","MathEconLibTest.LorenzIncrement.sure_premium","MathEconLibTest.DeductibleSeverity.activation_increment","MathEconLibTest.DeductibleSeverity.frozen_active_understates","MathEconLibTest.DeductibleSeverity.premium_exact"]
@@ -116,8 +107,7 @@ jobs:
           assert len(names) == 14
           assert len(rows) == len(names), (len(rows), len(names))
           for name in names:
-              found = [r for r in rows if r[0] == name or
-                       (r[0].startswith('_private.') and r[0].endswith('.'+name))]
+              found = [r for r in rows if r[0] == name]
               assert len(found) == 1, (name, found)
               used = {a.strip() for a in found[0][2].split(',') if a.strip()}
               assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
@@ -139,13 +129,13 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git rev-parse HEAD)" = "258dc15c21ab2d992f58a1a467053dd0a666f887"
+          test "$(git rev-parse HEAD)" = "0f7b4fd7583fd1ba3919d22f281f1ebb59d1843a"
           git diff --exit-code
           test "$(git hash-object MathEconLib/ForMathlib/Analysis/Convex/EndpointIncrement.lean)" = 317c56bf7a7c1fd233ff4e09dc8d145f5e54470d
           test "$(git hash-object MathEconLib/Probability/FinDist/LorenzIncrement.lean)" = e706a19655dedbebbf933eebac7672b9f7e0a85d
-          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = ce0552b5a78a70be5af92b9a126636fee8eac1c8
-          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = 03e3f64e1359dabcb0529981d31eb01fcdf8a716
-          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = 7425bc3b2c4057a851608aea4234443c8b4d16e3
+          test "$(git hash-object MathEconLibTest/Probability/FinDistLorenzIncrement.lean)" = cd04b5626688fb47ccc8493f3004145d3aa81c76
+          test "$(git hash-object MathEconLib/Probability/FinDist/DeductibleSeverity.lean)" = bfeb97fa77ead7a71c4c616a4097887ac7f17449
+          test "$(git hash-object MathEconLibTest/Probability/FinDistDeductibleSeverity.lean)" = f20dccd5f67b7c49a8ca57dacafeeefee5488f1b
           test "$(git hash-object MathEconLib.lean)" = d0a2ad7d251e863e7bb5a4d1732b2ecdfdcb2cf7
           test "$(git hash-object MathEconLibTest.lean)" = 0b519ceb751426f6be7ecc6a81c0a41982b4cb8c
           test "$(git hash-object MathEconLib/Probability/FinDist/Lorenz.lean)" = 957ee000f399acec28c4449fb37228099dfa52b7
