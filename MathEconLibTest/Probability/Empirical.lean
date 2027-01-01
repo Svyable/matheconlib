@@ -40,7 +40,8 @@ example [Nonempty α] {n : ℕ} {M : Type*} [Fintype M]
 public def salesPath (early : Bool) (i : Fin 2) : Bool := if i = 0 then early else !early
 
 /-- Both states give exactly the same report. -/
-public theorem salesPath_same_counts : histogram (salesPath false) = histogram (salesPath true) := by
+public theorem salesPath_same_counts :
+    histogram (salesPath false) = histogram (salesPath true) := by
   apply histogram_eq_iff.mpr
   have h : salesPath false = salesPath true ∘ Equiv.swap (0 : Fin 2) 1 := by
     funext i
