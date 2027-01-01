@@ -67,7 +67,7 @@ theorem exists_panel_estimator_iff (O : X → I → V) (good : S → I → Prop)
   constructor
   · intro H x hx y hy s t
     apply H x hx y hy
-    · exact ⟨s, fun i hi => if_pos hi⟩
+    · exact ⟨s, fun i hi => ite_eq_left hi⟩
     · refine ⟨t, fun i hi => ?_⟩
       by_cases h : good s i <;> simp [h, hi]
   · rintro H x hx y hy p q ⟨s, hs⟩ ⟨t, ht'⟩
@@ -77,9 +77,9 @@ theorem exists_panel_estimator_iff (O : X → I → V) (good : S → I → Prop)
     intro i
     by_cases h : good s i ∧ good t i
     · right
-      rw [if_pos h.1, if_pos h]
+      rw [ite_eq_left h.1, ite_eq_left h]
       exact ⟨(hs i h.1).symm, (ht' i h.2).symm⟩
     · left
-      rw [if_neg h]
+      rw [ite_eq_right h]
 
 end MathEconLib.Identification
