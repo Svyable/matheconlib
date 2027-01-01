@@ -5,15 +5,26 @@ on:
       - 'MathEconLibExamples/Choice/AssetClearing.lean'
       - 'MathEconLibExamples/Choice/CommittedClearing.lean'
       - 'MathEconLibExamples/Choice/ExactPaymentTargets.lean'
+      - 'MathEconLibExamples/Choice/FiveReportBound.lean'
+      - 'MathEconLibExamples/Choice/FiveReportDesign.lean'
       - 'MathEconLibExamples/Choice/InterbankClearing.lean'
       - 'MathEconLibExamples/Choice/OmissionDesign.lean'
       - 'MathEconLibExamples/Choice/OmissionPacking.lean'
+      - 'MathEconLibExamples/Choice/PairReports.lean'
+      - 'MathEconLibExamples/Choice/PairSupports.lean'
       - 'MathEconLibExamples/Choice/RescueCover.lean'
       - 'MathEconLibExamples/Choice/RescueReportThreshold.lean'
       - 'MathEconLibExamples/Choice/RescueTriangle.lean'
+      - 'MathEconLibExamples/Choice/RoutedExample.lean'
+      - 'MathEconLibExamples/Choice/RoutedRescue.lean'
+      - 'MathEconLibExamples/Choice/SevenReportBound.lean'
+      - 'MathEconLibExamples/Choice/SevenReportDesign.lean'
+      - 'MathEconLibExamples/Choice/SixReportBound.lean'
+      - 'MathEconLibExamples/Choice/SixReportDesign.lean'
       - 'scripts/check_exact_targets.py'
       - 'scripts/check_committed_clearing.py'
       - 'scripts/check_rescue_threshold.py'
+      - 'scripts/check_pair_reports.py'
       - '.github/workflows/interbank-reporting.yml'
       - 'lean-toolchain'
       - 'lakefile.toml'
@@ -27,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [exact_targets, committed_clearing, rescue_threshold]
+        check: [exact_targets, committed_clearing, rescue_threshold, pair_reports]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -38,6 +49,7 @@ jobs:
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           git hash-object MathEconLibExamples/Choice/{RescueCover,RescueReportThreshold,OmissionDesign,OmissionPacking,RescueTriangle}.lean
+          git hash-object MathEconLibExamples/Choice/{RoutedRescue,RoutedExample,PairSupports,PairReports,{Five,Six,Seven}Report{Bound,Design}}.lean
           curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build dependencies

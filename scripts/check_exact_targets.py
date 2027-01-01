@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compile, replay, remove one donor declaration, then restore and replay.
+"""Compile, replay, remove donor declarations individually, then restore and replay.
 
 Run from the project root under lake env after building the native imports.
 Use an isolated directory so no previously compiled bridge can mask a failure.
@@ -35,11 +35,13 @@ def path(module):
     return Path(*module.split("."))
 
 
-def check(work):
+def check(work, removals=None):
     env = dict(os.environ)
     env["LEAN_PATH"] = str(work) + os.pathsep + env["LEAN_PATH"]
-    donor = MODULES[-1]
-    original = (MEL / path(donor).with_suffix(".lean")).read_text()
+    if removals is None:
+        removals = [(MODULES[-1], REMOVE)]
+    if not removals or any(module not in MODULES for module, _ in removals):
+        raise ValueError("Each removal must target a compiled module")
     client = path(CLIENT).with_suffix(".lean").read_bytes()
     if re.search(rb"\b(sorry|admit|sorryAx|native_decide|unsafe|implemented_by)\b|^\s*(axiom|constant)\s", client, re.M):
         raise RuntimeError("Unsupported declaration or proof escape")
@@ -76,9 +78,8 @@ def check(work):
             cmd.append("--verbose")
         subprocess.run(cmd + [module], env=env, check=True)
 
-    for module in MODULES[:-1]:
+    for module in MODULES:
         compile_module(module, (MEL / path(module).with_suffix(".lean")).read_bytes())
-    compile_module(donor, original.encode())
     compile_module(CLIENT, client)
     audit = work / "Audit.lean"
     names = [NAMESPACE + "." + n for n in DECLARATIONS]
@@ -95,25 +96,29 @@ def check(work):
             raise RuntimeError((n, axioms))
     replay(CLIENT)
 
-    marker = "theorem " + REMOVE + " "
-    if original.count(marker) != 1:
-        raise RuntimeError("Unexpected donor declaration")
-    start = original.rindex("/--", 0, original.index(marker))
-    stop = re.search(r"^(?:/--|end )", original[start + 3:], re.M)
-    if not stop:
-        raise RuntimeError("Unknown declaration boundary")
-    end = start + 3 + stop.start()
-    if original[start:end].count("theorem ") != 1:
-        raise RuntimeError("Unexpected removal span")
-    print("Removing", REMOVE, flush=True)
-    compile_module(donor, (original[:start] + original[end:]).encode())
-    replay(donor)
-    compile_module(CLIENT, client, REMOVE)
-    print("Restoring", REMOVE, flush=True)
-    compile_module(donor, original.encode())
-    compile_module(CLIENT, client)
+    for donor, name in removals:
+        original = (MEL / path(donor).with_suffix(".lean")).read_text()
+        marker = "theorem " + name + " "
+        if original.count(marker) != 1:
+            raise RuntimeError("Unexpected donor declaration")
+        start = original.rindex("/--", 0, original.index(marker))
+        stop = re.search(r"^(?:/--|end )", original[start + 3:], re.M)
+        if not stop:
+            raise RuntimeError("Unknown declaration boundary")
+        end = start + 3 + stop.start()
+        if original[start:end].count("theorem ") != 1:
+            raise RuntimeError("Unexpected removal span")
+        print("Removing", name, flush=True)
+        compile_module(donor, (original[:start] + original[end:]).encode())
+        replay(donor)
+        compile_module(CLIENT, client, name)
+        print("Restoring", name, flush=True)
+        compile_module(donor, original.encode())
+        compile_module(CLIENT, client)
+        replay(donor)
     replay(CLIENT, fresh=True)
-    print("PASS", REMOVE, "required by", CLIENT, "with", len(names), "named audits")
+    for _, name in removals:
+        print("PASS", name, "required by", CLIENT, "with", len(names), "named audits")
 
 
 if __name__ == "__main__":
