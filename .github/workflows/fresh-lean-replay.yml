@@ -1,7 +1,7 @@
 name: Fresh kernel replay
 on:
-  push:
-    branches: ['audit/nye-2130']
+  pull_request:
+    branches: ['feat/costly-policy-mixing']
 permissions:
   contents: read
 jobs:
@@ -26,6 +26,7 @@ jobs:
           set -eo pipefail
           cat > Audit.lean <<'EOF'
           import MathEconLib.Decision.PolicyMixing
+          set_option pp.width 1000
           #print axioms MathEconLib.Decision.PolicyMixing.three_policy_bound
           #print axioms MathEconLib.Decision.PolicyMixing.exists_strict_improvement_iff
           EOF
