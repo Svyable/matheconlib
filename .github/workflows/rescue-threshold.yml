@@ -2,6 +2,9 @@ name: Verify simultaneous rescue threshold
 on:
   pull_request:
     paths:
+      - 'MathEconLibExamples/Choice/OmissionDesign.lean'
+      - 'MathEconLibExamples/Choice/OmissionPacking.lean'
+      - 'MathEconLibExamples/Choice/RescueTriangle.lean'
       - 'MathEconLibExamples/Choice/RescueCover.lean'
       - 'MathEconLibExamples/Choice/RescueReportThreshold.lean'
       - 'MathEconLibExamples/Choice/CommittedClearing.lean'
@@ -30,7 +33,7 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
-          git hash-object MathEconLibExamples/Choice/{RescueCover,RescueReportThreshold}.lean
+          git hash-object MathEconLibExamples/Choice/{RescueCover,RescueReportThreshold,OmissionDesign,OmissionPacking,RescueTriangle}.lean
           curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build dependencies

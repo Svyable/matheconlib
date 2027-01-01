@@ -124,9 +124,9 @@ theorem shock_report_threshold (B A L : Type*) [Fintype B] [Fintype A] [Fintype 
 /-- Eight nodes and two simultaneous shortfalls. A bit buys nothing.
 Three messages save exactly two units, even with fractional injections. -/
 theorem two_asset_report_test :
-    (¬ ShockInsurable (Fin 4) (Fin 2) (Fin 2) 2 7) ∧
-      ShockInsurable (Fin 4) (Fin 2) (Fin 3) 2 6 ∧
-      ¬ ShockInsurable (Fin 4) (Fin 2) (Fin 3) 2 5 := by
+    (¬ ShockInsurable (Fin 4) (Fin 2) (Fin 2) 2 ((7 : ℕ) : ℝ)) ∧
+      ShockInsurable (Fin 4) (Fin 2) (Fin 3) 2 ((6 : ℕ) : ℝ) ∧
+      ¬ ShockInsurable (Fin 4) (Fin 2) (Fin 3) 2 ((5 : ℕ) : ℝ) := by
   rw [shock_report_threshold _ _ _ _ _ (by decide),
     shock_report_threshold _ _ _ _ _ (by decide),
     shock_report_threshold _ _ _ _ _ (by decide)]

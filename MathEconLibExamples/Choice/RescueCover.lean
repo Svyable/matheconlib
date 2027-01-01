@@ -24,17 +24,18 @@ object is a family of omitted sets, one for each possible report.
 namespace MathEconLib.Examples.Choice.InterbankClearing
 
 /-- Guarantee unit settlement with a report drawn from L, under every
-simultaneous shortfall of up to k units at distinct nodes. The appropriation
-is an integer but every individual cash injection is a real number. -/
-def ShockInsurable (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq (B × A)] (k K : ℕ) : Prop :=
+simultaneous shortfall of up to k units at distinct nodes. Both the budget
+and all individual cash injections may be real-valued. -/
+def ShockInsurable (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq (B × A)]
+    (k : ℕ) (R : ℝ) : Prop :=
   ∃ g : {D : Finset (B × A) // D.card ≤ k} → L,
-    ReportedBudget 0 (fun D i => if i ∈ D.val then 0 else 1) 1 0 1 g K
+    ReportedBudget 0 (fun D i => if i ∈ D.val then 0 else 1) 1 0 1 g R
 
 /-- The omitted nodes for each report must save at least the budget gap,
 and every admissible shock must avoid one of those omitted sets. -/
-theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq (B × A)]
-    (k K : ℕ) :
-    ShockInsurable B A L k K ↔
+theorem shock_insurable_real_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq (B × A)]
+    (k K : ℕ) {R : ℝ} (hlo : (K : ℝ) ≤ R) (hhi : R < (K : ℝ) + 1) :
+    ShockInsurable B A L k R ↔
       ∃ O : L → Finset (B × A), (∀ l, Fintype.card (B × A) - K ≤ (O l).card) ∧
         ∀ D : Finset (B × A), D.card ≤ k → ∃ l, Disjoint D (O l) := by
   classical
@@ -44,7 +45,7 @@ theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq
     choose u hu hb hq using h
     let F (l : L) := Finset.univ.filter fun i => 1 ≤ u l i
     refine ⟨fun l => (F l)ᶜ, fun l => ?_, fun D hD => ?_⟩
-    · have hc : ((F l).card : ℝ) ≤ K := by
+    · have hc : ((F l).card : ℝ) ≤ R := by
         calc
           _ = ∑ i, if 1 ≤ u l i then (1 : ℝ) else 0 :=
             Finset.natCast_card_filter _ _
@@ -54,7 +55,10 @@ theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq
             · exact hu l i
           _ ≤ _ := hb l
       rw [Finset.card_compl]
-      exact Nat.sub_le_sub_left (Nat.cast_le.mp hc) _
+      have hlt : ((F l).card : ℝ) < ((K + 1 : ℕ) : ℝ) := by
+        rw [Nat.cast_add, Nat.cast_one]
+        exact hc.trans_lt hhi
+      exact Nat.sub_le_sub_left (Nat.lt_succ_iff.mp (Nat.cast_lt.mp hlt)) _
     · let d : {D : Finset (B × A) // D.card ≤ k} := ⟨D, hD⟩
       refine ⟨g d, Finset.disjoint_left.mpr ?_⟩
       intro i hi
@@ -76,8 +80,8 @@ theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq
         rw [Finset.card_compl]
         have := ho l
         omega
-      simpa only [u, Finset.sum_boole, Finset.filter_mem_eq_inter, Finset.univ_inter, Nat.cast_le]
-        using! hc
+      simpa only [u, Finset.sum_boole, Finset.filter_mem_eq_inter, Finset.univ_inter]
+        using! (Nat.cast_le.mpr hc).trans hlo
     · have hdis : Disjoint s.val.val (O l) := by
         have hs := hg s.val
         rw [s.property] at hs
@@ -91,5 +95,13 @@ theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq
         · simp [step, c, hi, u, receipts]
           split <;> norm_num
       exact ⟨hq, fun _ hp => unique 0 1 (c + u) 0 (by simp) (by simp) hp hq⟩
+
+/-- At an integer appropriation the cover test uses natural arithmetic only. -/
+theorem shock_insurable_iff (B A L : Type*) [Fintype B] [Fintype A] [DecidableEq (B × A)]
+    (k K : ℕ) :
+    ShockInsurable B A L k K ↔
+      ∃ O : L → Finset (B × A), (∀ l, Fintype.card (B × A) - K ≤ (O l).card) ∧
+        ∀ D : Finset (B × A), D.card ≤ k → ∃ l, Disjoint D (O l) :=
+  shock_insurable_real_iff B A L k K le_rfl (by linarith)
 
 end MathEconLib.Examples.Choice.InterbankClearing
