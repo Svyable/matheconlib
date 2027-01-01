@@ -68,7 +68,7 @@ theorem zero_fits {t : ℝ}
     (ht : ∀ i j, t * (p j - p i) ≤ e i + e j + D.cost i j) :
     Fits D p e t (fun _ => 0) := by
   classical
-  letI := Fintype.ofFinite ι
+  let _ := Fintype.ofFinite ι
   let u (i j : ι) := e j - t * p j + D.cost i j
   have hex (i : ι) : ∃ j, ∀ k, u i j ≤ u i k := by
     obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ (u i) Finset.univ_nonempty
@@ -105,7 +105,7 @@ theorem best_pair (he : ∀ i, 0 ≤ e i) (hp : ∃ i j, p i < p j) :
     ∃ i j, p i < p j ∧
       IsLeast (budgets D p e) ((e i + e j + D.cost i j) / (p j - p i)) := by
   classical
-  letI := Fintype.ofFinite ι
+  let _ := Fintype.ofFinite ι
   let S := Finset.univ.filter (fun z : ι × ι => p z.1 < p z.2)
   let q (z : ι × ι) := (e z.1 + e z.2 + D.cost z.1 z.2) / (p z.2 - p z.1)
   obtain ⟨a, b, hab⟩ := hp
