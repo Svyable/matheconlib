@@ -27,7 +27,7 @@ theorem real_abs_finite_sublevels (r : ℝ≥0∞) (hr : r ≠ ∞) :
     IsCompact {x : ℝ | ENNReal.ofReal |x| ≤ r} := by
   have h : {x : ℝ | ENNReal.ofReal |x| ≤ r} = Icc (-r.toReal) r.toReal := by
     ext x
-    simp only [mem_setOf_eq, ENNReal.ofReal_le_iff_le_toReal hr, abs_le, mem_Icc]
+    simp only [mem_ofPred_eq, ENNReal.ofReal_le_iff_le_toReal hr, abs_le, mem_Icc]
   rw [h]
   exact isCompact_Icc
 
