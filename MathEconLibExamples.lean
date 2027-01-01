@@ -12,6 +12,7 @@ public import MathEconLibExamples.AssetPricing.Bond
 public import MathEconLibExamples.AssetPricing.DynamicTrading
 public import MathEconLibExamples.Auction.Affiliation.WeightedEvents
 public import MathEconLibExamples.Choice.AssetClearing
+public import MathEconLibExamples.Choice.CommittedClearing
 public import MathEconLibExamples.Choice.ExactPaymentTargets
 public import MathEconLibExamples.Choice.InterbankClearing
 public import MathEconLibExamples.Choice.Optimality
