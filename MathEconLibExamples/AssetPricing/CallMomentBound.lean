@@ -110,7 +110,7 @@ theorem support_upper (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
   refine h.trans_eq ?_
   dsimp [b]
   field_simp [hm0.ne', hq0.ne']
-  <;> ring
+  ring
 
 /-- Zero variance around the strike forces equality to the strike on positive mass states. -/
 theorem zero_radius (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
@@ -138,7 +138,8 @@ theorem zero_radius (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
   apply Finset.sum_eq_zero
   intro ω _
   rcases (μ.nonneg ω).eq_or_lt with h | h
-  · simp [← h]
+  · change μ.pmf ω * payoff K (X ω) = 0
+    rw [← h, zero_mul]
   · simp [payoff, hz ω h]
 
 /-- A native two-outcome law. The probability is that of the upper atom. -/
@@ -175,13 +176,13 @@ theorem symmetric_attains (m q K r : ℝ) (hm : m ^ 2 ≤ q)
   · rw [expect_twoAtom]
     dsimp [X, p]
     field_simp [hr.ne']
-    <;> ring
+    ring
   · rw [expect_twoAtom]
     have hq' : q = r^2 + 2*K*m - K^2 := by linarith only [hr2]
     rw [hq']
     dsimp [X, p]
     field_simp [hr.ne']
-    <;> ring
+    ring
   · rw [expect_twoAtom]
     have ht : payoff K (X true) = r := by
       change max (K+r-K) 0 = r
@@ -192,7 +193,7 @@ theorem symmetric_attains (m q K r : ℝ) (hm : m ^ 2 ≤ q)
     rw [ht, hf, mul_zero, add_zero]
     dsimp [p]
     field_simp [hr.ne']
-    <;> ring
+    ring
 
 /-- Attaining nonnegative law in the support branch: support zero and q/m. -/
 theorem support_attains (m q K : ℝ) (hm : 0 < m) (hq : m ^ 2 ≤ q)
@@ -214,11 +215,11 @@ theorem support_attains (m q K : ℝ) (hm : 0 < m) (hq : m ^ 2 ≤ q)
   · rw [expect_twoAtom]
     dsimp [X, p, b]
     field_simp [hm.ne', hq0.ne']
-    <;> ring
+    ring
   · rw [expect_twoAtom]
     dsimp [X, p, b]
     field_simp [hm.ne', hq0.ne']
-    <;> ring
+    ring
   · rw [expect_twoAtom]
     have ht : payoff K (X true) = b - K := by
       change max (b-K) 0 = b-K
@@ -229,11 +230,10 @@ theorem support_attains (m q K : ℝ) (hm : 0 < m) (hq : m ^ 2 ≤ q)
     rw [ht, hf, mul_zero, add_zero]
     dsimp [p, b]
     field_simp [hm.ne', hq0.ne']
-    <;> ring
 
 /-- At zero radius the deterministic law gives the exact payoff, including q=m². -/
-theorem zero_radius_attains (m q K : ℝ) (hm : 0 ≤ m) (hq : m^2 ≤ q)
-    (hr : q - 2*K*m + K^2 = 0) :
+theorem zero_radius_attains (m q K : ℝ) (hm : 0 ≤ m) (hq : m ^ 2 ≤ q)
+    (hr : q - 2 * K * m + K ^ 2 = 0) :
     ∃ μ : FinDist Bool, ∃ X : Bool → ℝ, (∀ ω, 0 ≤ X ω) ∧
       μ.expect X = m ∧ μ.expect (fun ω ↦ X ω ^ 2) = q ∧
       μ.expect (fun ω ↦ payoff K (X ω)) = 0 := by
@@ -246,17 +246,17 @@ theorem zero_radius_attains (m q K : ℝ) (hm : 0 ≤ m) (hq : m^2 ≤ q)
     by rw [FinDist.expect_pure]; simp [payoff, hmk]⟩
 
 /-- Formula agreement at the moment-branch boundary. -/
-theorem boundary_agreement (m q K : ℝ) (hm : 0 < m) (hK : 0 < K)
-    (h : q = 2*K*m) :
+theorem boundary_agreement (m q K : ℝ) (_hm : 0 < m) (hK : 0 < K)
+    (h : q = 2 * K * m) :
     (m-K+K)/2 = m-K*m^2/q := by
   rw [h]
-  field_simp [hm.ne', hK.ne']
-  <;> ring
+  field_simp [_hm.ne', hK.ne']
+  ring
 
 /-- The sharp bound when the symmetric two-atom support fits in the nonnegative axis. -/
 theorem low_branch (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
     (hm : μ.expect X = m) (hq : μ.expect (fun ω ↦ X ω ^ 2) = q)
-    (hm0 : 0 < m) (hq0 : m^2 ≤ q) (hK : 0 ≤ K) (hc : q ≤ 2*K*m) :
+    (hm0 : 0 < m) (hq0 : m ^ 2 ≤ q) (hK : 0 ≤ K) (hc : q ≤ 2 * K * m) :
     let r := Real.sqrt (q-2*K*m+K^2)
     μ.expect (fun ω ↦ payoff K (X ω)) ≤ (m-K+r)/2 ∧
     ∃ ν : FinDist Bool, ∃ Y : Bool → ℝ, (∀ ω, 0 ≤ Y ω) ∧
@@ -282,7 +282,7 @@ theorem low_branch (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
 /-- The sharp support-constrained branch, including strike zero. -/
 theorem high_branch (μ : FinDist Ω) (X : Ω → ℝ) (m q K : ℝ)
     (hm : μ.expect X = m) (hq : μ.expect (fun ω ↦ X ω ^ 2) = q)
-    (hm0 : 0 < m) (hq0 : m^2 ≤ q) (hK : 0 ≤ K) (hc : 2*K*m ≤ q)
+    (hm0 : 0 < m) (hq0 : m ^ 2 ≤ q) (hK : 0 ≤ K) (hc : 2 * K * m ≤ q)
     (hX : ∀ ω, 0 ≤ X ω) :
     μ.expect (fun ω ↦ payoff K (X ω)) ≤ m-K*m^2/q ∧
     ∃ ν : FinDist Bool, ∃ Y : Bool → ℝ, (∀ ω, 0 ≤ Y ω) ∧
