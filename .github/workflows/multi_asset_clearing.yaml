@@ -1,0 +1,56 @@
+name: Multi-asset clearing replay
+on:
+  pull_request:
+    paths:
+      - 'MathEconLibExamples/Choice/InterbankClearing.lean'
+      - 'MathEconLibExamples/Choice/MultiAssetClearing.lean'
+      - '.github/workflows/multi_asset_clearing.yaml'
+      - 'lean-toolchain'
+      - 'lake-manifest.json'
+permissions:
+  contents: read
+jobs:
+  certificate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Check the source revision and install the pinned Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Rebuild the donor and its consumer, audit and replay
+        run: |
+          set -euo pipefail
+          src=MathEconLibExamples/Choice/MultiAssetClearing.lean
+          donor=MathEconLibExamples/Choice/InterbankClearing.lean
+          sha256sum "$src" "$donor"
+          if grep -nE '\b(sorry|admit|native_decide|unsafe|implemented_by|axiom)\b' "$src" "$donor"; then exit 1; fi
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' "$src" "$donor" | sort -u)
+          lake exe cache get "${deps[@]}"
+          lake build +MathEconLibExamples.Choice.MultiAssetClearing
+          lake env lean -DwarningAsError=true "$src"
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          mod = "MathEconLibExamples.Choice.MultiAssetClearing"
+          src = pathlib.Path(mod.replace(".", "/") + ".lean").read_text()
+          names = ["MathEconLib.Examples.Choice.MultiAssetClearing." + n
+                   for n in re.findall(r"^theorem (\w+)", src, re.M)]
+          assert names and len(names) == len(set(names))
+          p = pathlib.Path("/tmp/FocusAudit.lean")
+          p.write_text("import " + mod + "\n" + "".join("#print axioms " + n + "\n" for n in names))
+          out = subprocess.check_output(["lake","env","lean","-DwarningAsError=true",str(p)],text=True)
+          print(out)
+          for n in names:
+              if f"'{n}' does not depend on any axioms" in out:
+                  continue
+              m = re.search(re.escape(f"'{n}' depends on axioms:") + r"\s*\[([^\]]*)\]", out)
+              assert m and set(map(str.strip,m[1].split(","))) <= {"propext","Quot.sound","Classical.choice"}, n
+          print(len(names), "declaration audits passed")
+          PY
+          lake env leanchecker --fresh -v MathEconLibExamples.Choice.MultiAssetClearing
