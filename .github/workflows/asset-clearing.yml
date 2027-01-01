@@ -1,0 +1,48 @@
+name: Verify AssetClearing
+on:
+  push:
+    branches: ['research/asset-clearing']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check source and install pinned Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "EXACT_HEAD=$GITHUB_SHA"
+          cat lean-toolchain
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build native consumer
+        run: |
+          set -euo pipefail
+          test -f lake-manifest.json || lake update
+          lake exe cache get
+          lake build MathEconLibExamples.Choice.AssetClearing
+          lake env lean -DwarningAsError=true MathEconLibExamples/Choice/AssetClearing.lean
+      - name: Named axiom audit and fresh kernel replay
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          src=pathlib.Path('MathEconLibExamples/Choice/AssetClearing.lean').read_text()
+          assert not re.search(r'\b(sorry|admit|unsafe|native_decide|axiom|implemented_by)\b',src)
+          ns=re.search(r'^namespace (\S+)',src,re.M)[1]
+          names=[ns+'.'+n for n in re.findall(r'^(?:def|theorem) (\S+)',src,re.M)]
+          assert len(names)==2
+          pathlib.Path('ConsumerAudit.lean').write_text('import MathEconLibExamples.Choice.AssetClearing\n'+''.join('#print axioms '+n+'\n' for n in names))
+          log=subprocess.check_output(['lake','env','lean','ConsumerAudit.lean'],text=True)
+          print(log)
+          for n in names:
+              m=re.search("'"+re.escape(n)+r"' depends on axioms:\s*\[([^\]]*)\]",log)
+              assert (m and set(m[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}) or "'"+n+"' does not depend on any axioms" in log,n
+          PY
+          lake env leanchecker --fresh MathEconLibExamples.Choice.AssetClearing
