@@ -26,10 +26,16 @@ jobs:
           set -eo pipefail
           cat > Audit.lean <<'EOF'
           import MathEconLib.Decision.PolicyMixing
-          set_option pp.width 1000
           #print axioms MathEconLib.Decision.PolicyMixing.three_policy_bound
           #print axioms MathEconLib.Decision.PolicyMixing.exists_strict_improvement_iff
           EOF
           lake env lean Audit.lean | tee audit.txt
-          test "$(grep -Fc '[propext, Classical.choice, Quot.sound]' audit.txt)" = "2"
+          python3 - <<'PY'
+          import re
+          s = open('audit.txt').read()
+          sets = re.findall(r"depends on axioms:\s*\[([^\]]*)\]", s)
+          assert len(sets) == 2, s
+          for names in sets:
+              assert {n.strip() for n in names.split(',')} == {'propext', 'Classical.choice', 'Quot.sound'}, names
+          PY
           rm Audit.lean audit.txt
