@@ -59,6 +59,7 @@ theorem net_sq_eq_gross_add_cross (x : I → ℝ) :
   simp_rw [row_identity]
   rw [← Finset.sum_mul, ← net, sq]
 
+omit [Fintype I] in
 theorem gross_nonneg (A : Finset I) (x : I → ℝ) : 0 ≤ gross A x :=
   Finset.sum_nonneg fun _ _ ↦ sq_nonneg _
 
@@ -160,6 +161,7 @@ theorem net_zero_of_expect_sq_zero (μ : FinDist Ω) (x : Ω → I → ℝ)
     (fun v (_ : v ∈ Finset.univ) ↦ mul_nonneg (μ.nonneg v) (sq_nonneg (net (x v))))).mp
       h ω (Finset.mem_univ ω)
   have hz := (mul_eq_zero.mp hterm).resolve_left hω.ne'
-  exact pow_eq_zero hz
+  rw [pow_two] at hz
+  exact (mul_eq_zero.mp hz).elim id id
 
 end MathEconLibExamples.SignedExposure
