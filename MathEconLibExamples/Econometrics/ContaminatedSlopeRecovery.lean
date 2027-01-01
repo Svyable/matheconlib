@@ -46,13 +46,17 @@ theorem exists_conflicting_reports [Finite ι] (hr : ∀ i, 0 ≤ r i) (hR : 0 �
             else -(a + t * x i), a, t, ht, ?_, ?_⟩
   · intro i hi
     by_cases hj : i ∈ T
-    · simpa [hi, hj] using hfit ⟨i, hi, hj⟩
-    · simpa [hi, hj] using hr i
+    · rw [if_pos hi, if_pos hj, zero_sub, abs_neg]
+      exact hfit ⟨i, hi, hj⟩
+    · rw [if_pos hi, if_neg hj, sub_self, abs_zero]
+      exact hr i
   · intro i hj
     rw [show -a + -t * x i = -(a + t * x i) by linarith]
     by_cases hi : i ∈ S
-    · simpa [hi, hj] using hfit ⟨i, hi, hj⟩
-    · simpa [hi] using hr i
+    · rw [if_pos hi, if_pos hj, zero_sub, neg_neg]
+      exact hfit ⟨i, hi, hj⟩
+    · rw [if_neg hi, sub_self, abs_zero]
+      exact hr i
 
 /-- Exact minimax test for arbitrary families of possible reliable rows. The same
 decoder must work for all sets, even when the pattern of errors depends on the data. -/

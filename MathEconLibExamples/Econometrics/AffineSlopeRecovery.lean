@@ -95,7 +95,9 @@ theorem exists_decoder_iff [Finite ι] (hr : ∀ i, 0 ≤ r i) :
     have hR := (abs_nonneg _).trans (hδ 0 0 0 (fun i ↦ by simpa using hr i))
     by_contra h
     obtain ⟨a, t, ht, hfit⟩ := exists_hidden_slope hr hR h
-    have hp := (abs_le.mp (hδ 0 a t (fun i ↦ by simpa using hfit i))).1
+    have hp := (abs_le.mp (hδ 0 a t (fun i ↦ by
+      rw [Pi.zero_apply, zero_sub, abs_neg]
+      exact hfit i))).1
     have hm := (abs_le.mp (hδ 0 (-a) (-t) (fun i ↦ by
       rw [Pi.zero_apply, show -a + -t * x i = -(a + t * x i) by linarith, zero_sub, neg_neg]
       exact hfit i))).2
