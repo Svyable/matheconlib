@@ -40,7 +40,7 @@ def floorPrices (δ : ℝ) : Set (Bundle L) :=
 
 /-- Full (not capped) affordability gives an endogenous coordinate bound. -/
 theorem fullBudget_coord_bound {δ W : ℝ} {p e x : Bundle L}
-    (hδ : 0 < δ) (hp : p ∈ floorPrices δ) (hW : ∀ k, e k ≤ W)
+    (_hδ : 0 < δ) (hp : p ∈ floorPrices δ) (hW : ∀ k, e k ≤ W)
     (hx : x ∈ fullBudget e p) (k : Fin L) :
     δ * x k ≤ W := by
   have hwealth : dot p e ≤ W := by

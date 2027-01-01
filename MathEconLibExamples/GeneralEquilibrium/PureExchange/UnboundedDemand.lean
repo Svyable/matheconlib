@@ -70,7 +70,7 @@ theorem cheapGood_optimal (t : ℝ) (ht : 2 ≤ t) :
       calc
         t * dot p y.val = t * ((1 / t) * y.val 0 + ((t - 1) / t) * y.val 1) := by
           simp [p, dot, dotProduct, Fin.sum_univ_succ]
-        _ = y.val 0 + (t - 1) * y.val 1 := by field_simp [htpos.ne'] <;> ring
+        _ = y.val 0 + (t - 1) * y.val 1 := by field_simp [htpos.ne']
     have hbudget := mul_le_mul_of_nonneg_left hy htpos.le
     rw [hc, mul_one] at hbudget
     have hy1 : 0 ≤ y.val 1 := y.property 1
