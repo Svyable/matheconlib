@@ -1,0 +1,41 @@
+name: Replay DriftingDemand
+on:
+  pull_request:
+    paths: ['MathEconLibExamples/DriftingDemand.lean', '.github/workflows/drift-demand.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Compile and replay at the pushed revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake exe cache get Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Data.Finset.Max Mathlib.Data.Fintype.Prod Mathlib.Tactic.Linarith Mathlib.Tactic.FieldSimp Mathlib.Tactic.Choose
+          lake build MathEconLibExamples.DriftingDemand
+          cat > Audit.lean <<'EOF'
+          import MathEconLibExamples.DriftingDemand
+          #print axioms MathEconLibExamples.DriftingDemand.pair_bound
+          #print axioms MathEconLibExamples.DriftingDemand.zero_fits
+          #print axioms MathEconLibExamples.DriftingDemand.lower_bound
+          #print axioms MathEconLibExamples.DriftingDemand.best_pair
+          EOF
+          lake env lean Audit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          reports = open('audit.log').read()
+          for name in ["MathEconLibExamples.DriftingDemand.pair_bound","MathEconLibExamples.DriftingDemand.zero_fits","MathEconLibExamples.DriftingDemand.lower_bound","MathEconLibExamples.DriftingDemand.best_pair"]:
+              hit = re.search("'" + re.escape(name) + r"' depends on axioms:\s*\[([^\]]*)\]", reports)
+              if not hit or set(map(str.strip, hit[1].split(','))) - {'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(name)
+          PY
+          ulimit -s 65536
+          LEAN_NUM_THREADS=1 lake env leanchecker --verbose MathEconLibExamples.DriftingDemand
