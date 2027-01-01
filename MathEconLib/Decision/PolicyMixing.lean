@@ -107,4 +107,57 @@ theorem exists_strict_improvement_iff {a b c : K} (ha : 0 < a) (hb : 0 < b)
       (lt_irrefl _)
   · exact fun h => ⟨q, hq.le, hq'.le, h⟩
 
+/-- A gap in the menu can exclude the balancing share. If the left and right
+edges straddle the change of active loss, no allowed share improves on all
+four candidates. This includes arbitrary irregular grids with both pure policies. -/
+theorem four_policy_bound {a b c p r s : K} (hc : 0 ≤ c)
+    (hp : 0 ≤ p) (hp' : p ≤ 1) (hr : a * r ≤ b * (1 - r))
+    (hs : b * (1 - s) ≤ a * s) (hgap : p ≤ r ∨ s ≤ p) :
+    min (min a b) (min (regret a b c r) (regret a b c s)) ≤ regret a b c p := by
+  let v := min (min a b) (min (regret a b c r) (regret a b c s))
+  have ha : v ≤ a := (min_le_left _ _).trans (min_le_left _ _)
+  have hb : v ≤ b := (min_le_left _ _).trans (min_le_right _ _)
+  change v ≤ _
+  rcases hgap with h | h
+  · have hv : v ≤ regret a b c r := (min_le_right _ _).trans (min_le_left _ _)
+    rw [regret, max_eq_right hr] at hv
+    unfold regret
+    refine le_trans ?_ (add_le_add (le_max_right (a * p) (b * (1 - p))) le_rfl)
+    rcases eq_or_lt_of_le hp with he | hpos
+    · rw [← he]
+      simpa using hb
+    apply le_of_mul_le_mul_left _ (hpos.trans_le h)
+    linarith only [mul_le_mul_of_nonneg_left hb (sub_nonneg.mpr h),
+      mul_le_mul_of_nonneg_left hv hp,
+      mul_nonneg (mul_nonneg (mul_nonneg hc hp) (hp.trans h)) (sub_nonneg.mpr h)]
+  · have hv : v ≤ regret a b c s := (min_le_right _ _).trans (min_le_right _ _)
+    rw [regret, max_eq_left hs] at hv
+    unfold regret
+    refine le_trans ?_ (add_le_add (le_max_left (a * p) (b * (1 - p))) le_rfl)
+    rcases eq_or_lt_of_le hp' with he | hlt
+    · rw [he]
+      simpa using ha
+    apply le_of_mul_le_mul_left _ (sub_pos.mpr (h.trans_lt hlt))
+    linarith only [mul_le_mul_of_nonneg_left ha (sub_nonneg.mpr h),
+      mul_le_mul_of_nonneg_left hv (sub_nonneg.mpr hp'),
+      mul_nonneg (mul_nonneg (mul_nonneg hc (sub_nonneg.mpr hp'))
+        (sub_nonneg.mpr (h.trans hp'))) (sub_nonneg.mpr h)]
+
+/-- Sharp test for strict improvement on a restricted menu. Only the two
+feasible shares bracketing the balance point need to be tested. -/
+theorem menu_improvement_iff {a b c r s : K} {allowed : K → Prop}
+    (hc : 0 ≤ c) (hr : a * r ≤ b * (1 - r)) (hs : b * (1 - s) ≤ a * s)
+    (hR : allowed r) (hS : allowed s)
+    (hmenu : ∀ p, allowed p → 0 ≤ p ∧ p ≤ 1 ∧ (p ≤ r ∨ s ≤ p)) :
+    (∃ p, allowed p ∧ regret a b c p < min a b) ↔
+      regret a b c r < min a b ∨ regret a b c s < min a b := by
+  constructor
+  · rintro ⟨p, hp, hlt⟩
+    obtain ⟨h₀, h₁, hg⟩ := hmenu p hp
+    have h := (four_policy_bound hc h₀ h₁ hr hs hg).trans_lt hlt
+    exact min_lt_iff.mp ((min_lt_iff.mp h).resolve_left (lt_irrefl _))
+  · rintro (h | h)
+    · exact ⟨r, hR, h⟩
+    · exact ⟨s, hS, h⟩
+
 end MathEconLib.Decision.PolicyMixing
