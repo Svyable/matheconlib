@@ -1,0 +1,109 @@
+name: Native finite count tilt focused replay
+on:
+  push:
+    branches: ['ci/count-tilt-risk-20270101']
+    paths: ['.github/workflows/count-tilt-risk.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e39d65cd75484ce4eac25cc4276d176426641e7d
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+          use-mathlib-cache: true
+      - name: Exact source and dependency pins
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "e39d65cd75484ce4eac25cc4276d176426641e7d"
+          test "$(git rev-parse HEAD^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git hash-object lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "670c59ba9c6c1d090928f27d9c53dd370e408d41"
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean)" = "e49530b15da425a9cf6fc55265b02f1d73a29277"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = "704064cd389b0247b556a60b681610798ae7fcbe"
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          git diff --check 830ae6b911fd687c33b2ab08622a62d09da98cd5 HEAD
+          if grep -Enw 'sorry|admit|native_decide|sorryAx|axiom' MathEconLib/Probability/FinDist/CountTilt.lean MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean; then exit 1; fi
+      - name: Warning-fatal focused native source and example
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLib.Probability.FinDist.CountTilt +MathEconLibExamples.AssetPricing.CountTiltRiskSensitivity 2>&1 | tee /tmp/tilt.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLib/Probability/FinDist/CountTilt.lean
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean
+          if grep -E 'warning: (MathEconLib/Probability/FinDist/CountTilt|MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity)\.lean:' /tmp/tilt.log; then exit 1; fi
+      - name: Named standard-only audit
+        run: |
+          set -euxo pipefail
+          cat >/tmp/TiltAudit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.CountTilt
+          import MathEconLibExamples.AssetPricing.CountTiltRiskSensitivity
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixMass
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixMean
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixTilt
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.layer_sum
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.expect_restricted_eq_prefix
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixMass_full
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixMean_full
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.weighted_layer
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.tilt_denom_pos
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation_le
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation_lt
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixTilt_antitone
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixTilt_pos
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixTilt_value
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.exists_tilt_above_prefix_sub
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.prefixTilt_gap
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.tiltValues
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.isLUB_of_prefix_max
+          #print axioms MathEconLib.Probability.FinDist.CountTilt.exists_prefix_max_isLUB
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.baseline
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.count
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.payoff
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.baseline_mean
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.prefix_zero_mass
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.prefix_zero_mean
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.synthetic_risk_supremum
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.synthetic_unattained
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.synthetic_finite_tilt
+          #print axioms MathEconLibExamples.CountTiltRiskSensitivity.synthetic_null_prefix
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/TiltAudit.lean | tee /tmp/tilt-audit.log
+          python3 - <<'PY'
+          import re
+          names=["MathEconLib.Probability.FinDist.CountTilt.prefixMass","MathEconLib.Probability.FinDist.CountTilt.prefixMean","MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation","MathEconLib.Probability.FinDist.CountTilt.prefixTilt","MathEconLib.Probability.FinDist.CountTilt.layer_sum","MathEconLib.Probability.FinDist.CountTilt.expect_restricted_eq_prefix","MathEconLib.Probability.FinDist.CountTilt.prefixMass_full","MathEconLib.Probability.FinDist.CountTilt.prefixMean_full","MathEconLib.Probability.FinDist.CountTilt.weighted_layer","MathEconLib.Probability.FinDist.CountTilt.tilt_denom_pos","MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation_le","MathEconLib.Probability.FinDist.CountTilt.tiltedExpectation_lt","MathEconLib.Probability.FinDist.CountTilt.prefixTilt_antitone","MathEconLib.Probability.FinDist.CountTilt.prefixTilt_pos","MathEconLib.Probability.FinDist.CountTilt.prefixTilt_value","MathEconLib.Probability.FinDist.CountTilt.exists_tilt_above_prefix_sub","MathEconLib.Probability.FinDist.CountTilt.prefixTilt_gap","MathEconLib.Probability.FinDist.CountTilt.tiltValues","MathEconLib.Probability.FinDist.CountTilt.isLUB_of_prefix_max","MathEconLib.Probability.FinDist.CountTilt.exists_prefix_max_isLUB","MathEconLibExamples.CountTiltRiskSensitivity.baseline","MathEconLibExamples.CountTiltRiskSensitivity.count","MathEconLibExamples.CountTiltRiskSensitivity.payoff","MathEconLibExamples.CountTiltRiskSensitivity.baseline_mean","MathEconLibExamples.CountTiltRiskSensitivity.prefix_zero_mass","MathEconLibExamples.CountTiltRiskSensitivity.prefix_zero_mean","MathEconLibExamples.CountTiltRiskSensitivity.synthetic_risk_supremum","MathEconLibExamples.CountTiltRiskSensitivity.synthetic_unattained","MathEconLibExamples.CountTiltRiskSensitivity.synthetic_finite_tilt","MathEconLibExamples.CountTiltRiskSensitivity.synthetic_null_prefix"]
+          raw=open('/tmp/tilt-audit.log').read()
+          rows=re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms:\s*\[([^\]]*)\])",raw)
+          assert len(rows)==len(names),(len(rows),len(names))
+          for name in names:
+              found=[r for r in rows if r[0]==name]
+              assert len(found)==1,(name,found)
+              used={a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'},(name,used)
+          print(f'Count tilt: {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent kernel replay and source hashes
+        run: |
+          set -euxo pipefail
+          timeout 30m lake env leanchecker --fresh --verbose MathEconLib.Probability.FinDist.CountTilt
+          timeout 20m lake env leanchecker --fresh --verbose MathEconLibExamples.AssetPricing.CountTiltRiskSensitivity
+          git diff --exit-code
+          test "$(git rev-parse HEAD)" = "e39d65cd75484ce4eac25cc4276d176426641e7d"
+          test "$(git hash-object MathEconLib/Probability/FinDist/CountTilt.lean)" = "670c59ba9c6c1d090928f27d9c53dd370e408d41"
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CountTiltRiskSensitivity.lean)" = "e49530b15da425a9cf6fc55265b02f1d73a29277"
+          test "$(git hash-object lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git hash-object lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object MathEconLib/Probability/FinDist/ConditionalOn.lean)" = "704064cd389b0247b556a60b681610798ae7fcbe"
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
