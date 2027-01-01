@@ -5,13 +5,21 @@ Authors: Sven Hardy Benson
 -/
 module
 
-import MathEconLibExamples.Choice.FertilizerAllocation
+public import MathEconLibExamples.Choice.FertilizerAllocation
 import Mathlib.Tactic
+
+/-!
+# Synthetic two-field benefit and price certificate controls
+
+The fixtures check a divisible allocation with heterogeneous saturating benefits.
+They are not agronomic calibration.
+-/
+
+@[expose] public noncomputable section
+namespace MathEconLibTest.FertilizerAllocation
 
 open MathEconLib MathEconLib.Preferences
 open MathEconLibExamples.FertilizerAllocation
-
-noncomputable section
 
 -- Synthetic two-field benefit potentials, not agronomic calibration.
 private noncomputable def p : Fin 2 → ℝ := fun i => if i = 0 then 4 else 16
@@ -60,7 +68,7 @@ example : value p k x - value p k equalSplit = 2 / 3 := by
 example : benefit 0 1 0 = benefit 0 1 1 := by norm_num [benefit]
 
 -- At a cap only the downward direction is admissible: positive margin can be optimal.
-example : ∀ t : ℝ, 0 ≤ t → t ≤ 1 → (2 : ℝ) * (t - 1) ≤ 0 :=
+theorem upper_cap_control : ∀ t : ℝ, 0 ≤ t → t ≤ 1 → (2 : ℝ) * (t - 1) ≤ 0 :=
   (local_margin_iff (m := 2) (x := 1) (u := 1) (by norm_num) le_rfl).mpr
     ⟨fun _ => by norm_num, fun h => (lt_irrefl _ h).elim⟩
 
@@ -80,3 +88,5 @@ example : ∀ t : ℝ, 0 ≤ t → t ≤ 1 → (2 : ℝ) * (t - 1) ≤ 0 :=
 #print axioms MathEconLibExamples.FertilizerAllocation.regret_lower
 #print axioms MathEconLibExamples.FertilizerAllocation.certified_maximizer
 #print axioms MathEconLibExamples.FertilizerAllocation.certified_unique
+
+end MathEconLibTest.FertilizerAllocation
