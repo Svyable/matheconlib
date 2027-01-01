@@ -15,8 +15,8 @@ import Mathlib.Tactic.Ring
 /-!
 # Sharp two-moment bounds on a European call payoff
 
-Classical semiparametric bounds of Andrew W. Lo (1987), Journal of Financial Economics 19,
-373–388; https://web.mit.edu/alo/OldFiles/www/Papers/lo-87.html.
+Classical semiparametric bounds of Andrew W. Lo (1987), Journal of Financial Economics 19(2),
+373–387; https://web.mit.edu/alo/OldFiles/www/Papers/lo-87.html.
 Here the expected payoff is evaluated under a supplied finite law. No pricing measure,
 discount factor, diffusion, or market calibration is asserted. The second moment is raw,
 not centered. The two branches arise from the nonnegative support restriction.
