@@ -62,10 +62,12 @@ theorem sample_size_of_estimator {e : Fin n → ℝ} (he : ∀ i, 0 ≤ e i) (hR
     rcases lt_or_gt_of_ne hne with hlt | hgt
     · refine ⟨i, j, hi, hj, ?_⟩
       rw [le_sub_iff_add_le, add_comm]
-      exact_mod_cast hlt
+      change (i.val : ℝ) + 1 ≤ (j.val : ℝ)
+      exact_mod_cast (show i.val + 1 ≤ j.val from hlt)
     · refine ⟨j, i, hj, hi, ?_⟩
       rw [le_sub_iff_add_le, add_comm]
-      exact_mod_cast hgt
+      change (j.val : ℝ) + 1 ≤ (i.val : ℝ)
+      exact_mod_cast (show j.val + 1 ≤ i.val from hgt)
   exact hs.sample_size zero_lt_one
 
 /-- A radius belongs to the attainable set when some fixed design and some data-only
