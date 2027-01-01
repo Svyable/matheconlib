@@ -84,6 +84,7 @@ public import MathEconLib.ForMathlib.Data.PartialMatching
 public import MathEconLib.ForMathlib.Data.SetFiber
 public import MathEconLib.ForMathlib.FinsetUpdate
 public import MathEconLib.ForMathlib.IndepFun
+public import MathEconLib.ForMathlib.InvariantDistribution
 public import MathEconLib.ForMathlib.Kakutani
 public import MathEconLib.ForMathlib.KuratowskiRyllNardzewski
 public import MathEconLib.ForMathlib.MeasureTheory
@@ -224,7 +225,6 @@ public import MathEconLib.Probability.FinDist.ObservableMixture
 public import MathEconLib.Probability.FinDist.OverlapCertificate
 public import MathEconLib.Probability.FinDist.Simplex
 public import MathEconLib.Probability.FinDist.StochasticDominance
-public import MathEconLib.Probability.InvariantDistribution
 public import MathEconLib.Probability.ScoreRegretTotalVariation
 public import MathEconLib.Probability.TiltIdentity
 public import MathEconLib.RevealedPreference
