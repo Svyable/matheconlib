@@ -1,0 +1,121 @@
+name: Held sharp robust capacity
+on:
+  push:
+    branches: ['ci/robust-capacity']
+    paths: ['.github/workflows/robust-capacity.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 55005089c39be5ac805e517c0aac1fe89321ee8c
+          fetch-depth: 5
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Exact source and dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "55005089c39be5ac805e517c0aac1fe89321ee8c"
+          test "$(git rev-parse HEAD^)" = "40ee851fb839dc2614227f53f0fecc3289609325"
+          test "$(git rev-parse HEAD^^)" = "66415d8e3fec5dc5e3dfeef0464a4f8a4ac42726"
+          test "$(git rev-parse HEAD^^^)" = "6de372197c0c99f775a04d2fc9ad72116a95050d"
+          test "$(git rev-parse HEAD^^^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          lake env lean --version | grep -F 'version 4.36.0,'
+          test "$(git hash-object MathEconLibExamples/AssetPricing/RobustCapacity.lean)" = b33a1945c273b5ecb882019fb8871fec5ae9ae2a
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 3f1a2c4e78d4b793a2b74f99bc301a45cbd183d2
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
+          test "$(git hash-object MathEconLib/Probability/FinDist/Expect.lean)" = 5ae3a165ab86b3583a4bea978e75c2b74f3325b3
+          test "$(git hash-object MathEconLib/Probability/FinDist/Basic.lean)" = 36bc6d6a90286e559d55967aff466b1f803e8685
+          test "$(git hash-object MathEconLib/ForMathlib/WeightedSum.lean)" = 5f21f5e62f7d11f26317d0418c490ac48a95fb88
+          test "$(git hash-object lean-toolchain)" = 00f848359b1cdaf7c12cd6b7acc5b4364752e154
+          test "$(git hash-object lakefile.toml)" = 7aa01d272937b510d6fdb0dfd284d215f921dbee
+          test "$(git hash-object lake-manifest.json)" = 47274b816ae86aef78467135b2ccc291721d37e8
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(git -C .lake/packages/plausible rev-parse HEAD)" = 054b228ce0ac61d767c6e71ba73a24728f191b72
+          test "$(git -C .lake/packages/LeanSearchClient rev-parse HEAD)" = 4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9
+          test "$(git -C .lake/packages/importGraph rev-parse HEAD)" = 8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0
+          test "$(git -C .lake/packages/proofwidgets rev-parse HEAD)" = 2f0f3520daeac2d9310ff25b7a877a0e5cdaa203
+          test "$(git -C .lake/packages/aesop rev-parse HEAD)" = 66ff77cf0c4c898799e4b94d14db55f7a02d0c5a
+          test "$(git -C .lake/packages/Qq rev-parse HEAD)" = ff055a2fcc835935e0ae607339b455a5f5896b4b
+          test "$(git -C .lake/packages/batteries rev-parse HEAD)" = b4b25a3886a16daacaf6615c2eea7170a6e8f458
+          test "$(git -C .lake/packages/Cli rev-parse HEAD)" = 50810f72af7618bee62fe9800dc26e806c188703
+          git diff --check 830ae6b911fd687c33b2ab08622a62d09da98cd5 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in ["MathEconLibExamples/AssetPricing/RobustCapacity.lean","MathEconLibExamples/AssetPricing/CallMomentBound.lean","MathEconLibTest/AssetPricing/CallMomentBound.lean"]:
+              for i, line in enumerate(Path(p).read_text().splitlines(), 1):
+                  assert len(line) <= 100, (p,i)
+                  assert not re.search(r'\b(sorry|admit|native_decide|sorryAx)\b|^\s*axiom\s', line), (p,i)
+          PY
+      - name: Native focused build and warning-fatal source check
+        shell: bash
+        run: |
+          set -euxo pipefail
+          lake build +MathEconLibExamples.AssetPricing.RobustCapacity 2>&1 | tee /tmp/robust-build.log
+          lake env lean -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false MathEconLibExamples/AssetPricing/RobustCapacity.lean
+          if grep -E 'warning: (MathEconLibExamples/AssetPricing/RobustCapacity\.lean|MathEconLibExamples/AssetPricing/CallMomentBound\.lean):' /tmp/robust-build.log; then exit 1; fi
+      - name: Named standard-only axiom audits
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat > /tmp/RobustCapacityAudit.lean <<'LEAN'
+          import MathEconLibExamples.AssetPricing.RobustCapacity
+          #print axioms MathEconLibExamples.CallMomentBound.capacity
+          #print axioms MathEconLibExamples.CallMomentBound.payoff_antitone
+          #print axioms MathEconLibExamples.CallMomentBound.expect_strict_of_positive
+          #print axioms MathEconLibExamples.CallMomentBound.deterministic_safe
+          #print axioms MathEconLibExamples.CallMomentBound.high_capacity_exact
+          #print axioms MathEconLibExamples.CallMomentBound.low_capacity_exact
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_exact
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_sufficient
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_iff_two_state
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_iff_all_finite
+          #print axioms MathEconLibExamples.CallMomentBound.full_tolerance
+          #print axioms MathEconLibExamples.CallMomentBound.deterministic_iff_two_state
+          #print axioms MathEconLibExamples.CallMomentBound.positive_variance_no_zero_tolerance
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_boundary
+          #print axioms MathEconLibExamples.CallMomentBound.capacity_controls
+          LEAN
+          lake env lean -DwarningAsError=true /tmp/RobustCapacityAudit.lean | tee /tmp/robust-audit.log
+          python3 - <<'PY'
+          import re
+          names = ["MathEconLibExamples.CallMomentBound.capacity","MathEconLibExamples.CallMomentBound.payoff_antitone","MathEconLibExamples.CallMomentBound.expect_strict_of_positive","MathEconLibExamples.CallMomentBound.deterministic_safe","MathEconLibExamples.CallMomentBound.high_capacity_exact","MathEconLibExamples.CallMomentBound.low_capacity_exact","MathEconLibExamples.CallMomentBound.capacity_exact","MathEconLibExamples.CallMomentBound.capacity_sufficient","MathEconLibExamples.CallMomentBound.capacity_iff_two_state","MathEconLibExamples.CallMomentBound.capacity_iff_all_finite","MathEconLibExamples.CallMomentBound.full_tolerance","MathEconLibExamples.CallMomentBound.deterministic_iff_two_state","MathEconLibExamples.CallMomentBound.positive_variance_no_zero_tolerance","MathEconLibExamples.CallMomentBound.capacity_boundary","MathEconLibExamples.CallMomentBound.capacity_controls"]
+          raw = open('/tmp/robust-audit.log').read()
+          rows = re.findall(r"'([^']+)' (does not depend on any axioms|depends on axioms: \[([^\]]*)\])", raw)
+          assert len(names) == 15
+          assert len(rows) == len(names), (len(rows), len(names))
+          for name in names:
+              found = [r for r in rows if r[0] == name]
+              assert len(found) == 1, (name, found)
+              used = {a.strip() for a in found[0][2].split(',') if a.strip()}
+              assert used <= {'propext','Classical.choice','Quot.sound'}, (name,used)
+          print(f'All {len(names)} named standard-only audits passed')
+          PY
+      - name: Independent fresh kernel replay
+        shell: bash
+        run: |
+          set -uxo pipefail
+          timeout 30m lake env leanchecker --fresh --verbose MathEconLibExamples.AssetPricing.RobustCapacity
+          result=$?
+          echo "MathEconLibExamples.AssetPricing.RobustCapacity fresh_rc=$result"
+          exit "$result"
+      - name: Exact source bytes unchanged
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD)" = "55005089c39be5ac805e517c0aac1fe89321ee8c"
+          git diff --exit-code
+          test "$(git hash-object MathEconLibExamples/AssetPricing/RobustCapacity.lean)" = b33a1945c273b5ecb882019fb8871fec5ae9ae2a
+          test "$(git hash-object MathEconLibExamples/AssetPricing/CallMomentBound.lean)" = 3f1a2c4e78d4b793a2b74f99bc301a45cbd183d2
+          test "$(git hash-object MathEconLibTest/AssetPricing/CallMomentBound.lean)" = ec7af968f24542ad9c2b5ba03ab6a048da4a3537
