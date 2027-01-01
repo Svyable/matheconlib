@@ -1,0 +1,42 @@
+name: Fresh kernel replay
+on:
+  pull_request:
+    branches: ['feat/robust-execution-impact']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7b11f31085b723fa0f0c9903279d21c1cb1e0967
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = "7b11f31085b723fa0f0c9903279d21c1cb1e0967"
+      - name: Install pinned toolchain
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake exe cache get
+      - run: lake build MathEconLibExamples.Optimization.RobustLiquidation
+      - run: lake env leanchecker --fresh MathEconLibExamples.Optimization.RobustLiquidation
+      - name: Check named axioms
+        run: |
+          set -eo pipefail
+          cat > Audit.lean <<'EOF'
+          import MathEconLibExamples.Optimization.RobustLiquidation
+          #print axioms MathEconLib.LiquidationExample.realized_cost_le
+          #print axioms MathEconLib.LiquidationExample.schedule_robust
+          #print axioms MathEconLib.LiquidationExample.two_period_lower
+          EOF
+          lake env lean Audit.lean | tee audit.txt
+          python3 - <<'PY'
+          import re
+          s = open('audit.txt').read()
+          sets = re.findall(r"depends on axioms:\s*\[([^\]]*)\]", s)
+          assert len(sets) == 3, s
+          for names in sets:
+              assert {n.strip() for n in names.split(',')} == {'propext', 'Classical.choice', 'Quot.sound'}, names
+          PY
+          rm Audit.lean audit.txt
