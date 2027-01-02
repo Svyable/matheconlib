@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: 0BSD
+name: Stress-run reserve native focused gate
+on:
+  push:
+    branches: ["research/stress-run-reserve-gate-v2"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Exact semantic, native and consumer pins
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "f2400b73dbe49af424aeb624bc5e22496d420c84"
+          test "$(git rev-parse HEAD^^)" = "830ae6b911fd687c33b2ab08622a62d09da98cd5"
+          test "$(git rev-parse HEAD:MathEconLibExamples/DynamicProgramming/StressRunReserve.lean)" = "d6fc6f8368aeac8436edce654d9c1989aa1d03c2"
+          test "$(git rev-parse HEAD:MathEconLib/DynamicProgramming/Bellman.lean)" = "1cdce112f041ed82128f010de107f6ee07f84c69"
+          test "$(git rev-parse HEAD:MathEconLib/Choice/Maximizers.lean)" = "c2dafd4fda8dbae11bd953521929cac755ab84da"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+      - name: Independent exact integer regression
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from itertools import product
+          counts = [0, 0, 0, 0, 0]
+          for M in range(1,19):
+              prev = [int(n == 0) for n in range(41)]
+              for r in range(21):
+                  for n in range(41):
+                      assert prev[n] == (r <= n <= r*M)
+                      counts[0] += 1
+                      if r:
+                          peak = n >= M and old[n-M]
+                          assert bool(peak) == (n <= r*M and M+r <= n+1)
+                          counts[1] += 1
+                  old = prev
+                  prev = [int(any(prev[i-k] for k in range(1,min(M,i)+1))) for i in range(41)]
+          for day in range(2,21):
+              for x,y in product(range(1,day),repeat=2):
+                  t = [1]*x+[0]*(day-x)+[1]*y+[0]*(day-y)
+                  c = [0]*4
+                  for a,b in zip(t,t[1:]+t[:1]):
+                      c[(1-a)*2+(1-b)] += 1
+                  assert c == [x+y-2,2,2,2*day-x-y-2]
+                  counts[2] += 1
+          for r in range(1,33):
+              for n in range(r,129):
+                  m,h = (n+r-1)//r, n-r+1
+                  for M in range(1,n+1):
+                      if n <= r*M and M+r <= n+1:
+                          assert abs(m+h-2*M) <= h-m
+                          counts[3] += 1
+                  for z2 in range(-4,2*n+5):
+                      assert max(abs(z2-2*m),abs(z2-2*h)) >= h-m
+                      counts[4] += 1
+          assert counts == [15498,14760,2470,174423,549872], counts
+          print(sum(counts),'independent exact controls passed',counts)
+          PY
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Native package build and warning-fatal leaf
+        run: |
+          set -euo pipefail
+          lake build MathEconLibExamples.DynamicProgramming.StressRunReserve
+          lake env lean -DwarningAsError=true MathEconLibExamples/DynamicProgramming/StressRunReserve.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat >/tmp/StressRunReserveAudit.lean <<'EOF'
+          import MathEconLibExamples.DynamicProgramming.StressRunReserve
+          #print axioms MathEconLibExamples.StressRunReserve.model
+          #print axioms MathEconLibExamples.StressRunReserve.possible
+          #print axioms MathEconLibExamples.StressRunReserve.value
+          #print axioms MathEconLibExamples.StressRunReserve.possible_step
+          #print axioms MathEconLibExamples.StressRunReserve.value_eq
+          #print axioms MathEconLibExamples.StressRunReserve.value_one_iff
+          #print axioms MathEconLibExamples.StressRunReserve.attained_peak_iff
+          #print axioms MathEconLibExamples.StressRunReserve.maximal_peak
+          #print axioms MathEconLibExamples.StressRunReserve.summary_only_minimax
+          #print axioms MathEconLibExamples.StressRunReserve.best_two_episode_cap
+          #print axioms MathEconLibExamples.StressRunReserve.worst_two_episode_cap
+          #print axioms MathEconLibExamples.StressRunReserve.pairCounts
+          #print axioms MathEconLibExamples.StressRunReserve.same_pairs_different_reserve
+          #print axioms MathEconLib.DynamicProgramming.FiniteDecisionProblem.objective
+          #print axioms MathEconLib.DynamicProgramming.FiniteDecisionProblem.bellman
+          #print axioms MathEconLib.DynamicProgramming.FiniteDecisionProblem.exists_bellman_eq
+          #print axioms MathEconLib.DynamicProgramming.FiniteDecisionProblem.bellman_eq_of_isMax
+          EOF
+          lake env lean -DwarningAsError=true /tmp/StressRunReserveAudit.lean | tee /tmp/stress-run-audits.txt
+          python3 - <<'PY'
+          import re
+          txt = open('/tmp/stress-run-audits.txt').read()
+          names = ["MathEconLibExamples.StressRunReserve.model","MathEconLibExamples.StressRunReserve.possible","MathEconLibExamples.StressRunReserve.value","MathEconLibExamples.StressRunReserve.possible_step","MathEconLibExamples.StressRunReserve.value_eq","MathEconLibExamples.StressRunReserve.value_one_iff","MathEconLibExamples.StressRunReserve.attained_peak_iff","MathEconLibExamples.StressRunReserve.maximal_peak","MathEconLibExamples.StressRunReserve.summary_only_minimax","MathEconLibExamples.StressRunReserve.best_two_episode_cap","MathEconLibExamples.StressRunReserve.worst_two_episode_cap","MathEconLibExamples.StressRunReserve.pairCounts","MathEconLibExamples.StressRunReserve.same_pairs_different_reserve","MathEconLib.DynamicProgramming.FiniteDecisionProblem.objective","MathEconLib.DynamicProgramming.FiniteDecisionProblem.bellman","MathEconLib.DynamicProgramming.FiniteDecisionProblem.exists_bellman_eq","MathEconLib.DynamicProgramming.FiniteDecisionProblem.bellman_eq_of_isMax"]
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          for name in names:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[(.*?)\]", txt, re.S)
+              if m:
+                  actual = {a.strip() for a in m.group(1).split(',') if a.strip()}
+                  assert actual <= allowed, (name, actual)
+              else:
+                  assert f"'{name}' does not depend on any axioms" in txt, name
+          print(f'{len(names)} named standard-only checks passed')
+          PY
+      - name: Independent fresh kernel replay
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh MathEconLibExamples.DynamicProgramming.StressRunReserve
