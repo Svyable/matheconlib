@@ -1,0 +1,153 @@
+name: Exact rank-sized Helly scalar certificate
+on:
+  push:
+    branches: [ci/helly-rank-endpoints-exact]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Exact source, parent and native dependency lock
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test "$(git rev-parse HEAD^)" = "14a1a3cb37d68068bd7300d2090fcb3fa2bb44c2"
+          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '71eb936225c885c6bff8f21c0485c818ae6affb3'
+          test "$(git hash-object 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean')" = 'fed5d496a50dea0ea90add6e2b914ec5ba66de8c'
+          test "$(git hash-object 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '37c60a1492aa8cbc91a84df6c728045a7b7a88a4'
+          test "$(git hash-object 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          python3 - <<'PY'
+          import json
+          m = json.load(open("lake-manifest.json"))
+          assert [p["rev"] for p in m["packages"] if p["name"] == "mathlib"] == ["fc4f59e577feb1a4956671bc04ac18aaaf8cd842"]
+          PY
+          ! grep -En '\b(sorry|admit|native_decide|sorryAx|unsafe|implemented_by)\b|^[[:space:]]*(axiom|constant)\b' 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean' 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean' 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean'
+      - name: Install exact Lean toolchain
+        run: |
+          set -euo pipefail
+          curl --retry 4 -fsSL https://raw.githubusercontent.com/leanprover/elan/a39a93da45933cf1244b1cda1a300b5804366a15/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Focused native build without the umbrella
+        run: |
+          set -euo pipefail
+          lean --version | tee lean-version.log
+          grep -F '611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9' lean-version.log
+          lake exe cache get Mathlib.Analysis.Convex.Radon Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum
+          lake build +MathEconLib.ForMathlib.Analysis.Convex.HellyCertificate +MathEconLib.Econometrics.Identification.HellyBoxCertificate +MathEconLibTest.ForMathlib.Analysis.Convex.HellyCertificate
+      - name: Strict direct production and regression checks
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean'
+          lake env lean -DwarningAsError=true 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean'
+      - name: Named standard-only declaration audit
+        run: |
+          set -euo pipefail
+          cat > RankEndpointAudit.lean <<'LEAN'
+          import MathEconLib.ForMathlib.Analysis.Convex.HellyCertificate
+          import MathEconLib.Econometrics.Identification.HellyBoxCertificate
+          import MathEconLibTest.ForMathlib.Analysis.Convex.HellyCertificate
+          #print axioms MathEconLib.ConvexCertificate.infeasible_certificate
+          #print axioms MathEconLib.ConvexCertificate.avoid_certificate
+          #print axioms MathEconLib.ConvexCertificate.upper_bound_certificate
+          #print axioms MathEconLib.ConvexCertificate.lower_bound_certificate
+          #print axioms MathEconLib.ConvexCertificate.attained_endpoints_certificate
+          #print axioms MathEconLib.ConvexCertificate.zero_rank_upper
+          #print axioms MathEconLib.Identification.rangeCoordinate
+          #print axioms MathEconLib.Identification.rangeBox
+          #print axioms MathEconLib.Identification.rangeBox_infeasible_certificate
+          #print axioms MathEconLib.Identification.rangeBox_upper_certificate
+          #print axioms MathEconLib.Identification.rangeBox_attained_endpoints_certificate
+          #print axioms MathEconLibTest.ConvexCertificate.CubeHolds
+          #print axioms MathEconLibTest.ConvexCertificate.full_box_endpoints
+          #print axioms MathEconLibTest.ConvexCertificate.upper_requires_each
+          #print axioms MathEconLibTest.ConvexCertificate.lower_requires_each
+          #print axioms MathEconLibTest.ConvexCertificate.both_require_full
+          LEAN
+          lake env lean -DwarningAsError=true RankEndpointAudit.lean | tee audit.log
+          python3 - <<'PY'
+          import re
+          names = [l.split()[2] for l in open("RankEndpointAudit.lean") if l.startswith("#print axioms ")]
+          assert len(names) == len(set(names)) == 16
+          log = open("audit.log").read()
+          allowed = {"Classical.choice", "Quot.sound", "propext"}
+          for n in names:
+              m = re.search(r"'" + re.escape(n) + r"' depends on axioms:\s*\[([^\]]*)\]", log)
+              if m:
+                  assert {a.strip() for a in m[1].split(",") if a.strip()} <= allowed, n
+              else:
+                  assert "'" + n + "' does not depend on any axioms" in log, n
+          print("PASS", len(names), "standard-only named declarations")
+          PY
+      - name: Fresh independent kernel replay of all three leaves
+        run: |
+          set -euo pipefail
+          lake env leanchecker -v --fresh 'MathEconLib.ForMathlib.Analysis.Convex.HellyCertificate'
+          lake env leanchecker -v --fresh 'MathEconLib.Econometrics.Identification.HellyBoxCertificate'
+          lake env leanchecker -v --fresh 'MathEconLibTest.ForMathlib.Analysis.Convex.HellyCertificate'
+      - name: Independent integer sharpness and infeasibility controls
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          def check(ok, msg):
+              if not ok:
+                  raise SystemExit(msg)
+          count = upper = lower = both = infeas = 0
+          for d in range(9):
+              full = (1 << (2*d)) - 1
+              for mask in range(full+1):
+                  u = l = True
+                  for i in range(d):
+                      if not mask & (1 << (2*i+1)):
+                          u = False
+                          x = [1]*d
+                          x[i] = 2
+                          check(sum(x)>d, "upper sum witness")
+                          for j in range(d):
+                              check(not(mask & (1 << (2*j))) or x[j] >= 0, "lower bound")
+                              check(not(mask & (1 << (2*j+1))) or x[j] <= 1, "upper bound")
+                          upper += 1
+                      if not mask & (1 << (2*i)):
+                          l = False
+                          x = [0]*d
+                          x[i] = -1
+                          check(sum(x)<0, "lower sum witness")
+                          for j in range(d):
+                              check(not(mask & (1 << (2*j))) or x[j] >= 0, "lower bound")
+                              check(not(mask & (1 << (2*j+1))) or x[j] <= 1, "upper bound")
+                          lower += 1
+                  if u and l:
+                      check(mask == full, "both endpoint certificate")
+                      both += 1
+                  count += 1
+              for omitted in range(d+1):
+                  x = [0]*d
+                  if omitted < d:
+                      x[omitted] = -1
+                  check(all(x[j] >= 0 for j in range(d) if j != omitted), "infeasibility fixture")
+                  check(omitted == d or sum(x) <= -1, "infeasibility fixture sum")
+                  infeas += 1
+          check((count,upper,lower,both,infeas)==(87381,334962,334962,9,45), "coverage")
+          print("PASS",count,upper,lower,both,infeas)
+          PY
+      - name: Final immutable source and lock pins
+        run: |
+          set -euo pipefail
+          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '71eb936225c885c6bff8f21c0485c818ae6affb3'
+          test "$(git hash-object 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean')" = 'fed5d496a50dea0ea90add6e2b914ec5ba66de8c'
+          test "$(git hash-object 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '37c60a1492aa8cbc91a84df6c728045a7b7a88a4'
+          test "$(git hash-object 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
+          test "$(git hash-object 'lake-manifest.json')" = '47274b816ae86aef78467135b2ccc291721d37e8'
+          test "$(git hash-object 'lakefile.toml')" = '7aa01d272937b510d6fdb0dfd284d215f921dbee'
+          git diff --exit-code HEAD -- MathEconLib MathEconLibTest lean-toolchain lakefile.toml lake-manifest.json
