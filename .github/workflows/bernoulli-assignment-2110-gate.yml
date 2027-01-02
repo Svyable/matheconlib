@@ -1,0 +1,77 @@
+name: FinDist Bernoulli assignment native focused gate
+on:
+  push:
+    branches: ["research/bernoulli-assignment-2110-gate"]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Authenticate receiving source and imports
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "ef372086c0170afbe605b0f73029541419db22f4"
+          test "$(git rev-parse HEAD^^)" = "b7a7d7bbbad5b99d7890707b775e84f018a4750b"
+          test "$(git rev-parse HEAD:MathEconLib.lean)" = "0103e459c27ae8b11e14b4890e4788173e3748fc"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/BernoulliAssignment.lean)" = "0c38bfafbc2f0bc8bc209420c53bf2fd26708ab6"
+          test "$(git rev-parse HEAD:MathEconLibTest.lean)" = "0ef385ed6393644b23e4b1c171fbc40bee15ad4a"
+          test "$(git rev-parse HEAD:MathEconLibTest/Probability/FinDist/BernoulliAssignment.lean)" = "db56692806bb120705204f1141af05e78cc3c78b"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Basic.lean)" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Expect.lean)" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git rev-parse HEAD:MathEconLib/Probability/FinDist/Map.lean)" = "d10c0ba167d129d7e2cf99824e4fe0cfade99687"
+          test "$(git rev-parse HEAD:lean-toolchain)" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          test "$(git rev-parse HEAD:lake-manifest.json)" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git rev-parse HEAD:lakefile.toml)" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git rev-parse HEAD:scripts/update-imports.sh)" = "8f869436cd8c5f44a13e14364c77522ab2315b31"
+          ! grep -En '\b(sorry|admit|native_decide|unsafe|implemented_by)\b|^[[:space:]]*(axiom|constant)\b' MathEconLib/Probability/FinDist/BernoulliAssignment.lean MathEconLibTest/Probability/FinDist/BernoulliAssignment.lean
+          curl -fsSL --retry 4 https://raw.githubusercontent.com/leanprover/elan/a39a93da45933cf1244b1cda1a300b5804366a15/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          test "$(git hash-object "$RUNNER_TEMP/elan-init.sh")" = "136b7e9e064c36db46942880ccfbb2fb41fde5c9"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the native leaf and public-import regression
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          lake build +MathEconLibTest.Probability.FinDist.BernoulliAssignment
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true MathEconLib/Probability/FinDist/BernoulliAssignment.lean
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true MathEconLibTest/Probability/FinDist/BernoulliAssignment.lean
+      - name: Named standard-only axiom audit
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/BernoulliAudit.lean" <<'LEAN'
+          import MathEconLibTest.Probability.FinDist.BernoulliAssignment
+          #print axioms MathEconLib.Probability.FinDist.bernoulliAssignment
+          #print axioms MathEconLib.Probability.FinDist.expect_bernoulliAssignment
+          #print axioms MathEconLibTest.Probability.BernoulliAssignment.fair_law
+          #print axioms MathEconLibTest.Probability.BernoulliAssignment.expect_zero
+          #print axioms MathEconLibTest.Probability.BernoulliAssignment.expect_one
+          #print axioms MathEconLibTest.Probability.BernoulliAssignment.fair_vector_response
+          LEAN
+          lake env lean -DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true "$RUNNER_TEMP/BernoulliAudit.lean" | tee "$RUNNER_TEMP/audit.log"
+          python3 - <<'PY'
+          import os,pathlib,re
+          s=(pathlib.Path(os.environ['RUNNER_TEMP'])/'audit.log').read_text()
+          names=["MathEconLib.Probability.FinDist.bernoulliAssignment","MathEconLib.Probability.FinDist.expect_bernoulliAssignment","MathEconLibTest.Probability.BernoulliAssignment.fair_law","MathEconLibTest.Probability.BernoulliAssignment.expect_zero","MathEconLibTest.Probability.BernoulliAssignment.expect_one","MathEconLibTest.Probability.BernoulliAssignment.fair_vector_response"]
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",s)
+          assert len(rows)==len(names) and {n for n,_ in rows}==set(names),rows
+          for n,a in rows:
+              assert set(filter(None,map(str.strip,a.split(','))))<={'propext','Classical.choice','Quot.sound'},(n,a)
+          print(len(rows),'standard-only named declarations')
+          PY
+      - name: Independent fresh kernel replay of source and public-import regression
+        run: |
+          set -euo pipefail
+          for m in MathEconLib.Probability.FinDist.BernoulliAssignment MathEconLibTest.Probability.FinDist.BernoulliAssignment; do
+            lake env leanchecker --verbose --fresh "$m" > "$RUNNER_TEMP/fresh-$m.log" 2>&1 || { tail -40 "$RUNNER_TEMP/fresh-$m.log"; exit 1; }
+            tail -3 "$RUNNER_TEMP/fresh-$m.log"
+          done
