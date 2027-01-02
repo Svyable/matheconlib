@@ -1,0 +1,119 @@
+name: Focused finite TV endpoint-error tail
+on:
+  push:
+    branches: ['ci/finite-tv-endpoint-error-fixtures']
+permissions:
+  contents: read
+concurrency:
+  group: finite-tv-endpoint-error-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 73d1337eaeaa90b179359bb5bfaf32b557abeef4
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Set up pinned native MEL Lean environment
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: false
+          mk_all-check: false
+      - name: Verify exact semantic source and restore targeted dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "73d1337eaeaa90b179359bb5bfaf32b557abeef4"
+          test "$(git rev-parse HEAD^)" = "95abe6279c81706dd2a77ce0a77e4d8b1ad6a3d2"
+          test "$(git rev-parse HEAD^^)" = "89d0964970a5411853fef35a8d7b5cab544b6ab9"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariationEndpointError.lean')" = "d82ef0ad4b0cf34d44631a37d1cba9e63052fdfe"
+          test "$(git hash-object --no-filters 'MathEconLibTest/Probability/FinDistTotalVariationEndpointError.lean')" = "7d520e24fa20314b0d21437214d53882b001ed0d"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariationSlack.lean')" = "c886ff6c74f51d9d4dfa88b641c6509761f8877e"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/TotalVariation.lean')" = "af527c499c2d5de0aa0013b6b644493583fd2f5a"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Expect.lean')" = "5ae3a165ab86b3583a4bea978e75c2b74f3325b3"
+          test "$(git hash-object --no-filters 'MathEconLib/Probability/FinDist/Basic.lean')" = "36bc6d6a90286e559d55967aff466b1f803e8685"
+          test "$(git hash-object --no-filters 'MathEconLib/ForMathlib/WeightedSum.lean')" = "5f21f5e62f7d11f26317d0418c490ac48a95fb88"
+          test "$(git hash-object --no-filters 'lakefile.toml')" = "7aa01d272937b510d6fdb0dfd284d215f921dbee"
+          test "$(git hash-object --no-filters 'lake-manifest.json')" = "47274b816ae86aef78467135b2ccc291721d37e8"
+          test "$(git hash-object --no-filters 'lean-toolchain')" = "00f848359b1cdaf7c12cd6b7acc5b4364752e154"
+          git diff --check HEAD^^ HEAD
+          test "$(git diff --name-only HEAD^^ HEAD | wc -l)" -eq 2
+          test "$(git diff --name-only HEAD^ HEAD)" = "MathEconLibTest/Probability/FinDistTotalVariationEndpointError.lean"
+          if grep -En '\b(sorry|admit|axiom)\b' 'MathEconLib/Probability/FinDist/TotalVariationEndpointError.lean' 'MathEconLibTest/Probability/FinDistTotalVariationEndpointError.lean'; then
+            exit 1
+          fi
+          lake exe cache get \
+            Mathlib.Algebra.BigOperators.Expect \
+            Mathlib.Algebra.BigOperators.Ring.Finset \
+            Mathlib.Algebra.Order.BigOperators.Group.Finset \
+            Mathlib.Algebra.Order.Monovary \
+            Mathlib.Analysis.Convex.StdSimplex \
+            Mathlib.Basic.Real.Basic \
+            Mathlib.Data.Finset.Max \
+            Mathlib.Tactic.FinCases \
+            Mathlib.Tactic.Linarith \
+            Mathlib.Tactic.NormNum \
+            Mathlib.Tactic.Ring
+          test "$(git -C '.lake/packages/mathlib' rev-parse HEAD)" = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+          test "$(git -C '.lake/packages/plausible' rev-parse HEAD)" = "054b228ce0ac61d767c6e71ba73a24728f191b72"
+          test "$(git -C '.lake/packages/LeanSearchClient' rev-parse HEAD)" = "4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9"
+          test "$(git -C '.lake/packages/importGraph' rev-parse HEAD)" = "8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0"
+          test "$(git -C '.lake/packages/proofwidgets' rev-parse HEAD)" = "2f0f3520daeac2d9310ff25b7a877a0e5cdaa203"
+          test "$(git -C '.lake/packages/aesop' rev-parse HEAD)" = "66ff77cf0c4c898799e4b94d14db55f7a02d0c5a"
+          test "$(git -C '.lake/packages/Qq' rev-parse HEAD)" = "ff055a2fcc835935e0ae607339b455a5f5896b4b"
+          test "$(git -C '.lake/packages/batteries' rev-parse HEAD)" = "b4b25a3886a16daacaf6615c2eea7170a6e8f458"
+          test "$(git -C '.lake/packages/Cli' rev-parse HEAD)" = "50810f72af7618bee62fe9800dc26e806c188703"
+          lake build MathEconLibTest.Probability.FinDistTotalVariationEndpointError
+          lake env lean -DwarningAsError=true 'MathEconLib/Probability/FinDist/TotalVariationEndpointError.lean'
+          lake env lean -DwarningAsError=true 'MathEconLibTest/Probability/FinDistTotalVariationEndpointError.lean'
+      - name: Named standard-only declaration axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > EndpointErrorAudit.lean <<'LEAN'
+          import MathEconLib.Probability.FinDist.TotalVariationEndpointError
+          import MathEconLibTest.Probability.FinDistTotalVariationEndpointError
+
+          /-! # Finite TV endpoint-error audit -/
+
+          #print axioms MathEconLib.Probability.FinDist.endpointError
+          #print axioms MathEconLib.Probability.FinDist.endpointErrorMass
+          #print axioms MathEconLib.Probability.FinDist.sum_abs_mul_endpointError
+          #print axioms MathEconLib.Probability.FinDist.endpointErrorMass_le
+          #print axioms MathEconLib.Probability.FinDist.endpointErrorMass_le_of_nearOptimal
+          #print axioms MathEconLibTest.Probability.TotalVariationEndpointError.oneBad
+          #print axioms MathEconLibTest.Probability.TotalVariationEndpointError.slack_sharp
+          #print axioms MathEconLibTest.Probability.TotalVariationEndpointError.total_mass_sharp
+          #print axioms MathEconLibTest.Probability.TotalVariationEndpointError.nearOptimal_control
+          LEAN
+          lake env lean -DwarningAsError=true EndpointErrorAudit.lean | tee "$RUNNER_TEMP/endpoint-error-audit.log"
+          python3 - <<'PY'
+          import os, pathlib, re
+          source = pathlib.Path('EndpointErrorAudit.lean').read_text()
+          expected = re.findall(r'^#print axioms (\S+)$', source, re.M)
+          assert len(expected) == len(set(expected)) == 9
+          text = pathlib.Path(os.environ['RUNNER_TEMP'], 'endpoint-error-audit.log').read_text()
+          groups = re.findall(r"^'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", text, re.M)
+          assert len(groups) == 9 and {name for name, _ in groups} == set(expected), text
+          for name, g in groups:
+              assert {x.strip() for x in g.split(',') if x.strip()} <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, g)
+          print('Nine exact named standard-only audits passed')
+          PY
+      - name: Independent fresh replay of production declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLib.Probability.FinDist.TotalVariationEndpointError
+      - name: Independent fresh replay of concrete regression declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env leanchecker --fresh --verbose MathEconLibTest.Probability.FinDistTotalVariationEndpointError
