@@ -6,6 +6,7 @@ Authors: Sven Hardy Benson
 module
 
 public import Mathlib.Analysis.Convex.Radon
+public import Mathlib.Basic.Real.Basic
 import Lean.Elab.Tactic.Omega
 
 /-!
