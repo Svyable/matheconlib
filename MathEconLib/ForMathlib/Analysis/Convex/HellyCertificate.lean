@@ -143,6 +143,7 @@ theorem lower_bound_certificate {F : ι → Set E} {s : Finset ι}
   by_contra hn
   exact havoid ⟨x, hx, lt_of_not_ge hn⟩
 
+omit [AddCommGroup E] [Module ℝ E] [FiniteDimensional ℝ E] in
 private theorem mem_subfamily {F : ι → Set E} {s t : Finset ι}
     (ht : t ⊆ s) {x : E} (hx : x ∈ (⋂ i ∈ s, F i)) :
     x ∈ (⋂ i ∈ t, F i) := by

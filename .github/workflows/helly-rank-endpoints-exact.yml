@@ -18,9 +18,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-          test "$(git rev-parse HEAD^1)" = "310e778821222ad2a554c8e319d976d2301346b3"
-          test "$(git rev-parse HEAD^2)" = "c37cf6576e09e76e41c0aafbbb63c2bf76708ada"
-          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '0eda4c8a1286df75e089d0d029a9581cda508a92'
+          test "$(git rev-parse HEAD^1)" = "f4d3e050d5ae3e1ea43bc4c366df5806b1d9c164"
+          test "$(git rev-parse HEAD^2)" = "2e5fab7ac6468ec6e483074e1d40f4b630d90d00"
+          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = 'ec82d83c0387b6ddf755877e0c56f30536c13fb1'
           test "$(git hash-object 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean')" = 'fed5d496a50dea0ea90add6e2b914ec5ba66de8c'
           test "$(git hash-object 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '37c60a1492aa8cbc91a84df6c728045a7b7a88a4'
           test "$(git hash-object 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
@@ -145,7 +145,7 @@ jobs:
       - name: Final immutable source and lock pins
         run: |
           set -euo pipefail
-          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '0eda4c8a1286df75e089d0d029a9581cda508a92'
+          test "$(git hash-object 'MathEconLib/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = 'ec82d83c0387b6ddf755877e0c56f30536c13fb1'
           test "$(git hash-object 'MathEconLib/Econometrics/Identification/HellyBoxCertificate.lean')" = 'fed5d496a50dea0ea90add6e2b914ec5ba66de8c'
           test "$(git hash-object 'MathEconLibTest/ForMathlib/Analysis/Convex/HellyCertificate.lean')" = '37c60a1492aa8cbc91a84df6c728045a7b7a88a4'
           test "$(git hash-object 'lean-toolchain')" = '00f848359b1cdaf7c12cd6b7acc5b4364752e154'
