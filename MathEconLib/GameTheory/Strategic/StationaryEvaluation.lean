@@ -132,7 +132,7 @@ theorem value_le_of_step_le (hβ : β < 1) {w : S → ℝ} (h : step P σ r β w
   have ht := (step_contractingWith P σ r β hβ).tendsto_iterate_fixedPoint w
   apply le_of_tendsto ht
   filter_upwards with n
-  exact (step_mono P σ r β).antitone_iterate_of_map_le w h (Nat.zero_le n)
+  exact (step_mono P σ r β).antitone_iterate_of_map_le h (Nat.zero_le n)
 
 /-- If one period under `τ`, followed by the value table of `σ`, gains at most `ε` at every
 state, then the value of `τ` exceeds the value of `σ` by at most `ε / (1 - β)`. -/
