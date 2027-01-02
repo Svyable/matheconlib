@@ -43,7 +43,7 @@ theorem total_mass_sharp :
     2 * (FinDist.pure (0 : Fin 2)).tv (FinDist.pure 1) = 2 ∧
     ((FinDist.pure (0 : Fin 2)).tv (FinDist.pure 1) * (2 - 0) -
       ((FinDist.pure (0 : Fin 2)).expect (fun _ ↦ (1 : ℝ)) -
-        (FinDist.pure 1).expect (fun _ ↦ (1 : ℝ)))) / (1 / 2) = 4 := by
+        (FinDist.pure (1 : Fin 2)).expect (fun _ ↦ (1 : ℝ)))) / (1 / 2) = 4 := by
   norm_num [FinDist.endpointErrorMass, FinDist.endpointError, FinDist.tv,
     Fin.sum_univ_two, FinDist.pure_pmf, FinDist.expect_pure]
 
@@ -61,7 +61,7 @@ theorem nearOptimal_control :
         (FinDist.pure (0 : Fin 2)).expect oneBad - (FinDist.pure 1).expect oneBad + 1 := by
     simp only [FinDist.expect_pure]
     norm_num [oneBad]
-    exact (sub_le_self _ (hgl 1)).trans (hgu 0)
+    exact (hgu 0).trans (le_add_of_nonneg_right (hgl 1))
   refine ⟨hopt, ?_⟩
   have h := FinDist.endpointErrorMass_le_of_nearOptimal
     (FinDist.pure (0 : Fin 2)) (FinDist.pure 1) oneBad 0 2 1 1
